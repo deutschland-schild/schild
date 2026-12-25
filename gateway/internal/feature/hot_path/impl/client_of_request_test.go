@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
@@ -15,7 +16,7 @@ func serviceBehind(t *testing.T, proxies ...string) *HotPathService {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHotPathService(config.HotPathConfig{}, &HotPathState{resolver: resolver})
+	return NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: request_path.New(request_path.Settings{Resolver: resolver})}, resolver)
 }
 
 // Blocking a proxy would block everyone behind it, and blocking this host the operator.

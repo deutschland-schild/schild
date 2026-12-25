@@ -1,6 +1,6 @@
 // Package diskbudget is the disk budget of ADR-0011 (contracts/storage-bounds.md
-// section 2): the sum of every bound schild keeps on storage.path, compared
-// with the file system of storage.path and with what the bounded files use
+// section 2): the sum of every bound schild keeps on data_dir, compared
+// with the file system of data_dir and with what the bounded files use
 // now. `schild preflight` and `schild run` refuse to start when the budget
 // exceeds the file system (contract code config, /retention/max_size_mb);
 // the running gateway raises the hint storage_budget when filling the
@@ -22,9 +22,9 @@ import (
 // refusalPointer is the JSON pointer of the refusal.
 const refusalPointer = "/retention/max_size_mb"
 
-// boundedFiles are the files below storage.path whose bounds make up the
+// boundedFiles are the files below data_dir whose bounds make up the
 // budget (the event store and the metric rings with their WALs). The FEAT-11
-// request ring segments (storage.path/requests, reqring.Dir) count too.
+// request ring segments (data_dir/requests, reqring.Dir) count too.
 var boundedFiles = []string{"schild.db", "schild.db-wal", "metrics.db", "metrics.db-wal"}
 
 // Figures is one budget check.

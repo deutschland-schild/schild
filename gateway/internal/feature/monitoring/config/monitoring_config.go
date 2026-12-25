@@ -12,11 +12,12 @@ import (
 )
 
 // MonitoringConfig says what is counted and sampled, and how long it is kept (MVP-21, D33).
-// Without settings the monitoring is on. In Caddy's JSON it is
+// Without settings the monitoring is on. In the Caddyfile it is the
+// block monitoring of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.monitoring
 //
-// schild.yaml has no such section. A change needs a restart: the files and tables have
+// A change needs a restart: the files and tables have
 // their sizes from these settings.
 type MonitoringConfig struct {
 	// Enabled false: no counters, no samples of the server, no metrics.db.

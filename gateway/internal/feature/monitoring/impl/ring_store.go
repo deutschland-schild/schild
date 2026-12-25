@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// ringStore is <storage.path>/metrics.db (FEAT-11, FEAT-13): one WITHOUT ROWID
+// ringStore is <data_dir>/metrics.db (FEAT-11, FEAT-13): one WITHOUT ROWID
 // table per ring, slot = (unix / step) mod slots, a write is INSERT OR
 // REPLACE of one row, so the file stops growing once every slot was written.
 // Its own file and write lock: never waits for or delays the event store.

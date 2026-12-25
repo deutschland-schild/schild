@@ -202,7 +202,7 @@ func TestAgentAPIAuthAndBoundaries(t *testing.T) {
 }
 
 // TestAgentStatusNamesTheLimitsOfTheGate: the settings in the status are what the
-// gate works with, not what schild.yaml says.
+// gate works with, not what the Caddyfile says.
 func TestAgentStatusNamesTheLimitsOfTheGate(t *testing.T) {
 	a := newAgent(t, "")
 	lim := apptest.InspectorOf(a.h.Gateway).EvalLimits()

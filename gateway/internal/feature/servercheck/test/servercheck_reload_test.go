@@ -9,9 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,17 +42,8 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 	}
 	first, withKey, revoked := section(addr, ""), section(addr, agent(false)), section(moved, agent(true))
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"servercheck": first}})
-	path := filepath.Join(h.Dir, "schild.yaml")
-	// reload runs with the settings of the server check, and with more in schild.yaml.
-	yaml, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reload := func(settings, more string) error {
+	reload := func(settings string) error {
 		t.Helper()
-		if err := os.WriteFile(path, append(bytes.Clone(yaml), more...), 0o600); err != nil {
-			t.Fatal(err)
-		}
 		h.ModuleSettings = map[string]string{"servercheck": settings}
 		_, err := h.Reload()
 		return err
@@ -95,17 +84,19 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 		t.Fatalf("12 wrong enrolments: %d, want 429", code)
 	}
 
-	// Refused for another key: the agent of the file is not enrolled.
-	other := "ingress: {trusted_proxies: [192.0.2.0/24]}\n"
-	if err := reload(withKey, other); err == nil || !strings.Contains(err.Error(), "cannot change ingress.trusted_proxies yet") {
-		t.Fatalf("reload with a key only a start reads: %v", err)
+	// Refused for another setting: the agent of the file is not enrolled.
+	node := h.Settings.NodeName
+	h.Settings.NodeName = "another-name"
+	if err := reload(withKey); err == nil || !strings.Contains(err.Error(), "node_name") {
+		t.Fatalf("reload with a setting only a start reads: %v", err)
 	}
+	h.Settings.NodeName = node
 	if got := agents(); got != "" {
 		t.Errorf("a refused config enrolled %s", got)
 	}
 
 	before := serverCheck(h)
-	if err := reload(withKey, ""); err != nil {
+	if err := reload(withKey); err != nil {
 		t.Fatal(err)
 	}
 	if serverCheck(h) == before {
@@ -118,7 +109,7 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 		t.Errorf("after the reload: %d, want 429; pin %s, want %s", code, now, pin)
 	}
 
-	if err := reload(revoked, ""); err != nil {
+	if err := reload(revoked); err != nil {
 		t.Fatal(err)
 	}
 	if got := agents(); got != k.KeyID+" revoked" {
@@ -132,7 +123,7 @@ func TestReloadOfTheServerCheck(t *testing.T) {
 		t.Error("the old address still answers")
 	}
 
-	if err := reload(`{}`, ""); err != nil {
+	if err := reload(`{}`); err != nil {
 		t.Fatal(err)
 	}
 	if c, err := tls.Dial("tcp", moved, &tls.Config{InsecureSkipVerify: true}); err == nil {
@@ -193,7 +184,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 	if err := g.H.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(g.H.Dir, "schild.yaml"), Modules: apptest.NeededModules(t, "schild.cluster"), NoListeners: true, Log: slog.New(slog.DiscardHandler)})
+	gw, err := core.NewGateway(t.Context(), g.H.CoreOptions(apptest.NeededModules(t, "schild.cluster")))
 	if err != nil {
 		t.Fatal(err)
 	}

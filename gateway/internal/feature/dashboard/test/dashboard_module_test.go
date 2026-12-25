@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,25 +23,6 @@ import (
 )
 
 const noDashboard = "schild.dashboard"
-
-// reloadWith replaces old in schild.yaml by next and reloads.
-func reloadWith(t *testing.T, h *apptest.Harness, old, next string) error {
-	t.Helper()
-	path, text := apptest.SiteFile(t, h)
-	if !strings.Contains(text, old) {
-		t.Fatalf("schild.yaml has no %q", old)
-	}
-	if err := os.WriteFile(path, []byte(strings.Replace(text, old, next, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := h.Reload()
-	if err != nil { // back to what runs
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return err
-}
 
 // The commands on the host get a code before the dashboard has a password, also while it is
 // switched off.
@@ -157,7 +137,7 @@ func TestReloadOfTheDashboard(t *testing.T) {
 	before := h.Module[*dashboard.DashboardService]()
 	attempt(http.StatusForbidden)
 	attempt(http.StatusForbidden)
-	if err := reloadWith(t, h, "node_name: test-node\n", "node_name: test-node\n# changed\n"); err != nil {
+	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}
 	if h.Module[*dashboard.DashboardService]() == before {

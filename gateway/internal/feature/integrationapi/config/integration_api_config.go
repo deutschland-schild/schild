@@ -13,12 +13,12 @@ import (
 )
 
 // IntegrationAPIConfig is the API for the portal of a hoster or an agency (MVP-35, D107,
-// contracts/api/integration.openapi.yaml), on a listener of its own. Off by default. In
-// Caddy's JSON it is
+// contracts/api/integration.openapi.yaml), on a listener of its own. Off by default. In the Caddyfile it is the
+// block integrationapi of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.integrationapi
 //
-// schild.yaml has no such section. Portal keys are no setting: `schild portal add` makes
+// Portal keys are no setting: `schild portal add` makes
 // them on the host, and they are stored hashed. A change needs a reload.
 type IntegrationAPIConfig struct {
 	Enabled bool `json:"enabled"`

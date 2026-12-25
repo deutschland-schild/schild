@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
@@ -15,7 +14,7 @@ import (
 // Two configs at the same time, as during a reload, share what the gateway
 // learned over the network; when the last one is gone, so is that.
 func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
-	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Config: func() *config.Site { return new(config.Site) }, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (end func(), state *impl.BotsState) {
 		t.Helper()
 		c, end := test_config.New(t, core)

@@ -178,21 +178,21 @@ func TestLimitsLoader(t *testing.T) {
 	var out, errb bytes.Buffer
 	load := func(string) (Limits, error) { return Limits{BodyBytes: 1000, Args: 1000, EvalTimeoutMS: 500}, nil }
 	in := `{"t":"2026-11-02T10:00:00+00:00","m":"POST","s":200,"cl":"2000","rl":2400,"ce":"","ct":"text/plain","uri":"/x"}` + "\n"
-	if err := Main([]string{"-json", "-config", "schild.yaml"}, strings.NewReader(in), &out, &errb, load); err != nil {
+	if err := Main([]string{"-json", "-config", "Caddyfile"}, strings.NewReader(in), &out, &errb, load); err != nil {
 		t.Fatal(err)
 	}
 	var rep Report
 	if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
 		t.Fatal(err)
 	}
-	if rep.Limits.Source != "schild.yaml" || rep.Limits.EvalTimeoutMS != 500 {
+	if rep.Limits.Source != "Caddyfile" || rep.Limits.EvalTimeoutMS != 500 {
 		t.Fatalf("limits %+v", rep.Limits)
 	}
 	if f := find(rep.Sites[0], CatBodyTooLarge); f == nil || f.Certain != 1 {
 		t.Fatalf("configured limit not applied: %+v", rep.Sites[0].Findings)
 	}
 	failing := func(string) (Limits, error) { return Limits{}, errors.New("broken") }
-	if err := Main([]string{"-config", "schild.yaml"}, strings.NewReader(in), &out, &errb, failing); err == nil {
+	if err := Main([]string{"-config", "Caddyfile"}, strings.NewReader(in), &out, &errb, failing); err == nil {
 		t.Fatal("explicit broken config must fail")
 	}
 }

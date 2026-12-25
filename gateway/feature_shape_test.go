@@ -192,7 +192,7 @@ var askedOfAnyModule = map[string]string{
 	"ReloadsOnSignal":           "any module may read files of the operator, today only waf does",
 	"RunningCaddyfile":          "the core fulfils it",
 	"TakesRequests":             "the core puts it in force after a reload and asks it for /readyz, whatever the requests meet there",
-	"UsesSettings":              "behaviour and monitoring",
+	"ComesIntoForce":            "behaviour and monitoring",
 }
 
 // TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any

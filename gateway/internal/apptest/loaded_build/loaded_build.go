@@ -4,9 +4,9 @@
 package loaded_build
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +19,7 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	hot_path_impl "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
@@ -44,27 +45,30 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	address := testport.Free(t)
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n", address, backend.URL)
-	adapted, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var config map[string]any
-	if err := json.Unmarshal(adapted, &config); err != nil {
-		t.Fatal(err)
-	}
-	settings := config["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
-	for name, own := range map[string]any{
-		"agentapi":  map[string]any{"listen": testport.Free(t)},
-		"dashboard": map[string]any{"listen": testport.Free(t)},
-		"metrics":   map[string]any{"listen": testport.Free(t)},
-		"waf":       map[string]any{"crowdsec": map[string]any{"auto_update": false}},
+	settings := map[string]string{}
+	for name, own := range map[string]string{
+		"agentapi":  fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
+		"dashboard": fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
+		"metrics":   fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
+		"waf":       `{"crowdsec": {"auto_update": false}}`,
 	} {
 		if caddyplugin.Modules()["schild."+name] != nil {
 			settings[name] = own
 		}
 	}
-	if adapted, err = json.Marshal(config); err != nil {
+	options, err := config_text.SchildOption(`{"node_name": "t"}`, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(address)
+	website := fmt.Sprintf("http://:%s {\n\tbind 127.0.0.1\n\tschild\n\treverse_proxy %s\n}\n", port, backend.URL)
+	path := filepath.Join(dir, "Caddyfile")
+	text := []byte(config_text.WithGlobalOptions(website, "\tauto_https off\n"+options))
+	if err := os.WriteFile(path, text, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	adapted, _, err := caddyconfig.GetAdapter("schild").Adapt(text, map[string]any{"filename": path})
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
@@ -75,7 +79,7 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gateway, err := app.(*caddyplugin.App).Acquire("")
+	gateway, err := app.(*caddyplugin.App).Acquire()
 	if err != nil {
 		t.Fatal(err)
 	}

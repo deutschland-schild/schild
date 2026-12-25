@@ -17,8 +17,8 @@ import (
 
 // Without the setting the gateway runs without the module.
 func TestCoreRunsWithoutModules(t *testing.T) {
-	s := writeSite(t, "")
-	if err := caddy.Load(siteConfig(t, s.cfgPath, nil), true); err != nil {
+	s := writeSite(t)
+	if err := caddy.Load(siteConfig(t, s.dir, nil), true); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
@@ -36,9 +36,9 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 // TestEveryModuleOfTheBuildRuns: a Caddy config has settings for modules and cannot leave one
 // out. An unknown name is refused.
 func TestEveryModuleOfTheBuildRuns(t *testing.T) {
-	s := writeSite(t, "")
+	s := writeSite(t)
 	with := func(settings map[string]any) []byte {
-		return siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": settings}})
+		return siteConfig(t, s.dir, map[string]any{"schild": appOf(s.dir, settings)})
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
 	if err := caddy.Load(with(map[string]any{"no_such_thing": map[string]any{}}), true); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
@@ -46,9 +46,9 @@ func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 	}
 	want := slices.Sorted(maps.Keys(Modules()))
 	for name, app := range map[string]map[string]any{
-		"no modules":     {"config_file": s.cfgPath},
-		"an empty list":  {"config_file": s.cfgPath, "modules": map[string]any{}},
-		"one with a key": {"config_file": s.cfgPath, "modules": map[string]any{"monitoring": map[string]any{"enabled": false}}},
+		"no modules":     {"data_dir": s.dataDir()},
+		"an empty list":  {"data_dir": s.dataDir(), "modules": map[string]any{}},
+		"one with a key": {"data_dir": s.dataDir(), "modules": map[string]any{"monitoring": map[string]any{"enabled": false}}},
 	} {
 		// Loaded only: a start would open the default address of the dashboard.
 		raw, err := json.Marshal(map[string]any{"apps": map[string]any{"schild": app}})
@@ -75,9 +75,9 @@ func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 		}
 	}
 	// Only the addresses are set, and the monitoring counts although nobody named it.
-	named := modulesOfTest(t, s.cfgPath)
+	named := modulesOfTest(t, s.dir)
 	delete(named, "monitoring")
-	cfg := withDashboard(t, with(named), s.cfgPath)
+	cfg := with(named)
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 		t.Fatalf("gateway %v does not count without a mention of the module", g)
 	}
 	// A reload that names it is no other config.
-	if err := caddy.Load(withDashboard(t, with(modulesOfTest(t, s.cfgPath)), s.cfgPath), true); err != nil {
+	if err := caddy.Load(with(modulesOfTest(t, s.dir)), true); err != nil {
 		t.Fatal(err)
 	}
 	if running(s.dataDir()) != g || stopped(g) {

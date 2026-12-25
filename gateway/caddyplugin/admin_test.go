@@ -69,13 +69,13 @@ func loadWithAdmin(t *testing.T, listen, path string) {
 // gateway through the admin socket, before and after a reload, and gets 503
 // when no schild runs.
 func TestHostCommandsOnTheAdminSocket(t *testing.T) {
-	site := writeSite(t, "")
+	site := writeSite(t)
 	sock := filepath.Join(socketDir(t), "admin.sock")
 	listen := "unix/" + sock + "|0600"
 	defer func() { _ = caddy.Stop() }()
 	const setupCode = `{"op":"` + host_commands.OpSetupCode + `","host_user":"deploy"}`
 	for _, when := range []string{"start", "reload"} {
-		loadWithAdmin(t, listen, site.cfgPath)
+		loadWithAdmin(t, listen, site.dir)
 		code, body := adminRequest(t, "unix", sock, http.MethodPost, setupCode)
 		var resp host_commands.Response
 		if err := json.Unmarshal([]byte(body), &resp); code != http.StatusOK || err != nil {
@@ -103,10 +103,10 @@ func TestHostCommandsOnTheAdminSocket(t *testing.T) {
 // TestHostCommandsRefusedOnTCP: with the admin API on a network port, every
 // program on the host can call it, so it does not hand out a setup code.
 func TestHostCommandsRefusedOnTCP(t *testing.T) {
-	site := writeSite(t, "")
+	site := writeSite(t)
 	addr := testport.Free(t)
 	defer func() { _ = caddy.Stop() }()
-	loadWithAdmin(t, addr, site.cfgPath)
+	loadWithAdmin(t, addr, site.dir)
 	code, body := adminRequest(t, "tcp", addr, http.MethodPost, `{"op":"`+host_commands.OpSetupCode+`"}`)
 	if code != http.StatusForbidden {
 		t.Fatalf("%d %s, want 403", code, body)

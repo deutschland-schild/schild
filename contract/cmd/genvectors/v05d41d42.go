@@ -143,7 +143,7 @@ func genBodyLimits(g *gen) {
 	bad(contract.CodeSchema, "in-flight-no-memory", "D41: memory_bytes is required.", m{"op": "in_flight"})
 	bad(contract.CodeSchema, "in-flight-zero-configured", "D41: a configured value is at least 1.", m{"op": "in_flight", "memory_bytes": gib, "configured": 0})
 	bad(contract.CodeSchema, "size-low-raw-limit", "D41: raw_limit_bytes is at least 1 KiB.", sz("image/png", 1, 10, whole))
-	bad(contract.CodeSchema, "size-high-body-limit", "D41: body_limit_bytes as in schild.yaml.", sz("image/png", 1, rawL, int64(1)<<40))
+	bad(contract.CodeSchema, "size-high-body-limit", "D41: body_limit_bytes as in the settings.", sz("image/png", 1, rawL, int64(1)<<40))
 	bad(contract.CodeSchema, "rate-no-end", "D41: end_ms is required.", m{"op": "rate", "arrivals": []any{}})
 	bad(contract.CodeSchema, "rate-negative-time", "D41: times start at 0.", rate(10, [2]int64{-1, 1}))
 	g.add(c, "not-json", false, contract.CodeMalformed, "D41: not JSON.", ctx, []byte("{"), nil)

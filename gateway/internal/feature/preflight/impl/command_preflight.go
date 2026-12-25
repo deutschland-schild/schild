@@ -21,7 +21,7 @@ var PreflightCommand = command_line.Command{
 	Name: "preflight", Short: "Checks what schild run checks before it starts",
 	Long: `  schild preflight [--config FILE]
       refuse test agent keys, "test" key ids and the test lab CA;
-      checks the Caddyfile in ingress mode; prints the result,
+      checks the Caddyfile; prints the result,
       exit 1 when schild would refuse to start`,
 	Run: runPreflight,
 }
@@ -29,30 +29,30 @@ var PreflightCommand = command_line.Command{
 // runPreflight prints what schild run checks before it starts.
 func runPreflight(args []string) error {
 	fs := flag.NewFlagSet("preflight", flag.ExitOnError)
-	cfgPath := fs.String("config", "", "schild.yaml, or a Caddy JSON with the app schild (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild, or a Caddy JSON with the app schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	_ = fs.Parse(args)
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	settings, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
-	loaded, err := caddy_config.CheckModules(*cfgPath, cfg)
+	loaded, err := caddy_config.CheckModules(*cfgPath, settings)
 	if err != nil {
 		return err
 	}
-	dir := caddy_config.DataDir(cfg, *data)
+	dir := settings.DataDirectory(*data)
 	modules := checksOfModules()
-	report, err := checkKeys(modules, *cfgPath, cfg)
+	report, err := checkKeys(modules, *cfgPath)
 	if err != nil {
 		return err
 	}
 	printStoredSettings(dir, *cfgPath)
-	notes, modulesErr := localChecks(modules, cfg, *cfgPath, dir)
+	notes, modulesErr := localChecks(modules, settings.HealthListen, *cfgPath, dir)
 	for _, n := range notes {
 		fmt.Fprintf(os.Stdout, "  %s\n", n)
 	}
-	ingressErr := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, dir, loaded)
-	budgetErr := checkDiskSpace(os.Stdout, modules, *cfgPath, cfg, dir)
+	ingressErr := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, caddy_config.CaddyfileAt(*cfgPath), dir, loaded)
+	budgetErr := checkDiskSpace(os.Stdout, modules, *cfgPath, dir)
 	report.Print(os.Stdout)
 	if err := report.Err(); err != nil {
 		return err

@@ -3,7 +3,7 @@ import { Eye } from '@lucide/vue'
 
 /**
  * Slim note on every screen while the gateway runs the test profile (D89): nothing is blocked, whatever the
- * switches of the rule sources, scenarios and limits say. The profile is set in schild.yaml only.
+ * switches of the rule sources, scenarios and limits say. The profile is set in the Caddyfile only.
  */
 </script>
 

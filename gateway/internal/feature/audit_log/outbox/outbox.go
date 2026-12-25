@@ -58,11 +58,11 @@ func ForStore(ctx context.Context, st *store.Store, node string) *Outbox {
 // Open opens the store of a command that changes it, with its outbox: the change
 // and its entry are one transaction, also while schild is stopped.
 func Open(cfgPath, data string) (*store.Store, *Outbox, error) {
-	cfg, _, err := caddy_config.LoadSettings(cfgPath)
+	cfg, err := caddy_config.LoadSettings(cfgPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	st, err := store.Open(filepath.Join(caddy_config.DataDir(cfg, data), "schild.db"))
+	st, err := store.Open(filepath.Join(cfg.DataDirectory(data), "schild.db"))
 	if err != nil {
 		return nil, nil, err
 	}

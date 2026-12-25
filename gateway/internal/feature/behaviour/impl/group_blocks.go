@@ -176,7 +176,7 @@ func (m *BehaviourService) startGroupBlock(key behaviour_engine.Key) bool {
 	if _, runs := m.Engine.ActiveBlock(key.Addr()); runs {
 		return false
 	}
-	if m.core.Config().Mode == config.ModeObserve {
+	if m.core.Settings.Mode() == config.ModeObserve {
 		return false
 	}
 	g := &m.group
@@ -383,7 +383,7 @@ func (m *BehaviourService) publishGroupBlocks() {
 	defer g.mu.Unlock()
 	plan := g.state.Reconcile(group_blocks.ReconcileOptions{
 		NodeName:         node.Name(),
-		ObserveMode:      m.core.Config().Mode == config.ModeObserve,
+		ObserveMode:      m.core.Settings.Mode() == config.ModeObserve,
 		LiftsWaiting:     m.store.LiftsWaiting(),
 		LiftNoted:        m.store.LiftNoted,
 		HasAnyExceptions: m.released.Any(),

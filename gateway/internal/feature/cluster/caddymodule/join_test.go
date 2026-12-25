@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -25,7 +25,7 @@ import (
 func gatewayWith(t *testing.T) modules.SchildCore {
 	t.Helper()
 	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Started: time.Now(),
-		Config: func() *contractconfig.Site { return &contractconfig.Site{NodeName: "schild"} }}
+		Settings: gateway_settings.GatewaySettings{NodeName: "schild"}}
 }
 
 // settingsWithSecret are the settings of a node, with a secret file of its own.
@@ -122,7 +122,8 @@ func TestLeaveTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	core.SchildYAML = func() []byte { return nil }
+	core.SettingsJSON = func() []byte { return nil }
+	core.OwnSites = true // no certificates to share
 	config, end := test_config.New(t, core)
 	defer end()
 	settings := strings.TrimSuffix(settingsWithSecret(t, testport.Free(t)), "}") + `, "drain": {"delay_s": 1}}`
@@ -158,7 +159,7 @@ func TestLoadHoldsThePort(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	core.SchildYAML = func() []byte { return nil }
+	core.SettingsJSON = func() []byte { return nil }
 	load := func() (end func(), err error) {
 		config, end := test_config.New(t, core)
 		service, err := build(t, config, settings)

@@ -20,12 +20,12 @@ import (
 // The stored history across the nodes of a group (ADR-0010, contracts/
 // cluster.md section 9a). Every gateway keeps the buckets of every other
 // gateway next to its own: one ring store per member under
-// storage.path/metrics-nodes, with the rings and so the bounds of its own
+// data_dir/metrics-nodes, with the rings and so the bounds of its own
 // metrics.db. A query reads its own store and the stores of the members
 // and adds what it finds per bucket (mergeNodes). A single gateway has no
 // such store and reads as it always did.
 
-// nodesDir is the directory of the members' ring stores below storage.path.
+// nodesDir is the directory of the members' ring stores below data_dir.
 const nodesDir = "metrics-nodes"
 
 // maxNodes bounds the ring stores of other members a gateway keeps.

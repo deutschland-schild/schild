@@ -1,0 +1,60 @@
+# Caddyfile of the Schild Gateway for the Docker quickstart (compose.yaml next
+# to this file). schild listens on port 8080 and passes every request on to
+# your application: set its address at reverse_proxy, at the end.
+#
+# schild is Caddy with a WAF module, so everything a Caddyfile can do works
+# here too. Changes take effect with: docker compose exec schild schild reload
+# All settings: https://deutschland-schild.de/doku
+{
+	# TLS ends at your web server, in front of schild.
+	auto_https off
+	servers {
+		# Who may tell schild the real address of a visitor (X-Forwarded-For).
+		# Your web server on the Docker host reaches the container through
+		# Docker's network, so schild sees an address of the Docker networks,
+		# not 127.0.0.1. compose.yaml publishes port 8080 on 127.0.0.1 only, so
+		# nobody else gets here from those networks. Without this line every
+		# visitor would count as your web server, and no scenario could block
+		# anyone. Behind a load balancer or Cloudflare, add their addresses
+		# (and for Cloudflare the line: client_ip_headers CF-Connecting-IP);
+		# see the docs, "Echte Adresse".
+		trusted_proxies static 127.0.0.1/32 ::1/128 172.16.0.0/12 192.168.0.0/16
+	}
+
+	schild {
+		# The name of this gateway in the dashboard and in the logs.
+		node_name quickstart
+
+		# Inside the container both listen on every address, because Docker
+		# publishes their ports. compose.yaml publishes them on the loopback of
+		# the host only: never change that to a public address.
+		dashboard {
+			listen 0.0.0.0:8788
+		}
+		agentapi {
+			listen 0.0.0.0:8789
+		}
+
+		# Every rule repository has its own switch: off, detect (record only)
+		# or block. By default the OWASP CRS and your own rules block, CrowdSec
+		# rules only detect. For a careful start with a sensitive application,
+		# switch the CRS to detect in the dashboard ("Regeln") for a few days,
+		# then to block. What you set here is fixed, the dashboard shows it.
+	}
+}
+
+http://:8080 {
+	schild
+	# Your application, as schild reaches it from inside the container.
+	# host.docker.internal is the Docker host (compose.yaml sets that name up):
+	# use it for an application that listens on the host. For an application in
+	# the same compose file or Docker network, use its service name instead,
+	# for example app:3000.
+	reverse_proxy host.docker.internal:3000
+}
+
+# The server check runs on the host, not in the container, and reads only. Set
+# it up once (docs: "Server-Check einrichten"):
+#   docker cp <container>:/usr/local/bin/schild /tmp/schild
+#   sudo /tmp/schild check install
+# and remove the "#" of the server check lines in compose.yaml.

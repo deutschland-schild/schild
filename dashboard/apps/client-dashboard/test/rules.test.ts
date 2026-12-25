@@ -537,7 +537,7 @@ describe('one rule', () => {
   it('a rule disabled in the configuration says where to change it, and the API refuses (config_limit)', async () => {
     const { wrapper } = await mountApp('/settings/rules/crs?rule=920350')
     await waitFor(() => !!byTestId('rule-switch'))
-    expect(byTestId('rule-switch')!.textContent).toContain('In der Konfiguration ausgeschaltet')
+    expect(byTestId('rule-switch')!.textContent).toContain('Im Caddyfile ausgeschaltet')
     const sw = byTestId('rule-enable')!
     expect(sw.hasAttribute('disabled') || sw.getAttribute('data-disabled') !== null).toBe(true)
     const res = await fetch(`${BASE}/rules/crs/920350`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': mock.state.session.csrf_token! }, body: JSON.stringify({ disabled: false }) })

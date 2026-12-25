@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
@@ -137,16 +137,13 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	}
 	// A start with these rules has the same version.
 	loaded := apptest.ConfigHashOf(r.h.Gateway)
-	path := filepath.Join(r.h.Dir, "schild.yaml")
 	if err := r.h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.LoadModulesWith(t, apptest.NeededModules(t).Factories, map[string]string{"waf": r.h.AllModuleSettings()["waf"]}), NoListeners: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer gw.Stop()
-	if apptest.ConfigHashOf(gw) != loaded {
+	settings := maps.Clone(r.h.ModuleSettings)
+	settings["bots"] = r.h.AllModuleSettings()["bots"] // names the port of the backend
+	again := apptest.New(t, apptest.Options{Dir: r.h.Dir, ModuleSettings: settings})
+	if apptest.ConfigHashOf(again.Gateway) != loaded {
 		t.Error("another config version after a restart with the same files")
 	}
 }

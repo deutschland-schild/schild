@@ -16,11 +16,12 @@ import (
 )
 
 // ExportConfig says what this gateway sends of its own events and requests, and where
-// to (MVP-40). Without an enabled sink it sends nothing. In Caddy's JSON it is
+// to (MVP-40). Without an enabled sink it sends nothing. In the Caddyfile it is the
+// block export of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.export
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type ExportConfig struct {
 	Streams         StreamsConfig `json:"streams"`
 	IPMode          string        `json:"ip_mode"`

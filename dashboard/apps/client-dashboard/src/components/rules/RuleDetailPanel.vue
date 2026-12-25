@@ -172,7 +172,7 @@ async function enable() {
           <span>
             <span class="block font-semibold">Regel eingeschaltet</span>
             <span class="block text-xs text-muted-foreground">
-              <template v-if="configLocked">In der Konfiguration ausgeschaltet (apps.schild.modules.waf.{{ r.repository }}.disabled_rules). Einschalten kannst du sie nur dort.</template>
+              <template v-if="configLocked">Im Caddyfile ausgeschaltet (waf.{{ r.repository }}.disabled_rules). Einschalten kannst du sie nur dort.</template>
               <template v-else-if="runs">Ausschalten wirkt sofort und nur auf diesem Server.</template>
               <template v-else>Ausgeschaltet. Einschalten lässt sie wieder wirken.</template>
             </span>

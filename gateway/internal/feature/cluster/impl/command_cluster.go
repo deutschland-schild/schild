@@ -28,7 +28,7 @@ var ClusterCommand = command_line.Command{
 	Long: `  schild cluster secret | status | remove NODE | drain
       a group of gateways that share their address blocks from node to
       node, no store beside them; set up by cluster.secret_file and
-      cluster.peers in Caddy's JSON (schild cluster -h)`,
+      cluster.peers in the Caddyfile (schild cluster -h)`,
 	Run: runClusterCommand,
 }
 
@@ -37,13 +37,13 @@ schild cluster status                  members, last contact, records held
 schild cluster remove NODE             end the membership of a node (name or id); no member talks to it afterwards
 schild cluster drain                   take this node out of traffic and stop it: the readiness answer turns to
                                        503, it stops after cluster.drain.delay_s (as on systemctl stop)
-Common flags: --config FILE (the JSON of Caddy that schild runs with), --data DIR
+Common flags: --config FILE (the Caddyfile that schild runs with), --data DIR
 
 A group shares address blocks, the settings made in the dashboard, logins,
 certificates, counts, events and requests between its gateways (MVP-27). The
 node's name is cluster.name, with cluster.name_from_host its host name, else
-node_name of schild.yaml; its address is cluster.advertise or cluster.listen. All
-cluster settings lie in the JSON of Caddy at apps.schild.modules.cluster.
+node_name; its address is cluster.advertise or cluster.listen. All
+cluster settings lie in the Caddyfile: the block cluster { ... } in the global option schild.
 
 A group is set up by configuration: the same cluster.secret_file and cluster.peers on every
 node, deployed like the rest of the configuration (Ansible, for example). A node lets itself
@@ -72,10 +72,10 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	}
 	fs := flag.NewFlagSet("cluster "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "", "schild.yaml, or the JSON of Caddy")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild, or the JSON of Caddy (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	pos := command_line.ParseInterleaved(fs, args[1:])
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	if err := settings.Check(); err != nil {
 		return err
 	}
-	dir := mesh.Dir(caddy_config.DataDir(cfg, *data))
+	dir := mesh.Dir(cfg.DataDirectory(*data))
 	switch sub {
 	case "remove":
 		if len(pos) != 1 {
@@ -96,7 +96,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		// The roster is no part of schild.db, so the audit entry cannot share
 		// a transaction with the change (contracts/audit.md section 4). The
 		// store is opened first: when it cannot be, nothing is changed.
-		st, err := store.Open(filepath.Join(caddy_config.DataDir(cfg, *data), "schild.db"))
+		st, err := store.Open(filepath.Join(cfg.DataDirectory(*data), "schild.db"))
 		if err != nil {
 			return fmt.Errorf("cluster remove: nothing was changed, the store for the audit entry does not open: %w", err)
 		}
@@ -115,7 +115,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		resp, err := host_commands.Call(ctx, caddy_config.DataDir(cfg, *data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
+		resp, err := host_commands.Call(ctx, cfg.DataDirectory(*data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
 		}

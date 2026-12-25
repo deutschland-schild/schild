@@ -5,7 +5,6 @@ package test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,7 +48,7 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	build := apptest.NeededModules(t)
 	delete(build.Factories, "schild.audit_log")
 	build.Factories["schild.test_recorder"] = recorder
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: build, NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), h.CoreOptions(build))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +56,9 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	if err := gw.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if len(recorder.applied) != 1 || recorder.applied[0].Source != modules.FromSchildYAML || !strings.Contains(string(recorder.applied[0].Content), `"listen"`) {
-		t.Errorf("told %+v, want schild.yaml once", recorder.applied)
+	gw.FirstConfigRuns(t.Context())
+	if len(recorder.applied) != 1 || !strings.Contains(string(recorder.applied[0].Content), `"node_name":"test-node"`) {
+		t.Errorf("told %+v, want the settings once", recorder.applied)
 	}
 	days := 5
 	ctx := audit_log.WithOrigin(t.Context(), audit_log.Origin{Operation: "dashboard:updateSettings", Actor: audit_log.Dashboard("admin", "0a1b2c3d")})

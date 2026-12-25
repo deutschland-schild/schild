@@ -116,31 +116,37 @@ write_config() {
   mkdir -p "$c/rules.d" "$dir/data/client"
   "$dir/bin/schild" geo-fixture -out "$c/geo.mmdb" >/dev/null
   # TEST ONLY dev gateway. Profile production so every state can be chosen (the test
-  # profile only allows to detect). Nothing blocks at first. The rest of the config comes
-  # from the adapter. seed-dev.sh acts like a CDN on 127.0.0.1: X-Forwarded-For carries
+  # profile only allows to detect). The states of the rules and the days of the retention
+  # are left out: what the Caddyfile sets cannot be changed in the dashboard. seed-dev.sh acts like a CDN on 127.0.0.1: X-Forwarded-For carries
   # the simulated visitor (documentation ranges only).
-  cat >"$c/caddy.json" <<EOF
+  cat >"$c/Caddyfile" <<EOF
 {
-  "apps": {
-    "schild": {
-      "site": {
-        "config_version": 0,
-        "profile": "production",
-        "node_name": "dev-shop",
-        "listen": { "proxy": "127.0.0.1:${b}080" },
-        "upstream": { "url": "http://127.0.0.1:${b}081", "timeout_ms": 30000 },
-        "ingress": { "trusted_proxies": ["127.0.0.1/32"], "client_ip_headers": ["X-Forwarded-For"] },
-        "storage": { "path": "$dir/data/client" }
-      },
-      "modules": {
-        "dashboard": { "listen": "127.0.0.1:${b}788" },
-        "metrics": { "listen": "127.0.0.1:${b}101" },
-        "geo": { "db_path": "$c/geo.mmdb" },
-        "storage": { "retention": { "raw_ip_days": 7, "events_days": 14 } },
-        "waf": { "crs": { "state": "detect" }, "crowdsec": { "state": "detect" }, "local": { "state": "detect" } }
-      }
-    }
-  }
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32
+		client_ip_headers X-Forwarded-For
+	}
+	schild {
+		node_name dev-shop
+		data_dir $dir/data/client
+		dashboard {
+			listen 127.0.0.1:${b}788
+		}
+		metrics {
+			listen 127.0.0.1:${b}101
+		}
+		geo {
+			db_path $c/geo.mmdb
+		}
+	}
+}
+
+http://:${b}080 {
+	bind 127.0.0.1
+	schild {
+		name dev-shop.example
+	}
+	reverse_proxy 127.0.0.1:${b}081
 }
 EOF
 }
@@ -165,7 +171,7 @@ up() {
   done
   wait_http "http://127.0.0.1:${b}480/readyz" relay-1
   wait_http "http://127.0.0.1:${b}481/readyz" relay-2
-  SCHILD_CONFIG="$dir/cfg/client/caddy.json" SCHILD_DATA_DIR="$dir/data/client" \
+  SCHILD_CONFIG="$dir/cfg/client/Caddyfile" \
     start schild "$dir/bin/schild" run
   wait_http "http://127.0.0.1:${b}788/api/v0/auth/session" schild
   echo "dev-backends: up (data and logs in $dir)"

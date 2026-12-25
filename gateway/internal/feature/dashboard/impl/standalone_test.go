@@ -11,7 +11,7 @@ import (
 )
 
 func TestTrustedProxiesTooBroad(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Extra: "ingress:\n  trusted_proxies: [\"0.0.0.0/0\"]\n"})
+	h := apptest.New(t, apptest.Options{TrustedProxies: []string{"0.0.0.0/0"}})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
 	var found bool
@@ -83,7 +83,7 @@ func TestNoNetworkAPI(t *testing.T) {
 func TestTrustedProxiesMissing(t *testing.T) {
 	// The harness sends from 127.0.0.1 with X-Forwarded-For; the list trusts
 	// another range only.
-	h := apptest.New(t, apptest.Options{Extra: "ingress:\n  trusted_proxies: [\"10.66.0.0/24\"]\n"})
+	h := apptest.New(t, apptest.Options{TrustedProxies: []string{"10.66.0.0/24"}})
 	h.Login()
 	has := func() bool {
 		ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))

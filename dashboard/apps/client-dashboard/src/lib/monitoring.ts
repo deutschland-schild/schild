@@ -165,7 +165,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
       const cap = h.threshold ?? ctx.storeMaxBytes ?? null
       return { ...base, text: `Der Ereignisspeicher bleibt über der Grenze von ${cap ? mb(cap) : '–'} MB. Die neuesten Einträge löscht Schild nicht.`, next: 'Erhöhe retention.max_size_mb oder sieh nach, was so viel schreibt.', to: '/settings#retention', action: 'Speicher ansehen' }
     }
-    // object = storage.path; the reserve is max(1 GiB, min(5 % of the file system, 20 GiB)) (D38, the 20 GiB cap
+    // object = data_dir; the reserve is max(1 GiB, min(5 % of the file system, 20 GiB)) (D38, the 20 GiB cap
     // since 2026-10-29), sent as threshold when known.
     case 'storage_budget': {
       // GiB in the rule: formatBytes shows decimal units (20 GiB = 21,5 GB).

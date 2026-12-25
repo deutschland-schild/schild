@@ -4,7 +4,7 @@
 #   (make testlab-up PROFILE=t1, on by default; scripts/agent-smoke.sh)
 #
 # The gateway is schild-api (site "api", node_name site-api). This overlay
-#   - switches its config to config/t1/api-agents/caddy.json (the server check with the agent
+#   - switches its config to config/t1/api-agents/Caddyfile (the server check with the agent
 #     listener on :8790, test-agent-a enrolled and test-agent-c revoked by
 #     public key) and mounts the listener's TLS key pair and the report dir
 #     (read-only, as on a real gateway host);

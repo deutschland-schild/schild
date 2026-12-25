@@ -1,6 +1,6 @@
 # Fail-open front example for local development: front proxy -> schild -> app.
 # This is NOT the way to install schild: the quickstart for a first start is
-# deploy/quickstart (compose.yaml + schild.yaml, the published image). This
+# deploy/quickstart (compose.yaml + Caddyfile, the published image). This
 # file shows the advanced setup in which `schild front` keeps a site reachable
 # when schild itself is down. It uses the local dev image schild:dev
 # (make gateway-image); replace it with the published image
@@ -11,15 +11,22 @@
 # With the journald driver max-size and max-file do not apply; journald's
 # own limits (SystemMaxUse in journald.conf) bound the logs then.
 #
-# Put a schild.yaml next to this file:
+# Put a Caddyfile next to this file:
 #
-#   config_version: 0
-#   node_name: dev
-#   upstream:
-#     url: "http://app:80"
-#   ingress:
-#     # the front container: only its X-Forwarded-For counts
-#     trusted_proxies: ["10.66.32.0/24"]
+#   {
+#   	auto_https off
+#   	servers {
+#   		# the front container: only its X-Forwarded-For counts
+#   		trusted_proxies static 10.66.32.0/24
+#   	}
+#   	schild {
+#   		node_name dev
+#   	}
+#   }
+#   http://:8080 {
+#   	schild
+#   	reverse_proxy app:80
+#   }
 #
 # Both schild containers run with a read-only root file system, no
 # capabilities and no-new-privileges; schild writes only to /var/lib/schild.
@@ -44,7 +51,7 @@ services:
     # grace_s (15 + 30 s) before it ends; Docker's default is 10 s.
     stop_grace_period: 90s
     volumes:
-      - ./schild.yaml:/etc/schild/schild.yaml:ro
+      - ./Caddyfile:/etc/schild/Caddyfile:ro
       - schild-data:/var/lib/schild
     logging: *logging
     networks: [site]

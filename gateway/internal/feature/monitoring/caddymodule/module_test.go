@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -140,9 +140,9 @@ func TestReloadWithOtherSettings(t *testing.T) {
 		t.Fatalf("the same settings: %v", err)
 	}
 	for settings, key := range map[string]string{
-		`{"keep": {"minute_hours": 12}}`:                                 "apps.schild.modules.monitoring.keep.minute_hours",
-		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "apps.schild.modules.monitoring.enabled",
-		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "apps.schild.modules.monitoring.websites.max_tracked",
+		`{"keep": {"minute_hours": 12}}`:                                 "monitoring.keep.minute_hours",
+		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "monitoring.enabled",
+		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "monitoring.websites.max_tracked",
 	} {
 		h.ModuleSettings["monitoring"] = settings
 		if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "restart schild") {
@@ -167,12 +167,12 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = busy.Close() }()
-	path := filepath.Join(h.Dir, "schild.yaml")
+	path := h.CaddyfilePath()
 	yaml, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), h.ProxyAddr, busy.Addr().String(), 1)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), embedded_caddy.Port(h.ProxyAddr), embedded_caddy.Port(busy.Addr().String()), 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Reload(); err == nil {
@@ -324,8 +324,8 @@ func core(t *testing.T) (modules.SchildCore, modules.SchildService) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	cfg, log := &config.Site{}, slog.New(slog.DiscardHandler)
-	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: dir, Config: func() *config.Site { return cfg }, Log: log,
+	log := slog.New(slog.DiscardHandler)
+	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: dir, Log: log,
 		Started: time.Now()}, test_config.Storage(st)
 }
 

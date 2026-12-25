@@ -172,7 +172,7 @@ func TestReloadKeepsTheGroup(t *testing.T) {
 	g := startGroupOfTwo(t)
 	g.share("test_before_v1")
 	for _, change := range []func(){
-		func() { withoutWaitingPage(t, g.yaml) },
+		func() { withoutWaitingPage(t, g.dir) },
 		func() { g.write(g.caddyfile, g.text("a.example.test", "b.example.test")) },
 		func() {}, // the same config
 	} {
@@ -283,10 +283,9 @@ func TestFirstConfigThatFailsFreesTheGroup(t *testing.T) {
 	}
 }
 
-// TestAdapterMakesTheConfigOfAGroup: an operator puts the settings of the group into the
-// JSON of the adapter. The adapter takes that file and makes the rest of the config for a
-// gateway of a group. The same file without the adapter is refused: Caddy would keep the
-// certificates on this gateway alone.
+// TestAdapterMakesTheConfigOfAGroup: the adapter makes the whole config for a gateway of a
+// group. Settings of a group that somebody puts into the JSON behind the adapter are refused:
+// Caddy would keep the certificates on this gateway alone.
 func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
 	alone, err := s.adapt()
@@ -303,15 +302,16 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	secretFile := filepath.Join(s.dir, "secret")
 	s.write(secretFile, secret+"\n")
 	settings := fmt.Sprintf(`{"enabled":true,"listen":%q,"secret_file":%q,"drain":{"delay_s":0,"grace_s":7}}`, testport.Free(t), secretFile)
-	edited := withSettings(t, alone, map[string]string{"cluster": settings})
+	edited := editSettings(t, alone, map[string]string{"cluster": settings})
 
 	t.Cleanup(func() { _ = caddy.Stop() })
-	if err := caddy.Load(edited, true); err == nil || !strings.Contains(err.Error(), "--adapter schild") {
-		t.Fatalf("without the adapter: %v, want a refusal that names it", err)
+	if err := caddy.Load(edited, true); err == nil || !strings.Contains(err.Error(), "schild reload") {
+		t.Fatalf("without the adapter: %v, want a refusal that names schild reload", err)
 	}
 	_ = caddy.Stop()
 
-	cfg, err := adaptSite(t, filepath.Join(s.dir, "caddy.json"), edited)
+	s.modules = map[string]string{"cluster": settings}
+	cfg, err := s.adapt()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,8 +324,7 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 				GracePeriod string `json:"grace_period"`
 			} `json:"http"`
 			Schild struct {
-				ConfigFile string                     `json:"config_file"`
-				Modules    map[string]json.RawMessage `json:"modules"`
+				Modules map[string]json.RawMessage `json:"modules"`
 			} `json:"schild"`
 		} `json:"apps"`
 	}
@@ -339,8 +338,8 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	if err := errors.Join(json.Unmarshal(made.Apps.Schild.Modules["cluster"], &kept), json.Unmarshal([]byte(settings), &put)); err != nil {
 		t.Fatal(err)
 	}
-	if app := made.Apps.Schild; filepath.Base(app.ConfigFile) != "schild.yaml" || !reflect.DeepEqual(kept, put) {
-		t.Errorf("schild.yaml %q, settings of the group %s", app.ConfigFile, app.Modules["cluster"])
+	if !reflect.DeepEqual(kept, put) {
+		t.Errorf("settings of the group %s", made.Apps.Schild.Modules["cluster"])
 	}
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)

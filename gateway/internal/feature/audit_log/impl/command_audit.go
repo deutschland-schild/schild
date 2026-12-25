@@ -80,8 +80,8 @@ func runAuditOrExit(args []string) error {
 func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "", "schild.yaml")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	website := fs.String("website", "", "entries of one website")
 	token := fs.String("token", "", "entries of one agent token")
 	action := fs.String("action", "", "entries of one action")
@@ -117,11 +117,11 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	if check && (*website != "" || *token != "" || *action != "" || *since != "" || *asJSON) {
 		return usageError{errors.New("audit check takes no filter")}
 	}
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dir := caddy_config.DataDir(cfg, *data)
+	dir := cfg.DataDirectory(*data)
 	db := filepath.Join(dir, "schild.db")
 	// A reading command never creates a store.
 	if _, err := os.Stat(db); err != nil {

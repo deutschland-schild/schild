@@ -1,29 +1,24 @@
 package caddyplugin
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyevents"
 
-	"github.com/deutschland-schild/schild/contract"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 func init() {
 	caddy.RegisterModule(new(App))
 }
 
-// App is the Caddy app module schild (ctx.App("schild")): the schild.yaml of
+// App is the Caddy app module schild (ctx.App("schild")): the settings of
 // one Caddy config and its hold on the running state (state.go). It gives the
 // http.handlers.schild handlers the gate.
 //
@@ -32,16 +27,11 @@ func init() {
 // runs. A reload changes the running one once Caddy says that the whole config
 // has started (loaded). Cleanup lets go of it.
 type App struct {
-	// ConfigFile is the path of the schild.yaml. Empty: the one the
-	// directives name, else $SCHILD_CONFIG, else /etc/schild/schild.yaml.
-	ConfigFile string `json:"config_file,omitempty"`
-	// Site is the content of the schild.yaml as JSON
-	// (contracts/config/schild.schema.json). `--adapter schild` sets it, so
-	// a config holds the settings it was checked with. Empty: ConfigFile is
-	// read at the load.
-	Site json.RawMessage `json:"site,omitempty"`
-	// Caddyfile is the Caddyfile that gave the sites of the config.
-	// `--adapter schild` sets it when the schild.yaml names one.
+	// The settings of the gateway itself. The global option schild of a Caddyfile sets them.
+	gateway_settings.GatewaySettings
+	// Caddyfile is the Caddyfile that gave the sites of the config. `--adapter schild` sets it.
+	// Without it the operator wrote the sites for a Caddy of his own, and schild does not know
+	// them.
 	Caddyfile *caddy_config.Caddyfile `json:"caddyfile,omitempty"`
 	// ModulesRaw are the settings of the modules of Schild. Every module of the build
 	// runs, one that is not named here with its defaults.
@@ -52,11 +42,11 @@ type App struct {
 	atConfigEnd []func() error
 	ctx         caddy.Context
 	log         *slog.Logger
-	inst        *instance // nil until it is checked
-	st          *state    // the running gateway, given back in Cleanup
+	dataDir     string
+	st          *state // the running gateway, given back in Cleanup
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
-	change *core.SiteChange
+	change *core.ConfigChange
 	// gateway is st for the handlers, the listeners and the storage.
 	gateway gateway_of_config.Gateway
 }
@@ -66,9 +56,7 @@ func (*App) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "schild", New: func() caddy.Module { return new(App) }}
 }
 
-// Provision checks the config and starts nothing. A config that names a schild.yaml
-// runs it, with or without a site behind schild. Otherwise the directives
-// name it (Acquire).
+// Provision checks the config and starts nothing.
 func (a *App) Provision(ctx caddy.Context) error {
 	a.ctx, a.log = ctx, ctx.Slogger()
 	a.gateway.Started = make(chan struct{})
@@ -88,93 +76,15 @@ func (a *App) Provision(ctx caddy.Context) error {
 	if err := events.(*caddyevents.App).On("stopping", stopping{a}); err != nil {
 		return err
 	}
-	if a.ConfigFile == "" && len(a.Site) == 0 {
-		return nil
+	a.gateway.OwnSites = a.Caddyfile == nil
+	if err := a.check(); err != nil {
+		return fmt.Errorf("schild: %w", err)
 	}
-	return a.check(resolveConfigPath(a.ConfigFile))
+	return nil
 }
 
-// Acquire gives the handlers of the config their gateway. Caddy provisions the handlers
-// of a config one after the other and before it starts the apps.
-func (a *App) Acquire(config string) (*gateway_of_config.Gateway, error) {
-	if config == "" {
-		config = a.ConfigFile
-	}
-	path := resolveConfigPath(config)
-	if a.inst == nil {
-		if err := a.check(path); err != nil {
-			return nil, err
-		}
-	}
-	if path != a.inst.path {
-		return nil, fmt.Errorf("schild: one Caddy runs one schild.yaml, this config names %s and %s", a.inst.path, path)
-	}
-	a.gateway.OwnSites = len(a.Site) == 0
-	return &a.gateway, nil
-}
-
-// instance is one parsed schild.yaml: its resolved path and the exact bytes
-// read. The check and the running state both use these bytes.
-type instance struct {
-	path    string
-	cfg     []byte
-	site    *config.Site
-	dataDir string
-}
-
-// loadInstance reads the schild.yaml that configOpt names (resolveConfigPath)
-// once and checks it with config.ParseSite.
-func loadInstance(configOpt string) (*instance, error) {
-	path := resolveConfigPath(configOpt)
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	b, readErr := io.ReadAll(io.LimitReader(f, contract.MaxConfigBytes+1))
-	closeErr := f.Close()
-	if readErr != nil {
-		return nil, readErr
-	}
-	if closeErr != nil {
-		return nil, closeErr
-	}
-	if len(b) > contract.MaxConfigBytes {
-		return nil, fmt.Errorf("%s: config file exceeds %d bytes", path, contract.MaxConfigBytes)
-	}
-	return parseInstance(path, b)
-}
-
-// parseInstance is the instance of the content b of the schild.yaml at path.
-func parseInstance(path string, b []byte) (*instance, error) {
-	site, err := config.ParseSite(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return &instance{path: path, cfg: b, site: site}, nil
-}
-
-// resolveConfigPath turns configOpt ("" = $SCHILD_CONFIG, else
-// config.SitePathDefault) into an absolute, cleaned path with symlinks
-// evaluated where the file exists. When EvalSymlinks fails (file missing,
-// broken link) the cleaned absolute path is returned so the caller's read or
-// error names the path the operator gave.
-func resolveConfigPath(configOpt string) string {
-	path := configOpt
-	if path == "" {
-		path = os.Getenv(config.SitePathEnv)
-	}
-	if path == "" {
-		path = config.SitePathDefault
-	}
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-	path = filepath.Clean(path)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return filepath.Clean(real)
-	}
-	return path
-}
+// Acquire gives the handlers of the config their gateway. Caddy provisions them after this app.
+func (a *App) Acquire() (*gateway_of_config.Gateway, error) { return &a.gateway, nil }
 
 var (
 	_ caddy.App                         = (*App)(nil)

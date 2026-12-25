@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
@@ -17,27 +17,26 @@ import (
 
 // Options of a run.
 type Options struct {
-	ConfigPath string
-	DataDir    string // overrides storage.path (SCHILD_DATA_DIR)
-	Log        *slog.Logger
+	// Settings are those of the gateway itself, with their defaults and checked.
+	Settings gateway_settings.GatewaySettings
+	// DataDir wins over the one of the settings and of the environment (tests).
+	DataDir string
+	Log     *slog.Logger
 	// Test hooks.
 	NoListeners bool // do not start Caddy, dashboard and metrics listeners
 	// BodyTemp is set by the process that owns the data directory: it
 	// empties the temp space of bodies and points this process at it. Tests
 	// leave it off, TMPDIR belongs to the whole test binary.
 	BodyTemp bool
+	// ProxiesInFront are SchildCore.Proxies of a gateway without a Caddyfile (tests).
+	ProxiesInFront modules.ProxiesInFront
 	// BotsNow is the clock of the bot engine: the age of the range
 	// snapshots (tests; nil: time.Now).
 	BotsNow func() time.Time
 	// BeforeLoops runs before Start starts the loops (tests).
 	BeforeLoops func(gw *Gateway)
-	// ConfigBytes is schild.yaml content already read from disk (Caddy
-	// plugin). When set, LoadConfig uses it instead of reading
-	// ConfigPath again, so the instance runs exactly the bytes that were
-	// checked (no second read, no time-of-check / time-of-use gap).
-	ConfigBytes []byte
-	// Caddyfile is the Caddyfile of the config Caddy starts, nil without one
-	// (caddyfile.go).
+	// Caddyfile is the Caddyfile of the config Caddy starts (caddyfile.go). nil: the operator
+	// wrote the sites for a Caddy of his own, and schild does not know them.
 	//
 	// TODO(RFC-0153): the gateway needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
@@ -62,8 +61,6 @@ type Gateway struct {
 	opts    Options
 	log     *slog.Logger
 	mu      sync.Mutex
-	cfg     atomic.Pointer[config.Site]
-	base    map[string]any
 	dataDir string
 
 	// Identity is SchildCore.Gateway.
@@ -74,8 +71,6 @@ type Gateway struct {
 	modules atomic.Pointer[moduleSet]
 	// websites are those of the config that runs (Websites, UseWebsites).
 	websites atomic.Pointer[modules.WebsitesOfConfig]
-	// loadedYAML is the text behind SchildCore.SchildYAML.
-	loadedYAML atomic.Pointer[[]byte]
 	// leaving: the process is about to end (DrainTraffic).
 	leaving atomic.Bool
 	// loops are the background loops of the gateway itself. Stop waits for them before it
@@ -88,8 +83,8 @@ type Gateway struct {
 	drainOnce sync.Once
 }
 
-// Config returns the effective configuration.
-func (gw *Gateway) Config() *config.Site { return gw.cfg.Load() }
+// Settings are those of the gateway itself.
+func (gw *Gateway) Settings() gateway_settings.GatewaySettings { return gw.opts.Settings }
 
 // NewGateway builds the gateway without starting listeners or loops. The phase helpers
 // in init.go run in order: configuration, shared services, then the
@@ -99,12 +94,8 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	cfg, base, err := caddy_config.ParseSettings(opts.ConfigPath, opts.ConfigBytes)
-	if err != nil {
-		return nil, err
-	}
-	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, base: base, started: time.Now().UTC(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
-	gw.dataDir = caddy_config.DataDir(cfg, opts.DataDir)
+	gw := &Gateway{opts: opts, log: log, loops: background_loops.BackgroundLoops{Log: log}, started: time.Now().UTC(), drainCh: make(chan struct{}), Identity: new(modules.GatewayIdentity), run: runState{done: make(chan struct{})}}
+	gw.dataDir = opts.Settings.DataDirectory(opts.DataDir)
 	ctx, gw.run.cancelNew = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {
@@ -124,19 +115,15 @@ func NewGateway(ctx context.Context, opts Options) (_ *Gateway, err error) {
 	if err := gw.prepareBodyTemp(); err != nil {
 		return nil, err
 	}
-	gw.cfg.Store(cfg)
-	gw.readSchildYAML()
 	if opts.Caddyfile != nil {
-		if err := caddy_config.DropSentCaddyfile(cfg, gw.dataDir, gw.log); err != nil {
+		if err := caddy_config.DropSentCaddyfile(opts.Caddyfile.File, gw.dataDir, gw.log); err != nil {
 			return nil, err
 		}
-		if gw.first, err = gw.configFor(cfg, opts.Modules.Factories).CheckCaddyfileOf(opts.Caddyfile); err != nil {
+		if gw.first, err = gw.configFor(opts.Caddyfile.File, opts.Modules.Factories).CheckCaddyfileOf(opts.Caddyfile); err != nil {
 			return nil, err
 		}
 	}
-	if err := gw.prepareServices(cfg); err != nil {
-		return nil, err
-	}
+	gw.prepareServices()
 	if err := gw.wireManagement(ctx); err != nil {
 		return nil, err
 	}

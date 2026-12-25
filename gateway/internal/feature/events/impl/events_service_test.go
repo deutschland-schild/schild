@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -56,7 +56,7 @@ func serviceOf(t *testing.T, state *EventsState, database *store.Store, observer
 }
 
 func newTestState() *EventsState {
-	return NewEventsState(modules.SchildCore{Config: func() *config.Site { return &config.Site{NodeName: "test"} }, Log: slog.New(slog.DiscardHandler)})
+	return NewEventsState(modules.SchildCore{Settings: gateway_settings.GatewaySettings{NodeName: "test"}, Log: slog.New(slog.DiscardHandler)})
 }
 
 func emitLogin(log event_log.EventLog) string {

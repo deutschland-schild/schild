@@ -75,7 +75,7 @@ func readSSEEvents(t *testing.T, ctx context.Context, srv *httptest.Server, path
 }
 
 func TestEventStreamLiveFiltersAndReplay(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	tok := a.token(contractapi.ScopeAgentRead, "watcher")
 
 	// Invalid query parameters and Last-Event-ID must be rejected cleanly.
@@ -188,7 +188,7 @@ func TestEventStreamEndsWithTokenRevocation(t *testing.T) {
 }
 
 func TestListAgentEventsMinScoreAndNetClass(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	tok := a.token(contractapi.ScopeAgentRead, "reader")
 
 	a.h.Visit("GET", "/ok", attacker, "", "")
@@ -231,7 +231,7 @@ func TestListAgentEventsMinScoreAndNetClass(t *testing.T) {
 }
 
 func TestListAgentBlocksAndBudgetHeaders(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	readTok := a.token(contractapi.ScopeAgentRead, "observer")
 	writeTok := a.token(contractapi.ScopeBlocksWrite, "sentinel")
 

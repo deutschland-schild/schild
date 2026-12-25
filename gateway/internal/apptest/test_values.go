@@ -4,10 +4,7 @@ package apptest
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
-	"testing"
 	"time"
 )
 
@@ -44,16 +41,6 @@ func SameJSON(a, b string) bool {
 func Last5m() string {
 	now := time.Now().UTC()
 	return "from=" + now.Add(-5*time.Minute).Format(time.RFC3339) + "&to=" + now.Add(time.Minute).Format(time.RFC3339)
-}
-
-func SiteFile(t *testing.T, h *Harness) (path, text string) {
-	t.Helper()
-	path = filepath.Join(h.Dir, "schild.yaml")
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return path, string(b)
 }
 
 func GrepLines(s, sub string) string {

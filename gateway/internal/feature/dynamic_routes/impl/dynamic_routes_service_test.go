@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -29,10 +28,7 @@ func (c *fakeCaddy) LoadSiteBlocks(text string) (bool, error) {
 func startService(t *testing.T) (*DynamicRoutesService, *fakeCaddy) {
 	t.Helper()
 	caddy := &fakeCaddy{end: func() {}}
-	cfg := &config.Site{}
-	cfg.Ingress.Caddyfile = "Caddyfile"
-	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy,
-		Config: func() *config.Site { return cfg }}))
+	s := NewDynamicRoutesService(NewDynamicRoutesState(modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Caddyfile: caddy}))
 	s.database = openDatabase(t, s.core.DataDir)
 	return s, caddy
 }

@@ -180,7 +180,7 @@ async function doRevoke() {
   }
   catch (err) {
     revokeTarget.value = null
-    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im JSON von Caddy unter apps.schild.modules.servercheck. Setz dort revoked: true.' : errorMessage(err) })
+    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im Caddyfile unter schild, servercheck, agents. Setz dort revoked on.' : errorMessage(err) })
   }
 }
 

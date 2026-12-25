@@ -8,7 +8,7 @@ Contract for `schild check` (read-only host findings) and `schild-agent` (standa
 | Agent delivery (DSSE, kind `agent-report`) | [agent-report.schema.json](agent-report.schema.json) | `verify.Signed(contract.KindAgentReport, …)` | `vectors/agent-report` |
 | Enrolment request (DSSE, self-signed) | [agent-enrolment.schema.json](agent-enrolment.schema.json) | `verify.AgentEnrolment` | `vectors/agent-enrolment` |
 | Gateway answer `schild.agent_ack/0.1` | [agent-ack.schema.json](agent-ack.schema.json) | `verify.Document(verify.DocAgentAck, …)` | `vectors/agent-ack` |
-| Settings, in Caddy's JSON at `apps.schild.modules.servercheck` (`servercheck.*` below) | checked in Go | `gateway/internal/feature/servercheck/config` (`ServerCheckConfig`) | – (tests next to the code) |
+| Settings, in the block `servercheck` of the global option `schild` (`servercheck.*` below) | checked in Go | `gateway/internal/feature/servercheck/config` (`ServerCheckConfig`) | – (tests next to the code) |
 | Dashboard API (hosts, agents) | [api/client-dashboard.openapi.yaml](api/client-dashboard.openapi.yaml) | `contract/apispec` (checks) | fixtures `api/fixtures/client/{listHosts,getHost*,runLocalCheck*,listAgents,createEnrolment,confirmAgent*,revokeAgent}.json` |
 
 ## 1. Roles and data flow

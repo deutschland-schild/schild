@@ -23,7 +23,7 @@ func (s *StorageState) checkDiskBudgetRegularly(ctx context.Context) {
 	}
 }
 
-// checkDiskBudget compares the bounds with the file system of storage.path and hands the
+// checkDiskBudget compares the bounds with the file system of data_dir and hands the
 // hint storage_budget to the monitoring. `schild run` refused to start before when the
 // budget exceeds the file system; a verdict change is logged once.
 func (s *StorageState) checkDiskBudget() {

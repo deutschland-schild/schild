@@ -5,6 +5,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/admission/connlimit"
+	"net/netip"
 )
 
 // newConnectionLimits builds the limit of open connections (ADR-0003). The resolver decides
@@ -18,7 +19,7 @@ func (s *HotPathState) newConnectionLimits(c modules.SchildCore, settings config
 	if lim.MaxPerClient < requests.MaxPerClient || lim.MaxPerNetwork < requests.MaxPerNetwork || lim.Max < requests.Max {
 		c.Log.Warn("hot_path.connections is below hot_path.requests: clients on HTTP/1.1 meet the connection limit first and get a closed connection, not a page")
 	}
-	return connlimit.New(connlimit.Options{Limits: lim, Trusted: s.resolver.Trusted, Log: c.Log,
+	return connlimit.New(connlimit.Options{Limits: lim, Trusted: func(address netip.Addr) bool { return s.resolver().Trusted(address) }, Log: c.Log,
 		NetClass: s.netClass,
 		Open:     func(change float64) { s.metrics.ConnectionsOpen.Add(change) },
 		Refused:  func(scope string) { s.metrics.ConnsRefused.WithLabelValues(scope).Inc() },

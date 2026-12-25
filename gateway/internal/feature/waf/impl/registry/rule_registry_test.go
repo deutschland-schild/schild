@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/rules"
@@ -67,7 +66,7 @@ func index(items ...item) []byte {
 type renv struct {
 	t    *testing.T
 	reg  *RuleRegistry
-	site *config.Site
+	mode string
 	body atomic.Pointer[[]byte]
 	now  atomic.Pointer[time.Time]
 	dir  string
@@ -81,14 +80,9 @@ func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 	}
 	t.Helper()
 	e := &renv{t: t, dir: filepath.Join(t.TempDir(), "rules.d")}
-	cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: test\nupstream: {url: \"http://127.0.0.1:1\"}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	base.Crowdsec.State = rules.StateBlock
 	base.Local.Dir = e.dir
 	base.SetDefaults()
-	e.site = cfg
 	st, err := store.Open(filepath.Join(t.TempDir(), "schild.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +101,7 @@ func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet)
-	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog(st), Composer: c, Config: base, Mode: func() string { return e.site.Mode }, Websites: func() *modules.WebsitesOfConfig { return new(modules.WebsitesOfConfig) }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog(st), Composer: c, Config: base, Mode: func() string { return e.mode }, Websites: func() *modules.WebsitesOfConfig { return new(modules.WebsitesOfConfig) }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil
@@ -131,7 +125,7 @@ func (e *renv) serve(items ...item) {
 }
 
 func (e *renv) effect(name string) rules.Rule {
-	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.site.Mode, *e.now.Load())
+	return e.reg.Effect("", rules.RepoCrowdsec, crowdsec.BaseID("crowdsecurity/vpatch-"+name), e.mode, *e.now.Load())
 }
 
 var dashboardActor = ruleset.Actor{Kind: rules.ByDashboard}

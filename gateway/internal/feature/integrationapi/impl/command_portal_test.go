@@ -23,7 +23,7 @@ import (
 // the audit log.
 func TestPortalCLI(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	cfg := filepath.Join(h.Dir, "schild.yaml")
+	cfg := h.CaddyfilePath()
 	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	now := time.Now()
 	run := func(args ...string) (string, error) {

@@ -92,12 +92,12 @@ func TestStandaloneIngressRun(t *testing.T) {
 	if in, err := stored_events.GetIncident(context.Background(), apptest.DatabaseOf(h.Gateway), rows[0].Incident); err != nil || in.Site != "shop.example" {
 		t.Fatalf("incident site: %v %+v", err, in)
 	}
-	// ingress.storage is the storage of the running config. Asked from
+	// The certificates lie in the data directory. Asked from
 	// Caddy, not from the disk: Caddy creates the directory when it cleans
 	// its storage, once per process, so the directory exists only for the
 	// first ingress start of the test binary.
-	if got, want := fmt.Sprint(caddy.ActiveContext().Storage()), "FileStorage:"+filepath.Join(h.Dir, "caddy"); got != want {
-		t.Fatalf("ingress.storage not used: storage %q, want %q", got, want)
+	if got, want := fmt.Sprint(caddy.ActiveContext().Storage()), "FileStorage:"+filepath.Join(h.Dir, "data", "caddy"); got != want {
+		t.Fatalf("storage %q, want %q", got, want)
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
@@ -189,12 +189,12 @@ func rawStatus(t *testing.T, addr, host, path string) int {
 
 // TestIngressFor checks the helper used by `schild ingress validate`.
 func TestIngressFor(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Caddyfile: apptest.IngressCaddyfile, Extra: "", Mode: "observe"})
-	ing, err := caddy_config.CheckCaddyfile(h.Gateway.Config(), filepath.Join(h.Dir, "data"), nil)
+	h := apptest.New(t, apptest.Options{Caddyfile: apptest.IngressCaddyfile, Mode: "observe"})
+	ing, err := caddy_config.CheckCaddyfile(h.CaddyfilePath(), filepath.Join(h.Dir, "data"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ing.StorageRoot != filepath.Join(h.Dir, "caddy") || len(ing.Check.Sites) != 2 {
+	if ing.StorageRoot != filepath.Join(h.Dir, "data", "caddy") || len(ing.Check.Sites) != 2 {
 		t.Fatalf("%+v", ing.Check)
 	}
 }

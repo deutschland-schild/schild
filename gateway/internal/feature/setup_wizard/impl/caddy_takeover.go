@@ -1,68 +1,66 @@
 package impl
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // `schild init --caddyfile` (FEAT-01): schild runs as the admin's Caddy (it
-// is a Caddy distribution with the WAF module). It loads the admin's Caddyfile and works on a copy of Caddy's
-// certificate storage. init writes schild.yaml and prints what the admin
-// still has to do; it never edits the Caddyfile and copies nothing itself.
+// is a Caddy distribution with the WAF module). init writes a Caddyfile that imports the
+// admin's, and prints what the admin still has to do. It never edits the admin's Caddyfile and
+// copies no certificates itself.
 
-// takeoverStorage is ingress.storage of the starter config: below
-// storage.path, the only directory schild.service may write to.
+// takeoverStorage is where schild keeps the certificates when the Caddyfile has no storage
+// option: below the data directory, the only one schild.service may write to.
 const takeoverStorage = "/var/lib/schild/caddy"
 
-// takeoverTemplate is the file `schild init --caddyfile` writes.
-const takeoverTemplate = `# schild.yaml of the Schild Gateway, written by "schild init --caddyfile".
-# schild is Caddy with the WAF module built in: it loads your Caddyfile, listens where the
-# Caddyfile says (usually ports 80 and 443) and passes requests on as the
-# Caddyfile says. Check both files with: schild ingress validate
+const takeoverHead = `# Caddyfile of the Schild Gateway, written by "schild init --caddyfile".
+# schild is Caddy with the WAF module built in: it serves the sites of your
+# own Caddyfile, which this file imports, and listens where that says (usually
+# ports 80 and 443). Every site that reaches a backend needs the line
+# "import schild" there; schild refuses to start otherwise.
+# Check both files with: schild ingress validate
 #
-# Changes to this file or the Caddyfile take effect after a restart of schild.
-# All keys: https://deutschland-schild.de/doku
-config_version: 0
+# Changes take effect with: schild reload
+# All settings: https://deutschland-schild.de/doku
+`
 
-# Every rule repository has its own switch: off, detect (record only) or
-# block. By default the OWASP CRS and your own rules block, CrowdSec rules
-# only detect. For a careful start with a sensitive application, switch the
-# CRS to detect in the dashboard ("Regeln") for a few days, then to block.
+// takeoverOptions is for a Caddyfile without global options.
+const takeoverOptions = `{
+	schild {
+		# The name of this gateway in the dashboard and in the logs
+		# (lowercase letters, digits and "-").
+		node_name %s
 
-# The name of this gateway in the dashboard and in the logs
-# (lowercase letters, digits and "-"). In quotes, so that a name of
-# digits or a word such as "on" stays a text.
-node_name: %q
+		# Every rule repository has its own switch: off, detect (record only)
+		# or block. By default the OWASP CRS and your own rules block, CrowdSec
+		# rules only detect. For a careful start with a sensitive application,
+		# switch the CRS to detect in the dashboard ("Regeln") for a few days,
+		# then to block. What you set here is fixed, the dashboard shows it.
 
-ingress:
-  # Your Caddyfile. Every site that reaches a backend needs the line
-  # "import schild"; schild refuses to start otherwise.
-  caddyfile: %q
-  # Certificates and the ACME account. schild works on a copy of Caddy's
-  # storage: nothing is issued again, and Caddy's own storage stays as it is
-  # for the way back.
-  storage: %q
+		# data_dir /var/lib/schild     # events, settings, metrics
+	}
+}
+`
 
-# The server check: schild shows the reports of "schild check" under "Server"
-# in the dashboard. The check runs on the host and reads only; set it up
-# once with: sudo schild check install   (docs: "Server-Check einrichten")
+// takeoverOptionsThere is for one that has them: Caddy takes one block only.
+const takeoverOptionsThere = `#
+# The settings of schild stand in the global options of your own Caddyfile, in
+# a block "schild { ... }": Caddy takes one block of global options only.
+`
 
-# Defaults you may want to change (remove the "#" of a whole block):
-#
-# ingress:
-#   trusted_proxies: []          # only with a CDN or load balancer in front
-#
-# storage:
-#   path: /var/lib/schild        # events, settings, metrics
+const takeoverImport = `
+import %q
 `
 
 // caddyStorageCandidates are the places Caddy keeps its storage by default,
@@ -75,7 +73,7 @@ var caddyStorageCandidates = []struct{ dir, what string }{
 
 // caddyTakeover are the inputs of `schild init --caddyfile`.
 type caddyTakeover struct {
-	Path      string // schild.yaml to write
+	Path      string // the Caddyfile to write
 	Caddyfile string // the admin's Caddyfile
 	Storage   string // --caddy-storage ("" = detect)
 	NodeName  string
@@ -85,26 +83,29 @@ type caddyTakeover struct {
 	Candidates []string
 }
 
-// takeoverConfig renders the starter config for a Caddyfile and validates it
-// with the checks of `schild preflight`.
-func takeoverConfig(caddyfile, nodeName string) ([]byte, *config.Site, error) {
-	if !nodeNameRe.MatchString(nodeName) {
-		return nil, nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
+// takeoverConfig renders the starter config for a Caddyfile and validates its settings.
+// withOptions is false when that Caddyfile has global options of its own.
+func takeoverConfig(path, caddyfile, nodeName string, withOptions bool) ([]byte, error) {
+	if err := checkNodeName(nodeName); err != nil {
+		return nil, err
 	}
-	b := fmt.Appendf(nil, takeoverTemplate, nodeName, caddyfile, takeoverStorage)
-	cfg, err := config.ParseSite(b)
-	if err != nil {
-		return nil, nil, fmt.Errorf("the starter config would not be valid: %w", err)
+	if path == caddyfile {
+		return nil, fmt.Errorf("--caddyfile %s is the file schild init writes: schild runs it as it is", caddyfile)
 	}
-	// The path must arrive as it was given: a name that YAML reads
-	// differently (control characters) is refused instead of written.
-	if cfg.Ingress.Caddyfile != caddyfile || !cfg.CaddyIngress() {
-		return nil, nil, fmt.Errorf("--caddyfile %q: not a usable file name", caddyfile)
+	if strings.ContainsAny(caddyfile, "\"\\\n\r*?[]{}") {
+		return nil, fmt.Errorf("--caddyfile %q: not a usable file name", caddyfile)
 	}
-	if err := preflight.Site(cfg).Err(); err != nil {
-		return nil, nil, err
+	text := []byte(takeoverHead)
+	if withOptions {
+		text = fmt.Appendf(text, takeoverOptions, nodeName)
+	} else {
+		text = append(text, takeoverOptionsThere...)
 	}
-	return b, cfg, nil
+	text = fmt.Appendf(text, takeoverImport, caddyfile)
+	if _, err := caddy_config.ParseSettings(path, text); err != nil {
+		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
+	}
+	return text, preflight.Gateway().Err()
 }
 
 // caddyStorage finds Caddy's storage: the flag, else the storage option of
@@ -146,13 +147,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	if err != nil {
 		return fmt.Errorf("init: --caddyfile %s: %w", o.Caddyfile, err)
 	}
-	if o.NodeName == "" {
-		o.NodeName = defaultNodeName(o.Hostname)
-	}
-	b, cfg, err := takeoverConfig(caddyfile, o.NodeName)
-	if err != nil {
-		return fmt.Errorf("init: %w", err)
-	}
+	nodeName := cmp.Or(o.NodeName, defaultNodeName(o.Hostname))
 	// A Caddyfile that is missing or does not adapt gives no usable config:
 	// nothing is written. Sites without `import schild` are the normal case
 	// here and are reported after the file is written.
@@ -160,11 +155,24 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	loaded, err := caddymodule.LoadModules(caddymodule.WithAllModules(nil)) // a new schild.yaml: all have their defaults
+	hasOptions, err := caddy_config.HasGlobalOptions(caddyfile)
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
-	ing, checkErr := caddy_config.CheckCaddyfile(cfg, caddy_config.DataDir(cfg, ""), loaded)
+	b, err := takeoverConfig(o.Path, caddyfile, nodeName, !hasOptions)
+	if err != nil {
+		return fmt.Errorf("init: %w", err)
+	}
+	settings, err := caddy_config.ParseSettings(o.Path, b)
+	if err != nil {
+		return fmt.Errorf("init: %w", err)
+	}
+	loaded, err := caddymodule.LoadModules(caddymodule.WithAllModules(nil)) // the settings change no site
+	if err != nil {
+		return fmt.Errorf("init: %w", err)
+	}
+	checked, checkErr := caddy_config.ConfigFor{Caddyfile: o.Path, DataDir: settings.DataDirectory(""), Loaded: loaded}.CheckCaddyfile(b, nil)
+	ing := checked.Ingress
 	if ing == nil {
 		return fmt.Errorf("init: %w", checkErr)
 	}
@@ -176,25 +184,78 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 		return fmt.Errorf("init: %w", err)
 	}
 	withConfig := ""
-	if o.Path != config.SitePathDefault {
+	if o.Path != gateway_settings.DefaultConfigPath {
 		withConfig = " --config " + o.Path
 	}
 
-	fmt.Fprintf(w, "wrote %s (Caddyfile %s, node_name %s)\n\n", o.Path, caddyfile, o.NodeName)
-	caddy_config.PrintCaddyfileCheck(w, cfg, ing, checkErr)
+	fmt.Fprintf(w, "wrote %s (Caddyfile %s, node_name %s)\n\n", o.Path, caddyfile, settings.NodeName)
+	caddy_config.PrintCaddyfileCheck(w, caddyfile, ing, checkErr)
 	fmt.Fprintln(w)
 
+	own := caddy_config.FileStorageRoot(adapted) // the storage option names it, and schild uses it too
+	copies := storage != "" && storage != own
+	printCertificates(w, storage, what, own)
+	logDirs := logDirs(adapted)
+	printNotes(w, adapted, logDirs)
+	fmt.Fprintln(w)
+
+	fmt.Fprintln(w, "next steps")
+	n := 0
+	step := func(format string, a ...any) {
+		n++
+		fmt.Fprintf(w, "%d. "+format+"\n", append([]any{n}, a...)...)
+	}
+	if checkErr != nil {
+		step("Caddyfile:    add the lines above to %s", caddyfile)
+	}
+	if hasOptions && o.NodeName != "" && o.NodeName != settings.NodeName {
+		step("name:         add schild { node_name %s } to the global options of %s", o.NodeName, caddyfile)
+	}
+	switch {
+	case copies:
+		step("certificates: run the copy commands above")
+	case storage != "":
+		step("certificates: hand the storage over as said above")
+	}
+	step("check:        sudo -u schild schild ingress validate%s", withConfig)
+	step("swap:         sudo systemctl disable --now caddy && sudo systemctl enable --now schild")
+	step("dashboard:    http://127.0.0.1:8788 on this server; from your machine: ssh -N -L 8788:127.0.0.1:8788 you@this-server")
+	step("setup code:   sudo schild dashboard setup-code%s", withConfig)
+	step("server check (optional): sudo schild check install")
+	fmt.Fprintln(w, "way back: put a \"#\" in front of the line \"schild\" in the (schild) snippet (stock Caddy does not know")
+	fmt.Fprintln(w, "the directive, everything else stays), then: sudo systemctl disable --now schild && sudo systemctl enable --now caddy")
+	for _, d := range logDirs {
+		fmt.Fprintf(w, "and give the log files back: sudo chown -R caddy %s\n", d)
+	}
+	if own != "" && storage == own {
+		fmt.Fprintf(w, "and the certificates: sudo chown -R caddy:caddy %s\n", command_line.ShellQuote(storage))
+	}
+	return nil
+}
+
+// printCertificates says where the certificates are, and how schild gets them. storage is what
+// caddyStorage found, own the storage the Caddyfile names.
+func printCertificates(w io.Writer, storage, what, own string) {
+	target := cmp.Or(own, takeoverStorage)
 	fmt.Fprintln(w, "certificates")
-	if storage == "" {
-		fmt.Fprintf(w, "  No Caddy storage found. Name it with --caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", takeoverStorage)
-	} else {
+	switch {
+	case storage == "":
+		fmt.Fprintf(w, "  No Caddy storage found. Name it with --caddy-storage DIR, or schild starts with an\n  empty storage in %s and obtains new certificates.\n", target)
+	case storage != own:
 		fmt.Fprintf(w, "  Caddy's storage: %s (%s)\n", storage, what)
-		fmt.Fprintf(w, "  schild works on a copy in %s: nothing is issued again, and Caddy's own\n  storage stays as it is for the way back. Copy it (\"schild\" is the user of schild.service):\n", takeoverStorage)
-		for _, c := range copyStorageCommands(storage) {
+		fmt.Fprintf(w, "  schild works on a copy in %s: nothing is issued again, and Caddy's own\n  storage stays as it is for the way back. Copy it (\"schild\" is the user of schild.service):\n", target)
+		for _, c := range copyStorageCommands(storage, target) {
 			fmt.Fprintf(w, "    %s\n", c)
 		}
+	default:
+		fmt.Fprintf(w, "  Caddy's storage: %s (%s)\n", storage, what)
+		fmt.Fprintf(w, "  schild uses it as well: nothing is issued again. schild runs as the user schild, so hand it over: sudo chown -R schild:schild %s\n", command_line.ShellQuote(storage))
+		fmt.Fprintf(w, "  and let schild.service write there: add a drop-in (sudo systemctl edit schild) with the two lines [Service] and ReadWritePaths=%s\n", storage)
 	}
-	logDirs := logDirs(adapted)
+}
+
+// printNotes names what the user schild needs besides the certificates.
+func printNotes(w io.Writer, adapted []byte, logDirs []string) {
 	for _, d := range logDirs {
 		fmt.Fprintf(w, "  note      the Caddyfile writes log files to %s. schild runs as the user schild, so hand the directory over: sudo chown -R schild %s\n", d, d)
 		if d != "/var/log/caddy" {
@@ -207,31 +268,6 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 	if caddy_config.HTTP3Open(adapted) {
 		fmt.Fprintln(w, "  note      HTTP/3 is on in this Caddyfile. It ignores the read_body timeout; keep port 443/udp closed or add `servers { protocols h1 h2 }` to the global options")
 	}
-	fmt.Fprintln(w)
-
-	fmt.Fprintln(w, "next steps")
-	n := 0
-	step := func(format string, a ...any) {
-		n++
-		fmt.Fprintf(w, "%d. "+format+"\n", append([]any{n}, a...)...)
-	}
-	if checkErr != nil {
-		step("Caddyfile:    add the lines above to %s", caddyfile)
-	}
-	if storage != "" {
-		step("certificates: run the copy commands above")
-	}
-	step("check:        sudo -u schild schild ingress validate%s", withConfig)
-	step("swap:         sudo systemctl disable --now caddy && sudo systemctl enable --now schild")
-	step("dashboard:    http://127.0.0.1:8788 on this server; from your machine: ssh -N -L 8788:127.0.0.1:8788 you@this-server")
-	step("setup code:   sudo schild dashboard setup-code%s", withConfig)
-	step("server check (optional): sudo schild check install")
-	fmt.Fprintln(w, "way back: put a \"#\" in front of the line \"schild\" in the (schild) snippet (stock Caddy does not know")
-	fmt.Fprintln(w, "the directive, everything else stays), then: sudo systemctl disable --now schild && sudo systemctl enable --now caddy")
-	for _, d := range logDirs {
-		fmt.Fprintf(w, "and give the log files back: sudo chown -R caddy %s\n", d)
-	}
-	return nil
 }
 
 // logDirs are the directories of the log files the Caddyfile writes.
@@ -248,12 +284,12 @@ func logDirs(adapted []byte) []string {
 }
 
 // copyStorageCommands are the commands that copy Caddy's storage to
-// takeoverStorage. "/." copies the content, so a second run refreshes the
+// target. "/." copies the content, so a second run refreshes the
 // copy instead of nesting it.
-func copyStorageCommands(from string) []string {
+func copyStorageCommands(from, target string) []string {
 	return []string{
-		"sudo mkdir -p " + takeoverStorage,
-		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + takeoverStorage + "/",
-		"sudo chown -R schild:schild " + takeoverStorage,
+		"sudo mkdir -p " + command_line.ShellQuote(target),
+		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + command_line.ShellQuote(target) + "/",
+		"sudo chown -R schild:schild " + command_line.ShellQuote(target),
 	}
 }

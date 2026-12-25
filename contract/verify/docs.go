@@ -20,7 +20,6 @@ const (
 	DocSubmission Doc = "submission"
 	DocStream     Doc = "stream"
 	DocEvent      Doc = "events"
-	DocConfigSite Doc = "config/schild"
 	DocConfigLab  Doc = "config/lab"
 	DocResults    Doc = "results"
 	// v0.1 (cosign.md)
@@ -40,7 +39,7 @@ func (d Doc) MaxBytes() int {
 		return contract.MaxStreamEventBytes
 	case DocEvent:
 		return contract.MaxLocalEventBytes
-	case DocConfigSite, DocConfigLab:
+	case DocConfigLab:
 		return contract.MaxConfigBytes
 	case DocResults:
 		return contract.MaxResultsBytes
@@ -85,8 +84,6 @@ func Document(d Doc, raw []byte, ctx *Context) (map[string]any, error) {
 		return v, hostcheck.CheckReport(v)
 	case DocStream:
 		return v, checkStream(v, ctx)
-	case DocConfigSite:
-		return v, checkSiteConfig(v)
 	case DocConfigLab:
 		return v, checkLabConfig(v)
 	case DocLogTree:
@@ -138,24 +135,6 @@ func checkStream(v map[string]any, ctx *Context) error {
 
 func dupErr(what, id string) error {
 	return contract.Errf(contract.CodeConfig, "duplicate %s %q", what, id)
-}
-
-func checkSiteConfig(v map[string]any) error {
-	str := func(m map[string]any, k, d string) string {
-		if x, ok := m[k].(string); ok {
-			return x
-		}
-		return d
-	}
-	l, _ := v["listen"].(map[string]any)
-	hl := str(l, "health", "")
-	if hl != "" {
-		proxy := str(l, "proxy", "")
-		if hl == proxy {
-			return contract.Errf(contract.CodeConfig, "listen.health %s equals listen.proxy", hl)
-		}
-	}
-	return nil
 }
 
 func checkLabConfig(v map[string]any) error {

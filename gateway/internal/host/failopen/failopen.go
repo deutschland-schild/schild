@@ -166,7 +166,7 @@ type xffKey struct{}
 // IdleTimeout (and without ReadTimeout, which would cut long uploads) net/http
 // keeps an idle connection open forever, and one request per connection would
 // let a client hold every file descriptor of the process. The values are those
-// of `schild run` in proxy mode (caddymodule.BuildConfig).
+// of `schild proxy` (proxy_command.Caddyfile).
 func (f *Front) Server(addr string) *http.Server {
 	return &http.Server{Addr: addr, Handler: f, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 1 << 20}
 }

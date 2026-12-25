@@ -21,7 +21,7 @@ func (g *GroupNode) StartIngress(t *testing.T) {
 }
 
 func (g *GroupNode) Storage(path string) string {
-	return filepath.Join(g.Dir, "caddy", filepath.FromSlash(path))
+	return filepath.Join(g.Dir, "data", "caddy", filepath.FromSlash(path))
 }
 
 // put writes a file of the storage as the Caddy module does: the file,

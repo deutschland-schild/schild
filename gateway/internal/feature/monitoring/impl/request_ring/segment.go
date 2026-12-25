@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// Segment files below <storage.path>/requests:
+// Segment files below <data_dir>/requests:
 //
 //	seg-<start ms>.raw   open segment: header + frames, append-only
 //	seg-<start ms>.z     closed segment: header + flate(frames)

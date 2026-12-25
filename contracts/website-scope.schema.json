@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/website-scope.schema.json",
   "title": "Website scope decisions (draft, D110, MVP-34)",
-  "description": "Input of the website-scope vectors (website-scope.md), one decision per input, named by op. scope: the scope of a key of schild.yaml, read from x-scope in config/schild.schema.json (section 2). value: which value holds for one website (section 3). set: whether a call at runtime may set or clear a website value (section 3). decide: which list lets a client through or stops it before the WAF (sections 5 and 6). Pure functions; nothing here is sent anywhere.",
+  "description": "Input of the website-scope vectors (website-scope.md), one decision per input, named by op. scope: the scope of a setting, read from x-scope in config/settings.schema.json (section 2). value: which value holds for one website (section 3). set: whether a call at runtime may set or clear a website value (section 3). decide: which list lets a client through or stops it before the WAF (sections 5 and 6). Pure functions; nothing here is sent anywhere.",
   "type": "object",
   "required": ["op"],
   "oneOf": [
     {
       "title": "scope",
-      "description": "Result {scope, kind}. kind: object (holds further keys), value (one value, the first set layer holds), union (a list that adds to the list of the gateway: the three disabled_rules), items (a list whose items name their website themselves: allowlist, behaviour.rate_limits). A path that schild.yaml does not have is a schema error.",
+      "description": "Result {scope, kind}. kind: object (holds further keys), value (one value, the first set layer holds), union (a list that adds to the list of the gateway: the three disabled_rules), items (a list whose items name their website themselves: allowlist, behaviour.rate_limits). A path that does not exist is a schema error.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "path"],
@@ -36,7 +36,7 @@
     },
     {
       "title": "set",
-      "description": "A call at runtime that sets a website value, or with clear takes it away. Result {status} and, when refused, code: 422 unknown_setting (schild.yaml has no such key), 422 not_website_setting (scope gateway, or not of kind value or union), 409 locked (the path or a path above it is in locked, and the call sets). A call that takes a value away is never refused by a lock.",
+      "description": "A call at runtime that sets a website value, or with clear takes it away. Result {status} and, when refused, code: 422 unknown_setting (there is no such setting), 422 not_website_setting (scope gateway, or not of kind value or union), 409 locked (the path or a path above it is in locked, and the call sets). A call that takes a value away is never refused by a lock.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "path", "locked"],
@@ -44,7 +44,7 @@
         "op": { "const": "set" },
         "path": { "$ref": "#/$defs/path" },
         "clear": { "type": "boolean" },
-        "locked": { "description": "websites_locked of schild.yaml.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/path" } }
+        "locked": { "description": "websites_locked of the settings.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/path" } }
       }
     },
     {
@@ -74,7 +74,7 @@
     }
   ],
   "$defs": {
-    "path": { "description": "Keys of schild.yaml joined by a dot, e.g. rules.crs.state.", "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64}){0,7}$" },
+    "path": { "description": "Names of a setting joined by a dot, e.g. rules.crs.state.", "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64}){0,7}$" },
     "set": { "description": "Any value but null.", "not": { "type": "null" } }
   }
 }

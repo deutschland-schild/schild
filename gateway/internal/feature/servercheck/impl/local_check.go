@@ -164,7 +164,7 @@ func (m *HostInventory) runLocalCheckInProcess() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	r := host_check.Run(ctx, m.checkEnv, host_check.Options{Role: hc.RoleGateway, SchildVersion: m.checkVersion,
-		Previous: host_check.Latest(m.settings.ReportDir), Caddyfile: m.site.Ingress.Caddyfile})
+		Previous: host_check.Latest(m.settings.ReportDir), Caddyfile: m.caddyfile})
 	b, err := host_check.Marshal(r)
 	if err != nil {
 		m.log.Error("local check report invalid, not stored", "err", err)

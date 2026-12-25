@@ -3,7 +3,6 @@ package caddymodule_test
 import (
 	"cmp"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
@@ -25,8 +24,8 @@ func init() {
 		return checkOf(caddy_config.CaddyfileCheck{Sites: sites, Errors: found.Errors, Warnings: found.Warnings}), err
 	}
 	caddymodule.PrepareIngress = func(o caddymodule.IngressOptions) (*caddymodule.Ingress, error) {
-		n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: o.Caddyfile, CaddyStorage: cmp.Or(o.Storage, o.DefaultStorage)}},
-			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
+		n, err := caddy_config.ConfigFor{Caddyfile: o.Caddyfile,
+			Loaded: map[string]modules.SchildServiceFactory{"schild.keeps_storage": keepsStorage{root: cmp.Or(o.Storage, o.DefaultStorage)}, "schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 		if n.Ingress == nil {
 			return nil, err
 		}
@@ -35,6 +34,17 @@ func init() {
 	caddymodule.ValidateIngress = func(ing *caddymodule.Ingress, fallbackDirs ...string) error {
 		return (&caddy_config.Ingress{JSON: ing.JSON}).Validate(fallbackDirs...)
 	}
+}
+
+// keepsStorage is a module that sets the folder of the certificates.
+type keepsStorage struct {
+	modules.SchildServiceFactory
+	root string
+}
+
+func (m keepsStorage) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
+	next["storage"] = map[string]any{"module": "file_system", "root": m.root}
+	return nil
 }
 
 func checkOf(c caddy_config.CaddyfileCheck) caddymodule.CaddyfileCheck {

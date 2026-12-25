@@ -13,7 +13,7 @@ const Schema = "rule-effect"
 // MaxInputBytes of a rule-effect vector.
 const MaxInputBytes = 4 << 10
 
-// DefaultState is the state of a repository that neither schild.yaml nor the
+// DefaultState is the state of a repository that neither the config nor the
 // settings overlay set: crs and local block, crowdsec detects.
 func DefaultState(repository Repository) State {
 	if repository == RepoCrowdsec {

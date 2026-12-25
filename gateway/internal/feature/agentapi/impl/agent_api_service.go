@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
@@ -44,10 +43,9 @@ const prefix = "/agent/v0"
 // A reload makes a new one. What it must not lose lies in AgentAPIState.
 type AgentAPIService struct {
 	// dependencies
-	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of schild.yaml
+	apiConfig       agent_config.AgentAPIConfig // the settings of this API, config those of the gateway
 	core            modules.SchildCore
 	runningWebsites func() *modules.WebsitesOfConfig
-	config          func() *config.Site
 	log             *slog.Logger
 
 	// instantiated
@@ -98,7 +96,7 @@ type AgentAPIService struct {
 // NewAgentAPIService counts on in state, which a reload hands from one config to the
 // next.
 func NewAgentAPIService(apiConfig agent_config.AgentAPIConfig, c modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, config: c.Config, log: c.Log,
+	s := &AgentAPIService{apiConfig: apiConfig, core: c, runningWebsites: c.Websites, log: c.Log,
 		exceptions:    ruleset.NoRuleExceptions,
 		AgentAPIState: state, loops: background_loops.BackgroundLoops{Log: c.Log}, stopping: make(chan struct{})}
 	s.Blocks, s.probe = s.blockDependencies(), s.probeDependencies()
@@ -228,8 +226,6 @@ func (s *AgentAPIService) prepareRoutes() {
 }
 
 func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
-
-func (s *AgentAPIService) cfg() *config.Site { return s.config() }
 
 var (
 	_ modules.SchildService        = (*AgentAPIService)(nil)

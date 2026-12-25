@@ -24,11 +24,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
-// reload loads schild.yaml of h with more settings behind it.
-func reload(t *testing.T, h *apptest.Harness, more string) {
+// reload loads the settings of h again.
+func reload(t *testing.T, h *apptest.Harness) {
 	t.Helper()
-	path, text := apptest.SiteFile(t, h)
-	change, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text+more), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +128,7 @@ func TestAWaveOutlivesAReload(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no wave: the test shows nothing")
 	}
-	reload(t, h, "# changed\n")
+	reload(t, h)
 	after := apptest.BehaviourOf(h.Gateway).Engine
 	if after == before {
 		t.Fatal("the reload replaced no module")
@@ -151,7 +150,7 @@ func TestGroupBlocksOverAReload(t *testing.T) {
 	a.Block(old, "S-OLD", 15*time.Minute)
 	b.H.WaitFor("web-2 took the block", func() bool { return b.Blocked(old) == "S-OLD" })
 	engine := apptest.BehaviourOf(b.H.Gateway).Engine
-	reload(t, b.H, "# changed\n")
+	reload(t, b.H)
 	if apptest.BehaviourOf(b.H.Gateway).Engine == engine {
 		t.Fatal("the reload replaced no module")
 	}
@@ -185,7 +184,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	block("203.0.113.90")
-	reload(t, h, "# changed\n")
+	reload(t, h)
 	block("203.0.113.91")
 	if got := h.Visit("GET", "/", "203.0.113.92", "", "").StatusCode; got != http.StatusForbidden {
 		t.Errorf("the client blocked for the website after the reload: %d", got)

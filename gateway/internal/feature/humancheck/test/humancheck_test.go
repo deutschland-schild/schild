@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -142,7 +141,7 @@ func TestGatewayWithoutBrowserCheck(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: apptest.NeededModules(t), NoListeners: true})
+	gw, err := core.NewGateway(t.Context(), h.CoreOptions(apptest.NeededModules(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

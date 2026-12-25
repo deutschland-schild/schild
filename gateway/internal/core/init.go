@@ -3,7 +3,7 @@ package core
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
@@ -28,21 +28,19 @@ func (gw *Gateway) prepareBodyTemp() error {
 
 // prepareServices warns about the effective configuration and makes the
 // services every later phase reports to: the websites.
-func (gw *Gateway) prepareServices(cfg *config.Site) error {
-	if cfg.Profile == "test" {
+func (gw *Gateway) prepareServices() {
+	if gw.opts.Settings.Profile == gateway_settings.ProfileTest {
 		gw.log.Warn("TEST PROFILE: nothing is blocked, every source only records what it would block. Never use this outside the test lab or the live test on own projects.")
 	}
-	gw.UseWebsites(gw.firstWebsites(cfg))
-	return nil
+	gw.UseWebsites(gw.firstWebsites())
 }
 
 // wireManagement makes the modules and puts them to work.
 func (gw *Gateway) wireManagement(ctx context.Context) error {
-	set, err := gw.makeModules(ctx, gw.opts.Modules, nil)
+	set, err := gw.makeModules(ctx, gw.opts.Modules, gw.first)
 	if err != nil {
 		return err
 	}
 	gw.useModules(ctx, set)
-	gw.recordSchildYAML(ctx)
 	return nil
 }

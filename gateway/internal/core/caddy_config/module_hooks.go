@@ -18,7 +18,7 @@ func (f ConfigFor) changeByModules(next map[string]any) error {
 		if !ok {
 			continue
 		}
-		if err := m.ChangeCaddyConfig(next, modules.CaddyConfigFor{Site: f.Site, DataDir: f.DataDir}); err != nil {
+		if err := m.ChangeCaddyConfig(next, modules.CaddyConfigFor{DataDir: f.DataDir}); err != nil {
 			return fmt.Errorf("module %s: %w", id, err)
 		}
 	}
@@ -37,7 +37,7 @@ type checksOfModules struct {
 // checkByModules lets every module check next, which all of them have changed before, also
 // when one refuses it: one look shows all. websites are those of next.
 func (f ConfigFor) checkByModules(next, running []byte, websites *modules.WebsitesOfConfig) (found checksOfModules) {
-	of := modules.CaddyConfigFor{Site: f.Site, DataDir: f.DataDir, Websites: websites}
+	of := modules.CaddyConfigFor{DataDir: f.DataDir, Websites: websites}
 	if running != nil {
 		of.RunningWebsites = f.RunningWebsites
 	}
@@ -60,7 +60,7 @@ func (f ConfigFor) checkByModules(next, running []byte, websites *modules.Websit
 // CheckUnknownSites asks the modules about a reload to a config whose sites the operator
 // wrote in the JSON of Caddy.
 func (f ConfigFor) CheckUnknownSites() error {
-	of := modules.CaddyConfigFor{Site: f.Site, DataDir: f.DataDir, RunningWebsites: f.RunningWebsites}
+	of := modules.CaddyConfigFor{DataDir: f.DataDir, RunningWebsites: f.RunningWebsites}
 	for _, id := range slices.Sorted(maps.Keys(f.Loaded)) {
 		if m, ok := f.Loaded[id].(modules.ChecksUnknownSites); ok {
 			if err := m.CheckUnknownSites(of); err != nil {

@@ -77,8 +77,8 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range s.app.RunningModules() {
-		if m, ok := m.(modules.UsesSettings); ok {
-			m.UseSettings(t.Context(), modules.Settings{Site: s.app.Config()})
+		if m, ok := m.(modules.ComesIntoForce); ok {
+			m.ComeIntoForce(t.Context())
 		}
 	}
 	get := func(path, ip string) int {

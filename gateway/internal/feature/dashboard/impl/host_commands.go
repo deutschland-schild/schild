@@ -64,7 +64,7 @@ func (s *DashboardService) resetAccess(ctx context.Context, account string) (cod
 	var row *stored_events.EventRow
 	err = s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		var err error
-		code, row, removed, err = dashboard_access.ResetAccess(ctx, s.store, s.config().NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
+		code, row, removed, err = dashboard_access.ResetAccess(ctx, s.store, s.core.Settings.NodeName, dashboard_access.ViaControlPath, account, time.Now().UTC())
 		if err != nil {
 			return err
 		}

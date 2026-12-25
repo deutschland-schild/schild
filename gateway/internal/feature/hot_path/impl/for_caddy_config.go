@@ -1,10 +1,8 @@
 package impl
 
 import (
-	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/hardened_servers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/no_backend_without_schild"
@@ -17,29 +15,18 @@ const streamCloseDelay = 5 * time.Minute
 const gracePeriod = 30 * time.Second
 
 // ChangeCaddyConfig hardens every server, keeps open WebSockets over a reload and makes every
-// stop end. The answers of a website behind upstream.url keep Server and Via. The factory
+// stop end. The factory
 // calls it with its settings, because no service exists while a config is made.
-func ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor, settings config.HotPathConfig) {
-	hardened_servers.HardenServers(next, hidesServerHeaders(of, settings))
+func ChangeCaddyConfig(next map[string]any, settings config.HotPathConfig) {
+	hardened_servers.HardenServers(next, !settings.ExposeServerHeaders)
 	keepStreams(next)
 	boundStop(next)
 }
 
-func hidesServerHeaders(of modules.CaddyConfigFor, settings config.HotPathConfig) bool {
-	return of.Site.CaddyIngress() && !settings.ExposeServerHeaders
-}
-
 // CheckCaddyConfig refuses a config that lets a request reach a backend without schild.
-func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor, settings config.HotPathConfig) ([]string, error) {
-	if err := hardened_servers.CheckHardenedServers(next, hidesServerHeaders(of, settings)); err != nil {
+func CheckCaddyConfig(next, running []byte, settings config.HotPathConfig) ([]string, error) {
+	if err := hardened_servers.CheckHardenedServers(next, !settings.ExposeServerHeaders); err != nil {
 		return nil, err
-	}
-	if !of.Site.CaddyIngress() {
-		found, err := no_backend_without_schild.CheckConfig(next)
-		if err != nil {
-			return nil, err
-		}
-		return nil, found.Err()
 	}
 	found, err := no_backend_without_schild.CheckConfig(next)
 	if err != nil {
@@ -48,9 +35,6 @@ func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor, settings 
 	if running != nil {
 		// The command has printed the warnings: they are about the Caddyfile alone.
 		return nil, found.Err()
-	}
-	if w := trustedProxiesWarning(next, of.Site.Ingress.TrustedProxies); w != "" {
-		found.Warnings = append(found.Warnings, w)
 	}
 	return found.Warnings, found.Err()
 }
@@ -93,35 +77,4 @@ func boundStop(config map[string]any) {
 	if _, set := h["grace_period"]; h != nil && !set {
 		h["grace_period"] = gracePeriod.String()
 	}
-}
-
-// trustedProxiesWarning: ingress.trusted_proxies drives schild's own client
-// attribution in every mode, but in ingress mode Caddy reads its proxies from
-// the Caddyfile. Without them there, Caddy replaces X-Forwarded-For towards
-// the backend with the proxy's address. Loopback entries (the default) do not
-// matter: nothing forwards through them in ingress mode.
-func trustedProxiesWarning(cfgJSON []byte, trusted []string) string {
-	external := false
-	for _, c := range trusted {
-		if p, err := netip.ParsePrefix(c); err == nil && !p.Addr().IsLoopback() {
-			external = true
-		}
-	}
-	if !external {
-		return ""
-	}
-	servers, _, err := hardened_servers.AsOperatorWrote(cfgJSON)
-	if err != nil {
-		return ""
-	}
-	for _, s := range servers {
-		server, _ := s.(map[string]any)
-		if routes, _ := server["routes"].([]any); len(routes) == 0 && server["errors"] == nil {
-			continue // it reaches no backend: the server of the redirects
-		}
-		if _, set := server["trusted_proxies"]; !set {
-			return "ingress.trusted_proxies only sets the client address schild sees; the Caddyfile has no trusted_proxies, so the backend gets the proxy's address in X-Forwarded-For. Add `servers { trusted_proxies static ... }` to the global options with the same ranges"
-		}
-	}
-	return ""
 }

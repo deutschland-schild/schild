@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 )
 
@@ -16,17 +15,13 @@ import (
 // caddy.storage.<GroupStorage>.
 const GroupStorage = "schild_cluster"
 
-// ChangeCaddyConfig lets a gateway of a group share its certificates. Behind upstream.url it
-// has none: TLS ends in front of it. membership is nil for a gateway that runs alone. The
+// ChangeCaddyConfig lets a gateway of a group share its certificates. membership is nil for a gateway that runs alone. The
 // factory calls it, because no service exists while a config is made.
-func ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor, membership *cluster.Membership) error {
+func ChangeCaddyConfig(next map[string]any, membership *cluster.Membership) error {
 	if membership == nil {
 		return nil
 	}
 	setGracePeriod(next, membership.DrainGrace)
-	if !of.Site.CaddyIngress() {
-		return nil
-	}
 	return shareCertificates(next)
 }
 

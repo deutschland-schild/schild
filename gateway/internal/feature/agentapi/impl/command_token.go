@@ -54,8 +54,8 @@ func runToken(args []string, out io.Writer, now func() time.Time) error {
 	sub, rest := args[0], args[1:]
 	fs := flag.NewFlagSet("token "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "", "schild.yaml")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	scope := fs.String("scope", contractapi.ScopeAgentRead, contractapi.ScopeList())
 	expires := fs.String("expires", "90d", "lifetime in days, 1d to 365d")
 	label := fs.String("label", "", "label, e.g. \"Claude Code Laptop\"")

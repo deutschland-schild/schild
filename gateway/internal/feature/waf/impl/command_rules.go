@@ -76,13 +76,13 @@ func runRulesCommand(args []string) error {
 		fmt.Fprint(os.Stderr, rulesUsage)
 		fs.PrintDefaults()
 	}
-	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	if pos := command_line.ParseInterleaved(fs, args[2:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -90,9 +90,9 @@ func runRulesCommand(args []string) error {
 	defer cancel()
 	account := command_line.Account()
 	if op == "reset" {
-		return resetCrowdsec(ctx, cfg.NodeName, caddy_config.DataDir(cfg, *data), account, os.Stdout)
+		return resetCrowdsec(ctx, cfg.NodeName, cfg.DataDirectory(*data), account, os.Stdout)
 	}
-	return syncRules(ctx, caddy_config.DataDir(cfg, *data), repo, account, os.Stdout)
+	return syncRules(ctx, cfg.DataDirectory(*data), repo, account, os.Stdout)
 }
 
 // syncRules asks the running gateway of the data directory dir to sync a

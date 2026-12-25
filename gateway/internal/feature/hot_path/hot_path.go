@@ -33,10 +33,10 @@ type HotPath interface {
 	// blocks them, because blocking a proxy would block everyone behind it (FEAT-13). It
 	// reads the addresses of this host once, so ask one test for many keys.
 	GatewayAddresses() func(client netip.Prefix) bool
-	// ProxiesTooBroad: ingress.trusted_proxies is too broad, so forwarding headers are
+	// ProxiesTooBroad: trusted_proxies is too broad, so forwarding headers are
 	// ignored (FEAT-01).
 	ProxiesTooBroad() bool
-	// ProxyMissing: requests come through a proxy that ingress.trusted_proxies does not
+	// ProxyMissing: requests come through a proxy that trusted_proxies does not
 	// name (FEAT-01).
 	ProxyMissing(now time.Time) bool
 }

@@ -4,84 +4,93 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
-// Defaults of `schild init`.
-const (
-	defaultUpstream  = "http://127.0.0.1:3000"
-	fallbackNodeName = "schild-1"
-)
+const defaultUpstream = "http://127.0.0.1:3000"
 
-// proxyTemplate is the file `schild init` writes. Four keys are enough;
-// everything else has a default.
-const proxyTemplate = `# schild.yaml of the Schild Gateway, written by "schild init".
+// proxyTemplate is the file `schild init` writes. Everything it does not name has a default.
+const proxyTemplate = `# Caddyfile of the Schild Gateway, written by "schild init".
 # schild listens on 127.0.0.1:8080 and passes every request on to your
-# application (upstream.url). Check the file with: schild preflight
+# application (reverse_proxy). Check the file with: schild preflight
 #
-# Changes to this file take effect after a restart of schild.
-# All keys: https://deutschland-schild.de/doku
-config_version: 0
+# Changes take effect with: schild reload
+# All settings: https://deutschland-schild.de/doku
+{
+	# TLS ends in your web server, in front of schild.
+	auto_https off
 
-# Every rule repository has its own switch: off, detect (record only) or
-# block. By default the OWASP CRS and your own rules block, CrowdSec rules
-# only detect. For a careful start with a sensitive application, switch the
-# CRS to detect in the dashboard ("Regeln") for a few days, then to block.
+	servers {
+		# Your web server on this machine names the visitor in X-Forwarded-For.
+		# schild believes that header only from the addresses here.
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
 
-# The name of this gateway in the dashboard and in the logs
-# (lowercase letters, digits and "-"). In quotes, so that a name of
-# digits or a word such as "on" stays a text.
-node_name: %q
+	schild {
+		# The name of this gateway in the dashboard and in the logs
+		# (lowercase letters, digits and "-").
+		node_name %s
 
-upstream:
-  # Your application, as schild reaches it.
-  url: %q
+		# Every rule repository has its own switch: off, detect (record only)
+		# or block. By default the OWASP CRS and your own rules block, CrowdSec
+		# rules only detect. For a careful start with a sensitive application,
+		# switch the CRS to detect in the dashboard ("Regeln") for a few days,
+		# then to block. What you set here is fixed, the dashboard shows it.
 
-listen:
-  # Your web server sends the requests of your visitors here. Only this
-  # machine reaches it; write "0.0.0.0:8080" only when the web server in
-  # front runs on another machine, and close the port to everyone else.
-  proxy: "127.0.0.1:8080"
+		# data_dir /var/lib/schild     # events, settings, metrics
+	}
+}
+
+# Your web server sends the requests of your visitors here. Only this
+# machine reaches it. Leave out "bind" only when the web server in front runs
+# on another machine, name that one in trusted_proxies, and close the port to
+# everyone else.
+http://:8080 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy %s%s
+}
 
 # The server check: schild shows the reports of "schild check" under "Server"
 # in the dashboard. The check runs on the host and reads only; set it up
 # once with: sudo schild check install   (docs: "Server-Check einrichten")
-
-# Defaults you may want to change (remove the "#" of a whole block):
-#
-# storage:
-#   path: /var/lib/schild        # events, settings, metrics
 `
 
+// keepHost: Caddy would send the name of an https backend in place of that of the website.
+const keepHost = ` {
+		header_up Host {host}
+	}`
+
 // proxyConfig renders the starter config and validates it with the checks
-// of `schild preflight`: the contract validation of schild.yaml and the
-// key check.
-func proxyConfig(upstream, nodeName string) ([]byte, error) {
-	if !nodeNameRe.MatchString(nodeName) {
-		return nil, fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", nodeName)
-	}
-	u, err := url.Parse(upstream)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, fmt.Errorf("--upstream %q: an http:// or https:// URL of your application, e.g. %s", upstream, defaultUpstream)
-	}
-	b := fmt.Appendf(nil, proxyTemplate, nodeName, upstream)
-	cfg, err := config.ParseSite(b)
-	if err != nil {
-		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
-	}
-	if err := preflight.Site(cfg).Err(); err != nil {
+// of `schild preflight`.
+func proxyConfig(path, upstream, nodeName string) ([]byte, error) {
+	if err := checkNodeName(nodeName); err != nil {
 		return nil, err
 	}
-	return b, nil
+	u, err := url.Parse(upstream)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.Trim(u.Path, "/") != "" || strings.ContainsAny(upstream, " \t\n\"`{}") {
+		return nil, fmt.Errorf("--upstream %q: an http:// or https:// URL of your application, e.g. %s", upstream, defaultUpstream)
+	}
+	options := ""
+	if u.Scheme == "https" {
+		options = keepHost
+	}
+	text := fmt.Appendf(nil, proxyTemplate, nodeName, u.Scheme+"://"+u.Host, options)
+	if _, err := caddy_config.ParseSettings(path, text); err != nil {
+		return nil, fmt.Errorf("the starter config would not be valid: %w", err)
+	}
+	return text, preflight.Gateway().Err()
 }
 
 func writeProxyConfig(w io.Writer, path, upstream, nodeName string, force bool, hostname func() (string, error)) error {
 	if nodeName == "" {
 		nodeName = defaultNodeName(hostname)
 	}
-	b, err := proxyConfig(upstream, nodeName)
+	b, err := proxyConfig(path, upstream, nodeName)
 	if err != nil {
 		return fmt.Errorf("init: %w", err)
 	}
@@ -89,7 +98,7 @@ func writeProxyConfig(w io.Writer, path, upstream, nodeName string, force bool, 
 		return fmt.Errorf("init: %w", err)
 	}
 	run := "schild run"
-	if path != config.SitePathDefault {
+	if path != gateway_settings.DefaultConfigPath {
 		run += " --config " + path
 	}
 	fmt.Fprintf(w, "wrote %s (upstream %s, node_name %s)\n", path, upstream, nodeName)

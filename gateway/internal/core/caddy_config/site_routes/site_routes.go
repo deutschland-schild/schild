@@ -43,9 +43,6 @@ type SiteRoute struct {
 	// check accepts such a site, so the website derivation counts it
 	// as running schild.
 	Guarded bool `json:"-"`
-	// PluginConfig: a schild handler of the site carries the option `config`, which is for
-	// a Caddy built with gateway/caddyplugin.
-	PluginConfig bool `json:"-"`
 	// Names are those of `schild { name ... }` in the site and its handle_errors, each
 	// once, "" for a schild handler without one. A handler in a named route belongs to no
 	// site block and is not among them. An error route has none.
@@ -63,8 +60,8 @@ func (s SiteRoute) Name() string {
 }
 
 // Read returns the sites of an adapted config, the servers in the order of their names. A
-// handle_errors route is among them when it reaches a backend without schild, with
-// OffForAPart or with PluginConfig.
+// handle_errors route is among them when it reaches a backend without schild, or with
+// OffForAPart.
 func Read(cfgJSON []byte) ([]SiteRoute, error) {
 	var c jsonConfig
 	if err := json.Unmarshal(cfgJSON, &c); err != nil {
@@ -92,7 +89,7 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 	for i, r := range sites {
 		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
 		g := w.routes([]route{r.withoutMatcher()}, false)
-		s := SiteRoute{Server: name, Hosts: r.hosts(), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files, PluginConfig: w.pluginConfig,
+		s := SiteRoute{Server: name, Hosts: r.hosts(), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files,
 			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names}
 		s.Guarded = w.schild && len(w.backends) == 0
 		if w.slashStar && !g {
@@ -122,10 +119,10 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 			}
 		}
 		offForAPart := w.offForAPart || w.off && !off
-		if len(w.backends) == 0 && !w.pluginConfig && !offForAPart {
+		if len(w.backends) == 0 && !offForAPart {
 			continue
 		}
-		s := SiteRoute{Server: name, Hosts: r.hosts(), Backends: w.backends, Errors: true, PluginConfig: w.pluginConfig,
+		s := SiteRoute{Server: name, Hosts: r.hosts(), Backends: w.backends, Errors: true,
 			Off: off, OffForAPart: offForAPart, RunsSchild: w.schild}
 		for i := range s.Backends {
 			s.Backends[i] += " (handle_errors)"
@@ -228,13 +225,10 @@ type route struct {
 }
 
 type handler struct {
-	Handler string  `json:"handler"`
-	Routes  []route `json:"routes"`
-	Name    string  `json:"name"`
-	Website string  `json:"website"`
-	// Config is the `config` option of the schild directive: for a Caddy
-	// built with gateway/caddyplugin only, refused by the ingress check.
-	Config    string `json:"config"`
+	Handler   string  `json:"handler"`
+	Routes    []route `json:"routes"`
+	Name      string  `json:"name"`
+	Website   string  `json:"website"`
 	Upstreams []struct {
 		Dial string `json:"dial"`
 	} `json:"upstreams"`
@@ -274,10 +268,6 @@ type walker struct {
 	inNamedRoute bool
 	// off and offForAPart are those of SiteRoute, as far as this route says.
 	off, offForAPart bool
-	// pluginConfig: a schild handler carries the config option of the
-	// Caddy plugin, which names the schild.yaml of a `schild run` process
-	// instead of the one it loaded (SiteRoute.PluginConfig).
-	pluginConfig bool
 }
 
 // routes walks rs in order and reports whether an unconditional schild
@@ -341,9 +331,6 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 		w.schild = true
 		if !w.inNamedRoute {
 			w.names = withNames(w.names, []string{h.Website})
-		}
-		if h.Config != "" {
-			w.pluginConfig = true
 		}
 		if conditional && onlySlashStar(match) {
 			w.slashStar = true

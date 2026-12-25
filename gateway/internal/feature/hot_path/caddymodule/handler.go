@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"time"
@@ -47,12 +46,6 @@ func gateOf(ctx context.Context, g *gateway_of_config.Gateway) *request_path.Gat
 
 // Handler is the Caddy module http.handlers.schild.
 type Handler struct {
-	// WriteErrors makes the handler write errors of the next handler itself
-	// (plain text) instead of returning them to Caddy. Proxy mode sets it so
-	// the gate records the real upstream status; in ingress mode errors go
-	// back to Caddy so that handle_errors works as in stock Caddy.
-	WriteErrors bool `json:"write_errors,omitempty"`
-
 	// Website is the website of the site block this handler is in (FEAT-04): the
 	// `name` of the directive, or the one caddy_config.BindWebsites writes here when
 	// schild loads a Caddyfile. Empty in a site block without a host and a name, in a
@@ -65,19 +58,6 @@ type Handler struct {
 	// handler that names none is no exception.
 	Rules rules.WebsiteStates `json:"rules,omitzero"`
 
-	// Config is the schild.yaml of an external Caddy built with
-	// gateway/caddyplugin, from the `config` option of the directive:
-	//
-	//	schild {
-	//	    config /etc/schild/schild.yaml
-	//	}
-	//
-	// Empty: the plugin uses $SCHILD_CONFIG, else /etc/schild/schild.yaml.
-	// The standalone `schild` binary ignores it (its configuration is the
-	// schild.yaml `schild run` loaded, and its ingress check refuses the
-	// option).
-	Config string `json:"config,omitempty"`
-
 	gateway *gateway_of_config.Gateway
 }
 
@@ -89,14 +69,14 @@ func (Handler) CaddyModule() caddy.ModuleInfo {
 // Provision finds the gateway of the config. A config without one is
 // refused: a handler without a gate would inspect no request.
 func (h *Handler) Provision(ctx caddy.Context) (err error) {
-	if h.gateway, err = gateway_of_config.ForSite(ctx, h.Config); err != nil {
+	if h.gateway, err = gateway_of_config.ForSite(ctx); err != nil {
 		return err
 	}
 	if h.Website != "" && h.gateway.OwnSites {
-		return fmt.Errorf("schild: the website %q: `name` is for a Caddyfile that schild loads (ingress.caddyfile). In a Caddy built with gateway/caddyplugin all sites are one website", h.Website)
+		return fmt.Errorf("schild: the website %q: `name` is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin all sites are one website", h.Website)
 	}
 	if !h.Rules.IsZero() && h.gateway.OwnSites {
-		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads (ingress.caddyfile). In a Caddy built with gateway/caddyplugin all sites are one website: set the rules in the global option")
+		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin all sites are one website: set the rules in the global option")
 	}
 	return nil
 }
@@ -164,22 +144,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		var he caddyhttp.HandlerError
 		if errors.As(e, &he) && he.StatusCode != 0 {
 			status = he.StatusCode
-		} else if h.WriteErrors {
-			status = http.StatusBadGateway
 		}
 		if status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout {
 			// The proxy got no (timely) answer from the app (FEAT-11).
 			request_path.NoteUpstream(w2, status)
 		}
-		if h.WriteErrors {
-			// Write the upstream error ourselves so that the gate records
-			// the real status (Caddy would write it after we return).
-			w2.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w2.WriteHeader(status)
-			_, _ = io.WriteString(w2, http.StatusText(status)+"\n")
-			return
-		}
-		// Ingress mode: Caddy writes the error (handle_errors); the gate
+		// Caddy writes the error (handle_errors); the gate
 		// records the status it will get.
 		request_path.NoteStatus(w2, status)
 		st.MayFollow()

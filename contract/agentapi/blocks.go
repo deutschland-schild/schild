@@ -101,7 +101,7 @@ type BlockTarget struct {
 	Attribution string `json:"attribution"`
 	NetClass    string `json:"net_class"`
 	// Own: on the allowlist, an address of the gateway host or in
-	// ingress.trusted_proxies.
+	// Caddy's trusted_proxies.
 	Own bool `json:"own"`
 	// Released: an unblock exception of the operator runs for this client.
 	Released bool `json:"released"`

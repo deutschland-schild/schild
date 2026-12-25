@@ -12,11 +12,12 @@ import (
 )
 
 // AgentAPIConfig is the API for programs on this server, on a listener of its own
-// (FEAT-13, ADR-0007). In Caddy's JSON it is
+// (FEAT-13, ADR-0007). In the Caddyfile it is the
+// block agentapi of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.agentapi
 //
-// schild.yaml has no such section. Tokens are no setting: `schild token add` makes them on
+// Tokens are no setting: `schild token add` makes them on
 // the host, and they are stored hashed. A change needs a reload.
 type AgentAPIConfig struct {
 	// Enabled is nil until SetDefaults, which switches it on: without a token every

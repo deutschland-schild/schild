@@ -2,12 +2,10 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -22,16 +20,16 @@ import (
 // caddyStorage is SchildCore.CaddyStorage: the one of the Caddyfile, or that below the data
 // directory.
 func (gw *Gateway) caddyStorage() string {
-	if ing, _ := gw.PrepareIngress(); ing != nil && ing.StorageRoot != "" {
-		return ing.StorageRoot
+	if gw.first != nil && gw.first.Ingress.StorageRoot != "" {
+		return gw.first.Ingress.StorageRoot // a reload cannot change it
 	}
 	return caddy_config.DefaultStorage(gw.dataDir)
 }
 
-// configFor is what a config with the settings cfg and the modules loaded is made and
+// configFor is what a config with the Caddyfile at path and the modules loaded is made and
 // checked for: it takes the place of the one that runs.
-func (gw *Gateway) configFor(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
-	return caddy_config.ConfigFor{Site: cfg, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, RunningWebsites: gw.Websites()}
+func (gw *Gateway) configFor(path string, loaded map[string]modules.SchildServiceFactory) caddy_config.ConfigFor {
+	return caddy_config.ConfigFor{Caddyfile: path, DataDir: gw.dataDir, Loaded: loaded, RunningJSON: gw.ingress.Now().JSON, RunningWebsites: gw.Websites()}
 }
 
 // logWarningsOfModules says what the modules found in the config of a reload. The command
@@ -42,31 +40,26 @@ func (gw *Gateway) logWarningsOfModules(warnings []string) {
 	}
 }
 
-// checkUpstream lets the modules of a reload check the config of a gateway without a
-// Caddyfile.
-func (gw *Gateway) checkUpstream(next *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	warnings, err := caddy_config.CheckUpstreamReload(gw.configFor(gw.Config(), gw.modules.Load().factories), gw.configFor(next, loaded))
-	gw.logWarningsOfModules(warnings)
-	return err
-}
-
 // checkLoaded checks the Caddyfile of a config that shall take the place of
 // the running one. loaded are the modules of that config. Called while the
 // changes are paused.
-func (gw *Gateway) checkLoaded(cfg *config.Site, file *caddy_config.Caddyfile, loaded map[string]modules.SchildServiceFactory) (*caddy_config.CheckedCaddyfile, error) {
+func (gw *Gateway) checkLoaded(file *caddy_config.Caddyfile, loaded map[string]modules.SchildServiceFactory) (*caddy_config.CheckedCaddyfile, error) {
 	running := gw.ingress.Now()
 	if running.JSON == nil || gw.leaving.Load() {
 		return nil, errors.New("ingress: this gateway is starting or stopping")
+	}
+	if own := gw.opts.Caddyfile.File; file.File != own {
+		return nil, fmt.Errorf("ingress: this gateway runs %s, and the config is made from %s: restart schild to change the file", own, file.File)
 	}
 	if file.Replaces != "" && file.Replaces != running.SHA {
 		return nil, errors.New("ingress: another Caddyfile was loaded in the meantime, run the command again")
 	}
 	if file.Replaces == "" {
-		if err := file.CheckFiles(cfg.Ingress.Caddyfile, gw.dataDir, running, gw.modules.Load().loadingSiteBlocks()); err != nil {
+		if err := file.CheckFiles(gw.dataDir, running, gw.modules.Load().loadingSiteBlocks()); err != nil {
 			return nil, err
 		}
 	}
-	n, err := gw.configFor(cfg, loaded).CheckCaddyfileOf(file)
+	n, err := gw.configFor(file.File, loaded).CheckCaddyfileOf(file)
 	if err != nil {
 		return nil, err
 	}
@@ -85,25 +78,25 @@ func (gw *Gateway) putInForce(n *caddy_config.CheckedCaddyfile) {
 
 // FirstConfigRuns: Caddy runs the config this gateway started with.
 func (gw *Gateway) FirstConfigRuns(ctx context.Context) {
-	cfg := gw.Config()
 	if gw.first == nil {
-		gw.log.Info("schild running", append([]any{"profile", cfg.Profile, "proxy", cfg.Listen.Proxy, "upstream", cfg.Upstream.URL,
+		gw.recordAppliedConfig(ctx, nil)
+		gw.log.Info("schild running", append([]any{"profile", gw.opts.Settings.Profile,
 			"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion()}, gw.listenersOfModules()...)...)
 		return
 	}
 	n := gw.first
-	gw.recordCaddyfile(ctx, n)
+	gw.recordAppliedConfig(ctx, n)
 	gw.ingress.Set(n)
-	gw.logIngressRuns(cfg, n.Ingress)
+	gw.logIngressRuns(n)
 }
 
-func (gw *Gateway) logIngressRuns(cfg *config.Site, ing *caddy_config.Ingress) {
+func (gw *Gateway) logIngressRuns(n *caddy_config.CheckedCaddyfile) {
 	var names []string
-	for _, s := range ing.Check.Sites {
+	for _, s := range n.Ingress.Check.Sites {
 		names = append(names, s.Name())
 	}
-	gw.log.Info("schild running as ingress", append([]any{"profile", cfg.Profile, "caddyfile", cfg.Ingress.Caddyfile,
-		"storage", ing.StorageRoot, "sites", strings.Join(names, "; "),
+	gw.log.Info("schild running as ingress", append([]any{"profile", gw.opts.Settings.Profile, "caddyfile", n.File,
+		"storage", n.Ingress.StorageRoot, "sites", strings.Join(names, "; "),
 		"version", buildinfo.String(), "caddy", caddymodule.CaddyVersion()}, gw.listenersOfModules()...)...)
 }
 
@@ -124,13 +117,14 @@ func (gw *Gateway) listenersOfModules() (args []any) {
 // loadThroughCaddy gives Caddy the whole config with n in it. The module
 // schild checks n again and puts it in force.
 func (gw *Gateway) loadThroughCaddy(n *caddy_config.CheckedCaddyfile, replaces string) error {
-	var m map[string]any
-	if err := json.Unmarshal(n.Ingress.JSON, &m); err != nil {
-		return err
-	}
-	cfgJSON, err := caddy_config.AddSchild(m, gw.opts.ConfigPath, gw.settingsFile(), gw.dataDir, n.Caddyfile(replaces), gw.modules.Load().settings)
+	cfgJSON, err := caddy_config.WithSchild(n.Ingress.JSON, gw.settingsOf(gw.modules.Load()), gw.dataDir, n.Caddyfile(replaces))
 	if err != nil {
 		return err
 	}
 	return gw.opts.Load(cfgJSON)
+}
+
+// settingsOf are the settings of a config with the modules of set.
+func (gw *Gateway) settingsOf(set *moduleSet) caddy_config.SettingsOfConfig {
+	return caddy_config.SettingsOfConfig{Gateway: gw.opts.Settings, Modules: set.settings}
 }

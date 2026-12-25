@@ -8,7 +8,6 @@ import (
 	"errors"
 	"time"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -28,7 +27,7 @@ func (s *StorageState) RecordSettings(ctx context.Context) {
 func (s *StorageService) recordSettings(ctx context.Context, at time.Time) {
 	s.settingsLogLock.Lock()
 	defer s.settingsLogLock.Unlock()
-	mode, sum := s.core.Config().Mode, s.sumOfSettings()
+	mode, sum := s.core.Settings.Mode(), s.sumOfSettings()
 	last, err := s.database.LastConfigChange(ctx)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return
@@ -48,10 +47,10 @@ func (s *StorageService) recordSettings(ctx context.Context, at time.Time) {
 // sumOfSettings is another one when a setting in force is another one.
 func (s *StorageService) sumOfSettings() string {
 	settings := struct {
-		*contractconfig.Site
+		Mode      string                     `json:"mode"`
 		Behaviour *behaviour.SettingsInForce `json:"behaviour"` // null without the module
 		Retention retention.RetentionInForce `json:"retention"`
-	}{Site: s.core.Config(), Retention: s.Retention()}
+	}{Mode: s.core.Settings.Mode(), Retention: s.Retention()}
 	if s.behaviour != nil {
 		in := s.behaviour.Settings()
 		settings.Behaviour = &in

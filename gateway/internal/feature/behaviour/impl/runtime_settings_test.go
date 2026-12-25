@@ -9,7 +9,6 @@ import (
 
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -24,7 +23,7 @@ func newService(t *testing.T, core testCore, s *BehaviourState, cfg config.Behav
 	if err := test_config.Load(t, m, test_config.Storage(core.Store)); err != nil {
 		t.Fatal(err)
 	}
-	m.UseSettings(t.Context(), modules.Settings{Site: core.Config()})
+	m.ComeIntoForce(t.Context())
 	return m
 }
 
@@ -57,7 +56,7 @@ func TestChangesDuringAReload(t *testing.T) {
 	if err := next.CheckChangedSettings(); err != nil {
 		t.Fatal(err)
 	}
-	next.UseSettings(t.Context(), modules.Settings{Site: core.Config()})
+	next.ComeIntoForce(t.Context())
 	change(old, contractconfig.ScenarioWAFRepeat) // a call still on its way in the old config
 	for _, scenario := range []string{contractconfig.ScenarioPathProbing, contractconfig.ScenarioWAFRepeat} {
 		if in := next.Settings().Scenarios; in.Get(scenario).Mode != "off" || next.Engine.Mode(scenario) != "off" {

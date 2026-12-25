@@ -108,7 +108,7 @@ func TestReviewReportsThatMustNotPass(t *testing.T) {
 	}{
 		{"unenrolled key (not in the store)", signAs(t, pt, reviewReport(t, now, testkeys.Signer("evil").KeyID(), "gw-1", next()), testkeys.Signer("evil")), "rejected:signature"},
 		{"pending agent", signAs(t, pt, reviewReport(t, now, c.KeyID(), "gw-1", next()), c), "rejected:signature"},
-		{"lab key of schild.yaml", signAs(t, pt, reviewReport(t, now, testkeys.Signer("lab-a").KeyID(), "gw-1", next()), testkeys.Signer("lab-a")), "rejected:signature"},
+		{"key of a lab", signAs(t, pt, reviewReport(t, now, testkeys.Signer("lab-a").KeyID(), "gw-1", next()), testkeys.Signer("lab-a")), "rejected:signature"},
 		{"site key", signAs(t, pt, reviewReport(t, now, testkeys.Signer("site-a").KeyID(), "gw-1", next()), testkeys.Signer("site-a")), "rejected:signature"},
 		{"B re-signs a report naming A", signAs(t, pt, reviewReport(t, now, a.KeyID(), "gw-1", next()), b), "rejected:signature"},
 		{"A and B both sign", signAs(t, pt, reviewReport(t, now, a.KeyID(), "gw-1", next()), a, b), "rejected:envelope"},

@@ -68,7 +68,7 @@ PURPOSE = {
 THRESHOLD_KINDS = ("rule-bundle", "withdrawal")
 DOC_LIMITS = {
     "submission": 1 << 20, "stream": 64 << 10, "events": 64 << 10,
-    "config/schild": 1 << 20, "config/lab": 1 << 20, "results": 4 << 20,
+    "config/lab": 1 << 20, "results": 4 << 20,
     "log-tree": 4 << 20, "peer-request": 16 << 10,  # v0.1 (cosign.md)
     "host-report": 512 << 10, "agent-ack": 4 << 10,  # v0.3 (host-check.md)
     "bot-catalogue": 4 << 20,  # v0.5 (MVP-22, D35)
@@ -2176,12 +2176,12 @@ def website_visitor(v):
 
 # ---------------------------------------------------------------- website scope (draft, D110, MVP-34)
 
-WS_CONFIG = {}  # config/schild.schema.json, set at the start
+WS_CONFIG = {}  # config/settings.schema.json, set at the start
 WS_LAYERS = ["website_runtime", "website_file", "gateway_runtime", "gateway_file", "default"]
 
 
 def ws_setting(path):
-    """Scope and kind of a key of schild.yaml, or None (website-scope.md section 2)."""
+    """Scope and kind of a setting, or None (website-scope.md section 2)."""
     def deref(n):
         ref = n.get("$ref", "")
         if ref.startswith("#/$defs/"):
@@ -2269,7 +2269,7 @@ def website_scope(v):
     if v["op"] == "scope":
         s = ws_setting(v["path"])
         if s is None:
-            raise Reject("schema", "schild.yaml has no key %s" % v["path"])
+            raise Reject("schema", "there is no setting %s" % v["path"])
         return s
     if v["op"] == "value":
         return ws_value(v)
@@ -5135,7 +5135,7 @@ def main():
     selftest()
     root = os.path.abspath(a.contracts)
     schemas = Schemas(root)
-    WS_CONFIG.update(schemas.docs["config/schild"])
+    WS_CONFIG.update(schemas.docs["config/settings"])
     # The settings that lie with a module, as sections (a copy: the schema stays as it is).
     WS_CONFIG["properties"] = {**WS_CONFIG["properties"], **{k: v for k, v in WS_CONFIG.get("x-modules", {}).items() if isinstance(v, dict)}}
     au_load(root if os.path.exists(os.path.join(root, "audit-actions.json")) else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

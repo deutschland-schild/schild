@@ -52,7 +52,7 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 		t.Fatalf("accepted before the start: %v, %v", a.c, a.err)
 	case <-time.After(50 * time.Millisecond):
 	}
-	gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Connections: connlimit.New(connlimit.Options{})})
+	gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Connections: connlimit.New(connlimit.Options{})}, nil)
 	close(gw.Started)
 	a := <-got
 	if a.err != nil {

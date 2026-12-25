@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +27,7 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		return fmt.Sprintf(`{"enabled": true, "listen": %q, "writes_per_hour": %d}`, addr, writes)
 	}
 	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites, ModuleSettings: map[string]string{"integrationapi": section(addr, 1)}})
-	path := filepath.Join(h.Dir, "schild.yaml")
+	path := h.CaddyfilePath()
 	reload := func(settings string) {
 		t.Helper()
 		h.ModuleSettings["integrationapi"] = settings

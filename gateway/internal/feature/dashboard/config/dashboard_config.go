@@ -13,12 +13,12 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 )
 
-// DashboardConfig says where the dashboard listens and who may open it (FEAT-12). In
-// Caddy's JSON it is
+// DashboardConfig says where the dashboard listens and who may open it (FEAT-12). In the Caddyfile it is the
+// block dashboard of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.dashboard
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type DashboardConfig struct {
 	// Enabled false: nobody listens. The agent API still has the pages.
 	Enabled           *bool  `json:"enabled"`

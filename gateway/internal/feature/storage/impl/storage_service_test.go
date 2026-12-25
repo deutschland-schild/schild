@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -21,8 +20,7 @@ import (
 // testCore is what a gateway gives the storage.
 func testCore(t *testing.T) modules.SchildCore {
 	t.Helper()
-	return modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler), Websites: func() *modules.WebsitesOfConfig { return &modules.WebsitesOfConfig{Set: new(websites.Set)} },
-		Config: func() *config.Site { return new(config.Site) }}
+	return modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler), Websites: func() *modules.WebsitesOfConfig { return &modules.WebsitesOfConfig{Set: new(websites.Set)} }}
 }
 
 // openState opens a storage without regular work.

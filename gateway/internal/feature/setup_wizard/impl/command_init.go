@@ -6,20 +6,20 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // InitCommand is `schild init`.
 var InitCommand = command_line.Command{
-	Name: "init", Short: "Writes a starter schild.yaml",
+	Name: "init", Short: "Writes a starter Caddyfile",
 	Long: `  schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
-      take the place of a Caddy: write a starter schild.yaml that loads
-      your Caddyfile, list the sites that still need
+      take the place of a Caddy: write a starter Caddyfile that imports
+      yours, list the sites that still need
       "import schild" and the commands that copy Caddy's certificates;
-      the Caddyfile itself is never changed (schild init -h)
+      your own Caddyfile is never changed (schild init -h)
   schild init [--upstream URL] [--config FILE] [--node-name NAME] [--force]
-      behind another web server: write a starter schild.yaml for a proxy
+      behind another web server: write a starter Caddyfile for a proxy
       in front of one application; both forms check the
       file like schild preflight and keep an existing one unless --force`,
 	Run: runInit,
@@ -28,18 +28,18 @@ var InitCommand = command_line.Command{
 const initUsage = `schild init --caddyfile FILE [--caddy-storage DIR] [--config FILE] [--node-name NAME] [--force]
 schild init [--upstream URL] [--config FILE] [--node-name NAME] [--force]
 
-Writes a commented starter schild.yaml. Every rule repository has its own
+Writes a commented starter Caddyfile. Every rule repository has its own
 switch: the OWASP CRS and your own rules block, CrowdSec rules only detect.
 The file is checked like "schild
 preflight" checks it before it is written. An existing file is kept unless
 --force is given.
 
 With --caddyfile schild runs as your Caddy (it is a Caddy distribution
-with the WAF module built in): it loads your
-Caddyfile and serves your sites itself. init then lists every site of the
+with the WAF module built in): the file
+imports your Caddyfile, and schild serves your sites itself. init then lists every site of the
 Caddyfile, the lines that are still missing ("import schild" per site that
 reaches a backend) and the commands that copy Caddy's certificate storage, so
-nothing is issued again. init never changes the Caddyfile and copies nothing
+nothing is issued again. init never changes your Caddyfile and copies nothing
 itself. The storage is looked for in the Caddyfile, then in
 /var/lib/caddy/.local/share/caddy (Caddy package), /data/caddy (official
 image) and /root/.local/share/caddy; --caddy-storage names another place.
@@ -62,11 +62,11 @@ func runInit(args []string) error {
 		fmt.Fprint(os.Stderr, initUsage)
 		fs.PrintDefaults()
 	}
-	cfgPath := fs.String("config", "", "file to write (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
+	cfgPath := fs.String("config", "", "file to write (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
 	upstream := fs.String("upstream", defaultUpstream, "URL of your application, as schild reaches it")
 	caddyfile := fs.String("caddyfile", "", "your Caddyfile: schild runs as your Caddy (not with --upstream)")
 	caddyStorage := fs.String("caddy-storage", "", "Caddy's certificate storage (with --caddyfile; default: the Caddyfile's, else the usual places)")
-	nodeName := fs.String("node-name", "", "name of this gateway in the dashboard and logs (default: the host name, else "+fallbackNodeName+")")
+	nodeName := fs.String("node-name", "", "name of this gateway in the dashboard and logs (default: the host name, else schild-1)")
 	force := fs.Bool("force", false, "replace an existing file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -85,10 +85,10 @@ func runInit(args []string) error {
 		os.Exit(2)
 	}
 	if set["caddyfile"] {
-		return takeOverCaddy(os.Stdout, caddyTakeover{Path: caddy_config.SettingsPath(*cfgPath, os.Getenv), Caddyfile: *caddyfile, Storage: *caddyStorage,
+		return takeOverCaddy(os.Stdout, caddyTakeover{Path: gateway_settings.ConfigPath(*cfgPath, os.Getenv), Caddyfile: *caddyfile, Storage: *caddyStorage,
 			NodeName: *nodeName, Force: *force, Hostname: os.Hostname})
 	}
-	return writeProxyConfig(os.Stdout, caddy_config.SettingsPath(*cfgPath, os.Getenv), *upstream, *nodeName, *force, os.Hostname)
+	return writeProxyConfig(os.Stdout, gateway_settings.ConfigPath(*cfgPath, os.Getenv), *upstream, *nodeName, *force, os.Hostname)
 }
 
 // flagConflict: --caddyfile (schild as your Caddy) and --upstream (schild

@@ -59,7 +59,7 @@ func TestSchildOff(t *testing.T) {
 }
 
 func TestSchildOffTakesNothingElse(t *testing.T) {
-	for _, directive := range []string{"schild on", "schild off now", "schild off {\n\t\tconfig /etc/schild/schild.yaml\n\t}"} {
+	for _, directive := range []string{"schild on", "schild off now", "schild off {\n\t\tname shop\n\t}"} {
 		dir := t.TempDir()
 		_, err := checkedCaddyfile(embedded_caddy.WriteFile(t, dir, "Caddyfile", "http://a.example.test {\n\t"+directive+"\n\trespond 200\n}\n"), dir)
 		if err == nil {

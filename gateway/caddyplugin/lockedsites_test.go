@@ -25,7 +25,7 @@ import (
 func TestSitesFromElsewhereRefused(t *testing.T) {
 	s := startIngress(t, "a.example.test", "b.example.test")
 	s.lock("b.example.test")
-	plain := adaptedCaddyfile(t, caddyfileWithSchild(s.port, "http://"+s.backend, s.yaml)+
+	plain := adaptedCaddyfile(t, caddyfileWithSchild(t, s.port, "http://"+s.backend, s.dir, s.dir)+
 		fmt.Sprintf("http://b.example.test:%s {\n\treverse_proxy %s\n}\n", s.port, s.backend))
 	if err := caddy.Load(plain, true); err == nil || !strings.Contains(err.Error(), "schild reload") {
 		t.Fatalf("a config without the Caddyfile: %v", err)
@@ -94,10 +94,10 @@ func TestLockWithoutDatabaseFile(t *testing.T) {
 // none is set while it reloads.
 func TestOwnCaddyfileAndAccessLock(t *testing.T) {
 	backend, _ := e2eBackend(t)
-	site := writeSite(t, "")
+	site := writeSite(t)
 	addr := testport.Free(t)
 	_, port, _ := net.SplitHostPort(addr)
-	cfg := adaptedCaddyfile(t, caddyfileWithSchild(port, backend.URL, site.cfgPath))
+	cfg := adaptedCaddyfile(t, caddyfileWithSchild(t, port, backend.URL, site.dir, site.dataDir()))
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)
 	}
@@ -133,42 +133,19 @@ func TestOwnCaddyfileAndAccessLock(t *testing.T) {
 	}
 }
 
-// TestProxyModeReloadsWithAccessLock: without a Caddyfile the adapter makes
-// the one site itself, so an access lock stops no reload.
-func TestProxyModeReloadsWithAccessLock(t *testing.T) {
-	backend, _ := e2eBackend(t)
-	dir, addr := socketDir(t), testport.Free(t)
-	t.Setenv("SCHILD_DATA_DIR", dir)
-	path := filepath.Join(dir, "schild.yaml")
-	yaml := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n",
-		addr, backend.URL)
-	dashboardAt(t, path, testport.Free(t))
-	metricsAt(t, path, testport.Free(t))
-	load := func() error {
-		if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cfg, err := adaptSite(t, path, []byte(yaml))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return caddy.Load(cfg, true)
+// TestSettingsReloadWithAccessLock: an access lock stops no reload that changes a setting and
+// leaves the websites as they are.
+func TestSettingsReloadWithAccessLock(t *testing.T) {
+	s := startIngress(t, "a.example.test")
+	s.lock("a.example.test")
+	withoutWaitingPage(t, s.dir)
+	if err := s.reload(); err != nil {
+		t.Fatalf("a reload with an access lock: %v", err)
 	}
-	if err := load(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = caddy.Stop() }()
-	gw := sessionOfPool(t, dir)
-	lockWebsite(t, gw, gw.Websites().Websites[0].ID)
-	withoutWaitingPage(t, path)
-	if err := load(); err != nil {
-		t.Fatalf("a reload in proxy mode with an access lock: %v", err)
-	}
-	if gateIn(gw).WaitingPage() {
+	if gateIn(s.app).WaitingPage() {
 		t.Fatal("the reload did not take the change over")
 	}
-	waitTCP(t, addr, 10*time.Second)
-	if _, body := do(t, addr, "/", ""); body == "app ok" {
+	if _, body := do(t, s.addr, "/", ""); body == "app ok" {
 		t.Fatal("the locked website is open")
 	}
 }

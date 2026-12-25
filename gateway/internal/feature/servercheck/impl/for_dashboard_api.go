@@ -340,7 +340,7 @@ func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Requ
 	enrolment, err := s.NewEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
 	if errors.Is(err, servercheck.ErrAgentsDisabled) {
 		writeHostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
-			"Schalte zuerst agents.enabled unter apps.schild.modules.servercheck im JSON von Caddy ein und lade die Datei mit schild reload --config DATEI.", nil)
+			"Setz zuerst im Caddyfile unter schild, servercheck, agents den Schalter enabled auf on und führ schild reload aus.", nil)
 		return
 	}
 	if err != nil {
@@ -369,7 +369,7 @@ func (s *ServerCheckService) writeAgentError(w http.ResponseWriter, err error) {
 			[]dashboard.FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
 	case errors.Is(err, servercheck.ErrAgentOfConfig):
 		writeHostProblem(w, http.StatusConflict, "config_agent", "Agent steht in der Konfiguration",
-			"Dieser Agent ist im JSON von Caddy unter apps.schild.modules.servercheck eingetragen. Widerrufe ihn dort mit revoked: true.", nil)
+			"Dieser Agent steht im Caddyfile unter schild, servercheck, agents. Widerruf ihn dort mit revoked on.", nil)
 	case errors.Is(err, servercheck.ErrAgentChanged):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
 	default:

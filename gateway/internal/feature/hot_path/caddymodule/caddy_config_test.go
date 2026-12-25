@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -15,15 +14,11 @@ import (
 // checkedCaddyfile is the config of a Caddyfile for a gateway with the hot path alone, which
 // changes and checks it.
 func checkedCaddyfile(caddyfile, dataDir string) (*caddy_config.Ingress, error) {
-	return checkedConfig(config.Ingress{Caddyfile: caddyfile}, dataDir)
+	return configOf(new(HotPathServiceFactory), caddyfile, dataDir)
 }
 
-func checkedConfig(ingress config.Ingress, dataDir string) (*caddy_config.Ingress, error) {
-	return configOf(new(HotPathServiceFactory), ingress, dataDir)
-}
-
-func configOf(hotPath *HotPathServiceFactory, ingress config.Ingress, dataDir string) (*caddy_config.Ingress, error) {
-	n, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: ingress}, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": hotPath}}.CheckCaddyfile(nil, nil)
+func configOf(hotPath *HotPathServiceFactory, caddyfile, dataDir string) (*caddy_config.Ingress, error) {
+	n, err := caddy_config.ConfigFor{Caddyfile: caddyfile, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": hotPath}}.CheckCaddyfile(nil, nil)
 	return n.Ingress, err
 }
 
@@ -76,7 +71,7 @@ func TestExposeServerHeaders(t *testing.T) {
 	for expose, want := range map[bool]bool{false: true, true: false} {
 		hotPath := new(HotPathServiceFactory)
 		hotPath.ExposeServerHeaders = expose
-		ing, err := configOf(hotPath, config.Ingress{Caddyfile: cf}, dir)
+		ing, err := configOf(hotPath, cf, dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,18 +116,13 @@ func TestValidateWithTheWrapper(t *testing.T) {
 // it is checked on its own (`schild ingress validate`, a start) and at a reload.
 func TestNoBackendWithoutSchild(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
-	site := &config.Site{Ingress: config.Ingress{TrustedProxies: []string{"192.0.2.0/24"}}}
 	check := func(text string, running []byte) (*caddy_config.CheckedCaddyfile, error) {
-		site.Ingress.Caddyfile = embedded_caddy.WriteFile(t, dir, "Caddyfile", text)
-		return caddy_config.ConfigFor{Site: site, DataDir: dir, RunningJSON: running,
+		return caddy_config.ConfigFor{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", text), DataDir: dir, RunningJSON: running,
 			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 	}
 	first, err := check("http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if w := first.WarningsOfModules; len(w) != 1 || !strings.Contains(w[0], "trusted_proxies") {
-		t.Errorf("warnings on its own %q", w)
 	}
 	for _, running := range [][]byte{nil, first.Ingress.JSON} {
 		n, err := check("http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\nhttp://b.example.test {\n\treverse_proxy 127.0.0.1:9\n}\n", running)
@@ -194,7 +184,7 @@ func TestEveryServerStaysHardened(t *testing.T) {
 			server["routes"] = append([]any{routes[0], answers()}, routes[1:]...)
 		}), routes},
 	} {
-		_, err := caddy_config.ConfigFor{Site: &config.Site{Ingress: config.Ingress{Caddyfile: caddyfile}}, DataDir: dir,
+		_, err := caddy_config.ConfigFor{Caddyfile: caddyfile, DataDir: dir,
 			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory), "schild.later": changesLater{change: c.change}}}.CheckCaddyfile(nil, nil)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)
@@ -216,12 +206,11 @@ func TestErrorsOfAServerNamedLikeTheRedirects(t *testing.T) {
 	}
 }
 
-// The server of the redirects is schild's own. It has no trusted_proxies, and that is no
-// matter of the Caddyfile.
+// The server of the redirects is schild's own.
 func TestNoWarningAboutTheRedirects(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	caddyfile := embedded_caddy.WriteFile(t, dir, "Caddyfile", "{\n\tservers {\n\t\ttrusted_proxies static 192.0.2.0/24\n\t}\n}\napp.example.test {\n\ttls internal\n\tschild\n\trespond 200\n}\n")
-	ing, err := checkedConfig(config.Ingress{Caddyfile: caddyfile, TrustedProxies: []string{"192.0.2.0/24"}}, dir)
+	ing, err := checkedCaddyfile(caddyfile, dir)
 	if err != nil || !strings.Contains(string(ing.JSON), `"schild_redirects"`) {
 		t.Fatalf("%v", err)
 	}

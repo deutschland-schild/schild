@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -32,6 +34,17 @@ func prepareCaddy() error {
 	}
 	if err := oldRunFlag(os.Args[1:]); err != nil {
 		return err
+	}
+	if os.Args[1] == "proxy" {
+		path, err := proxy_command.Prepare(os.Args[2:], os.Getenv)
+		if errors.Is(err, flag.ErrHelp) {
+			os.Exit(0)
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "schild proxy: running", path)
+		os.Args = []string{os.Args[0], "run", "--config", path}
 	}
 	os.Args = append(os.Args, missingFlags(os.Args[1:], os.Getenv)...)
 	if os.Args[1] == "run" {
@@ -72,7 +85,7 @@ func oldRunFlag(args []string) error {
 // reference Go would close the lock file, and the lock with it.
 var unlock func()
 
-// prepareRun checks the schild.yaml at path and takes the gateway lock of its
+// prepareRun checks the config at path and takes the gateway lock of its
 // data directory, both before Caddy starts: Caddy opens its admin socket in
 // that directory first, and would take the place of the socket of a gateway
 // that runs there.

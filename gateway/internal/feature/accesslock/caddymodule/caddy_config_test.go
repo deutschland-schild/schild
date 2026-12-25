@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -49,8 +48,8 @@ func TestALockedWebsiteKeepsItsRoutes(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	check := func(dataDir, caddyfile string, running *caddy_config.CheckedCaddyfile) (*caddy_config.CheckedCaddyfile, error) {
 		f := caddy_config.ConfigFor{DataDir: dataDir,
-			Site:   &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile)}},
-			Loaded: map[string]modules.SchildServiceFactory{"schild.accesslock": new(AccessLockServiceFactory)}}
+			Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", caddyfile),
+			Loaded:    map[string]modules.SchildServiceFactory{"schild.accesslock": new(AccessLockServiceFactory)}}
 		if running != nil {
 			f.RunningJSON, f.RunningWebsites = running.Ingress.JSON, running.Websites
 		}
@@ -119,8 +118,7 @@ func TestLocksThatCannotBeRead(t *testing.T) {
 	storeLocks(t, broken, "no JSON")
 	for name, dataDir := range map[string]string{"broken": broken, "moved away": t.TempDir()} {
 		m := new(AccessLockServiceFactory)
-		if _, err := m.CheckCaddyConfig([]byte("{}"), []byte("{}"), modules.CaddyConfigFor{DataDir: dataDir,
-			Site: &config.Site{Ingress: config.Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}, Websites: new(modules.WebsitesOfConfig), RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
+		if _, err := m.CheckCaddyConfig([]byte("{}"), []byte("{}"), modules.CaddyConfigFor{DataDir: dataDir, Websites: new(modules.WebsitesOfConfig), RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {
 			t.Errorf("%s: the config was taken", name)
 		}
 		if err := m.CheckUnknownSites(modules.CaddyConfigFor{DataDir: dataDir, RunningWebsites: new(modules.WebsitesOfConfig)}); err == nil {

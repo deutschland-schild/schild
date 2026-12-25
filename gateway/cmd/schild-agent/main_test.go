@@ -25,10 +25,11 @@ var forbidden = []string{
 	"modernc.org/sqlite",
 }
 
-// allowed are the only packages schild-agent links of the module of the server check,
-// which is forbidden with everything else in it. Each is named in full: a new package of
-// the module stays forbidden.
+// allowed are the only packages schild-agent links of the core, which know the place of the
+// Caddyfile, and of the module of the server check. Everything else in both is forbidden. Each
+// is named in full: a new package stays forbidden.
 var allowed = []string{
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli",

@@ -227,7 +227,7 @@ func (f ConfigFor) withoutNewAddresses(text []byte, added SiteBlocksOfModules) (
 				take(blocks[:len(blocks)/2])
 				take(blocks[len(blocks)/2:])
 			default:
-				hosts, err := hostsOfSiteBlocks(f.Site.Ingress.Caddyfile, part)
+				hosts, err := hostsOfSiteBlocks(f.Caddyfile, part)
 				failed = errors.Join(failed, err)
 				out = append(out, fmt.Errorf("the module %s added a site block for %s that listens where the Caddyfile does not, and a module opens no address: a start goes on without it, a reload is refused until it is gone or the Caddyfile opens the address (open are %s)",
 					id, strings.Join(hosts, ", "), strings.Join(alone, ", ")))
@@ -277,7 +277,7 @@ func (f ConfigFor) blameModules(text []byte, added SiteBlocksOfModules, err erro
 	if len(added) == 0 {
 		return err
 	}
-	if _, _, alone := adaptCaddyfile(f.Site.Ingress.Caddyfile, text); alone != nil {
+	if _, _, alone := adaptCaddyfile(f.Caddyfile, text); alone != nil {
 		return err
 	}
 	return fmt.Errorf("with the site blocks of the module %s behind it: %w", strings.Join(added.modules(), ", "), err)

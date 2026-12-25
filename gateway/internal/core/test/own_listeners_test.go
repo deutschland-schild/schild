@@ -8,43 +8,39 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // No two listeners of schild share an address (ADR-0007), also when one lies in
-// schild.yaml and the other with a module.
+// the settings of the gateway and the other with a module.
 func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 	apptest.Parallel(t)
 	const portalOn, agentOn = `{"enabled": true, "listen": "127.0.0.1:9555"}`, `{"listen": "127.0.0.1:9555"}`
 	for _, c := range []struct {
-		name, yaml string
-		settings   map[string]string
-		refused    []string // what the error names, nil: valid
+		name, health string
+		settings     map[string]string
+		refused      []string // what the error names, nil: valid
 	}{
 		{name: "the defaults"},
 		{"integration API and dashboard", "", map[string]string{"integrationapi": portalOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"integrationapi.listen 127.0.0.1:9555", "dashboard.listen"}},
 		{"integration API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "integrationapi": portalOn}, []string{"metrics.listen 127.0.0.1:9555", "integrationapi.listen"}},
-		{"integration API and health", "listen: {health: \"127.0.0.1:9555\"}\n", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "listen.health"}},
+		{"integration API and health", "127.0.0.1:9555", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "health_listen"}},
 		{"integration API and agent API", "", map[string]string{"integrationapi": portalOn, "agentapi": agentOn}, []string{"integrationapi.listen 127.0.0.1:9555", "agentapi.listen"}},
 		{"integration API and cluster", "", map[string]string{"integrationapi": portalOn, "cluster": `{"enabled": true, "listen": "127.0.0.1:9555", "secret_file": "/etc/schild/secret"}`}, []string{"integrationapi.listen 127.0.0.1:9555", "cluster.listen"}},
-		{"another spelling of an IPv6 address", "listen: {health: \"[0:0:0:0:0:0:0:1]:9555\"}\n", map[string]string{"integrationapi": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integrationapi.listen [::1]:9555", "listen.health"}},
+		{"another spelling of an IPv6 address", "[0:0:0:0:0:0:0:1]:9555", map[string]string{"integrationapi": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integrationapi.listen [::1]:9555", "health_listen"}},
 		{"agent API and dashboard", "", map[string]string{"agentapi": agentOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"agentapi.listen", "dashboard.listen 127.0.0.1:9555"}},
 		{"agent API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agentapi": agentOn}, []string{"metrics.listen 127.0.0.1:9555", "agentapi.listen"}},
-		{"agent API and health", "listen: {health: \"127.0.0.1:9555\"}\n", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "listen.health"}},
+		{"agent API and health", "127.0.0.1:9555", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "health_listen"}},
 		{"agent API and the default of the dashboard", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`}, []string{"agentapi.listen", "dashboard.listen 127.0.0.1:8788"}},
 		{"agent API switched off, and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agentapi": `{"enabled": false, "listen": "127.0.0.1:9555"}`}, []string{"metrics.listen 127.0.0.1:9555", "agentapi.listen"}},
 		{"agent API on the port of a dashboard that moved", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`, "dashboard": `{"listen": "127.0.0.1:9556"}`}, nil},
 		{"integration API switched off", "", map[string]string{"integrationapi": `{"listen": "127.0.0.1:9555"}`, "dashboard": `{"listen": "127.0.0.1:9555"}`}, nil},
 	} {
-		cfg, err := config.ParseSite([]byte("config_version: 0\nnode_name: t\nupstream: {url: \"http://127.0.0.1:9\"}\n" + c.yaml))
-		if err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		err = caddy_config.CheckModuleListeners(cfg, apptest.LoadModulesWith(t, caddyplugin.Modules(), c.settings).Factories)
+		err := caddy_config.CheckModuleListeners(gateway_settings.GatewaySettings{HealthListen: c.health}, apptest.LoadModulesWith(t, caddyplugin.Modules(), c.settings).Factories)
 		if (err == nil) != (c.refused == nil) {
 			t.Errorf("%s: %v", c.name, err)
 		}

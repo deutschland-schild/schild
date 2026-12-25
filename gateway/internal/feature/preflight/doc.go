@@ -32,7 +32,7 @@
 //   - keys: a test key or the CA of the test lab is refused in production.
 //   - modules load: Caddy makes every module from its JSON and checks it, as at a start.
 //   - What is no matter of a module stays with its owner in the core: the Caddyfile with
-//     core/caddy_config, and the data directory and the addresses of schild.yaml with the
+//     core/caddy_config, and the data directory and the address of health_listen with the
 //     command.
 //   - It changes nothing on the host, and opens schild.db only when it exists and has the
 //     schema of this version.

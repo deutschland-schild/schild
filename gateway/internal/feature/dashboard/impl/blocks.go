@@ -168,7 +168,7 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 	ip = ip.Unmap()
 	refuse := func(code string) { problem(w, http.StatusConflict, code, blockRefusals[code], nil) }
 	switch {
-	case s.config().Mode == decide.ModeObserve:
+	case s.core.Settings.Mode() == decide.ModeObserve:
 		refuse("test_profile")
 		return
 	case contractapi.ProtectedAddress(ip):

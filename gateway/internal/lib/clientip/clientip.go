@@ -23,20 +23,23 @@ type Resolver struct {
 	trusted []netip.Prefix
 	headers []string
 	broad   []string // ranges too broad to believe (G5, FEAT-01)
+	// server knows the proxies, and trusted is empty then. nil without one.
+	server func(*http.Request) (client netip.Addr, throughProxy bool)
 }
 
 // DefaultHeaders is used when the peer is trusted and no header is configured
 // (inner mode behind nginx/Caddy on loopback).
 var DefaultHeaders = []string{"X-Forwarded-For"}
 
-// New builds a resolver from ingress.trusted_proxies and ingress.client_ip_headers.
+// New builds a resolver from trusted_proxies and client_ip_headers of the Caddyfile. An address
+// alone is a range of one.
 // With a too broad range in the list nobody counts as a proxy (TooBroad): a
 // forwarding header would let any client pick an address, also a victim's
 // that then gets blocked, so attribution falls back to the TCP peer.
 func New(trustedProxies, headers []string) (*Resolver, error) {
 	r := &Resolver{}
 	for _, c := range trustedProxies {
-		p, err := netip.ParsePrefix(c)
+		p, err := parseRange(c)
 		if err != nil {
 			return nil, fmt.Errorf("clientip: trusted proxy %q: %w", c, err)
 		}
@@ -51,6 +54,23 @@ func New(trustedProxies, headers []string) (*Resolver, error) {
 		r.headers = DefaultHeaders
 	}
 	return r, nil
+}
+
+// NewOfServer is a resolver for a server that knows its proxies itself: client is the visitor of
+// a request that came through one of them.
+func NewOfServer(client func(*http.Request) (client netip.Addr, throughProxy bool)) *Resolver {
+	return &Resolver{headers: DefaultHeaders, server: client}
+}
+
+func parseRange(text string) (netip.Prefix, error) {
+	if strings.Contains(text, "/") {
+		return netip.ParsePrefix(text)
+	}
+	address, err := netip.ParseAddr(text)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return netip.PrefixFrom(address, address.BitLen()), nil
 }
 
 // TooBroad reports trusted proxy ranges that would let anybody spoof a client
@@ -121,6 +141,11 @@ func (r *Resolver) Resolve(req *http.Request) Result {
 	res := Result{IP: peer, Port: port, Attribution: TCPPeer, Peer: peer}
 	if !peer.IsValid() {
 		return res
+	}
+	if r.server != nil {
+		if client, ok := r.server(req); ok && client.IsValid() {
+			return Result{IP: client.Unmap().WithZone(""), Attribution: TrustedProxy, Peer: peer}
+		}
 	}
 	if !r.Trusted(peer) {
 		if len(r.broad) == 0 && (peer.IsPrivate() || peer.IsLoopback()) {

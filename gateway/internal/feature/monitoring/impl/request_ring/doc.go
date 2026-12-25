@@ -1,5 +1,5 @@
 // Package request_ring keeps the single requests of the last hours or days in files below
-// <storage.path>/requests:
+// <data_dir>/requests:
 //
 //		Add --> queue --> writer --> memoryRing (last minutes)
 //		                    |            |

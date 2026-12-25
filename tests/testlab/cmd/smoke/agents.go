@@ -715,7 +715,7 @@ func (e *agentEnv) revoke(name, hostname string) agentStep {
 
 // ---- signed deliveries with the TEST ONLY agent keys
 
-// Hostnames of the config-enrolled test keys (config/t1/api-agents/caddy.json).
+// Hostnames of the config-enrolled test keys (config/t1/api-agents/Caddyfile).
 const (
 	forgedHostA = "smoke-agent-a" // test-agent-a: enrolled by explicit public key
 	forgedHostC = "old-app"       // test-agent-c: revoked: true

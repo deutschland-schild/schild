@@ -173,7 +173,7 @@ type wouldBlockContext struct {
 
 func (s *DashboardService) wouldBlockContext() wouldBlockContext {
 	rc := wouldBlockContext{learning: func(time.Time) bool { return false }}
-	rc.gatewayObserve = s.config().Mode == decide.ModeObserve
+	rc.gatewayObserve = s.core.Settings.Mode() == decide.ModeObserve
 	if rules := s.rules; rules != nil {
 		lu := rules.Rules().LearningUntil
 		// Zero means an unknown first start, which keeps learning.

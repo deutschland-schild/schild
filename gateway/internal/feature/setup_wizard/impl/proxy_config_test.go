@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
@@ -21,23 +21,27 @@ func host(name string) func() (string, error) {
 }
 
 // TestInitWritesAValidConfig: the file `schild init` writes loads with the
-// loader of `schild run`, passes the preflight and has the four keys of the
-// starter config with the defaults of everything else.
+// loader of `schild run`, passes the preflight and serves the application on
+// loopback, with the defaults of everything else.
 func TestInitWritesAValidConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "etc", "schild", "schild.yaml")
+	path := filepath.Join(t.TempDir(), "etc", "schild", "Caddyfile")
 	var out bytes.Buffer
 	if err := writeProxyConfig(&out, path, "http://127.0.0.1:3000", "", false, host("Web-1.example.net")); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := caddy_config.LoadSettings(path)
+	cfg, err := caddy_config.LoadSettings(path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
-	if err := preflight.Site(cfg).Err(); err != nil {
+	if err := preflight.Gateway().Err(); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
-	if cfg.NodeName != "web-1" || cfg.Upstream.URL != "http://127.0.0.1:3000" || cfg.CaddyIngress() {
-		t.Fatalf("config: mode %q node %q upstream %q", cfg.Mode, cfg.NodeName, cfg.Upstream.URL)
+	if cfg.NodeName != "web-1" || cfg.Profile != gateway_settings.ProfileProduction {
+		t.Fatalf("settings: %+v", cfg)
+	}
+	ing, err := caddy_config.CheckCaddyfile(path, t.TempDir(), nil)
+	if err != nil || len(ing.Check.Sites) != 1 || !strings.Contains(string(ing.JSON), `"dial":"127.0.0.1:3000"`) || !strings.Contains(string(ing.JSON), `"listen":["127.0.0.1:8080"]`) {
+		t.Fatalf("the website: %v %+v", err, ing)
 	}
 	if l, err := new(dashboard.DashboardServiceFactory).ReadListener(path); err != nil || l.Address != "127.0.0.1:8788" || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
@@ -63,7 +67,7 @@ func TestInitWritesAValidConfig(t *testing.T) {
 // TestInitKeepsAnExistingFile: without -force nothing is overwritten, with
 // it the file is replaced.
 func TestInitKeepsAnExistingFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "schild.yaml")
+	path := filepath.Join(t.TempDir(), "Caddyfile")
 	if err := os.WriteFile(path, []byte("mine\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -78,14 +82,14 @@ func TestInitKeepsAnExistingFile(t *testing.T) {
 	if err := writeProxyConfig(&out, path, defaultUpstream, "gw", true, host("x")); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := config.LoadSite(path)
+	cfg, err := caddy_config.LoadSettings(path)
 	if err != nil || cfg.NodeName != "gw" {
 		t.Fatalf("after -force: %v %+v", err, cfg)
 	}
 	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o644 {
 		t.Fatalf("mode after -force: %v", fi.Mode().Perm())
 	}
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".schild.yaml.*")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), ".Caddyfile.*")); len(left) != 0 {
 		t.Fatalf("temp files left: %v", left)
 	}
 }
@@ -94,7 +98,7 @@ func TestInitKeepsAnExistingFile(t *testing.T) {
 // existing file, so init never writes through it.
 func TestInitDoesNotFollowADanglingLink(t *testing.T) {
 	dir := t.TempDir()
-	path, target := filepath.Join(dir, "schild.yaml"), filepath.Join(dir, "elsewhere")
+	path, target := filepath.Join(dir, "Caddyfile"), filepath.Join(dir, "elsewhere")
 	if err := os.Symlink(target, path); err != nil {
 		t.Skip(err)
 	}
@@ -107,18 +111,19 @@ func TestInitDoesNotFollowADanglingLink(t *testing.T) {
 }
 
 // TestInitRefusesBadInput: nothing is written when the values would not
-// give a valid schild.yaml.
+// give a valid Caddyfile.
 func TestInitRefusesBadInput(t *testing.T) {
 	for name, c := range map[string]struct{ upstream, node string }{
 		"no scheme":       {"127.0.0.1:3000", "gw"},
 		"other scheme":    {"ftp://app", "gw"},
-		"yaml in the url": {"http://app\"\nmode: autoblock", "gw"},
+		"more in the url": {"http://app\"\n}", "gw"},
+		"a path":          {"http://app/x", "gw"},
 		"upper case node": {defaultUpstream, "Web"},
-		"yaml in node":    {defaultUpstream, "gw\nmode: autoblock"},
+		"more in node":    {defaultUpstream, "gw\nprofile test"},
 		"long node":       {defaultUpstream, strings.Repeat("a", 64)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "schild.yaml")
+			path := filepath.Join(t.TempDir(), "Caddyfile")
 			if err := writeProxyConfig(&bytes.Buffer{}, path, c.upstream, c.node, false, host("x")); err == nil {
 				t.Fatal("accepted")
 			}
@@ -130,59 +135,37 @@ func TestInitRefusesBadInput(t *testing.T) {
 }
 
 func TestInitDefaults(t *testing.T) {
-	for in, want := range map[string]string{"web-1": "web-1", "Web-1.example.net": "web-1", "my_host": fallbackNodeName, "": fallbackNodeName, "-x": fallbackNodeName} {
+	for in, want := range map[string]string{"web-1": "web-1", "Web-1.example.net": "web-1", "my_host": "schild-1", "": "schild-1", "-x": "schild-1"} {
 		if got := defaultNodeName(host(in)); got != want {
 			t.Errorf("node name of host %q: %q, want %q", in, got, want)
 		}
 	}
-	if got := defaultNodeName(func() (string, error) { return "", errors.New("no name") }); got != fallbackNodeName {
+	if got := defaultNodeName(func() (string, error) { return "", errors.New("no name") }); got != "schild-1" {
 		t.Errorf("without a host name: %q", got)
-	}
-	env := func(v string) func(string) string {
-		return func(k string) string {
-			if k == config.SitePathEnv {
-				return v
-			}
-			return ""
-		}
-	}
-	// The same order as `schild run` (caddy_config.LoadSettings).
-	if got := caddy_config.SettingsPath("", env("")); got != config.SitePathDefault {
-		t.Errorf("default path %q", got)
-	}
-	if got := caddy_config.SettingsPath("", env("/srv/schild.yaml")); got != "/srv/schild.yaml" {
-		t.Errorf("path from the environment %q", got)
-	}
-	if got := caddy_config.SettingsPath("/x/schild.yaml", env("/srv/schild.yaml")); got != "/x/schild.yaml" {
-		t.Errorf("path from the flag %q", got)
 	}
 }
 
-// A host name that YAML reads as something else than a text (digits only,
-// a number with an exponent, a hex number, a word such as "on" or "null")
-// is still a valid node name: the starter config holds it in quotes.
-func TestInitNodeNameThatYAMLReadsAsNoText(t *testing.T) {
-	for _, name := range []string{"845393217012", "12e345678901", "0x1f", "1e5", "on", "off", "yes", "no", "true", "false", "null", "0777", "1-2"} {
-		b, err := proxyConfig("http://127.0.0.1:3000", name)
+// A name that a Caddyfile could read as something else is still a valid one.
+func TestInitNodeNameStaysText(t *testing.T) {
+	for _, name := range []string{"845393217012", "0x1f", "1e5", "on", "off", "true", "null", "dashboard", "1-2"} {
+		text, err := proxyConfig("/etc/schild/Caddyfile", "http://127.0.0.1:3000", name)
 		if err != nil {
 			t.Errorf("init with node name %q: %v", name, err)
 			continue
 		}
-		cfg, err := config.ParseSite(b)
-		if err != nil {
-			t.Errorf("node name %q: the starter config is not valid: %v", name, err)
+		if settings, err := caddy_config.ParseSettings("Caddyfile", text); err != nil || settings.NodeName != name {
+			t.Errorf("node name %q is read as %q, %v", name, settings.NodeName, err)
+		}
+		operators := filepath.Join(t.TempDir(), "Caddyfile")
+		if err := os.WriteFile(operators, []byte(swapCaddyfileDone), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if text, err = takeoverConfig("/etc/schild/Caddyfile", operators, name, true); err != nil {
+			t.Errorf("init --caddyfile with node name %q: %v", name, err)
 			continue
 		}
-		if cfg.NodeName != name {
-			t.Errorf("node name %q is read as %q", name, cfg.NodeName)
-		}
-		b, cfg, err = takeoverConfig("/etc/caddy/Caddyfile", name)
-		if err != nil {
-			t.Errorf("init -caddyfile with node name %q: %v", name, err)
-			continue
-		}
-		if cfg.NodeName != name {
-			t.Errorf("init -caddyfile: node name %q is read as %q in:\n%s", name, cfg.NodeName, b)
+		if settings, err := caddy_config.ParseSettings("Caddyfile", text); err != nil || settings.NodeName != name {
+			t.Errorf("init --caddyfile: node name %q is read as %q, %v", name, settings.NodeName, err)
 		}
 	}
 }

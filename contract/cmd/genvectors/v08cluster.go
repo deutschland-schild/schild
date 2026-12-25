@@ -250,7 +250,7 @@ func genClusterRecord(g *gen) func() {
 		refused("schema", name, desc, in(roster, rec(b, cluster.ClassCertificates, id, 7, h(44*time.Minute), deleted, "", f), nil))
 	}
 	one := map[string]string{"": b64("x")}
-	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../schild.yaml", false, cluster.Files{Files: one})
+	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../node.key", false, cluster.Files{Files: one})
 	files("files-absolute-path", "A path is relative.", "/etc/passwd", false, cluster.Files{Files: one})
 	files("files-name-with-directory", "A file name is one element.", certDir, false, cluster.Files{Files: map[string]string{"../../x": b64("x")}})
 	files("files-file-and-directory", "A record is a file or a directory, not both.", certDir, false, cluster.Files{Files: map[string]string{"": b64("x"), "a": b64("y")}})

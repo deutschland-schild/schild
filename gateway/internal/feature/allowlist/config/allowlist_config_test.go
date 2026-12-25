@@ -33,7 +33,7 @@ func TestValid(t *testing.T) {
 	}
 }
 
-// The limits schild.schema.json had, and the key in the error.
+// The limits, and the key in the error.
 func TestRefused(t *testing.T) {
 	const rest = `, "label": "x", "level": "no_block", "expires": "never"}`
 	for _, c := range []struct{ name, entry, key string }{

@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
@@ -35,12 +36,9 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(rules, "a.conf"), []byte(rule+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		yaml := fmt.Sprintf("config_version: 0\nnode_name: start\nupstream: { url: \"http://127.0.0.1:9\" }\nstorage: { path: %q }\n", filepath.Join(dir, "data"))
-		p := filepath.Join(dir, "schild.yaml")
-		if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		gw, err := core.NewGateway(context.Background(), core.Options{ConfigPath: p, NoListeners: true,
+		settings := gateway_settings.GatewaySettings{NodeName: "start", DataDir: filepath.Join(dir, "data")}
+		settings.SetDefaults()
+		gw, err := core.NewGateway(context.Background(), core.Options{Settings: settings, NoListeners: true,
 			Modules: apptest.LoadModulesWith(t,
 				map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory), "schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory),
 					"schild.storage": new(storage.StorageServiceFactory)},

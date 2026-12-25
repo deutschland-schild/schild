@@ -48,10 +48,8 @@ type SharedFiles interface {
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,
 // where the other Caddy modules of a config find the gateway.
 type GatewayProvider interface {
-	// Acquire returns the gateway of the schild.yaml config names (the
-	// `config` option of the directive; "" is the default schild.yaml). It
-	// starts nothing.
-	Acquire(config string) (*Gateway, error)
+	// Acquire returns the gateway of the config. It starts nothing.
+	Acquire() (*Gateway, error)
 }
 
 // providerModule is the module ID of that app module.
@@ -69,7 +67,7 @@ func (g *Gateway) UseAsStandIn() (end func()) {
 }
 
 // WithoutGateway runs f, in which the directive `schild` is satisfied by a gateway
-// that never starts. A check of the Caddyfile alone has no schild.yaml, no database
+// that never starts. A check of the Caddyfile alone has no database
 // and no app schild.
 func WithoutGateway(f func() error) error {
 	defer new(Gateway).UseAsStandIn()()
@@ -78,7 +76,7 @@ func WithoutGateway(f func() error) error {
 
 // ForSite is the gateway for a site with the directive `schild`. The app
 // module schild need not be in the config: Caddy loads it then.
-func ForSite(ctx caddy.Context, config string) (*Gateway, error) {
+func ForSite(ctx caddy.Context) (*Gateway, error) {
 	if standIn != nil {
 		return standIn, nil
 	}
@@ -92,7 +90,7 @@ func ForSite(ctx caddy.Context, config string) (*Gateway, error) {
 	if err != nil {
 		return nil, fmt.Errorf("schild: loading the app module schild: %w", err)
 	}
-	return acquire(mod, config)
+	return acquire(mod)
 }
 
 // IfConfigured is the gateway of the config of ctx; nil when the config
@@ -108,13 +106,13 @@ func IfConfigured(ctx caddy.Context) (*Gateway, error) {
 	if err != nil {
 		return nil, err
 	}
-	return acquire(mod, "")
+	return acquire(mod)
 }
 
-func acquire(mod any, config string) (*Gateway, error) {
+func acquire(mod any) (*Gateway, error) {
 	p, ok := mod.(GatewayProvider)
 	if !ok {
 		return nil, fmt.Errorf("schild: the app module schild is another one (%T)", mod)
 	}
-	return p.Acquire(config)
+	return p.Acquire()
 }

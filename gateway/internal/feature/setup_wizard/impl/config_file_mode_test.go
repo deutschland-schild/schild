@@ -23,8 +23,8 @@ func TestInitDirectoriesReadableUnderTightUmask(t *testing.T) {
 	if err := os.Mkdir(kept, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(kept, "etc", "schild", "schild.yaml")
-	if err := writeConfig(path, []byte("mode: observe\n"), false); err != nil {
+	path := filepath.Join(kept, "etc", "schild", "Caddyfile")
+	if err := writeConfig(path, []byte("{\n}\n"), false); err != nil {
 		t.Fatal(err)
 	}
 	for p, want := range map[string]os.FileMode{
@@ -50,7 +50,7 @@ func TestInitCaddyReadableUnderTightUmask(t *testing.T) {
 	defer syscall.Umask(old)
 
 	o := swapInput(t, swapCaddyfileDone)
-	o.Path = filepath.Join(filepath.Dir(o.Caddyfile), "etc", "schild", "schild.yaml")
+	o.Path = filepath.Join(filepath.Dir(o.Caddyfile), "etc", "schild", "Caddyfile")
 	if err := takeOverCaddy(&bytes.Buffer{}, o); err != nil {
 		t.Fatal(err)
 	}

@@ -128,7 +128,7 @@ const retDirty = computed(() => !!s.value && (ret.raw_ip_days !== s.value.retent
 /**
  * What schild keeps on its disk now (D38): event store against its cap, plus metrics.db, from the server
  * snapshot (monitoring on). The contract has no field yet for the disk budget and the space available on
- * storage.path (storage-bounds.md section 2), so the page shows what the API serves.
+ * data_dir (storage-bounds.md section 2), so the page shows what the API serves.
  */
 const snapshot = useServerSnapshot()
 const storage = computed(() => {

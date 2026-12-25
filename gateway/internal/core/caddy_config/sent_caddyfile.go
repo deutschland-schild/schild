@@ -11,28 +11,26 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-
-	"github.com/deutschland-schild/schild/contract/config"
 )
 
 // The builds 0.1.0-alpha.8 to 0.1.0-alpha.17 kept a Caddyfile of their own in
 // the data directory: the one `schild ingress load` sent, and the one with the
-// routes. While it was there they ran it in place of ingress.caddyfile. This
-// build reads ingress.caddyfile only. This file is about the upgrade and goes
+// routes. While it was there they ran it in place of the one of the operator. This
+// build reads only that one. This file is about the upgrade and goes
 // once nobody comes from such a build.
 
 func sentCaddyfilePath(dataDir string) string {
 	return filepath.Join(dataDir, "ingress", "sent.caddyfile")
 }
 
-// ErrKeptCaddyfile: the kept Caddyfile differs from ingress.caddyfile.
+// ErrKeptCaddyfile: the kept Caddyfile differs from the one of the operator.
 var ErrKeptCaddyfile = errors.New("an older version of schild ran a Caddyfile of its own")
 
-// SiteBlocksOrRefusal is ReadSiteBlocksOfModules for whoever reads the Caddyfile of cfg.
+// SiteBlocksOrRefusal is ReadSiteBlocksOfModules for whoever reads the Caddyfile at caddyfile.
 // ErrKeptCaddyfile refuses the Caddyfile; any other error means that it is
 // served without the site blocks of the modules that error names.
-func SiteBlocksOrRefusal(cfg *config.Site, dataDir string) (SiteBlocksOfModules, error) {
-	if _, err := checkSentCaddyfile(cfg, dataDir); errors.Is(err, ErrKeptCaddyfile) {
+func SiteBlocksOrRefusal(caddyfile, dataDir string) (SiteBlocksOfModules, error) {
+	if _, err := checkSentCaddyfile(caddyfile, dataDir); errors.Is(err, ErrKeptCaddyfile) {
 		return nil, err
 	}
 	added, err := ReadSiteBlocksOfModules(dataDir)
@@ -43,10 +41,10 @@ func SiteBlocksOrRefusal(cfg *config.Site, dataDir string) (SiteBlocksOfModules,
 }
 
 // checkSentCaddyfile looks for a kept Caddyfile. It is refused when it holds
-// other websites than ingress.caddyfile: the gateway must not switch from one
+// other websites than caddyfile: the gateway must not switch from one
 // to the other without a word. found: there is one, and nothing is lost
 // without it.
-func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error) {
+func checkSentCaddyfile(caddyfile, dataDir string) (found bool, err error) {
 	path := sentCaddyfilePath(dataDir)
 	kept, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -55,7 +53,7 @@ func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error
 	if err != nil {
 		return false, fmt.Errorf("the Caddyfile an older version of schild kept: %w", err)
 	}
-	text, err := os.ReadFile(cfg.Ingress.Caddyfile)
+	text, err := os.ReadFile(caddyfile)
 	if err != nil {
 		return false, err
 	}
@@ -66,15 +64,15 @@ func checkSentCaddyfile(cfg *config.Site, dataDir string) (found bool, err error
 	}
 	if !same("") && !slices.ContainsFunc(slices.Collect(maps.Values(added)), same) {
 		return false, fmt.Errorf("%w: %s in place of %s. The two differ. This version reads only %s. Decide which one holds. To keep the websites that ran: copy the kept file over %s, without the part that starts at a line \"# schild-route\". To take %s as it is: move the kept file away. Then start schild again",
-			ErrKeptCaddyfile, path, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile, cfg.Ingress.Caddyfile)
+			ErrKeptCaddyfile, path, caddyfile, caddyfile, caddyfile, caddyfile)
 	}
 	return true, nil
 }
 
 // DropSentCaddyfile removes a kept Caddyfile at the start (checkSentCaddyfile),
 // with what an unfinished load of an older version left next to it.
-func DropSentCaddyfile(cfg *config.Site, dataDir string, log *slog.Logger) error {
-	found, err := checkSentCaddyfile(cfg, dataDir)
+func DropSentCaddyfile(caddyfile, dataDir string, log *slog.Logger) error {
+	found, err := checkSentCaddyfile(caddyfile, dataDir)
 	if err != nil {
 		return err
 	}
@@ -90,7 +88,7 @@ func DropSentCaddyfile(cfg *config.Site, dataDir string, log *slog.Logger) error
 		return fmt.Errorf("the Caddyfile an older version of schild kept: %w", err)
 	}
 	_ = os.Remove(dir) // when it is empty
-	log.Info("the Caddyfile an older version of schild kept is removed, it held nothing that is not in ingress.caddyfile or the routes", "file", sentCaddyfilePath(dataDir))
+	log.Info("the Caddyfile an older version of schild kept is removed, it held nothing that is not in your Caddyfile or the routes", "file", sentCaddyfilePath(dataDir))
 	return nil
 }
 

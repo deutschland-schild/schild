@@ -43,7 +43,7 @@ func genRuleEffect(g *gen) {
 	eff("repository-detect", "Repository detect: the rule matches and is logged, never blocks (repository_detect).", map[string]any{"state": "detect"})
 	eff("repository-detect-observe", "Repository detect in the test profile: detect, not would_block.", map[string]any{"state": "detect", "mode": "observe"})
 	eff("repository-off", "Repository off: no rules, effect off.", map[string]any{"state": "off"})
-	eff("disabled-config", "A rule disabled in schild.yaml does nothing, in any state.", map[string]any{"disabled": true, "disabled_by": "config"})
+	eff("disabled-config", "A rule disabled in the settings does nothing, in any state.", map[string]any{"disabled": true, "disabled_by": "config"})
 	eff("disabled-dashboard", "A rule disabled in the dashboard.", map[string]any{"disabled": true, "disabled_by": "dashboard"})
 	eff("disabled-agent", "A rule disabled through the agent API.", map[string]any{"disabled": true, "disabled_by": "agent", "state": "detect"})
 	eff("operator-detect", "The operator's rules in a repository set to detect.", map[string]any{"origin": "operator", "state": "detect"})

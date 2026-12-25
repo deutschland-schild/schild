@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
@@ -59,7 +58,7 @@ http://d.example.test {
 	reverse_proxy 127.0.0.1:9
 }
 `)
-	ing, err := checkedIngress(config.Ingress{Caddyfile: p}, "/x")
+	ing, err := checkedIngress(p, "/x")
 	if err != nil {
 		t.Fatal(err)
 	}

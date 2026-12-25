@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	audit_log_config "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
@@ -28,7 +28,7 @@ func openTestStore(t *testing.T) *store.Store {
 }
 
 func newTestState() *AuditLogState {
-	return NewAuditLogState(audit_log_config.AuditLogConfig{}, modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{NodeName: "gw-1"} }})
+	return NewAuditLogState(audit_log_config.AuditLogConfig{}, modules.SchildCore{Log: slog.New(slog.DiscardHandler), Settings: gateway_settings.GatewaySettings{NodeName: "gw-1"}})
 }
 
 // serviceOf is the audit log of one config on state, loaded and not started.
@@ -95,25 +95,25 @@ func TestAnAppliedConfigIsRecordedOnce(t *testing.T) {
 	defer l.Destruct()
 	apply := func(content string) {
 		t.Helper()
-		if err := l.RecordAppliedConfig(t.Context(), modules.AppliedConfig{Source: modules.FromSchildYAML, Content: []byte(content)}); err != nil {
+		if err := l.RecordAppliedConfig(t.Context(), modules.AppliedConfig{Content: []byte(`{"apps":{"schild":` + content + `}}`)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	apply(`{"mode":"block","storage":{"path":"/var/lib/secret-place"}}`)
-	apply(`{"storage":{"path":"/var/lib/secret-place"},"mode":"block"}`)
+	apply(`{"node_name":"gw-1","modules":{"geo":{"db_path":"/var/lib/secret-place"}}}`)
+	apply(`{"modules":{"geo":{"db_path":"/var/lib/secret-place"}},"node_name":"gw-1"}`)
 	if n := len(entriesOf(t, l.Log, "config.apply")); n != 1 {
 		t.Fatalf("%d entries for one config, want 1", n)
 	}
-	apply(`{"mode":"block","storage":{"path":"/var/lib/other-place"}}`)
+	apply(`{"node_name":"gw-1","modules":{"geo":{"db_path":"/var/lib/other-place"}}}`)
 	entries := entriesOf(t, l.Log, "config.apply")
-	if len(entries) != 2 || entries[0]["operation"] != "config:schild_yaml" {
+	if len(entries) != 2 || entries[0]["operation"] != "config:caddyfile" {
 		t.Fatalf("entries after a change: %v", entries)
 	}
 	raw, err := marshal(entries[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "/storage/path") || strings.Contains(string(raw), "/mode") || strings.Contains(string(raw), "-place") {
+	if !strings.Contains(string(raw), "/geo/db_path") || strings.Contains(string(raw), "/node_name") || strings.Contains(string(raw), "-place") {
 		t.Errorf("the entry names not just the key that changed: %s", raw)
 	}
 }

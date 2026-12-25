@@ -349,7 +349,7 @@ func TestCertificateFiles(t *testing.T) {
 		}
 	}
 	bad := map[string]*Record{
-		"a path out of the storage":      rec("../schild.yaml", Files{Files: map[string]string{"": b64("x")}}, false),
+		"a path out of the storage":      rec("../node.key", Files{Files: map[string]string{"": b64("x")}}, false),
 		"an absolute path":               rec("/etc/passwd", Files{Files: map[string]string{"": b64("x")}}, false),
 		"a file name with a directory":   rec(dir, Files{Files: map[string]string{"../../x": b64("x")}}, false),
 		"a file and a directory at once": rec(dir, Files{Files: map[string]string{"": b64("x"), "a": b64("y")}}, false),

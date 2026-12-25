@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -41,15 +42,15 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
 )
 
-// ingressSite is a gateway that runs from a schild.yaml with a Caddyfile, as
+// ingressSite is a gateway that runs from a Caddyfile, as
 // `schild run` starts it.
 type ingressSite struct {
 	t               *testing.T
 	dir, addr, port string
 	dash            string
 	backend         string
-	caddyfile, yaml string
-	modules         map[string]string // the settings of modules, by their name
+	caddyfile       string
+	modules         map[string]string // the settings of modules, by their name, before those in dir
 	app             *core.Gateway
 }
 
@@ -79,12 +80,11 @@ func writeIngress(t *testing.T, hosts ...string) *ingressSite {
 	s := &ingressSite{t: t, dir: socketDir(t), addr: testport.Free(t), backend: strings.TrimPrefix(backend.URL, "http://")}
 	_, s.port, _ = net.SplitHostPort(s.addr)
 	t.Setenv("SCHILD_DATA_DIR", s.dir)
-	s.caddyfile, s.yaml = filepath.Join(s.dir, "Caddyfile"), filepath.Join(s.dir, "schild.yaml")
+	s.caddyfile = filepath.Join(s.dir, "Caddyfile")
 	s.write(s.caddyfile, s.text(hosts...))
-	s.write(s.yaml, fmt.Sprintf("config_version: 0\nnode_name: t\ningress: {caddyfile: %s}\n", s.caddyfile))
 	s.dash = testport.Free(t)
-	dashboardAt(t, s.yaml, s.dash)
-	metricsAt(t, s.yaml, testport.Free(t))
+	dashboardAt(t, s.dir, s.dash)
+	metricsAt(t, s.dir, testport.Free(t))
 	return s
 }
 
@@ -104,12 +104,24 @@ func (s *ingressSite) text(hosts ...string) string {
 	return out
 }
 
+// adapt writes the settings into the Caddyfile and reads it as `schild reload` does.
 func (s *ingressSite) adapt() ([]byte, error) {
-	body, err := os.ReadFile(s.yaml)
+	s.t.Helper()
+	s.writeSettings()
+	return adaptFile(s.t, s.caddyfile)
+}
+
+// writeSettings writes the global option schild into the Caddyfile, in place of the one that
+// an earlier call wrote.
+func (s *ingressSite) writeSettings() {
+	s.t.Helper()
+	text, err := os.ReadFile(s.caddyfile)
 	if err != nil {
-		return nil, err
+		s.t.Fatal(err)
 	}
-	return adaptWithSettings(s.t, s.yaml, body, s.modules)
+	settings := settingsOf(s.t, s.dir)
+	maps.Copy(settings, s.modules)
+	s.write(s.caddyfile, withSettings(s.t, string(text), s.dir, settings))
 }
 
 // reload is `schild reload`.
@@ -381,16 +393,16 @@ func TestReloadIsAudited(t *testing.T) {
 			t.Fatalf("%s: %d entries config.apply, want %d", what, got, n)
 		}
 	}
-	want("start", 2)
+	want("start", 1)
 	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	want("the Caddyfile changed", 3)
+	want("the Caddyfile changed", 2)
 	if err := s.reload(); err != nil {
 		t.Fatal(err)
 	}
-	want("nothing changed", 3)
+	want("nothing changed", 2)
 }
 
 // TestPortInUse: a reload that adds a port another program holds is refused,

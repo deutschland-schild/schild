@@ -79,8 +79,8 @@ func runLockCommand(args []string) error {
 		fmt.Fprint(os.Stderr, lockUsage)
 		fs.PrintDefaults()
 	}
-	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	var paths, except, addresses stringList
 	fs.Var(&paths, "path", "protect only this path (repeatable)")
 	fs.Var(&except, "except", "path of a site lock that stays reachable (repeatable)")
@@ -121,13 +121,13 @@ func runLockCommand(args []string) error {
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)
 	}
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return lockCall(ctx, caddy_config.DataDir(cfg, *data), req, os.Stdout)
+	return lockCall(ctx, cfg.DataDirectory(*data), req, os.Stdout)
 }
 
 // lockSpec builds the protection of `schild lock on`.

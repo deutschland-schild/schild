@@ -266,14 +266,13 @@ func TestEnforceAndPrint(t *testing.T) {
 	}
 }
 
-func TestSiteAndLab(t *testing.T) {
+func TestGatewayAndLab(t *testing.T) {
 	prodPub := keys.FormatPublicKey(randomPub(t))
 	// The gateway holds no signing key (D72): production needs no keys.
-	standalone := &config.Site{Profile: "production", Mode: "autoblock"}
 	r := newReport(env{})
-	r.Site(standalone)
+	r.TrustAnchors()
 	if !r.OK() {
-		t.Fatalf("standalone site: %v", r.Findings)
+		t.Fatalf("gateway: %v", r.Findings)
 	}
 
 	dir := t.TempDir()

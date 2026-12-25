@@ -68,7 +68,7 @@ type Options struct {
 	Apps  []string // --app of the check
 	Certs []string // --cert of the check
 	// Caddyfile is --caddyfile of the check: schild's Caddyfile as the host
-	// sees it, for a gateway in a container whose schild.yaml is not at
+	// sees it, for a gateway in a container whose config is not at
 	// /etc/schild on the host.
 	Caddyfile string
 	NoStart   bool // do not run the first check
@@ -428,7 +428,7 @@ func (in *Installer) Uninstall() error {
 	if err := in.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Take servercheck out of\napps.schild.modules in Caddy's JSON and the mounts from the container when you no longer\nwant the Server section.\n", ReportDir)
+	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Take the block servercheck out of\nthe Caddyfile and the mounts from the container when you no longer want the Server section.\n", ReportDir)
 	return nil
 }
 
@@ -454,7 +454,7 @@ func Main(sub string, args []string, version string) int {
 		fs.IntVar(&o.GID, "gid", 0, "group id that may read the reports (default: by mode)")
 		fs.Var(&apps, "app", "application path the check inventories (repeatable)")
 		fs.Var(&certs, "cert", "certificate file glob of the sites (repeatable)")
-		fs.StringVar(&o.Caddyfile, "caddyfile", "", "schild's Caddyfile on this host, for the logrotate cross-check (default: ingress.caddyfile of /etc/schild/schild.yaml)")
+		fs.StringVar(&o.Caddyfile, "caddyfile", "", "schild's Caddyfile on this host, for the logrotate cross-check (default: /etc/schild/Caddyfile)")
 		fs.BoolVar(&o.NoStart, "no-start", false, "do not run the first check now")
 		fs.BoolVar(&o.DryRun, "dry-run", false, "print the files and commands, change nothing")
 	}

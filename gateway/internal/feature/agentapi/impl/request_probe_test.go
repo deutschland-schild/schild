@@ -58,7 +58,7 @@ func answer(a *apptestAgent, r *http.Response) string {
 // code reads the rules, tests a sample, sets the suggested exception and tests
 // again, before a visitor ever sends such a request. A read token may test.
 func TestAgentFindsExceptionBeforeLive(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 
@@ -115,7 +115,7 @@ func TestAgentFindsExceptionBeforeLive(t *testing.T) {
 }
 
 func TestAgentRequestTestRefusals(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	read := a.token(contractapi.ScopeAgentRead, "")
 	for body, code := range map[string]int{
@@ -137,7 +137,7 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 // detects with the CRS passes the sample; a website with the state of the
 // gateway is blocked.
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
 	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateDetect}}
 	a.h.Gateway.UseWebsites(shop)
@@ -153,7 +153,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 // FEAT-02, FEAT-04: a website that has a repository off reads a sample as if those rules
 // were not loaded: no anomaly points, no matches and no exception suggestions.
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
 	shop.Rules = map[string]rules.WebsiteStates{"shop.example": {CRS: rules.StateOff}}
 	a.h.Gateway.UseWebsites(shop)

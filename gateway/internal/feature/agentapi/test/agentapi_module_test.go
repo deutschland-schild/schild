@@ -84,16 +84,8 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	}
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"agentapi": section(addr, 3)}})
 	h.Login()
-	reload := func(old, next string) {
+	reload := func() {
 		t.Helper()
-		path := filepath.Join(h.Dir, "schild.yaml")
-		b, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(b), old) {
-			t.Fatalf("%v: the file has no %q", err, old)
-		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, next, 1)), 0o600); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +99,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 		}
 	}
 	before := h.Module[*agentapi.AgentAPIService]()
-	reload("\nstorage:\n", "\n# changed\nstorage:\n")
+	reload()
 	after := h.Module[*agentapi.AgentAPIService]()
 	if before == after {
 		t.Fatal("the reload kept the instance of the config before")
@@ -124,7 +116,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 	if code := agentStatus(addr); code != 0 {
 		t.Errorf("switched off, and the new listener answers %d", code)
 	}
-	reload("# changed", "# changed again")
+	reload()
 	if st := agentState(t, h, "GET", nil, 200); st.Enabled || st.Listening || st.Source != "dashboard" {
 		t.Errorf("after a reload with the switch off: %+v", st)
 	}
@@ -137,7 +129,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 
 	// Its settings come with a reload, the port too.
 	h.ModuleSettings["agentapi"] = section(moved, 100)
-	reload("", "")
+	reload()
 	if code, b := api_clients.CallAgent(t, moved, tok, "GET", catalogue, ""); code != http.StatusOK {
 		t.Errorf("with the higher limit: %d %s", code, b)
 	}
@@ -145,7 +137,7 @@ func TestReloadOfTheAgentAPI(t *testing.T) {
 		t.Errorf("the old address still answers %d", code)
 	}
 	h.ModuleSettings["agentapi"] = `{"enabled": false}`
-	reload("", "")
+	reload()
 	if code := agentStatus(moved); code != 0 {
 		t.Errorf("switched off in the settings, and it answers %d", code)
 	}

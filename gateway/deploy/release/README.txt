@@ -47,7 +47,7 @@ are down.
 
   sudo /usr/local/bin/schild init --caddyfile /etc/caddy/Caddyfile
 
-init writes /etc/schild/schild.yaml and prints what is left to do. It never
+init writes /etc/schild/Caddyfile, which imports yours, and prints what is left to do. It never
 changes your Caddyfile:
 
   1. Add the lines it lists to the Caddyfile: the snippet
@@ -108,7 +108,7 @@ sudo systemctl disable --now schild.
 Dashboard
 ---------
 
-The user "schild" must be able to read /etc/schild/schild.yaml. The
+The user "schild" must be able to read /etc/schild/Caddyfile. The
 dashboard listens on 127.0.0.1:8788 only; from your own machine reach it
 through a tunnel:
 
@@ -143,7 +143,7 @@ Check and stop
 
   schild version
   systemctl status schild
-  sudo systemctl reload schild     (applies a changed schild.yaml or Caddyfile)
+  sudo systemctl reload schild     (applies a changed Caddyfile)
   sudo systemctl disable --now schild
 
 Verify the download

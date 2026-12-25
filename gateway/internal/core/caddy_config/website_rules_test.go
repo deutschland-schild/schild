@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 )
@@ -36,8 +35,7 @@ func TestRulesOfWebsites(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
-			site := &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile)}}
-			n, err := ConfigFor{Site: site, DataDir: dir}.CheckCaddyfile(nil, nil)
+			n, err := ConfigFor{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile), DataDir: dir}.CheckCaddyfile(nil, nil)
 			if c.refused != "" {
 				if err == nil || !strings.Contains(err.Error(), c.refused) {
 					t.Fatalf("got %v, want an error with %q", err, c.refused)

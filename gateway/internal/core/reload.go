@@ -3,56 +3,33 @@ package core
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"reflect"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// liveKeys are the keys of schild.yaml a running gateway takes over at a
-// reload, each with everything below it. All other keys are read when the
-// state is built, so a reload that changes one is refused (CheckSite).
-//
-// TEMPORARY: the list, startOnlyChanges and StartOnlyError go in phase 4 of
-// RFC-0153, when every module checks and applies its own settings. Each
-// module that can do so shortens the list of refused keys until none is left.
-//
-// listen.proxy and upstream are the config of Caddy, which the reload
-// replaces.
-var liveKeys = []string{
-	"listen.proxy",
-	"upstream.timeout_ms",
-	"upstream.url",
-}
-
 // StartOnlyError refuses a reload that changes settings only a start reads.
 type StartOnlyError struct {
-	Keys []string // sorted, e.g. "ingress.trusted_proxies"
+	Keys []string // sorted, e.g. "node_name"
 }
 
 func (e *StartOnlyError) Error() string {
 	return "a reload cannot change " + strings.Join(e.Keys, ", ") + " yet: restart schild to apply it, or take the change back"
 }
 
-// SiteChange is a checked schild.yaml that can take the place of the one a
-// running gateway has.
-type SiteChange struct {
-	gw   *Gateway
-	base map[string]any
+// ConfigChange is a checked config that can take the place of the one a running gateway has.
+type ConfigChange struct {
+	gw *Gateway
 	// next is the Caddyfile that comes with it, nil without one. routes: it
 	// is a load of the routes, and the Caddyfile of the operator is as before.
 	next   *caddy_config.CheckedCaddyfile
 	routes bool
-	// site are the settings with the change, modules those made for them (nil:
-	// the ones that run stay).
-	site    *config.Site
+	// modules are those made for it.
 	modules *moduleSet
 	// paused are the services that change nothing until the reload is through. They are
 	// those that ran at the check, also when Apply has replaced them.
@@ -60,48 +37,39 @@ type SiteChange struct {
 	resume sync.Once
 }
 
-// CheckLoad checks whether a config with the schild.yaml body, read from
-// path, and the Caddyfile file (nil: none) can take the place of the running
-// one. ownSites: the operator wrote the sites of the config for Caddy, and
-// schild does not know them (an xcaddy build). It changes nothing. Until
-// Apply or Discard the changes of the services stay paused, such as those of an
+// CheckLoad checks whether a config can take the place of the running one: with the settings
+// of the gateway itself, the Caddyfile file and the modules loaded. Without a Caddyfile the
+// operator wrote the sites for a Caddy of his own, and schild does not know them. It changes
+// nothing. Until Apply or Discard the changes of the services stay paused, such as those of an
 // access lock. After an error they are not.
-func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file *caddy_config.Caddyfile, ownSites bool, loaded LoadedModules) (checked *SiteChange, err error) {
-	c, err := gw.CheckSite(path, body)
-	if err != nil {
+func (gw *Gateway) CheckLoad(ctx context.Context, settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, loaded LoadedModules) (checked *ConfigChange, err error) {
+	if err := gw.checkStartOnly(settings, loaded.Factories); err != nil {
 		return nil, err
 	}
-	if err := gw.checkStartOnlyOfModules(loaded.Factories); err != nil {
-		return nil, err
-	}
-	c.paused = gw.pauseChanges()
+	c := &ConfigChange{gw: gw, paused: gw.pauseChanges()}
 	defer func() {
 		if checked == nil { // after a panic too
 			c.resumeChanges()
 		}
 	}()
 	switch {
-	case file != nil:
-		if c.routes = file.Replaces != ""; c.routes {
-			// A reload may have changed the settings since the load made
-			// the config.
-			c.base = gw.settingsFile()
-		}
+	case file == nil && gw.opts.Caddyfile == nil:
+		err = gw.configFor("", loaded.Factories).CheckUnknownSites()
+	case file == nil:
+		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
+	case gw.opts.Caddyfile == nil:
+		err = errors.New("ingress: this gateway runs in a Caddy whose sites schild does not know, and the config comes with a Caddyfile: restart to change that")
+	default:
+		c.routes = file.Replaces != ""
 		if c.routes && !gw.modules.Load().sameSettings(loaded.Settings) {
-			// The load would bring back the ones from before that change.
+			// The load would bring back the ones from before a reload that came in between.
 			err = errors.New("ingress: the settings of the modules changed since the command read them, run it again")
 			break
 		}
-		c.next, err = gw.checkLoaded(gw.Config(), file, loaded.Factories)
-	case gw.opts.Caddyfile != nil:
-		err = errors.New("ingress: this gateway runs a Caddyfile that schild checks, and the config comes without one: load it with schild reload")
-	case ownSites:
-		err = gw.configFor(c.site, loaded.Factories).CheckUnknownSites()
-	case !c.site.CaddyIngress():
-		err = gw.checkUpstream(c.site, loaded.Factories)
+		c.next, err = gw.checkLoaded(file, loaded.Factories)
 	}
 	if err == nil {
-		c.modules, err = gw.makeModules(ctx, loaded, c.site)
+		c.modules, err = gw.makeModules(ctx, loaded, c.next)
 	}
 	if err != nil {
 		return nil, err
@@ -109,10 +77,10 @@ func (gw *Gateway) CheckLoad(ctx context.Context, path string, body []byte, file
 	return c, nil
 }
 
-// checkStartOnlyOfModules refuses a reload that changes a setting a module reads at the
-// start only.
-func (gw *Gateway) checkStartOnlyOfModules(loaded map[string]modules.SchildServiceFactory) error {
-	var changed []string
+// checkStartOnly refuses a reload that changes a setting that is read at the start only: every
+// one of the gateway itself, and those the modules name.
+func (gw *Gateway) checkStartOnly(settings gateway_settings.GatewaySettings, loaded map[string]modules.SchildServiceFactory) error {
+	changed := gw.opts.Settings.ChangedKeys(&settings)
 	for id, factory := range loaded {
 		if m, ok := factory.(modules.HasStartOnlySettings); ok {
 			changed = append(changed, m.StartOnlyChanges(gw.opts.Modules.Factories[id])...)
@@ -141,86 +109,38 @@ func resumeChanges(paused []modules.PausesChangesDuringReload) {
 	}
 }
 
-// settingsFile is the content of the schild.yaml that runs.
-func (gw *Gateway) settingsFile() map[string]any {
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	return gw.base
-}
-
 // Modules are those of the new config. Its handlers keep them, so they are not the ones that
 // run now.
-func (c *SiteChange) Modules() modules.BuiltModules { return c.modules.running }
+func (c *ConfigChange) Modules() modules.BuiltModules { return c.modules.running }
 
 // Discard ends the change, applied or not.
-func (c *SiteChange) Discard() { c.resumeChanges() }
+func (c *ConfigChange) Discard() { c.resumeChanges() }
 
 // resumeChanges ends the pause of CheckLoad once: Discard also comes after Apply, when
 // the next reload may have paused the same services.
-func (c *SiteChange) resumeChanges() {
+func (c *ConfigChange) resumeChanges() {
 	c.resume.Do(func() { resumeChanges(c.paused) })
 }
 
-// CheckSite checks whether the schild.yaml body, read from path, can take
-// the place of the running one. It changes nothing.
-func (gw *Gateway) CheckSite(path string, body []byte) (*SiteChange, error) {
-	next, base, err := caddy_config.ParseSettings(path, body)
-	if err != nil {
-		return nil, err
-	}
-	gw.mu.Lock()
-	defer gw.mu.Unlock()
-	cur, err := siteOf(gw.base)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := startOnlyChanges(cur, next)
-	if err != nil {
-		return nil, err
-	}
-	if len(keys) > 0 {
-		return nil, &StartOnlyError{Keys: keys}
-	}
-	return &SiteChange{gw: gw, base: base, site: next}, nil
-}
-
 // Apply puts the change in force. Settings made in the dashboard stay.
-func (c *SiteChange) Apply(ctx context.Context) error {
+func (c *ConfigChange) Apply(ctx context.Context) error {
 	defer c.resumeChanges()
 	if c.next != nil {
-		c.applyCaddyfile(ctx)
+		c.applyCaddyfile()
 	}
 	gw := c.gw
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
-	next, err := siteOf(c.base)
-	if err != nil {
-		return err
-	}
-	if c.modules != nil {
-		// The dashboard may have changed them since CheckLoad.
-		for _, m := range c.modules.checksChangedSettings {
-			if err := m.CheckChangedSettings(); err != nil {
-				return err
-			}
+	// The dashboard may have changed them since CheckLoad.
+	for _, m := range c.modules.checksChangedSettings {
+		if err := m.CheckChangedSettings(); err != nil {
+			return err
 		}
 	}
-	prev := gw.Config()
-	gw.base = c.base
-	if !c.routes { // the file may have changes nobody loaded yet
-		gw.readSchildYAML()
+	gw.replaceModules(ctx, c.modules)
+	if !c.routes { // the call that adds a route records it
+		gw.recordAppliedConfig(ctx, c.next)
 	}
-	if c.modules != nil {
-		// After the settings: the new modules read them, the old ones may
-		// still answer requests on their way.
-		defer gw.replaceModules(ctx, c.modules)
-	}
-	if reflect.DeepEqual(prev, next) {
-		return nil
-	}
-	gw.cfg.Store(next)
-	gw.recordSchildYAML(ctx)
-	gw.tellSettings(ctx, gw.modules.Load(), next)
 	return nil
 }
 
@@ -243,7 +163,7 @@ func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 	gw.loops.Start(gw.loopsCtx, "modules-stop", func(context.Context) { old.stopSlot(modules.StopSlotListeners) })
 }
 
-func (c *SiteChange) applyCaddyfile(ctx context.Context) {
+func (c *ConfigChange) applyCaddyfile() {
 	gw := c.gw
 	changed := !bytes.Equal(gw.ingress.Now().JSON, c.next.Ingress.JSON)
 	left := gw.settingsLeft(gw.Websites(), c.next.Websites)
@@ -251,63 +171,7 @@ func (c *SiteChange) applyCaddyfile(ctx context.Context) {
 	if len(left) > 0 {
 		gw.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
 	}
-	if c.routes {
-		return // the call records it and says it in the log
+	if changed && !c.routes { // the call that adds a route says it in the log
+		gw.logIngressRuns(c.next)
 	}
-	gw.recordCaddyfile(ctx, c.next)
-	if changed {
-		gw.logIngressRuns(gw.Config(), c.next.Ingress)
-	}
-}
-
-// startOnlyChanges lists the keys that differ between two files and that no
-// reload applies, sorted. Both are parsed, so a default written out is no
-// change.
-func startOnlyChanges(cur, next *config.Site) ([]string, error) {
-	var m [2]map[string]any
-	for i, c := range []*config.Site{cur, next} {
-		b, err := json.Marshal(c)
-		if err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal(b, &m[i]); err != nil {
-			return nil, err
-		}
-	}
-	var keys []string
-	diffKeys("", m[0], m[1], &keys)
-	sort.Strings(keys)
-	return keys, nil
-}
-
-func diffKeys(prefix string, cur, next map[string]any, out *[]string) {
-	seen := map[string]bool{}
-	for _, m := range []map[string]any{cur, next} {
-		for k := range m {
-			if seen[k] {
-				continue
-			}
-			seen[k] = true
-			key := prefix + k
-			if isLive(key) || reflect.DeepEqual(cur[k], next[k]) {
-				continue
-			}
-			c, cok := cur[k].(map[string]any)
-			n, nok := next[k].(map[string]any)
-			if cok && nok {
-				diffKeys(key+".", c, n, out)
-				continue
-			}
-			*out = append(*out, key)
-		}
-	}
-}
-
-func isLive(key string) bool {
-	for _, l := range liveKeys {
-		if key == l || strings.HasPrefix(key, l+".") {
-			return true
-		}
-	}
-	return false
 }

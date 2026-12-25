@@ -20,24 +20,39 @@ import (
 // the digests of its keys.
 const configDigestKey = ""
 
-// RecordAppliedConfig writes config.apply when the source is another one
-// than at the last start or reload of this node: the digest before and after and, for
-// schild.yaml, the names of the keys that changed, no values. The names come from a keyed
-// digest per key, kept in schild.db; the key of the digests is drawn per
-// log, so a digest says nothing outside of it. A Caddyfile has one digest: a comment in it
-// says nothing, a changed import does.
-//
-// TODO: the settings that modules have in Caddy's JSON are missing here, so a new
-// target of the export leaves no entry.
+// sourceCaddyfile is the subject of config.apply.
+const sourceCaddyfile = "caddyfile"
+
+// sitesKey is the place of the digest of the sites among the digests of the keys. No setting of
+// schild has it, they are lowercase words.
+const sitesKey = "/caddy"
+
+// RecordAppliedConfig writes config.apply when the config is another one than at the last start
+// or reload of this node: the digest before and after, and the names of the settings that
+// changed, no values. The names come from a keyed digest per key, kept in schild.db; the key of
+// the digests is drawn per log, so a digest says nothing outside of it. The sites have one digest
+// together: a comment in the Caddyfile changes nothing, a changed import does.
 func (l *Log) RecordAppliedConfig(ctx context.Context, applied modules.AppliedConfig) error {
-	keys := map[string][]byte{"/": applied.Content}
-	if applied.Source == modules.FromSchildYAML {
-		var err error
-		if keys, err = flattenConfig(applied.Content); err != nil {
-			return err
-		}
+	var config map[string]json.RawMessage
+	if err := json.Unmarshal(applied.Content, &config); err != nil {
+		return err
 	}
-	return l.recordSource(ctx, string(applied.Source), keys)
+	var apps map[string]json.RawMessage
+	if err := json.Unmarshal(config["apps"], &apps); err != nil {
+		return err
+	}
+	keys, err := flattenConfig(apps["schild"])
+	if err != nil {
+		return err
+	}
+	delete(apps, "schild")
+	if config["apps"], err = json.Marshal(apps); err != nil {
+		return err
+	}
+	if keys[sitesKey], err = json.Marshal(config); err != nil {
+		return err
+	}
+	return l.recordSource(ctx, sourceCaddyfile, keys)
 }
 
 // flattenConfig turns a configuration into its keys, each a JSON pointer,
@@ -67,8 +82,7 @@ func flattenConfig(content []byte) (map[string][]byte, error) {
 }
 
 // recordSource writes config.apply of one source when it differs from what
-// this node recorded last. The operation is the source itself (config:schild_yaml,
-// config:caddyfile).
+// this node recorded last. The operation is the source itself (config:caddyfile).
 func (l *Log) recordSource(ctx context.Context, source string, keys map[string][]byte) error {
 	return l.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		keyHex, err := outbox.State(ctx, l.Store, outbox.ConfigDigestsKey)
@@ -128,21 +142,19 @@ func (l *Log) recordSource(ctx context.Context, source string, keys map[string][
 				}
 				m[parts[len(parts)-1]] = v
 			}
-			if source == string(modules.FromSchildYAML) {
-				for k, d := range now {
-					if k != configDigestKey && old[k] != d {
-						put(map[string]any(after), "keys"+k, d)
-					}
+			for k, d := range now {
+				if k != configDigestKey && old[k] != d {
+					put(map[string]any(after), "keys"+k, d)
 				}
-				for k, d := range old {
-					if k == configDigestKey {
-						continue
-					}
-					if _, still := now[k]; !still {
-						put(map[string]any(before), "keys"+k, d)
-					} else if now[k] != d {
-						put(map[string]any(before), "keys"+k, d)
-					}
+			}
+			for k, d := range old {
+				if k == configDigestKey {
+					continue
+				}
+				if _, still := now[k]; !still {
+					put(map[string]any(before), "keys"+k, d)
+				} else if now[k] != d {
+					put(map[string]any(before), "keys"+k, d)
 				}
 			}
 		}

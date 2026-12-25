@@ -64,7 +64,7 @@
       "node": "gw-1",
       "class": "change",
       "action": "config.apply",
-      "operation": "config:schild_yaml",
+      "operation": "config:caddyfile",
       "result": "done",
       "actor": { "kind": "config" },
       "subject": { "kind": "config" },

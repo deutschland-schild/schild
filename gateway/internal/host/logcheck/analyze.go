@@ -37,7 +37,7 @@ type Limits struct {
 	Source        string `json:"source"` // where the limits came from
 }
 
-// DefaultLimits returns the limits of a schild.yaml without overrides.
+// DefaultLimits returns the limits of a gateway without settings.
 func DefaultLimits() Limits {
 	return Limits{BodyBytes: hard_limits.DefaultLimits.Body, Args: hard_limits.DefaultLimits.Args, EvalTimeoutMS: DefaultEvalTimeoutMS, Source: "defaults (client code)"}
 }
@@ -448,7 +448,7 @@ type QueryStats struct {
 	MaxParamLength int `json:"max_param_length"`
 }
 
-// Suggestion holds suggested per-site values for schild.yaml.
+// Suggestion holds suggested per-site values for the Caddyfile.
 type Suggestion struct {
 	RequestBodyLimitBytes int64    `json:"request_body_limit_bytes"`
 	EvalTimeoutMS         int      `json:"eval_timeout_ms"`

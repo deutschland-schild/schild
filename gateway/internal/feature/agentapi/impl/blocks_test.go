@@ -24,15 +24,15 @@ const (
 	attacker   = "203.0.113.57" // hosting in the geo fixture
 )
 
-func blockAgent(t *testing.T, mode, extra string) *apptestAgent {
+func blockAgent(t *testing.T, mode string) *apptestAgent {
 	t.Helper()
-	return blockAgentWith(t, mode, extra, `"requests_per_minute": 600`)
+	return blockAgentWith(t, mode, `"requests_per_minute": 600`)
 }
 
 // blockAgentWith is blockAgent with these fields of the module settings.
-func blockAgentWith(t *testing.T, mode, extra, fields string) *apptestAgent {
+func blockAgentWith(t *testing.T, mode, fields string) *apptestAgent {
 	t.Helper()
-	h := apptest.New(t, apptest.Options{Mode: mode, Extra: extra, ModuleSettings: agentSettings(fields)})
+	h := apptest.New(t, apptest.Options{Mode: mode, ModuleSettings: agentSettings(fields)})
 	return &apptestAgent{h: h, srv: serverOf(h).Handler(listen), t: t}
 }
 
@@ -65,7 +65,7 @@ func decodeResult(t *testing.T, b []byte) contractapi.BlockResult {
 // In autoblock the block is in force before the answer returns: the very next
 // request meets it. No address in the answer.
 func TestAgentBlockActsAtOnce(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
@@ -104,7 +104,7 @@ func TestAgentBlockActsAtOnce(t *testing.T) {
 
 // In observe nothing is blocked, the call is recorded and counts.
 func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
-	a := blockAgent(t, "observe", "")
+	a := blockAgent(t, "observe")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	w := a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600))
@@ -125,7 +125,7 @@ func TestAgentBlockObserveRecordsWouldBlock(t *testing.T) {
 }
 
 func TestAgentBlockRefusals(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	inc2, _ := incidentOf(t, a, "198.51.100.9") // no hosting class: cap 24 h
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
@@ -168,7 +168,7 @@ func TestAgentBlockRefusals(t *testing.T) {
 }
 
 func TestAgentBlockOwnAndReleased(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	_, ev := incidentOf(t, a, attacker)
 	apptest.ReleasedClientsOf(a.h.Gateway).Add(mustAddr(attacker), []string{"behaviour"}, time.Now().Add(time.Hour))
@@ -194,7 +194,7 @@ func TestAgentBlockOwnAndReleased(t *testing.T) {
 }
 
 func TestAgentBlockBudgetAndCap(t *testing.T) {
-	a := blockAgentWith(t, "autoblock", "", `"requests_per_minute": 600, "block_writes_per_hour": 2`)
+	a := blockAgentWith(t, "autoblock", `"requests_per_minute": 600, "block_writes_per_hour": 2`)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	for i := 1; i <= 2; i++ {
 		_, ev := incidentOf(t, a, fmt.Sprintf("198.51.100.%d", i))
@@ -213,7 +213,7 @@ func TestAgentBlockBudgetAndCap(t *testing.T) {
 		t.Fatalf("second token: %d %s", w.Code, w.Body)
 	}
 
-	b := blockAgentWith(t, "autoblock", "", `"requests_per_minute": 600, "max_agent_blocks": 1`)
+	b := blockAgentWith(t, "autoblock", `"requests_per_minute": 600, "max_agent_blocks": 1`)
 	btok := b.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	_, e1 := incidentOf(t, b, "198.51.100.1")
 	_, e2 := incidentOf(t, b, "198.51.100.2")
@@ -227,7 +227,7 @@ func TestAgentBlockBudgetAndCap(t *testing.T) {
 
 // A pseudonym names the address it stands for, through the events.
 func TestAgentBlockByPseudonym(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	inc, _ := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	var view contractapi.Incident
@@ -243,7 +243,7 @@ func TestAgentBlockByPseudonym(t *testing.T) {
 // Lift ends the block and nothing else: the client stays under every rule, and
 // the counters a release would reset stay.
 func TestAgentLift(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 3600)).Body.Bytes())
@@ -297,7 +297,7 @@ func TestAgentLift(t *testing.T) {
 // not come in late and stay blocked for good. The incident writer is held here,
 // which is what a busy store does.
 func TestAgentLiftRightAfterSet(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	var queued []*stored_events.Incident
@@ -328,7 +328,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 
 // Without its row, a full queue, the block can still be lifted.
 func TestAgentLiftWithoutRow(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	serverOf(a.h).Blocks.Incident = func(*stored_events.Incident) {}
@@ -344,7 +344,7 @@ func TestAgentLiftWithoutRow(t *testing.T) {
 
 // Verified bots are not exempt, and a block over 24 h survives a restart.
 func TestAgentBlockKept(t *testing.T) {
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 200000)).Body.Bytes())

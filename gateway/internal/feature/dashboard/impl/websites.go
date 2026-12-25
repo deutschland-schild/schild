@@ -120,7 +120,7 @@ func contains(l []string, x string) bool {
 
 // serverState is this gateway for the status rules and runs_on.
 func (s *DashboardService) serverState(now time.Time) (websites.Server, websites.ServerHealth) {
-	node := s.config().NodeName
+	node := s.core.Settings.NodeName
 	// The nodes of a group often have the same node_name.
 	if s.group != nil {
 		if member := s.group.Records(); member != nil {

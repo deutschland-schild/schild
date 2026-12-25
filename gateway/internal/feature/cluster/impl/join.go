@@ -38,7 +38,7 @@ var testHashKey *[16]byte
 func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Identity, err error) {
 	dir := mesh.Dir(core.DataDir)
 	host, _ := os.Hostname()
-	who.Name = settings.MemberName(core.Config().NodeName, host)
+	who.Name = settings.MemberName(core.Settings.NodeName, host)
 	if settings.SecretFile != "" {
 		// The same files were deployed to every node.
 		secret, err := mesh.ReadSecret(settings.SecretFile)

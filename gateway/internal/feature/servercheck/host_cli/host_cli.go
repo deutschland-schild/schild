@@ -16,12 +16,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
@@ -50,14 +51,16 @@ type GatewaySettings struct {
 	Caddyfile   string
 }
 
-// SettingsOfSchildYAML reads what the schild.yaml at path says. It knows nothing of the
-// settings of the module schild.servercheck, which this package must not import.
-func SettingsOfSchildYAML(path string) (GatewaySettings, error) {
-	cfg, err := config.LoadSite(path)
-	if err != nil {
+// CaddyfileOfConfig takes the config at path as the Caddyfile, unless it is a JSON of Caddy. It
+// reads no settings: only Caddy can read them, which schild-agent does not have.
+func CaddyfileOfConfig(path string) (GatewaySettings, error) {
+	if _, err := os.Stat(path); err != nil {
 		return GatewaySettings{}, err
 	}
-	return GatewaySettings{Caddyfile: cfg.Ingress.Caddyfile}, nil
+	if strings.EqualFold(filepath.Ext(path), ".json") {
+		return GatewaySettings{}, nil
+	}
+	return GatewaySettings{Caddyfile: path}, nil
 }
 
 // Check is `schild check` and `schild-agent check` (prog is the command name
@@ -66,7 +69,7 @@ func SettingsOfSchildYAML(path string) (GatewaySettings, error) {
 // It returns the process exit code.
 func Check(prog string, args []string, settings func(path string) (GatewaySettings, error)) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
-	cfgPath := fs.String("config", "", "config of the gateway: its Caddyfile, and in a Caddy JSON report_dir and keep_reports of the module servercheck (optional; default $SCHILD_CONFIG or /etc/schild/schild.yaml when it exists)")
+	cfgPath := fs.String("config", "", "Caddyfile of the gateway, with report_dir and keep_reports of the module servercheck (optional; default $SCHILD_CONFIG or /etc/schild/Caddyfile when it exists)")
 	dir := fs.String("dir", "", "report directory (default servercheck.report_dir or "+host_check.DefaultReportDir+")")
 	keep := fs.Int("keep", 0, "reports to keep in the directory (default servercheck.keep_reports or 30)")
 	asJSON := fs.Bool("json", false, "print the report to stdout instead of writing a file")
@@ -74,7 +77,7 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	hostname := fs.String("hostname", "", "host name in the report (default: the system host name)")
 	trigger := fs.String("trigger-file", os.Getenv("SCHILD_HOST_CHECK_TRIGGER"), "request file of \"Jetzt prüfen\" to remove when the run starts")
 	privileges := fs.Bool("privileges", false, "print what each check reads and the rights it needs, then exit")
-	caddyfile := fs.String("caddyfile", "", "schild's Caddyfile for the logrotate cross-check of its log files (default ingress.caddyfile of the config)")
+	caddyfile := fs.String("caddyfile", "", "schild's Caddyfile for the logrotate cross-check of its log files (default: the config)")
 	var apps, certs multiFlag
 	fs.Var(&apps, "app", "application path to inventory (WordPress, TYPO3, Laravel, Nextcloud); repeatable; nothing else is searched")
 	fs.Var(&certs, "cert", "certificate file glob of the sites (repeatable; default: Let's Encrypt and Caddy stores)")
@@ -98,11 +101,11 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	reportDir, keepN, caddy := host_check.DefaultReportDir, 30, ""
 	path := *cfgPath
 	if path == "" {
-		path = os.Getenv("SCHILD_CONFIG")
+		path = os.Getenv(gateway_settings.ConfigPathEnv)
 	}
 	if path == "" {
-		if _, err := os.Stat(config.SitePathDefault); err == nil {
-			path = config.SitePathDefault
+		if _, err := os.Stat(gateway_settings.DefaultConfigPath); err == nil {
+			path = gateway_settings.DefaultConfigPath
 		}
 	}
 	if path != "" {
@@ -247,7 +250,7 @@ Usage:
         prints the key fingerprint to compare in the dashboard
   schild-agent init --gateway https://GW:8790 --gateway-name NAME --pin sha256:HEX [--key FILE --keyid ID] [--dir DIR]
         without a code: create (or use) the agent key and print the entry for agents.keys
-        of the module servercheck in the gateway's Caddy JSON; contacts nobody
+        of the block servercheck in the gateway's Caddyfile; contacts nobody
   schild-agent run  [--dir DIR] [--app PATH]... [--interval 24h]   check and deliver on an interval (systemd service)
   schild-agent once [--dir DIR] [--app PATH]...                    check and deliver once
   schild-agent status [--dir DIR]                                  show the enrolment

@@ -5,33 +5,32 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// CheckCaddyfile adapts and checks the Caddyfile of cfg with the site blocks the modules
+// CheckCaddyfile adapts and checks the Caddyfile at caddyfile with the site blocks the modules
 // add on the data directory. The default storage root is <dataDir>/caddy. loaded are the modules of
 // the config by their ID, with their settings.
-func CheckCaddyfile(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) (*Ingress, error) {
-	ing, _, err := CheckCaddyfileForCommand(cfg, dataDir, loaded)
+func CheckCaddyfile(caddyfile, dataDir string, loaded map[string]modules.SchildServiceFactory) (*Ingress, error) {
+	ing, _, err := CheckCaddyfileForCommand(caddyfile, dataDir, loaded)
 	return ing, err
 }
 
 // CheckCaddyfileForCommand is CheckCaddyfile for a command that only checks (schild
 // ingress validate, schild preflight). note says what it could not look at,
 // for example because its user has no access to the data directory.
-func CheckCaddyfileForCommand(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) (ing *Ingress, note string, err error) {
-	added, err := SiteBlocksOrRefusal(cfg, dataDir)
+func CheckCaddyfileForCommand(caddyfile, dataDir string, loaded map[string]modules.SchildServiceFactory) (ing *Ingress, note string, err error) {
+	added, err := SiteBlocksOrRefusal(caddyfile, dataDir)
 	if errors.Is(err, ErrKeptCaddyfile) {
 		return nil, "", err
 	}
 	if err != nil {
 		note = err.Error()
 	}
-	f := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}
+	f := ConfigFor{Caddyfile: caddyfile, DataDir: dataDir, Loaded: loaded}
 	var text []byte // nil: the file
 	if len(added) > 0 {
-		if text, err = os.ReadFile(cfg.Ingress.Caddyfile); err != nil {
+		if text, err = os.ReadFile(caddyfile); err != nil {
 			return nil, note, err
 		}
 		var leftOut error

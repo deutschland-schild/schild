@@ -9,6 +9,7 @@
 // # API
 //
 // [Read] reads the block the dispenser stands on and returns the JSON object for the struct.
+// [ReadLine] reads one line of a block that holds other things beside the settings.
 //
 // # Details
 //
@@ -24,7 +25,8 @@
 //	headers {                      a map: the names are free
 //	    X-Tenant shop
 //	}
-//	entries {                      a list of structs: one block for each
+//	entries {                      a list of structs: one block for each; the name alone is
+//	                               the empty list
 //	    ip 192.0.2.1
 //	}
 //
@@ -66,6 +68,32 @@ func Read(d *caddyfile.Dispenser, settings reflect.Type) (map[string]any, error)
 	return readStruct(d, d.Val(), settings)
 }
 
+// ReadLine reads the line d stands on, when it begins with the name of a setting in the struct
+// type settings. known is false for another name, and nothing is read then. before is what an
+// earlier line of the same name gave, nil for the first.
+func ReadLine(d *caddyfile.Dispenser, settings reflect.Type, before any) (value any, known bool, err error) {
+	key := d.Val()
+	field, known := fieldsOf(settings)[key]
+	if !known {
+		return nil, false, nil
+	}
+	if before != nil && !isList(field.typ) {
+		return nil, true, d.Errf("%s is there twice", key)
+	}
+	value, err = readValue(d, key, field.typ, before)
+	return value, true, err
+}
+
+// NamesOf are the names of the settings in the struct type, sorted.
+func NamesOf(settings reflect.Type) []string {
+	names := []string{}
+	for name := range fieldsOf(settings) {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
+}
+
 func readStruct(d *caddyfile.Dispenser, name string, t reflect.Type) (map[string]any, error) {
 	known := fieldsOf(t)
 	return readBlock(d, func(key string) (setting, error) {
@@ -75,12 +103,7 @@ func readStruct(d *caddyfile.Dispenser, name string, t reflect.Type) (map[string
 		if len(known) == 0 {
 			return setting{}, d.Errf("%s has no settings", name)
 		}
-		names := make([]string, 0, len(known))
-		for n := range known {
-			names = append(names, n)
-		}
-		slices.Sort(names)
-		return setting{}, d.Errf("%s has no setting %q, it has: %s", name, key, strings.Join(names, ", "))
+		return setting{}, d.Errf("%s has no setting %q, it has: %s", name, key, strings.Join(NamesOf(t), ", "))
 	})
 }
 
@@ -135,6 +158,9 @@ func readValue(d *caddyfile.Dispenser, key string, t reflect.Type, before any) (
 		}
 		if elem := withoutPointer(t.Elem()); elem.Kind() == reflect.Struct && !readsItself(elem) {
 			one, err := readStruct(d, key, elem)
+			if len(one) == 0 { // the name alone
+				return list, err
+			}
 			return append(list, one), err
 		}
 		for d.NextArg() {

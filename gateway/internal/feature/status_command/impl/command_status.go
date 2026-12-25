@@ -28,17 +28,17 @@ import (
 var StatusCommand = command_line.Command{
 	Name: "status", Short: "Shows profile, backend, allowlist and health",
 	Long: `  schild status [--config FILE]
-      show profile, backend, allowlist and health; says when settings
+      show profile, Caddyfile, allowlist and health; says when settings
       saved in the dashboard no longer fit the configuration`,
 	Run: runStatus,
 }
 
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
-	cfgPath := fs.String("config", "", "schild.yaml")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	_ = fs.Parse(args)
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -67,10 +67,8 @@ func runStatus(args []string) error {
 	} else {
 		fmt.Fprintf(os.Stdout, "profile:         %s\n", cfg.Profile)
 	}
-	if cfg.CaddyIngress() {
-		fmt.Fprintf(os.Stdout, "ingress:         Caddyfile %s\n", cfg.Ingress.Caddyfile)
-	} else {
-		fmt.Fprintf(os.Stdout, "upstream:        %s\n", cfg.Upstream.URL)
+	if caddyfile := caddy_config.CaddyfileAt(*cfgPath); caddyfile != "" {
+		fmt.Fprintf(os.Stdout, "caddyfile:       %s\n", caddyfile)
 	}
 	fmt.Fprintf(os.Stdout, "data dir:        %s (%.1f MB)\n", dir, float64(st.SizeBytes())/(1<<20))
 	es, _ := st.ListAllow(ctx)
@@ -93,8 +91,8 @@ func runStatus(args []string) error {
 	if metrics != "" {
 		statusListeners = append(statusListeners, statusListener{name: "metrics", addr: metrics, display: metrics})
 	}
-	if cfg.Listen.Health != "" {
-		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Listen.Health, display: cfg.Listen.Health})
+	if cfg.HealthListen != "" {
+		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.HealthListen, display: cfg.HealthListen})
 	}
 	for _, p := range statusListeners {
 		state := probeReady(p.addr, p.tlsCertFile)
@@ -238,11 +236,11 @@ func readyURLWithScheme(addr string, tlsOn bool) string {
 }
 
 func openStore(cfgPath, data string) (*store.Store, string, error) {
-	cfg, _, err := caddy_config.LoadSettings(cfgPath)
+	cfg, err := caddy_config.LoadSettings(cfgPath)
 	if err != nil {
 		return nil, "", err
 	}
-	dir := caddy_config.DataDir(cfg, data)
+	dir := cfg.DataDirectory(data)
 	st, err := store.Open(filepath.Join(dir, "schild.db"))
 	return st, dir, err
 }

@@ -1,6 +1,6 @@
 {
   "contract": "rule-effect",
-  "description": "A rule disabled in schild.yaml does nothing, in any state.",
+  "description": "A rule disabled in the settings does nothing, in any state.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

@@ -58,7 +58,7 @@ func TestRequestWaitsForTheStart(t *testing.T) {
 	want := new(request_path.Gate)
 	go func() {
 		time.Sleep(20 * time.Millisecond)
-		gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: want})
+		gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: want}, nil)
 		close(gw.Started)
 	}()
 	if got := gateOf(t.Context(), gw); got != want {

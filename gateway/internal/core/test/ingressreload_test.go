@@ -733,7 +733,7 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Skip("root reads everywhere")
 	}
 	b := newReloadBench(t, block("shop.example"))
-	cfg, data := b.Gateway.Config(), b.Data()
+	caddyfile, data := b.CaddyfilePath(), b.Data()
 	locked := filepath.Join(t.TempDir(), "data")
 	if err := os.MkdirAll(locked, 0o700); err != nil {
 		t.Fatal(err)
@@ -742,15 +742,15 @@ func TestCheckWithoutAccessToTheDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
-	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, locked, nil)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(caddyfile, locked, nil)
 	if err != nil || ing == nil || !strings.Contains(note, "the routes cannot be read") {
 		t.Fatalf("%v, note %q", err, note)
 	}
-	if _, note, err := caddy_config.CheckCaddyfileForCommand(cfg, data, nil); err != nil || note != "" {
+	if _, note, err := caddy_config.CheckCaddyfileForCommand(caddyfile, data, nil); err != nil || note != "" {
 		t.Fatalf("with access: %v, note %q", err, note)
 	}
 	// The gateway itself does not start on it.
-	if err := caddy_config.DropSentCaddyfile(cfg, locked, slog.Default()); err == nil {
+	if err := caddy_config.DropSentCaddyfile(caddyfile, locked, slog.Default()); err == nil {
 		t.Fatal("a start without access to the data directory goes on without a word")
 	}
 }

@@ -12,11 +12,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl/served_routes"
 )
 
-// CheckCaddyConfig refuses a reload that changes how a locked website is served. Behind
-// upstream.url no reload takes the one website out of the lock. The factory calls it, because
+// CheckCaddyConfig refuses a reload that changes how a locked website is served. The factory calls it, because
 // no service exists while a config is checked.
 func CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) error {
-	if running == nil || !of.Site.CaddyIngress() || of.Websites == nil {
+	if running == nil || of.Websites == nil {
 		return nil
 	}
 	locked, err := storedLocks(of.DataDir)

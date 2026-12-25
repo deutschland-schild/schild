@@ -18,51 +18,40 @@ import (
 // node to node by design, and nothing else.
 func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	apptest.Parallel(t)
-	one := "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	two := "cluster:\n  peers: [\"10.0.0.2:8790\", \"10.0.0.1:8790\"]\n  advertise: \"10.0.0.2:8790\"\n  enabled: true\n  listen: \"0.0.0.0:8790\"\nprofile: production\nnode_name: web-2\nlisten: {health: \"10.0.0.2:8789\"}\n"
-	v := clusterimpl.GroupConfigVersion([]byte(one), "rules")
+	settings := func(gateway, cluster, others string) []byte {
+		return []byte(`{` + gateway + `, "modules": {"cluster": {"enabled": true, ` + cluster + `}` + others + `}}`)
+	}
+	const members = `"peers": ["10.0.0.1:8790", "10.0.0.2:8790"]`
+	one := settings(`"node_name": "web-1", "profile": "production"`, `"listen": "10.0.0.1:8790", `+members, "")
+	v := clusterimpl.GroupConfigVersion(one, "rules")
 	if len(v) != 64 {
 		t.Fatalf("version %q", v)
 	}
-	if got := clusterimpl.GroupConfigVersion([]byte(two), "rules"); got != v {
-		t.Error("two nodes of one deployment (other name, listen, advertise and health listener, order of keys and peers) have different config versions")
-	}
-	// listen.health is bound to the private address of each server.
-	h1 := "profile: production\nlisten: {health: \"10.0.0.1:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	h2 := "profile: production\nlisten: {health: \"10.0.0.2:8789\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.2:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n"
-	if clusterimpl.GroupConfigVersion([]byte(h1), "rules") != clusterimpl.GroupConfigVersion([]byte(h2), "rules") {
-		t.Error("two nodes that differ in listen.health and cluster.listen only have different config versions")
-	}
-	if clusterimpl.GroupConfigVersion([]byte(h1), "rules") != v {
-		t.Error("a node with listen.health and one without have different config versions")
-	}
-	// Management, API and host-specific storage/cluster
-	// settings may legitimately differ between nodes (for example, APIs
-	// enabled on one node only).
-	for name, same := range map[string]string{
-		"cluster name_from_host and allow_public_listen": "profile: production\ncluster:\n  enabled: true\n  name_from_host: true\n  allow_public_listen: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"storage.path": "profile: production\nstorage: {path: \"/srv/schild\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+	for name, same := range map[string][]byte{
+		"another node": settings(`"health_listen": "10.0.0.2:8789", "profile": "production", "node_name": "web-2"`,
+			`"advertise": "10.0.0.2:8790", "listen": "0.0.0.0:8790", "peers": ["10.0.0.2:8790", "10.0.0.1:8790"]`, ""),
+		"name_from_host and allow_public_listen": settings(`"profile": "production"`, `"name_from_host": true, "allow_public_listen": true, `+members, ""),
+		"data_dir":                               settings(`"profile": "production", "data_dir": "/srv/schild"`, members, ""),
+		// Management and APIs may be on one node only.
+		"modules of one node": settings(`"profile": "production"`, members, `, "agentapi": {"enabled": false}, "integrationapi": {"enabled": true},
+			"dashboard": {"listen": "127.0.0.1:1"}, "export": {}, "audit_log": {"keep_days": 9}, "servercheck": {}, "metrics": {"listen": "127.0.0.1:2"}`),
+		"how a node reaches the application": settings(`"profile": "production"`, members, `, "bots": {"robots_upstream": "http://10.0.0.9"}`),
 	} {
-		if clusterimpl.GroupConfigVersion([]byte(same), "rules") != v {
+		if clusterimpl.GroupConfigVersion(same, "rules") != v {
 			t.Errorf("%s: different config version", name)
 		}
 	}
-	for name, other := range map[string]string{
-		"another profile":        "node_name: web-1\nprofile: test\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
-		"another peers":          "node_name: web-1\nprofile: production\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\"]\n",
-		"another proxy listener": "node_name: web-1\nprofile: production\nlisten: {proxy: \":8081\"}\ncluster:\n  enabled: true\n  listen: \"10.0.0.1:8790\"\n  peers: [\"10.0.0.1:8790\", \"10.0.0.2:8790\"]\n",
+	for name, other := range map[string][]byte{
+		"another profile":       settings(`"profile": "test"`, members, ""),
+		"another peers":         settings(`"profile": "production"`, `"peers": ["10.0.0.1:8790"]`, ""),
+		"a setting of a module": settings(`"profile": "production"`, members, `, "waf": {"crs": {"state": "detect"}}`),
 	} {
-		if clusterimpl.GroupConfigVersion([]byte(other), "rules") == v {
+		if clusterimpl.GroupConfigVersion(other, "rules") == v {
 			t.Errorf("%s: same config version", name)
 		}
 	}
-	if clusterimpl.GroupConfigVersion([]byte(one), "other rules") == v {
+	if clusterimpl.GroupConfigVersion(one, "other rules") == v {
 		t.Error("other rules.d: same config version")
-	}
-	// A file that does not parse still has a version, and not the one of
-	// another file.
-	if a, b := clusterimpl.GroupConfigVersion([]byte("a: [1"), ""), clusterimpl.GroupConfigVersion([]byte("a: [2"), ""); a == b || len(a) != 64 {
-		t.Errorf("unparsable files: %q %q", a, b)
 	}
 }
 
@@ -129,7 +118,7 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 }
 
 // With cluster.name_from_host a node takes its host name in the group, so
-// the nodes differ in the dashboard although the same schild.yaml, with one
+// the nodes differ in the dashboard although the same Caddyfile, with one
 // node_name, lies on all of them; cluster.name wins, and without either
 // node_name stays, also when a deployment gives every node its own.
 func TestMemberNameOfANode(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -126,7 +125,7 @@ func gatewayWith(t *testing.T, more map[string]modules.SchildServiceFactory) (*c
 	for id, m := range more {
 		build.Factories[id] = m
 	}
-	return core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), Modules: build, NoListeners: true})
+	return core.NewGateway(t.Context(), h.CoreOptions(build))
 }
 
 // The slots alone order the modules, not their IDs: here they run against each other. What

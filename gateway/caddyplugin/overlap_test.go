@@ -88,7 +88,7 @@ func aroundLoads(t *testing.T, before, after func()) {
 func TestRouteKeepsNewerSettings(t *testing.T) {
 	var s *ingressSite
 	aroundLoads(t, func() {
-		withoutWaitingPage(t, s.yaml)
+		withoutWaitingPage(t, s.dir)
 		if err := s.reload(); err != nil {
 			t.Error(err)
 		}

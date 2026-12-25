@@ -47,7 +47,7 @@ const lastStopWait = 10 * time.Second
 const maxMirrorBytes = 256 << 20
 
 func NewEventsState(c modules.SchildCore) *EventsState {
-	s := &EventsState{Log: NewLog(nil, c.Config().NodeName, nil, c.Log), summaries: newHourlySummaries(nil, nil, c.Log), loops: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &EventsState{Log: NewLog(nil, c.Settings.NodeName, nil, c.Log), summaries: newHourlySummaries(nil, nil, c.Log), loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
 	s.incidents.websiteOfHost = s.WebsiteOfHost
 	s.OnWritten = s.tellObservers

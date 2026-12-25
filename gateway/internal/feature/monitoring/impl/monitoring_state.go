@@ -123,7 +123,7 @@ func (s *MonitoringState) useMetrics(m *metrics.Metrics) {
 	})
 }
 
-// openRing opens the request ring below storage.path, nil without one.
+// openRing opens the request ring below data_dir, nil without one.
 func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.RequestRing {
 	c := s.core.Load()
 	if !cfg.RequestsOn() {

@@ -63,7 +63,7 @@ x-schild: &schild
   restart: unless-stopped
 
 x-schild-env: &schildenv
-  SCHILD_CONFIG: /etc/schild/caddy.json
+  SCHILD_CONFIG: /etc/schild/Caddyfile
   SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: start with test keys and the test CA (D24 preflight)
   SCHILD_DASHBOARD_ANY_INTERFACE: "1"    # TEST LAB ONLY: dashboard on 0.0.0.0 inside internal Docker network (D114)
   SCHILD_METRICS_ANY_INTERFACE: "1"      # TEST LAB ONLY: metrics on 0.0.0.0 inside internal Docker network

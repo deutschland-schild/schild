@@ -6,7 +6,7 @@ import (
 )
 
 // ProxyWatch notices a proxy in front that is not trusted (FEAT-01): requests from a
-// private or loopback peer outside ingress.trusted_proxies that carry a
+// private or loopback peer outside trusted_proxies that carry a
 // forwarding header (clientip.Result.Ignored). Behind nginx on the Docker host or a
 // load balancer that is every request, and every visitor then counts as the
 // proxy: statistics, scenarios and blocks see one private address, and

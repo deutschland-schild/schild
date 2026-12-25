@@ -10,8 +10,7 @@
 //
 // # The way
 //
-//  1. Read the Caddyfile that ingress.caddyfile names, or take listen.proxy and upstream.url
-//     as the one site.
+//  1. Read the Caddyfile. Its global option schild has the settings.
 //  2. Put the site blocks of the modules behind it (modules.ProvidesSiteBlocks): nothing but site
 //     blocks, on no other port than the Caddyfile, and no host twice. A start goes on without
 //     a site block on another port.
@@ -30,7 +29,7 @@
 //
 // # Details
 //
-//   - ConfigFor.CheckCaddyfile takes steps 1 to 6. AdaptSchildYAML takes all of them: it is
+//   - ConfigFor.CheckCaddyfile takes steps 1 to 6. Adapt takes all of them: it is
 //     the adapter of `schild run` and `schild reload`, in the process of the command.
 //   - The gateway goes the same way once more with the text it finds in the config
 //     (Caddyfile), and refuses a config that comes out different (ConfigFor.CheckCaddyfileOf).
@@ -40,8 +39,8 @@
 //     its impl/for_caddy_config.go.
 //   - The report of a Caddyfile (Ingress.Check) lists the sites as the operator wrote them,
 //     so it is read before a module changes the config (site_routes).
-//   - schild.yaml, or the config of Caddy with its content, is read here too, for the gateway
-//     and for the commands of the host that work next to it (LoadSettings).
+//   - The commands of the host that work next to the gateway read their settings here too
+//     (LoadSettings, ModuleSettings).
 //   - A config whose sites the operator wrote as JSON for a Caddy of his own does not come
 //     through here: schild does not know its sites. At a reload a module can still refuse it
 //     (ConfigFor.CheckUnknownSites).

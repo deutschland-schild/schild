@@ -1,11 +1,11 @@
-// Package setup_wizard writes the first schild.yaml of a server.
+// Package setup_wizard writes the first Caddyfile of schild on a server.
 //
 // # Problem
 //
 // Whoever installs schild needs a config that fits the server, and there are two ways to run
 // it:
 //
-//   - schild takes the place of a Caddy and loads its Caddyfile
+//   - schild takes the place of a Caddy and imports its Caddyfile
 //   - schild is a proxy behind another web server
 //
 // # API
@@ -17,7 +17,7 @@
 //
 // It fills in a template and prints the next steps:
 //
-//	--caddyfile --> takeover template --+             +--> schild.yaml
+//	--caddyfile --> takeover template --+             +--> Caddyfile
 //	                                    +--> check ---+
 //	--upstream ---> proxy template -----+             +--> next steps, on the terminal
 //
@@ -26,7 +26,7 @@
 // # Implementation details
 //
 //   - check: the same as `schild preflight`, before anything is written.
-//   - schild.yaml: an existing file is kept, unless --force is given.
-//   - next steps: the lines the Caddyfile still needs, and the commands that copy its
+//   - Caddyfile: an existing file is kept, unless --force is given.
+//   - next steps: the lines the Caddyfile of the operator still needs, and the commands that copy its
 //     certificates.
 package setup_wizard

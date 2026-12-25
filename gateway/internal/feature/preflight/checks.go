@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/preflight"
 )
 
@@ -33,8 +32,8 @@ type Checks struct {
 	// Addresses says who reaches the listeners of the module.
 	Addresses func(configPath string) ([]string, error)
 	// DiskSpace writes to out whether what the gateway may store fits on the disk of dataDir.
-	// site is the schild.yaml in the config. `schild run` asks too, and out goes nowhere then.
-	DiskSpace func(out io.Writer, configPath string, site *config.Site, dataDir string) error
+	// `schild run` asks too, and out goes nowhere then.
+	DiskSpace func(out io.Writer, configPath, dataDir string) error
 }
 
 // StoredRows is schild.db (store.Store). The interface keeps the store out of the modules on

@@ -66,7 +66,7 @@ Tag `:dev` locally; every measurement records image digests in `tests/results/<s
 | Component | Port | Purpose |
 | --- | --- | --- |
 | `schild` | 8080 | reverse proxy (HTTP; TLS terminates in front or via Caddy config) |
-| `schild` | 8081 | optional `listen.health` dedicated readiness listener (HTTP + PROXY protocol v1/v2, D112) |
+| `schild` | 8081 | optional `health_listen` dedicated readiness listener (HTTP + PROXY protocol v1/v2, D112) |
 | `schild` | 8788 | client dashboard + `/api/v0` (loopback by default, or private/VPN with a certificate, D114) |
 | `schild` | 8789 | agent API `/agent/v0` (`listen` of the module `agentapi`, loopback by default, D103) |
 | `schild` | 8790 | integration API `/integration/v0` (`listen` of the module `integrationapi`, default when enabled) or `cluster.listen` / `servercheck.agents.listen` (explicitly configured; never share one port between active listeners) |
@@ -85,7 +85,7 @@ Every service also answers `GET /healthz` (liveness) and `GET /readyz` (readines
 
 | Variable | Default | Used by |
 | --- | --- | --- |
-| `SCHILD_CONFIG` | `/etc/schild/schild.yaml` | `schild` |
+| `SCHILD_CONFIG` | `/etc/schild/Caddyfile` | `schild` |
 | `SCHILD_DATA_DIR` | `/var/lib/schild` (events DB, geo DB, rule cache) | `schild` |
 | `SCHILD_LAB_CONFIG` | `/etc/schild-lab/lab.yaml` | `schild-lab` |
 | `SCHILD_LAB_DATA_DIR` | `/var/lib/schild-lab` (queue, public log, bundles) | `schild-lab` |
@@ -101,7 +101,7 @@ Every service also answers `GET /healthz` (liveness) and `GET /readyz` (readines
 
 The seed and the results directory are not environment variables: a measurement takes the make variable `SEED` (default 42), passed to the evaluator as `-seed` (section 8), and the evaluator writes its report through the `-out` flag (default `/results` in the container, mounted from `tests/results/runs`). The relay also reads `SCHILD_RELAY_MAX_PER_IP`, `SCHILD_RELAY_MAX_CLIENTS`, `SCHILD_RELAY_TRUSTED_PROXIES`, `SCHILD_RELAY_CLIENT_IP_HEADER` and `SCHILD_RELAY_TLS_CERT`/`SCHILD_RELAY_TLS_KEY`; what they do: [relay/README.md](../relay/README.md).
 
-Files: `/etc/schild/keys/site.key`, `/etc/schild-lab/keys/<name>.key` (mode 0600, one line `ed25519-seed:<64 hex>`), `/etc/schild-lab/tls/{cert,key}.pem`. Config formats: [config/schild.schema.json](config/schild.schema.json), [config/lab.schema.json](config/lab.schema.json), examples in [config/examples/](config/examples/). Loaders: `contract/config` (YAML 1.2, strict, schema-validated).
+Files: `/etc/schild/keys/site.key`, `/etc/schild-lab/keys/<name>.key` (mode 0600, one line `ed25519-seed:<64 hex>`), `/etc/schild-lab/tls/{cert,key}.pem`. Config formats: `schild` is set in the Caddyfile, in the global option `schild` ([FEAT-01](../specs/features/ingress-and-proxy.md)); `schild-lab` has [config/lab.schema.json](config/lab.schema.json) with an example in [config/examples/](config/examples/), loaded by `contract/config` (YAML 1.2, strict, schema-validated).
 
 Logs: JSON lines on stdout (`log/slog`), fields `time`, `level`, `msg`, `component`. Metrics names: `schild_*`, `schild_lab_*`, `schild_relay_*`. Time is UTC everywhere.
 

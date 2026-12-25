@@ -17,11 +17,12 @@ import (
 )
 
 // ClusterConfig makes this gateway one node of a group that shares its state from node
-// to node (contracts/cluster.md). Off by default. In Caddy's JSON it is
+// to node (contracts/cluster.md). Off by default. In the Caddyfile it is the
+// block cluster of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.cluster
 //
-// schild.yaml has no such section. A change needs a restart: the node joins its group
+// A change needs a restart: the node joins its group
 // once, at the start.
 type ClusterConfig struct {
 	Enabled bool `json:"enabled"`
@@ -79,7 +80,7 @@ func (c *ClusterConfig) Address() string {
 
 // MemberName is the name a node takes in its group: Name when set; with NameFromHost the
 // first label of the host name in lower case when that is a valid name; in every other
-// case nodeName, which is node_name of schild.yaml.
+// case nodeName, which is node_name.
 func (c *ClusterConfig) MemberName(nodeName, hostname string) string {
 	if c.Name != "" {
 		return c.Name

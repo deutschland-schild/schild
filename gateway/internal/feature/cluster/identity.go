@@ -15,7 +15,7 @@ type Identity struct {
 func (i Identity) InGroup() bool { return i.NodeID != "" }
 
 // NameInEvents is the name that events and audit entries of this gateway carry: nodeName
-// (node_name in schild.yaml), and in a group Name with the start of the node id. The gateways
+// (node_name), and in a group Name with the start of the node id. The gateways
 // tell their own events from those of the others by it, and a deployment often gives every
 // gateway the same node_name.
 func (i Identity) NameInEvents(nodeName string) string {

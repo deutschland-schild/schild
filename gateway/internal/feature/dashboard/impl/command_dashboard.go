@@ -73,13 +73,13 @@ func runDashboardCommand(args []string) error {
 		fmt.Fprint(os.Stderr, dashboardUsage)
 		fs.PrintDefaults()
 	}
-	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	if pos := command_line.ParseInterleaved(fs, args[1:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
@@ -94,14 +94,14 @@ func runDashboardCommand(args []string) error {
 		if err := settings.Check(); err != nil {
 			return err
 		}
-		code, err := setupCode(ctx, caddy_config.DataDir(cfg, *data), command_line.Account())
+		code, err := setupCode(ctx, cfg.DataDirectory(*data), command_line.Account())
 		if err != nil {
 			return err
 		}
 		printSetupCode(os.Stdout, code, settings.Listen, settings.TLS.On())
 		return nil
 	}
-	r, err := resetPassword(ctx, cfg.NodeName, caddy_config.DataDir(cfg, *data), command_line.Account())
+	r, err := resetPassword(ctx, cfg.NodeName, cfg.DataDirectory(*data), command_line.Account())
 	if err != nil {
 		return err
 	}

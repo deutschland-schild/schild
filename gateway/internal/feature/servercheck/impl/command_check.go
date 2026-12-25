@@ -40,11 +40,10 @@ func runCheckCommand(args []string) error {
 	return nil
 }
 
-// gatewaySettings reads the config at path, a schild.yaml or a JSON of Caddy. The check
+// gatewaySettings reads the config at path, a Caddyfile or a JSON of Caddy. The check
 // writes where the gateway looks.
 func gatewaySettings(path string) (host_cli.GatewaySettings, error) {
-	site, _, err := caddy_config.LoadSettings(path)
-	if err != nil {
+	if _, err := caddy_config.LoadSettings(path); err != nil {
 		return host_cli.GatewaySettings{}, err
 	}
 	var settings config.ServerCheckConfig
@@ -55,5 +54,5 @@ func gatewaySettings(path string) (host_cli.GatewaySettings, error) {
 	if err := settings.Check(); err != nil {
 		return host_cli.GatewaySettings{}, err
 	}
-	return host_cli.GatewaySettings{ReportDir: settings.ReportDir, KeepReports: settings.KeepReports, Caddyfile: site.Ingress.Caddyfile}, nil
+	return host_cli.GatewaySettings{ReportDir: settings.ReportDir, KeepReports: settings.KeepReports, Caddyfile: caddy_config.CaddyfileAt(path)}, nil
 }

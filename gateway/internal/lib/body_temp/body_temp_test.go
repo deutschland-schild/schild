@@ -43,7 +43,7 @@ func TestPrepareBodyTempCleans(t *testing.T) {
 	}
 }
 
-// Bodies spool under storage.path, also the second copy of multipart files,
+// Bodies spool under data_dir, also the second copy of multipart files,
 // which Coraza places on its own: a WAF built after Prepare must use
 // it. The temp files are gone when the transaction closed.
 func TestBodiesSpoolToBodyTemp(t *testing.T) {

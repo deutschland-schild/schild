@@ -100,8 +100,12 @@ func TestRouteCallWithoutARecordRunsNothing(t *testing.T) {
 func TestRoutesAreSetBehindTheCaddyfileInForce(t *testing.T) {
 	b := reload_bench.StartReloadBench(t, reload_bench.GroupCaddyfile)
 	ctx := context.Background()
-	file := string(b.Fill(reload_bench.GroupCaddyfile + reload_bench.SentSite))
 	b.Load(reload_bench.GroupCaddyfile + reload_bench.SentSite)
+	written, err := os.ReadFile(b.CaddyfilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := string(written)
 	if !b.Served("sent.example") {
 		t.Fatal("the new website is not served")
 	}
@@ -262,7 +266,7 @@ func TestRouteLoadKeepsACaddyfileLoadedMeanwhile(t *testing.T) {
 }
 
 // An older version kept a Caddyfile with the routes in the data directory. When
-// the rest of it is ingress.caddyfile, the start removes it, whether its blocks
+// the rest of it is the Caddyfile of the operator, the start removes it, whether its blocks
 // have the header line or are of a build before it. The routes run, once.
 func TestStartRemovesAKeptCaddyfileThatHoldsNothingElse(t *testing.T) {
 	kept := reload_bench.TestRoute("kept", "http://127.0.0.1:1")
@@ -294,7 +298,7 @@ func TestStartRemovesAKeptCaddyfileThatHoldsNothingElse(t *testing.T) {
 	}
 }
 
-// The kept Caddyfile holds another website than ingress.caddyfile: the start
+// The kept Caddyfile holds another website than the Caddyfile of the operator: the start
 // is refused, names both files and changes neither.
 func TestStartRefusesAnotherKeptCaddyfile(t *testing.T) {
 	dir := apptest.ShortDir(t)
@@ -319,13 +323,17 @@ func TestKeptCaddyfileLeavesOtherFiles(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for f, text := range map[string][]byte{sent: b.Fill(reload_bench.GroupCaddyfile), filepath.Join(dir, ".sent-123"): []byte("x"), filepath.Join(dir, "other"): []byte("x")} {
+	same, err := os.ReadFile(b.CaddyfilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for f, text := range map[string][]byte{sent: same, filepath.Join(dir, ".sent-123"): []byte("x"), filepath.Join(dir, "other"): []byte("x")} {
 		if err := os.WriteFile(f, text, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for range 2 { // the second time there is nothing to do
-		if err := caddy_config.DropSentCaddyfile(b.Gateway.Config(), data, slog.Default()); err != nil {
+		if err := caddy_config.DropSentCaddyfile(b.CaddyfilePath(), data, slog.Default()); err != nil {
 			t.Fatal(err)
 		}
 	}

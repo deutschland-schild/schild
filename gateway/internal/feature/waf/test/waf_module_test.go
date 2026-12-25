@@ -4,7 +4,6 @@ package test
 
 import (
 	"net/http"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -90,12 +89,11 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 func TestReloadOfWAFSettings(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	path, text := apptest.SiteFile(t, h)
-	with := func(crs string) (*core.SiteChange, error) {
+	with := func(crs string) (*core.ConfigChange, error) {
 		waf := strings.Replace(h.AllModuleSettings()["waf"], "{", `{"crs": `+crs+", ", 1)
-		return h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModulesWith(t, caddyplugin.Modules(), map[string]string{"waf": waf}))
+		return h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), map[string]string{"waf": waf}))
 	}
-	if _, err := with(`{"state": "detect", "paranoia_level": 2}`); err == nil || !strings.Contains(err.Error(), "apps.schild.modules.waf.crs.paranoia_level, apps.schild.modules.waf.crs.state ") {
+	if _, err := with(`{"state": "detect", "paranoia_level": 2}`); err == nil || !strings.Contains(err.Error(), "waf.crs.paranoia_level, waf.crs.state ") {
 		t.Errorf("%v, want a refusal that names both settings", err)
 	}
 	change, err := with(`{"state": "block", "paranoia_level": 1}`)
@@ -127,7 +125,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Errorf("state %q, dropped %v", s, apptest.SettingsDropped(again.Gateway))
 	}
 	notes := func() []string {
-		return preflight.DroppedSettings(t.Context(), apptest.DatabaseOf(again.Gateway), caddymodule.Modules(), filepath.Join(h.Dir, "schild.yaml"))
+		return preflight.DroppedSettings(t.Context(), apptest.DatabaseOf(again.Gateway), caddymodule.Modules(), h.CaddyfilePath())
 	}
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)

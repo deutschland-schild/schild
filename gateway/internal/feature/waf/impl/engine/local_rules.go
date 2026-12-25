@@ -89,7 +89,7 @@ func LocalRuleKinds(text string) map[int]LocalRuleKind {
 // buffered: with the engine or the body access off (for every request or,
 // with ctl:, for one), Coraza buffers nothing, the hard limits never see the
 // body and the backend gets an empty one. The mode is schild's setting, and
-// the body limits are too (limits in schild.yaml). Include is refused with
+// the body limits are too (limits of hot_path). Include is refused with
 // them: an included file would pass this check and the checks of the id
 // ranges unseen.
 func checkEngineSettings(text string) error {
@@ -100,7 +100,7 @@ func checkEngineSettings(text string) error {
 			continue
 		}
 		if m := engineDirectiveRe.FindString(l); m != "" {
-			return fmt.Errorf("%s is not allowed in operator rules: schild sets the rule engine and the request body limits itself (mode and limits in schild.yaml)", m)
+			return fmt.Errorf("%s is not allowed in operator rules: schild sets the rule engine and the request body limits itself (the state of the rules and the limits of hot_path)", m)
 		}
 		if includeRe.MatchString(l) {
 			return fmt.Errorf("Include is not allowed in operator rules: schild checks every rule it loads, and a file outside the rules directory would go unchecked. Put the file into the rules directory instead")

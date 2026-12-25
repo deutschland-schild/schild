@@ -5,48 +5,23 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2/caddyconfig"
+
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the handler and the directive
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
-
-// The proxy listener speaks HTTP/1 only: no h2c (security review 2.2).
-func TestProxyListenerHasNoH2C(t *testing.T) {
-	b, err := BuildConfig(Options{Listen: ":8080", Upstream: "http://127.0.0.1:9", DataDir: "/tmp/x"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(b), "h2c") {
-		t.Fatalf("h2c in the proxy config: %s", b)
-	}
-}
-
-func TestBuildConfig(t *testing.T) {
-	if _, err := BuildConfig(Options{Listen: ":8080", Upstream: "ftp://x"}); err == nil {
-		t.Fatal("ftp accepted")
-	}
-	if _, err := BuildConfig(Options{Listen: ":8080", Upstream: "http://app/prefix"}); err == nil {
-		t.Fatal("path accepted")
-	}
-	b, err := BuildConfig(Options{Listen: ":8080", Upstream: "https://app.example", TrustedProxies: []string{"127.0.0.1/32"}, DataDir: "/tmp/x"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{`"handler":"schild"`, `"dial":"app.example:443"`, `"tls":{}`, `"disabled":true`, `"ranges":["127.0.0.1/32"]`} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("config lacks %s: %s", want, b)
-		}
-	}
-}
 
 // TestEmbeddedCaddy runs the real Caddy server with the schild handler in
 // front of reverse_proxy.
@@ -72,7 +47,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	g.SetReady(true)
 	embedded_caddy.Bind(t, g)
 	addr := testport.Free(t)
-	if err := startProxy(Options{Listen: addr, Upstream: backend.URL, TrustedProxies: []string{"127.0.0.1/32"}, DataDir: t.TempDir(), LogLevel: "ERROR"}); err != nil {
+	if err := startProxy(t, addr, backend.URL, true); err != nil {
 		t.Fatal(err)
 	}
 	defer embedded_caddy.Stop()
@@ -147,7 +122,7 @@ func BenchmarkCaddyPath(b *testing.B) {
 		}
 		b.Run(name, func(b *testing.B) {
 			addr := testport.Free(b)
-			if err := startProxy(Options{Listen: addr, Upstream: backend.URL, DataDir: b.TempDir(), LogLevel: "ERROR", WithoutGate: without}); err != nil {
+			if err := startProxy(b, addr, backend.URL, !without); err != nil {
 				b.Fatal(err)
 			}
 			defer embedded_caddy.Stop()
@@ -180,9 +155,18 @@ func BenchmarkCaddyPath(b *testing.B) {
 	}
 }
 
-// startProxy loads the proxy-mode config into the embedded Caddy (non-blocking).
-func startProxy(o Options) error {
-	cfg, err := BuildConfig(o)
+// startProxy loads the Caddyfile of `schild proxy` into the embedded Caddy (non-blocking).
+func startProxy(t testing.TB, listen, upstream string, withSchild bool) error {
+	text, err := proxy_command.Caddyfile(proxy_command.Options{Listen: listen, Upstream: upstream, LogLevel: "ERROR", CaddyLogLevel: "ERROR"})
+	if err != nil {
+		return err
+	}
+	// The test binds a gate of its own, so there is no app schild.
+	text = regexp.MustCompile(`(?s)\n\tschild \{.*?\n\t\}\n`).ReplaceAllString(text, "\n\tstorage file_system "+t.TempDir()+"\n\tadmin off\n")
+	if !withSchild {
+		text = strings.Replace(text, "\n\tschild\n", "\n", 1)
+	}
+	cfg, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte(text), nil)
 	if err != nil {
 		return err
 	}

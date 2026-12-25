@@ -178,7 +178,7 @@ type scenarioThresholdPatches struct {
 	WAFRepeat          *scenarioThresholdsPatch `json:"waf_repeat,omitempty"`
 }
 
-// thresholdBounds mirrors schild.schema.json (thresholds, crawlScenario), so
+// thresholdBounds mirrors the module behaviour, so
 // a refused value names its field. The config validation of the commit stays
 // the authority.
 type thresholdBounds struct{ minCount, minWindowS, maxWindowS int }

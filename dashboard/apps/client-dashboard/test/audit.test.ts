@@ -384,7 +384,7 @@ describe('Einstellungen > Protokoll', () => {
     const hidden = (field: string) => document.querySelector(`[data-field="${field}"] [data-testid="audit-hidden"]`) as HTMLElement
     expect(hidden('/geo/ipinfo_key').dataset.hidden).toBe('secret')
     expect(hidden('/geo/ipinfo_key').textContent).toContain(HIDDEN.secret)
-    expect(hidden('/ingress/trusted_proxies').textContent).toContain(HIDDEN.unlisted)
+    expect(hidden('/profile').textContent).toContain(HIDDEN.unlisted)
     expect(document.querySelector('[data-field="/geo/ipinfo_key"] [data-testid="audit-after"]')).toBeNull()
     expect(byTestId('audit-more-fields')!.textContent).toContain('3 weitere Felder')
     expect(document.querySelector('[data-field="/digest"] [data-testid="audit-before"]')!.textContent!.trim()).toBe('1f2e3d4c5b6a')

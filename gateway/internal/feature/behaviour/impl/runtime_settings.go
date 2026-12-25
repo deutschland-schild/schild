@@ -30,9 +30,9 @@ const (
 
 const (
 	droppedChangeMsg = "behaviour settings saved in the dashboard no longer fit the config and are NOT applied (scenarios, preset limits, detectors): the config counts. " +
-		"Check the settings in the dashboard and save them again, or correct apps.schild.modules.behaviour and restart"
+		"Check the settings in the dashboard and save them again, or correct the block behaviour in the Caddyfile and run schild reload"
 	droppedLimitsMsg = "rate limits created in the dashboard no longer fit the config and are NOT applied. " +
-		"Create them again in the dashboard, or correct apps.schild.modules.behaviour and restart"
+		"Create them again in the dashboard, or correct the block behaviour in the Caddyfile and run schild reload"
 )
 
 // runtimeSettings is what people changed, for all configs of the gateway.
@@ -142,7 +142,7 @@ func (m *BehaviourService) CheckChangedSettings() error {
 func (m *BehaviourService) effective(change config.BehaviourRuntimeConfig) (config.BehaviourConfig, error) {
 	s, err := m.config.WithChanges(change)
 	if err != nil {
-		return s, fmt.Errorf("apps.schild.modules.behaviour does not fit the settings made in the dashboard: %w", err)
+		return s, fmt.Errorf("the block behaviour of the Caddyfile does not fit the settings made in the dashboard: %w", err)
 	}
 	return s, nil
 }

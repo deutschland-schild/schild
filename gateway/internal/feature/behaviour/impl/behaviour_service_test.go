@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -34,7 +33,7 @@ func newCore(t *testing.T) testCore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return testCore{Store: st, SchildCore: modules.SchildCore{Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{} }}}
+	return testCore{Store: st, SchildCore: modules.SchildCore{Log: slog.New(slog.DiscardHandler)}}
 }
 
 func defaultSettings() (c behaviourconfig.BehaviourConfig) {

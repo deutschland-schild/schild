@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// v0.5 (MVP-22, D35): request ring and bots in schild.yaml; the bot
+// v0.5 (MVP-22, D35): request ring and bots in the settings; the bot
 // catalogue, bot matching and verification, and the geo field mapping.
 // Appended after every v0.4 vector so earlier vectors keep their numbers.
 // Addresses are documentation ranges (RFC 5737, RFC 3849) only; the

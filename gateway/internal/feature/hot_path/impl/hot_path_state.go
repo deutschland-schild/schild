@@ -26,11 +26,10 @@ type HotPathState struct {
 	// Connections bounds the open connections (ADR-0003).
 	Connections *connlimit.Limiter
 
-	resolver *clientip.Resolver
-	memory   memlimit.Result
-	metrics  *metrics.Metrics // of the first config, see connect
-	dataDir  string
-	log      *slog.Logger
+	memory  memlimit.Result
+	metrics *metrics.Metrics // of the first config, see connect
+	dataDir string
+	log     *slog.Logger
 	// inForce and connected make sure that only the first config sets up the gate.
 	inForce, connected sync.Once
 
@@ -44,25 +43,21 @@ type HotPathState struct {
 const lastStopWait = 5 * time.Second
 
 // NewHotPathState makes the gate and its limits from the settings of the first config. A
-// reload changes none of them but the mode and the waiting page.
-func NewHotPathState(c modules.SchildCore, settings config.HotPathConfig) (*HotPathState, error) {
+// reload changes none of them but the proxies in front and the waiting page.
+func NewHotPathState(c modules.SchildCore, settings config.HotPathConfig, resolver *clientip.Resolver) *HotPathState {
 	mem := memlimit.Apply()
 	c.Log.Info("go memory limit", "limit_mib", mem.Limit>>20, "source", mem.Source, "total_mib", mem.Total>>20,
 		"rule", mem.Rule, "headroom_mib", max(mem.Total-mem.Limit, 0)>>20)
-	resolver, err := newResolver(c)
-	if err != nil {
-		return nil, err
-	}
-	s := &HotPathState{resolver: resolver, memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &HotPathState{memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	bodies, requests := bodyLimits(settings, mem, c.Log)
 	s.Connections = s.newConnectionLimits(c, settings.Connections, requests)
-	s.Gate = request_path.New(request_path.Settings{Mode: c.Config().Mode, Limits: hard_limits.Limits{Body: settings.RequestBodyLimitBytes, Raw: settings.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
-		Body: bodies, Requests: requests, Resolver: s.resolver})
+	s.Gate = request_path.New(request_path.Settings{Mode: c.Settings.Mode(), Limits: hard_limits.Limits{Body: settings.RequestBodyLimitBytes, Raw: settings.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
+		Body: bodies, Requests: requests, Resolver: resolver})
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log
 	s.Gate.Attribution.WebsiteOfHost = func(host string) string { return c.Websites().Resolve(host) }
 	s.Gate.SetWaitingPage(settings.WaitingPageOn()) // FEAT-03
-	return s, nil
+	return s
 }
 
 // connect is called by every config. Both are the same in each, and requests already use them

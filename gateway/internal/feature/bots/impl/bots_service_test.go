@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -83,8 +82,7 @@ func TestReloadKeepsRobots(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := func(monitoringOn bool) *BotsService {
 		t.Helper()
-		cfg := &config.Site{Upstream: config.Upstream{URL: up.URL}}
-		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false)}, cfg, func() *modules.WebsitesOfConfig { return running }, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false), RobotsUpstream: up.URL}, func() *modules.WebsitesOfConfig { return running }, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +128,7 @@ func TestServiceFetchesRanges(t *testing.T) {
 	defer srv.Close()
 	learned := NewBotsState(nil)
 	learned.fetchRanges.next = time.Now()
-	s, err := NewBotsService(bots_config.BotsConfig{}, new(config.Site), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
+	s, err := NewBotsService(bots_config.BotsConfig{}, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), learned)
 	if err != nil {
 		t.Fatal(err)
 	}

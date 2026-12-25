@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
@@ -29,7 +29,7 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 	settings := config.ClusterConfig{Enabled: true, Name: "web-1", Listen: "127.0.0.1:0", SecretFile: secretFile}
 	for _, running := range []bool{false, true} {
 		core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-			Config: func() *contractconfig.Site { return &contractconfig.Site{NodeName: "schild"} }}
+			Settings: gateway_settings.GatewaySettings{NodeName: "schild"}}
 		s, err := JoinGroup(core, settings)
 		if err != nil {
 			t.Fatal(err)

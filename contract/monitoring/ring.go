@@ -60,7 +60,7 @@ func (r Ring) SlotRanges(from, to time.Time) [][2]int64 {
 	return [][2]int64{{a, r.Slots() - 1}, {0, b}}
 }
 
-// Rings returns the three rings for the given keep values (schild.yaml
+// Rings returns the three rings for the given keep values (settings
 // monitoring.keep, defaults 6 h, 48 h, 14 d).
 func Rings(tenSecondsHours, minuteHours, tenMinuteDays int) []Ring {
 	return []Ring{

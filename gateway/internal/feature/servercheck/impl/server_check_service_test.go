@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
@@ -51,15 +51,7 @@ func newCore(t *testing.T) (testCore, config.ServerCheckConfig) {
 	}
 	addr := ln.Addr().String()
 	_ = ln.Close()
-	b, err := os.ReadFile(exampleConfig)
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir, k := t.TempDir(), testkeys.Get("agent-a")
-	cfg, err := contractconfig.ParseSite(b)
-	if err != nil {
-		t.Fatal(err)
-	}
 	settings := config.ServerCheckConfig{ReportDir: filepath.Join(dir, "reports"),
 		Agents: config.AgentsConfig{Enabled: true, Listen: addr, Keys: []config.AgentKey{{KeyID: k.KeyID, PublicKey: k.Public}}}}
 	settings.SetDefaults()
@@ -71,7 +63,7 @@ func newCore(t *testing.T) (testCore, config.ServerCheckConfig) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return testCore{Store: st, SchildCore: modules.SchildCore{DataDir: dir, Log: testLog(), Config: func() *contractconfig.Site { return cfg }}}, settings
+	return testCore{Store: st, SchildCore: modules.SchildCore{DataDir: dir, Log: testLog(), Settings: gateway_settings.GatewaySettings{NodeName: "gw-1"}}}, settings
 }
 
 // TestStopLetsAReportEnd: Stop frees the port at once, ends the loop, and a

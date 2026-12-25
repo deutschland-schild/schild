@@ -87,21 +87,6 @@ func TestBoundStop(t *testing.T) {
 	}
 }
 
-func TestTrustedProxiesWarning(t *testing.T) {
-	const site = "http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
-	plain := adapt(t, site)
-	withProxies := adapt(t, "{\n\tservers {\n\t\ttrusted_proxies static 192.0.2.0/24\n\t}\n}\n"+site)
-	if impl.TrustedProxiesWarning(plain, []string{"127.0.0.1/32", "::1/128"}) != "" {
-		t.Error("warning for the loopback default")
-	}
-	if impl.TrustedProxiesWarning(plain, []string{"192.0.2.0/24"}) == "" {
-		t.Error("no warning for a proxy Caddy does not know")
-	}
-	if impl.TrustedProxiesWarning(withProxies, []string{"192.0.2.0/24"}) != "" {
-		t.Error("warning although the Caddyfile sets trusted_proxies")
-	}
-}
-
 func adapt(t *testing.T, caddyfile string) []byte {
 	t.Helper()
 	p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", caddyfile)

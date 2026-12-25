@@ -41,7 +41,7 @@
 //     IP whose time is over, into the audit log.
 //   - What people change of the retention counts where the config says nothing, and is shared with the group. retention.RuntimeConfigStore keeps it.
 //   - The log of settings has an entry for each start and each change, by a sum over the
-//     settings of schild.yaml, of schild.behaviour and of schild.waf. One that changes nothing
+//     profile, of schild.behaviour and of schild.waf. One that changes nothing
 //     has none.
 //   - A group shares the values and tables of schild.db also with a gateway whose build lacks
 //     the module they belong to (impl/for_cluster.go).

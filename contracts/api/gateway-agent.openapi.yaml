@@ -1046,7 +1046,7 @@ components:
       required: [profile, config_sha256, retention, waf, behaviour, monitoring, allowlist_entries]
       properties:
         profile: { type: string, enum: [production, test], description: "test: nothing is blocked, every source only records what it would block." }
-        config_sha256: { type: string, pattern: "^[0-9a-f]{64}$", description: "Hash of schild.yaml and rules.d as loaded (config version)." }
+        config_sha256: { type: string, pattern: "^[0-9a-f]{64}$", description: "Hash of the settings and rules.d as loaded (config version)." }
         retention:
           type: object
           additionalProperties: false

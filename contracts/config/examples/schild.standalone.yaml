@@ -1,9 +1,0 @@
-# schild.yaml for a gateway that is the ingress (MVP-19, D31): the operator's
-# Caddyfile with the `schild` directive per site; distributed-attack responses
-# after the learning period. Paths are placeholders.
-config_version: 0
-profile: production
-node_name: web-1
-ingress:
-  caddyfile: /etc/caddy/Caddyfile
-  storage: /data/caddy

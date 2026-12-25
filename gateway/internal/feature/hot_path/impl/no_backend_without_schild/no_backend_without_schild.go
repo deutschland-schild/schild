@@ -62,11 +62,6 @@ func CheckConfig(cfgJSON []byte) (Findings, error) {
 
 // judge records what is wrong with one site.
 func (c *Findings) judge(s site_routes.SiteRoute) {
-	if s.PluginConfig {
-		// Under `schild run` the configuration is the schild.yaml that started the
-		// process, there is no second one.
-		c.Errors = append(c.Errors, fmt.Sprintf("site %s: the schild option `config` is for a Caddy built with github.com/deutschland-schild/schild/gateway/caddyplugin; under `schild run` the configuration is the schild.yaml that started the process", s.Name()))
-	}
 	switch {
 	case s.OffForAPart:
 		c.Errors = append(c.Errors, fmt.Sprintf("site %s: `schild off` holds for a whole site block: write it at the top of the site block, without a matcher", s.Name()))

@@ -1145,8 +1145,7 @@ func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 func TestReloadWithoutTheSettingsOfTheGroupIsRefused(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{ModuleSettings: group_of_gateways.InGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, apptest.FreeAddr(t), group_of_gateways.WriteSecret(t)))})
-	path, text := apptest.SiteFile(t, h)
-	_, err := h.Gateway.CheckLoad(t.Context(), path, []byte(text), nil, false, apptest.LoadModules(t, caddyplugin.Modules()))
+	_, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModules(t, caddyplugin.Modules()))
 	var startOnly *core.StartOnlyError
 	if !errors.As(err, &startOnly) {
 		t.Fatalf("got %v, want a StartOnlyError", err)

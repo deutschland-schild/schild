@@ -6,8 +6,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -71,17 +69,10 @@ func TestBuildWithoutMetrics(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(h.Dir, "schild.yaml")
-	yaml, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	addr := apptest.FreeAddr(t)
-	if err := os.WriteFile(path, []byte(strings.Replace(string(yaml), "listen:\n", "listen:\n  health: \""+addr+"\"\n", 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.Settings.HealthListen = addr
 	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddyplugin.Modules()["schild.hot_path"], "schild.storage": caddyplugin.Modules()["schild.storage"], "schild.waf": caddyplugin.Modules()["schild.waf"]}
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: apptest.LoadModules(t, only)})
+	gw, err := core.NewGateway(t.Context(), core.Options{Settings: h.Settings, Modules: apptest.LoadModules(t, only)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,19 +40,19 @@ func TestPortOfAnotherProcess(t *testing.T) {
 	addr, taken := s.dash, testport.Free(t)
 	anotherProcess(t, taken)
 
-	dashboardAt(t, s.yaml, taken)
+	dashboardAt(t, s.dir, taken)
 	if err := s.reload(); err == nil || !strings.Contains(err.Error(), "dashboard listener "+taken) || !strings.Contains(err.Error(), inUse) {
 		t.Fatalf("a start on the port of another process: %v", err)
 	}
-	dashboardAt(t, s.yaml, addr)
+	dashboardAt(t, s.dir, addr)
 	s.start(s.dir)
 	for i := range 3 {
-		settingsAt(t, s.yaml, "hot_path", []string{`{"waiting_page": false}`, "{}"}[i%2])
+		settingsAt(t, s.dir, "hot_path", []string{`{"waiting_page": false}`, "{}"}[i%2])
 		if err := s.reload(); err != nil {
 			t.Fatalf("reload %d with the same addresses: %v", i+1, err)
 		}
 	}
-	dashboardAt(t, s.yaml, taken)
+	dashboardAt(t, s.dir, taken)
 	if err := s.reload(); err == nil || !strings.Contains(err.Error(), inUse) {
 		t.Fatalf("a reload to the port of another process: %v", err)
 	}

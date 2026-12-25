@@ -68,7 +68,7 @@ func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
 	if s.state.store == nil { // the same ones through every reload, and the node may run
 		s.state.store, s.state.events = found.Database(), eventLog
 		s.state.auditLog, s.state.sharedEntries = auditLog, sharedEntries
-		s.state.nameInEvents = s.state.identity.NameInEvents(s.state.core.Config().NodeName)
+		s.state.nameInEvents = s.state.identity.NameInEvents(s.state.core.Settings.NodeName)
 		if s.enabled {
 			// From the start: no release on this node goes without its lift for
 			// the group (store/outbox.go).

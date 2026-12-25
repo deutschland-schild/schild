@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 )
 
-// Dir is the directory of the ring below storage.path.
+// Dir is the directory of the ring below data_dir.
 const Dir = "requests"
 
 // UsedBytes sums the files of a ring directory (disk budget, ADR-0011).

@@ -116,18 +116,19 @@ func TestAgentOverlayWiring(t *testing.T) {
 // TestAgentConfigInSync: config/t1/api-agents is config/t1/api, plus the settings of the module
 // servercheck.
 func TestAgentConfigInSync(t *testing.T) {
-	base := readSiteConfig(t, "config/t1/api/caddy.json").Apps.Schild
-	agents := readSiteConfig(t, "config/t1/api-agents/caddy.json").Apps.Schild
-	check, listed := agents.Modules["servercheck"]
-	if !listed {
+	base := readCaddyfile(t, "config/t1/api/Caddyfile")
+	agents := readCaddyfile(t, "config/t1/api-agents/Caddyfile")
+	const from, to = "\n\t\tservercheck {\n", "\n\t\t}\n"
+	before, rest, listed := strings.Cut(agents, from)
+	check, after, closed := strings.Cut(rest, to)
+	if !listed || !closed {
 		t.Fatal("api-agents has no server check")
 	}
-	delete(agents.Modules, "servercheck")
-	if !reflect.DeepEqual(base, agents) {
+	withoutComment := func(s string) string { _, s, _ = strings.Cut(s, "\n"); return s }
+	if withoutComment(base) != withoutComment(before+"\n"+after) {
 		t.Error("config/t1/api-agents drifted from config/t1/api (only servercheck may differ)")
 	}
-	a := check["agents"].(map[string]any)
-	if a["enabled"] != true || a["listen"] != "0.0.0.0:8790" {
-		t.Errorf("agents %v: want enabled on 0.0.0.0:8790", a)
+	if !strings.Contains(check, "\t\t\tagents {\n\t\t\t\tenabled on\n\t\t\t\tlisten 0.0.0.0:8790\n") {
+		t.Error("agents: want enabled on 0.0.0.0:8790")
 	}
 }

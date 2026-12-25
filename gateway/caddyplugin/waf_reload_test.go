@@ -194,7 +194,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 			if got := []int{get(attack, "20.1.0.1"), get("/stop-here", "20.2.0.1")}; got[0] != 403 || got[1] != 200 {
 				t.Fatalf("before the reload: %v", got)
 			}
-			withoutWaitingPage(t, s.yaml)
+			withoutWaitingPage(t, s.dir)
 			cfg, err := s.adapt()
 			if err != nil {
 				t.Fatal(err)

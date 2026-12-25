@@ -17,7 +17,7 @@ import (
 
 func TestTokenCLI(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
-	cfg := filepath.Join(h.Dir, "schild.yaml")
+	cfg := h.CaddyfilePath()
 	data := apptest.DatabaseOf(h.Gateway).Path()
 	data = filepath.Dir(data)
 	run := func(args ...string) (string, error) {
@@ -93,7 +93,7 @@ func TestAuditTokenCommand(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("SUDO_USER", "deploy")
 			h := apptest.New(t, apptest.Options{})
-			cfg := filepath.Join(h.Dir, "schild.yaml")
+			cfg := h.CaddyfilePath()
 			data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 			if stopped {
 				if err := h.Stop(); err != nil {

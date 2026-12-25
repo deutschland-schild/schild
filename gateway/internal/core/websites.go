@@ -3,7 +3,7 @@ package core
 import (
 	"slices"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
@@ -15,19 +15,13 @@ func (gw *Gateway) Websites() *modules.WebsitesOfConfig { return gw.websites.Loa
 // theirs from their handler.
 func (gw *Gateway) UseWebsites(w *modules.WebsitesOfConfig) { gw.websites.Store(w) }
 
-// firstWebsites are the websites of the config the gateway starts with. A Caddyfile
-// that cannot be read gives the one website "default" (the adapter
-// refuses it anyway).
-func (gw *Gateway) firstWebsites(cfg *config.Site) *modules.WebsitesOfConfig {
-	var w *modules.WebsitesOfConfig
-	if gw.first != nil {
-		w = gw.first.Websites
-	} else {
-		w = caddy_config.DeriveWebsites(cfg, gw.dataDir, gw.opts.Modules.Factories)
+// firstWebsites are the websites of the config the gateway starts with. Without a Caddyfile
+// everything is the one website "default".
+func (gw *Gateway) firstWebsites() *modules.WebsitesOfConfig {
+	if gw.first == nil {
+		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
 	}
-	if !cfg.CaddyIngress() {
-		return w
-	}
+	w := gw.first.Websites
 	switch {
 	case caddy_config.NotDerived(w):
 		gw.log.Warn("websites not derived from the Caddyfile, counting everything as one website", "err", w.Err)

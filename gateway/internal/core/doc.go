@@ -1,9 +1,9 @@
 // Package core is the gateway behind the Caddy app schild. NewGateway builds one from
-// schild.yaml, Start and Stop run it, and a reload puts a new config into the one that runs:
+// a config, Start and Stop run it, and a reload puts a new config into the one that runs:
 //
 //	caddyplugin   the Caddy app and the directive schild
 //	     |
-//	  Gateway     schild.yaml, listeners, reloads, background loops
+//	  Gateway     settings, listeners, reloads, background loops
 //	     |
 //	  modules     one service of each feature in the build (package modules). One of them
 //	              takes the requests, and asks others about each

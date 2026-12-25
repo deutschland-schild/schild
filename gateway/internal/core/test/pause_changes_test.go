@@ -11,6 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
@@ -49,14 +50,14 @@ func (m *pausingModule) ResumeChanges() { m.step("resumes") }
 // after an applied one: by then the next reload may have paused.
 func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 	const id = "schild.test_pausing"
-	apply := func(t *testing.T, change *core.SiteChange) {
+	apply := func(t *testing.T, change *core.ConfigChange) {
 		if err := change.Apply(t.Context()); err != nil {
 			t.Error(err)
 		}
 	}
 	for name, c := range map[string]struct {
-		build func() error                                // of the new config
-		load  func(t *testing.T, change *core.SiteChange) // after the check, nil when that has to fail
+		build func() error                                  // of the new config
+		load  func(t *testing.T, change *core.ConfigChange) // after the check, nil when that has to fail
 		want  []string
 	}{
 		"applied": {load: apply,
@@ -65,19 +66,18 @@ func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 			want: []string{"old pauses", "new builds", "old resumes"}},
 		"ended by a panic": {build: func() error { panic("no") },
 			want: []string{"old pauses", "new builds", "old resumes"}},
-		"refused after the check": {load: func(*testing.T, *core.SiteChange) {},
+		"refused after the check": {load: func(*testing.T, *core.ConfigChange) {},
 			want: []string{"old pauses", "new builds", "old resumes"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var steps []string
 			h := apptest.New(t, apptest.Options{})
-			path, text := apptest.SiteFile(t, h)
 			if err := h.Stop(); err != nil {
 				t.Fatal(err)
 			}
 			running := apptest.NeededModules(t)
 			running.Factories[id] = &pausingModule{config: "old", steps: &steps}
-			gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: path, Modules: running, NoListeners: true})
+			gw, err := core.NewGateway(t.Context(), h.CoreOptions(running))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +88,7 @@ func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 			next := apptest.NeededModules(t)
 			next.Factories[id] = &pausingModule{config: "new", build: c.build, steps: &steps}
 			steps = nil
-			change, err := checkLoad(gw, path, text, next)
+			change, err := checkLoad(gw, h.Settings, next)
 			if (err == nil) != (c.load != nil) {
 				t.Fatalf("the check: %v", err)
 			}
@@ -105,11 +105,11 @@ func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 }
 
 // checkLoad is CheckLoad, with a panic as an error.
-func checkLoad(gw *core.Gateway, path, text string, next core.LoadedModules) (change *core.SiteChange, err error) {
+func checkLoad(gw *core.Gateway, settings gateway_settings.GatewaySettings, next core.LoadedModules) (change *core.ConfigChange, err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("panic: %v", p)
 		}
 	}()
-	return gw.CheckLoad(context.Background(), path, []byte(text), nil, false, next)
+	return gw.CheckLoad(context.Background(), settings, nil, next)
 }

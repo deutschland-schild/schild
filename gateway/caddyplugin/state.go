@@ -15,6 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
@@ -22,7 +23,7 @@ import (
 )
 
 // states holds the running gateway of each data directory. The key is the
-// directory alone: a reload with a changed schild.yaml finds the gateway that
+// directory alone: a reload with a changed config finds the gateway that
 // runs, with its counters, its store and its listeners.
 var states = caddy.NewUsagePool()
 
@@ -50,64 +51,50 @@ func running(dataDir string) (found *core.Gateway) {
 	return found
 }
 
-// check checks the schild.yaml at path, also against the gateway that runs on
-// its data directory. It starts and changes nothing.
-func (a *App) check(path string) error {
-	inst, err := a.read(path)
+// check checks the config, also against the gateway that runs on its data directory. It starts
+// and changes nothing.
+func (a *App) check() (err error) {
+	a.SetDefaults()
+	if err := a.Check(); err != nil {
+		return err
+	}
+	if err := core.CheckOwnListeners(a.modules.Factories); err != nil {
+		return err
+	}
+	if err := caddy_config.CheckModuleListeners(a.GatewaySettings, a.modules.Factories); err != nil {
+		return err
+	}
+	a.dataDir = a.DataDirectory("")
+	if a.Caddyfile != nil {
+		if err := (caddy_config.ConfigFor{Caddyfile: a.Caddyfile.File, DataDir: a.dataDir, Loaded: a.modules.Factories}).CheckSites(a.Caddyfile); err != nil {
+			return err
+		}
+	}
+	if g := running(a.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
+		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
+	} else if g == nil {
+		err = store.Check(filepath.Join(a.dataDir, "schild.db"))
+	} else if err = inspects(g); err == nil {
+		a.change, err = g.CheckLoad(context.Background(), a.GatewaySettings, a.Caddyfile, a.modules)
+	}
 	if err != nil {
 		return err
 	}
-	if err := core.ValidateCaddySite(inst.site, a.modules.Factories); err != nil {
-		return fmt.Errorf("schild: %s: %w", path, err)
-	}
-	if err := caddy_config.CheckModuleListeners(inst.site, a.modules.Factories); err != nil {
-		return fmt.Errorf("schild: %s: %w", path, err)
-	}
-	inst.dataDir = caddy_config.DataDir(inst.site, "")
-	// Without Site the operator wrote the sites, and schild does not know them.
-	if len(a.Site) > 0 {
-		if err := (caddy_config.ConfigFor{Site: inst.site, DataDir: inst.dataDir, Loaded: a.modules.Factories}).CheckSites(a.Caddyfile); err != nil {
-			return fmt.Errorf("schild: %s: %w", path, err)
-		}
-	}
-	if g := running(inst.dataDir); g == nil && a.Caddyfile != nil && a.Caddyfile.Replaces != "" {
-		err = errors.New("the gateway this Caddyfile was meant for does not run any more")
-	} else if g == nil {
-		err = store.Check(filepath.Join(inst.dataDir, "schild.db"))
-	} else if err = inspects(g); err == nil {
-		// The adapter sets Site, and makes the sites with it. Without it
-		// the operator wrote them.
-		a.change, err = g.CheckLoad(context.Background(), path, inst.cfg, a.Caddyfile, len(a.Site) == 0, a.modules)
-	}
-	if err != nil {
-		return fmt.Errorf("schild: %s: %w", path, err)
-	}
-	a.inst = inst
 	if a.change != nil {
 		return a.hold()
 	}
 	return nil
 }
 
-func (a *App) read(path string) (*instance, error) {
-	if len(a.Site) > 0 {
-		return parseInstance(path, a.Site)
-	}
-	return loadInstance(path)
-}
-
 // Start is called by Caddy when it runs the config. With a gateway that runs there is nothing to do
 // yet: another app of the config may still fail to start, and Caddy then
 // keeps the old config (loaded).
 func (a *App) Start() error {
-	if a.inst == nil {
-		return nil // no site behind schild
-	}
 	if err := a.checkWebsites(); err != nil {
 		if a.st == nil {
 			close(a.gateway.Started) // as hold does after an error
 		}
-		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
+		return fmt.Errorf("schild: %w", err)
 	}
 	if a.st != nil {
 		return nil // a reload
@@ -132,11 +119,11 @@ func (a *App) checkWebsites() error {
 // when none runs, and hands it to the other modules of the config.
 func (a *App) hold() error {
 	defer close(a.gateway.Started) // after an error too: nobody waits longer
-	v, _, err := states.LoadOrNew(a.inst.dataDir, func() (caddy.Destructor, error) {
-		return newState(a.inst, a.Caddyfile, a.modules, a.log)
+	v, _, err := states.LoadOrNew(a.dataDir, func() (caddy.Destructor, error) {
+		return newState(a.GatewaySettings, a.Caddyfile, a.modules, a.log)
 	})
 	if err != nil {
-		return fmt.Errorf("schild: %s: %w", a.inst.path, err)
+		return fmt.Errorf("schild: %w", err)
 	}
 	a.st = v.(*state)
 	// At a reload the new modules take over later (loaded), but the handlers of this
@@ -167,9 +154,6 @@ type loaded struct{ a *App }
 // Handle runs once every app of the config has started (event "started").
 func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	a := l.a
-	if a.inst == nil {
-		return nil
-	}
 	a.st.log.set(a.log)
 	if a.change == nil {
 		a.st.app.FirstConfigRuns(ctx)
@@ -178,17 +162,16 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 	return a.change.Apply(ctx)
 }
 
-func newState(inst *instance, file *caddy_config.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
+func newState(settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := core.Options{
-		ConfigPath:  inst.path,
-		ConfigBytes: inst.cfg,
-		Caddyfile:   file,
-		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
-		Modules:     loaded,
-		Log:         s.log.logger(),
-		BodyTemp:    true,
+		Settings:  settings,
+		Caddyfile: file,
+		Load:      func(cfg []byte) error { return caddy.Load(cfg, true) },
+		Modules:   loaded,
+		Log:       s.log.logger(),
+		BodyTemp:  true,
 	}
 	if core.TestOptions != nil {
 		core.TestOptions(&opts)
@@ -287,6 +270,6 @@ func (a *App) giveGatewayBack() error {
 	if a.st == nil {
 		return nil
 	}
-	_, err := states.Delete(a.inst.dataDir)
+	_, err := states.Delete(a.dataDir)
 	return err
 }

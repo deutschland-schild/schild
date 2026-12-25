@@ -7,13 +7,12 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 )
 
 // PrintCaddyfileCheck prints the Caddyfile check with its result line.
-func PrintCaddyfileCheck(w io.Writer, cfg *config.Site, ing *Ingress, err error) {
-	PrintCaddyfileFindings(w, cfg, ing, err)
+func PrintCaddyfileCheck(w io.Writer, caddyfile string, ing *Ingress, err error) {
+	PrintCaddyfileFindings(w, caddyfile, ing, err)
 	if err == nil {
 		fmt.Fprintln(w, "result: PASS (Caddyfile)")
 	}
@@ -23,8 +22,8 @@ func PrintCaddyfileCheck(w io.Writer, cfg *config.Site, ing *Ingress, err error)
 // warnings and, when sites lack the schild directive, the lines to add
 // (printImportAdvice) and the refusal. A pass gets no result line here:
 // the full check of `schild ingress validate` ends with one result line.
-func PrintCaddyfileFindings(w io.Writer, cfg *config.Site, ing *Ingress, err error) {
-	fmt.Fprintf(w, "schild ingress\n  caddyfile %s\n", cfg.Ingress.Caddyfile)
+func PrintCaddyfileFindings(w io.Writer, caddyfile string, ing *Ingress, err error) {
+	fmt.Fprintf(w, "schild ingress\n  caddyfile %s\n", caddyfile)
 	if ing != nil {
 		fmt.Fprintf(w, "  storage   %s\n", ing.StorageRoot)
 		for _, s := range ing.Check.Sites {
@@ -61,7 +60,7 @@ func PrintCaddyfileFindings(w io.Writer, cfg *config.Site, ing *Ingress, err err
 			for _, e := range ing.Check.Errors {
 				fmt.Fprintf(w, "  REFUSE    %s\n", e)
 			}
-			printImportAdvice(w, cfg.Ingress.Caddyfile, ing.Check.Sites)
+			printImportAdvice(w, caddyfile, ing.Check.Sites)
 		} else {
 			fmt.Fprintf(w, "  REFUSE    %v\n", err)
 		}

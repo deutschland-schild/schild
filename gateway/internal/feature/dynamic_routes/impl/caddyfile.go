@@ -17,7 +17,7 @@ func (m *DynamicRoutesState) loadRoutes(all []routes.Route) error {
 			return err
 		}
 	}
-	if !m.core.Config().CaddyIngress() {
+	if m.core.OwnSites {
 		return errNoIngress
 	}
 	if f := testRouteSwap.Load(); f != nil {
@@ -57,7 +57,7 @@ func (m *DynamicRoutesState) loadViewLocked() error {
 		// Nothing to load into: the routes are held and handed on.
 		if !m.noIngressSaid && len(load) > 0 {
 			m.noIngressSaid = true
-			m.core.Log.Info("routes: this gateway holds routes and loads none, schild.yaml has no ingress.caddyfile")
+			m.core.Log.Info("routes: this gateway holds routes and loads none, schild does not know the sites of this Caddy")
 		}
 		err = nil
 		fallthrough

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
@@ -13,7 +12,7 @@ import (
 // localChecks are the notes of `schild preflight` beyond the key check:
 // data dir, the lines of the modules and listen addresses (ADR-0014). The error is that of
 // modules whose settings in the config at configPath keep schild from starting.
-func localChecks(modules []preflight.Checks, cfg *config.Site, configPath, dataDir string) (out []string, err error) {
+func localChecks(modules []preflight.Checks, healthListen, configPath, dataDir string) (out []string, err error) {
 	if fi, err := os.Stat(dataDir); err != nil || !fi.IsDir() {
 		out = append(out, fmt.Sprintf("note      data dir %s does not exist yet (created at start)", dataDir))
 	} else {
@@ -31,8 +30,8 @@ func localChecks(modules []preflight.Checks, cfg *config.Site, configPath, dataD
 			out, err = append(out, lines...), errors.Join(err, refused)
 		}
 	}
-	if health := cfg.Listen.Health; health != "" {
-		out = append(out, listenaddr.PreflightLine("health", health, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", health)))
+	if healthListen != "" {
+		out = append(out, listenaddr.PreflightLine("health", healthListen, fmt.Sprintf("ok        health on %s (dedicated readiness listener for load balancers)", healthListen)))
 	}
 	return out, err
 }

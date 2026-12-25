@@ -41,7 +41,7 @@
             "address": { "type": "string", "maxLength": 64 },
             "attribution": { "description": "As recorded. Anything but tcp_peer and trusted_proxy is refused.", "type": "string", "maxLength": 32 },
             "net_class": { "$ref": "common.schema.json#/$defs/netClass" },
-            "own": { "description": "On the allowlist, an address of the gateway host or in ingress.trusted_proxies.", "type": "boolean" },
+            "own": { "description": "On the allowlist, an address of the gateway host or in Caddy's trusted_proxies.", "type": "boolean" },
             "released": { "description": "An unblock exception of the operator runs for this client.", "type": "boolean" },
             "running": { "description": "A block of this client key runs already.", "type": "boolean" }
           }

@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
@@ -46,9 +45,8 @@ import (
 // and the integration API ask of it (dashboard.Pages).
 type DashboardService struct {
 	// dependencies
-	core   modules.SchildCore
-	config func() *config.Site
-	log    *slog.Logger
+	core modules.SchildCore
+	log  *slog.Logger
 	// settings are those of this config; the zero value in tests of a part.
 	settings        dashboardconfig.DashboardConfig
 	runningWebsites func() *modules.WebsitesOfConfig
@@ -125,7 +123,7 @@ type DashboardState struct {
 // afterwards gives it back with Discard.
 func NewDashboardService(settings dashboardconfig.DashboardConfig, c modules.SchildCore, state *DashboardState) (*DashboardService, error) {
 	listener := ListenerOf(settings)
-	s := &DashboardService{core: c, config: c.Config, log: c.Log, settings: settings,
+	s := &DashboardService{core: c, log: c.Log, settings: settings,
 		RuleExceptions: ruleset.NoRuleExceptions, runningWebsites: c.Websites, startedAt: c.Started, listenAddress: listener.Address,
 		state: state, stopping: make(chan struct{})}
 	s.GeoOf = s.lookUpGeo

@@ -14,10 +14,8 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -93,55 +91,55 @@ type groupVersions struct {
 	told map[string]toldVersions
 }
 
-// groupConfigVersion is the config version a node tells its group: SHA-256
-// over schild.yaml as loaded, with the settings of the group as its section
-// cluster (withClusterSettings), without the keys and node-local sections that
-// differ from node to node by design (node_name, listen.health, cluster.name, cluster.name_from_host, cluster.listen,
-// cluster.advertise, cluster.allow_public_listen, storage.path) and with
-// cluster.peers in order,
-// and over rules.d. A file that does not parse hashes as its bytes. Leaving
-// out node-local management, API and listener keys avoids false
-// cluster_config_drift notices when e.g. an API is enabled on one node
-// only.
-func groupConfigVersion(raw []byte, localRules string) string {
-	h := sha256.New()
-	var doc map[string]any
-	if j, err := contractconfig.YAMLToJSON(raw); err == nil && json.Unmarshal(j, &doc) == nil {
-		for _, key := range []string{"node_name"} {
-			delete(doc, key)
-		}
-		deleteKeys := func(section string, keys ...string) {
-			if m, ok := doc[section].(map[string]any); ok {
-				for _, k := range keys {
-					delete(m, k)
-				}
-				if len(m) == 0 {
-					delete(doc, section)
-				}
-			}
-		}
-		deleteKeys("listen", "health")
-		deleteKeys("storage", "path")
-		if c, ok := doc["cluster"].(map[string]any); ok {
-			for _, k := range []string{"name", "name_from_host", "listen", "advertise", "allow_public_listen"} {
-				delete(c, k)
-			}
-			if ps, ok := c["peers"].([]any); ok {
-				slices.SortFunc(ps, func(x, y any) int { return strings.Compare(fmt.Sprint(x), fmt.Sprint(y)) })
-			}
-			if len(c) == 0 {
-				delete(doc, "cluster")
-			}
-		}
-		// encoding/json writes the keys of a map in order.
-		j, _ = json.Marshal(doc)
-		h.Write(j)
-	} else {
-		h.Write(raw)
+// notComparedSettings are the settings that differ from node to node by design.
+var notComparedSettings = []string{"node_name", "data_dir", "health_listen",
+	"modules.bots.robots_upstream", "modules.metrics.listen", "modules.cluster.name", "modules.cluster.name_from_host", "modules.cluster.listen",
+	"modules.cluster.advertise", "modules.cluster.allow_public_listen"}
+
+// notComparedModules are the modules whose settings the nodes of a group do not compare: they
+// open a listener or do work for one node only.
+var notComparedModules = []string{"agentapi", "audit_log", "dashboard", "export", "integrationapi", "servercheck"}
+
+// groupConfigVersion is the config version a node tells its group: SHA-256 over the settings of
+// the gateway and its modules (SchildCore.SettingsJSON) without notComparedSettings and
+// notComparedModules, with cluster.peers in order, and over rules.d.
+func groupConfigVersion(settingsJSON []byte, localRules string) string {
+	var settings map[string]any
+	_ = json.Unmarshal(settingsJSON, &settings) // the core made it
+	modulesOfNode, _ := settings["modules"].(map[string]any)
+	for _, name := range notComparedModules {
+		delete(modulesOfNode, name)
 	}
+	for _, path := range notComparedSettings {
+		deleteSetting(settings, path)
+	}
+	group, _ := modulesOfNode["cluster"].(map[string]any)
+	if peers, ok := group["peers"].([]any); ok {
+		slices.SortFunc(peers, func(x, y any) int { return strings.Compare(fmt.Sprint(x), fmt.Sprint(y)) })
+	}
+	h := sha256.New()
+	compared, _ := json.Marshal(settings) // the keys of a map come in order
+	h.Write(compared)
 	h.Write([]byte{0})
 	h.Write([]byte(localRules))
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// deleteSetting deletes the value at path, and a block that is empty then.
+func deleteSetting(settings map[string]any, path string) {
+	name, rest, inBlock := strings.Cut(path, ".")
+	if !inBlock {
+		delete(settings, name)
+		return
+	}
+	block, ok := settings[name].(map[string]any)
+	if !ok {
+		return
+	}
+	deleteSetting(block, rest)
+	if len(block) == 0 {
+		delete(settings, name)
+	}
 }
 
 // startGroupVersions tells the other gateways this node's versions and
@@ -518,27 +516,7 @@ func (s *ClusterState) Reasons() []string {
 // ownConfigVersion is the version of the configuration of this gateway. The group compares
 // it, and nothing of the files leaves this gateway.
 func (s *ClusterState) ownConfigVersion() string {
-	return groupConfigVersion(withClusterSettings(s.core.SchildYAML(), s.settings), s.connected.Load().localRules.LocalRulesText())
-}
-
-// withClusterSettings is schild.yaml with the settings of the group as its section
-// cluster, so gateways that name other peers show as different. A file that does not
-// parse stays as it is.
-func withClusterSettings(schildYAML []byte, settings config.ClusterConfig) []byte {
-	j, err := contractconfig.YAMLToJSON(schildYAML)
-	if err != nil {
-		return schildYAML
-	}
-	var doc map[string]any
-	if json.Unmarshal(j, &doc) != nil || doc == nil {
-		return schildYAML
-	}
-	doc["cluster"] = settings
-	with, err := json.Marshal(doc)
-	if err != nil {
-		return schildYAML
-	}
-	return with
+	return groupConfigVersion(s.core.SettingsJSON(), s.connected.Load().localRules.LocalRulesText())
 }
 
 // stamp writes a time as the dashboard API does; stampPtr is nil for the zero time.

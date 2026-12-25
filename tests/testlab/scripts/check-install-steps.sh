@@ -28,11 +28,11 @@ wait_for 60 booted || die "systemd did not come up"
 if [ "$scenario" = container ]; then
   reader_uid=65532; reader_gid=65532
   schild=/usr/local/bin/schild
-  cfg=/srv/gateway/schild.yaml
+  cfg=/srv/gateway/Caddyfile
   data=/srv/gateway/data
 else
   schild=/usr/bin/schild
-  cfg=/etc/schild/schild.yaml
+  cfg=/etc/schild/Caddyfile
   data=/var/lib/schild
 fi
 
@@ -67,7 +67,6 @@ if [ "$part" = 1 ]; then
     install -d -o 65532 -g 65532 /srv/gateway "$data"
     /opt/proof/schild init --upstream http://127.0.0.1:3000 --config "$cfg" >/dev/null
     chown 65532:65532 "$cfg"
-    sed -i "s|^\(\s*path:\s*\).*|\1$data|" "$cfg"
   else
     install -m 0755 /opt/proof/schild /usr/bin/schild
     sed 's|/usr/local/bin/schild|/usr/bin/schild|g' /opt/proof/schild.service > /usr/lib/systemd/system/schild.service
@@ -123,15 +122,15 @@ if [ "$part" = 1 ]; then
   wait_for 10 test ! -e "$req" || die "request not removed"
   wait_for 90 imported 2 || die "gateway did not import the second report"
 
-  step "a schild.yaml that does not load does not wedge the path unit"
+  step "a Caddyfile that does not load does not wedge the path unit"
   if [ "$scenario" = service ]; then
-    cp "$cfg" /tmp/schild.yaml.good
-    echo 'config_version: [broken' > "$cfg"
+    cp "$cfg" /tmp/Caddyfile.good
+    echo '{ broken' > "$cfg"
     as_reader sh -c "echo now > $req"
     wait_for 10 test ! -e "$req" || die "request stays with a broken config"
     sleep 3
     [ "$(systemctl is-active schild-check.path)" = active ] || die "path unit: $(systemctl is-active schild-check.path)"
-    cp /tmp/schild.yaml.good "$cfg"
+    cp /tmp/Caddyfile.good "$cfg"
     systemctl reset-failed schild-check.service 2>/dev/null || true
     as_reader sh -c "echo now > $req"
     wait_for 30 has_reports 3 || die "no run after the config was repaired"

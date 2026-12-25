@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
@@ -26,10 +25,12 @@ type HostInventory struct {
 	// dependencies
 	db       *sql.DB // schild.db, from Connect
 	settings config.ServerCheckConfig
-	site     *contractconfig.Site
-	dataDir  string
-	log      *slog.Logger
-	clock    func() time.Time // nil for time.Now
+	nodeName string
+	// caddyfile that runs, "" when schild does not know it.
+	caddyfile string
+	dataDir   string
+	log       *slog.Logger
+	clock     func() time.Time // nil for time.Now
 
 	// Local check ("Jetzt prüfen"): either in-process (schild runs on the
 	// host itself) or a trigger file a systemd path unit on the host
@@ -55,11 +56,12 @@ type HostInventory struct {
 }
 
 type hostInventoryOptions struct {
-	Settings config.ServerCheckConfig
-	Site     *contractconfig.Site
-	DataDir  string
-	Log      *slog.Logger
-	Now      func() time.Time
+	Settings  config.ServerCheckConfig
+	NodeName  string
+	Caddyfile string
+	DataDir   string
+	Log       *slog.Logger
+	Now       func() time.Time
 	// State nil: a new one with DefaultLimits.
 	State *ServerCheckState
 }
@@ -76,7 +78,7 @@ func newHostInventory(o hostInventoryOptions) *HostInventory {
 	if u == nil {
 		u = NewServerCheckState(DefaultLimits)
 	}
-	return &HostInventory{ServerCheckState: u, settings: o.Settings, site: o.Site, dataDir: o.DataDir, log: log.With("part", "hosts"), clock: o.Now,
+	return &HostInventory{ServerCheckState: u, settings: o.Settings, nodeName: o.NodeName, caddyfile: o.Caddyfile, dataDir: o.DataDir, log: log.With("part", "hosts"), clock: o.Now,
 		skippedFiles: map[string]bool{}, checkEnv: host_check.OSEnv{}}
 }
 
@@ -91,7 +93,7 @@ func (m *HostInventory) open(ctx context.Context) error {
 		return err
 	}
 	if agents := m.settings.Agents; agents.Enabled {
-		cert, err := loadOrCreateCertificate(agents.TLSCert, agents.TLSKey, filepath.Join(m.dataDir, "agent-tls"), m.site.NodeName)
+		cert, err := loadOrCreateCertificate(agents.TLSCert, agents.TLSKey, filepath.Join(m.dataDir, "agent-tls"), m.nodeName)
 		if err != nil {
 			return fmt.Errorf("agent listener TLS: %w", err)
 		}

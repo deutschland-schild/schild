@@ -13,12 +13,12 @@ import (
 
 // GeoConfig says which database tells where an address comes from. Every lookup is local
 // (MVP-22, D35). With the provider ipinfo or maxmind the gateway downloads the database
-// with the operator's own token, and that is the only connection it opens for this. In
-// Caddy's JSON it is
+// with the operator's own token, and that is the only connection it opens for this. In the Caddyfile it is the
+// block geo of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.geo
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type GeoConfig struct {
 	// DBPath is the database that is used without a download. Downloaded ones lie in a
 	// directory next to it.

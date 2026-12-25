@@ -40,7 +40,7 @@ func (m *BotsServiceFactory) Validate() error { return m.Check() }
 
 func (m *BotsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
 	state := botsStates.Take(c, func() *impl.BotsState { return impl.NewBotsState(c.BotsNow) })
-	s, err := impl.NewBotsService(m.BotsConfig, c.Config(), c.Websites, c.BotsNow, c.Log, state)
+	s, err := impl.NewBotsService(m.BotsConfig, c.Websites, c.BotsNow, c.Log, state)
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}

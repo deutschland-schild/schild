@@ -12,7 +12,7 @@ features that a build can leave out.
 
 | Folder | What lies there |
 | --- | --- |
-| `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself reads `schild.yaml`, takes the modules through their steps, opens `listen.health`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
+| `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself takes the modules through their steps, opens `health_listen`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
 | `feature/` | One folder for each capability, see below |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
 | `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
@@ -143,7 +143,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
 
 ### Settings
 
-- *Of a module* they lie in Caddy's JSON at `apps.schild.modules.<name>`, not in `schild.yaml`.
+- *Of a module* they lie in Caddy's JSON at `apps.schild.modules.<name>`. In a Caddyfile that is the block `<name>` of the global option `schild`, with the same names.
   Caddy fills them into the factory, `Provision` sets the defaults and `Validate` refuses wrong
   values. Every module of the build runs: one that is not in the JSON runs with its defaults
   (`caddymodule.WithAllModules`).
@@ -202,7 +202,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
 - *Settings that need a restart.* A factory names them with `modules.HasStartOnlySettings`, and
   the core refuses a reload that changes one.
 - *The config that came into force.* The core tells the module that implements
-  `modules.RecordsAppliedConfig` which `schild.yaml` and which Caddyfile run now. `audit_log`
+  `modules.RecordsAppliedConfig` which settings and which Caddyfile run now. `audit_log`
   writes `config.apply` from it. An error is logged, and the config runs.
 
 ### A group and the end
@@ -263,7 +263,7 @@ column one module that has it.
 | `modules.ConnectsToOthers` | service | Finds the modules it needs. This is the step `Connect`, once for each config | `export` |
 | `modules.LoadsStoredState` | service | Reads what it has stored. This is the step `Load`, once for each config, in the order of `StartSlot` | `allowlist` |
 | `modules.ChecksChangedSettings` | service | Refuses the new config when what people changed does not fit it. At a reload, after `Load`, right before the new modules take over | `behaviour` |
-| `modules.UsesSettings` | service | Prepares the settings in force. Between `Load` and `Start` | `behaviour` |
+| `modules.ComesIntoForce` | service | Prepares what is in force. Between `Load` and `Start` | `behaviour` |
 | `modules.TakesRequests` | service | Takes the requests of the websites. `TakeOver` between `Load` and `Start`, `Ready` whenever somebody asks `/readyz` | `hot_path` |
 | `modules.RecordsAppliedConfig` | service | Notes which config came into force. After a start and after each reload | `audit_log` |
 | `modules.PausesChangesDuringReload` | service | Lets no change of its own happen during a reload. Before the checks, and again after the swap or the refusal | `accesslock` |

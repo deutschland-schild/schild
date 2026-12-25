@@ -153,7 +153,7 @@ func genCrowdsecHub(g *gen) {
 	skipRaw("name-mismatch", "Refusal name_mismatch: the YAML names another rule.", hubYAML("crowdsecurity/vpatch-CVE-2026-9999", hubAnd(leafURI)))
 	skipRaw("no-rules", "Refusal no_rules.", "name: "+name+"\nlabels:\n  type: exploit\n")
 	skipRaw("yaml-broken", "Refusal yaml: does not parse.", "name: [unclosed\n")
-	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused (the same parser rules as schild.yaml).", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
+	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused.", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
 	skipRaw("yaml-tag", "Refusal yaml: explicit tags are refused.", "name: "+name+"\nrules:\n  - zones:\n      - URI\n    match:\n      type: contains\n      value: !!binary eHg=\n")
 	skipRaw("yaml-duplicate-key", "Refusal yaml: duplicate keys are refused.", "name: "+name+"\nname: "+name+"\nrules: []\n")
 	skipRaw("yaml-two-documents", "Refusal yaml: one document.", "name: "+name+"\n---\nname: x\n")
@@ -501,7 +501,7 @@ func genCrowdsecHub(g *gen) {
 	}
 	addEv(true, "", "crowdsec-switched-dashboard", "D39 amendment: the change history: a change in the dashboard.", sw2("hub-sw-d", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard"}))
 	addEv(true, "", "crowdsec-switched-agent", "D39 amendment: a change through the agent API, with the token and its name.", sw2("hub-sw-a", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent", "token_id": "tok_000000000001", "token_label": "Local agent"}))
-	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_state: schild.yaml counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "state_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
+	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_state: the config counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "state_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
 	addEv(false, contract.CodeSchema, "crowdsec-switched-no-token", "D39 amendment: an agent write always names the token.", sw2("hub-sw-n", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent"}))
 	addEv(false, contract.CodeSchema, "crowdsec-switched-dashboard-token", "D39 amendment: the dashboard has no token.", sw2("hub-sw-t", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard", "token_id": "tok_000000000001", "token_label": "x"}))
 	addEv(true, "", "crowdsec-reset", "D43: the operator went back to the image snapshot.", upd("hub-reset", map[string]any{"outcome": "reset", "set_source": "image", "rules_loaded": 201, "rules_skipped": 5}))

@@ -40,11 +40,11 @@ func TestLogTargetMovesWithTheConfig(t *testing.T) {
 // TestLogsGoToTheLogOfTheConfig: schild logs where the Caddy config says,
 // from the first start on, and after a reload where the new config says.
 func TestLogsGoToTheLogOfTheConfig(t *testing.T) {
-	site := writeSite(t, "")
+	site := writeSite(t)
 	load := func(file string, apps map[string]any) error {
 		t.Helper()
 		var cfg map[string]any
-		if err := json.Unmarshal(siteConfig(t, site.cfgPath, apps), &cfg); err != nil {
+		if err := json.Unmarshal(siteConfig(t, site.dir, apps), &cfg); err != nil {
 			t.Fatal(err)
 		}
 		cfg["logging"] = map[string]any{"logs": map[string]any{"schild": map[string]any{

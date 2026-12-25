@@ -41,7 +41,7 @@ type retentionSettings struct {
 	SummariesDays int `json:"summaries_days"`
 }
 
-// wafSettings has the limits the gate works with, not those of schild.yaml.
+// wafSettings has the limits the gate works with, not those of the config.
 type wafSettings struct {
 	CRSEnabled              bool `json:"crs_enabled"`
 	ParanoiaLevel           int  `json:"paranoia_level"`
@@ -71,17 +71,17 @@ func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 	if s.pages != nil {
 		overview = s.pages.OverviewPage(r.Context())
 	}
-	writeJSON(w, agentStatus{NodeName: s.cfg().NodeName, Overview: overview, Settings: s.settings(r.Context()),
+	writeJSON(w, agentStatus{NodeName: s.core.Settings.NodeName, Overview: overview, Settings: s.settings(r.Context()),
 		Token: contractapi.TokenInfo{ID: token.ID, Scope: token.Scope, Label: token.Label, ExpiresAt: formatTime(token.Expires)}})
 }
 
 func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
-	c, keep := s.cfg(), s.storage.Retention()
+	keep := s.storage.Retention()
 	crsState, crs := waf.CRSInForce(s.wafRules)
 	slots := s.inspections.EvaluationSlots()
 	allowed, _ := s.store.ListAllow(ctx)
 	return agentSettings{
-		Profile: profileOf(c), ConfigSHA256: s.configVersion(),
+		Profile: s.core.Settings.Profile, ConfigSHA256: s.configVersion(),
 		Retention: retentionSettings{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 			EvalTimeoutMS: int(slots.Timeout / time.Millisecond), MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
@@ -93,15 +93,16 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 
 func (s *AgentAPIService) configVersion() string {
 	if s.wafRules == nil {
-		return ConfigVersion(s.core.SchildYAML(), "")
+		return ConfigVersion(s.core.SettingsJSON(), "")
 	}
-	return ConfigVersion(s.core.SchildYAML(), s.wafRules.LocalRulesText())
+	return ConfigVersion(s.core.SettingsJSON(), s.wafRules.LocalRulesText())
 }
 
-// ConfigVersion is the hash of schild.yaml and rules.d as loaded (ADR-0003).
-func ConfigVersion(schildYAML []byte, localRules string) string {
+// ConfigVersion is the hash of the settings (SchildCore.SettingsJSON) and rules.d as loaded
+// (ADR-0003).
+func ConfigVersion(settings []byte, localRules string) string {
 	sum := sha256.New()
-	sum.Write(schildYAML)
+	sum.Write(settings)
 	sum.Write([]byte{0})
 	sum.Write([]byte(localRules))
 	return hex.EncodeToString(sum.Sum(nil))
@@ -123,11 +124,4 @@ func (s *AgentAPIService) behaviourSettings() behaviourSettings {
 	}
 	out.RateLimits = len(in.RateLimits)
 	return out
-}
-
-func profileOf(c *config.Site) string {
-	if c.Profile == "test" {
-		return "test"
-	}
-	return "production"
 }

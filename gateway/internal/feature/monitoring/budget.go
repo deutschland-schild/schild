@@ -9,7 +9,7 @@ import (
 type StorageBudget struct {
 	// Active: available - max(0, budget - used) < reserve.
 	Active bool
-	// Path is storage.path (the hint's object).
+	// Path is data_dir (the hint's object).
 	Path string
 	// Value: the bytes that would stay available once the bounds filled
 	// (available - need); Threshold: the reserve.

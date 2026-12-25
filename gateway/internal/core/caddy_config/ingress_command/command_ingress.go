@@ -22,7 +22,7 @@ import (
 var IngressCommand = command_line.Command{
 	Name: "ingress", Short: "Checks the Caddyfile of schild",
 	Long: `  schild ingress validate [--config FILE] [--adapt-only]
-      check schild.yaml and the Caddyfile of ingress.caddyfile without
+      check the Caddyfile and the settings of schild in it without
       starting: stock Caddyfile adapter, schild directive on every site
       that reaches a backend; then, as the current user: data directory,
       certificate storage, Caddy provisioning, log files and sockets of
@@ -35,34 +35,35 @@ func runIngress(args []string) error {
 		return errors.New("ingress: schild ingress reload is gone, use schild reload")
 	}
 	if len(args) > 0 && args[0] == "load" {
-		return errors.New("ingress: schild ingress load is gone: write the Caddyfile that ingress.caddyfile names, then run schild reload")
+		return errors.New("ingress: schild ingress load is gone: write your Caddyfile, then run schild reload")
 	}
 	if len(args) == 0 || args[0] != "validate" {
 		return errors.New("ingress: schild ingress validate [--config FILE] [--adapt-only]")
 	}
 	fs := flag.NewFlagSet("ingress validate", flag.ExitOnError)
-	cfgPath := fs.String("config", "", "schild.yaml (default $SCHILD_CONFIG or /etc/schild/schild.yaml)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or storage.path; only for the default storage root)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir; only for the default storage root)")
 	adaptOnly := fs.Bool("adapt-only", false, "check the Caddyfile only: no Caddy provisioning, no look at the certificate storage, log files and sockets (for machines without the server's files)")
 	_ = fs.Parse(args[1:])
-	cfg, _, err := caddy_config.LoadSettings(*cfgPath)
+	caddyfile := caddy_config.CaddyfileAt(*cfgPath)
+	if caddyfile == "" {
+		return errors.New("ingress validate: the config is a JSON of Caddy, there is no Caddyfile to check")
+	}
+	settings, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("schild.yaml: valid (profile %s)\n", cfg.Profile)
-	if !cfg.CaddyIngress() {
-		return errors.New("ingress validate: schild.yaml has no ingress.caddyfile")
-	}
+	fmt.Printf("settings: valid (profile %s)\n", settings.Profile)
 	loaded, err := caddy_config.LoadModules(*cfgPath)
 	if err != nil {
 		return err
 	}
-	dataDir := caddy_config.DataDir(cfg, *data)
-	ing, note, err := caddy_config.CheckCaddyfileForCommand(cfg, dataDir, loaded)
+	dataDir := settings.DataDirectory(*data)
+	ing, note, err := caddy_config.CheckCaddyfileForCommand(caddyfile, dataDir, loaded)
 	if note != "" {
 		fmt.Printf("  NOTE      %s\n", note)
 	}
-	caddy_config.PrintCaddyfileFindings(os.Stdout, cfg, ing, err)
+	caddy_config.PrintCaddyfileFindings(os.Stdout, caddyfile, ing, err)
 	if err != nil {
 		return command_line.Reported(err)
 	}

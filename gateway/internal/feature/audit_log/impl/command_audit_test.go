@@ -193,7 +193,7 @@ func TestAuditCatalogueNamesTheCommands(t *testing.T) {
 func TestAuditList(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	cfg := filepath.Join(h.Dir, "schild.yaml")
+	cfg := h.CaddyfilePath()
 	data, _ := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 	audit := func(args ...string) string {
@@ -372,7 +372,7 @@ func TestAuditVisible(t *testing.T) {
 func TestAuditCheck(t *testing.T) {
 	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
-	cfg := filepath.Join(h.Dir, "schild.yaml")
+	cfg := h.CaddyfilePath()
 	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	ctx := context.Background()
 	check := func() (string, error) {

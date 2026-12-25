@@ -5,6 +5,7 @@ package without_storage
 import (
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -29,8 +30,12 @@ func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: \"http://127.0.0.1:9\"}\n", testport.Free(t))
-	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
+	site := fmt.Sprintf("{\n\tauto_https off\n}\nhttp://%s {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", testport.Free(t))
+	path := filepath.Join(dir, "Caddyfile")
+	if err := os.WriteFile(path, []byte(site), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": path})
 	if err != nil {
 		t.Fatal(err)
 	}

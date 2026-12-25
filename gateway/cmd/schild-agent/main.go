@@ -29,7 +29,7 @@ func main() {
 	sub, args := os.Args[1], os.Args[2:]
 	switch sub {
 	case "check":
-		os.Exit(host_cli.Check("schild-agent check", args, host_cli.SettingsOfSchildYAML))
+		os.Exit(host_cli.Check("schild-agent check", args, host_cli.CaddyfileOfConfig))
 	case "version", "-version", "--version":
 		fmt.Println(strings.Replace(buildinfo.String(), "schild ", "schild-agent ", 1))
 		return

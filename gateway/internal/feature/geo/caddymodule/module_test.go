@@ -91,7 +91,7 @@ func TestSettingsFromCaddy(t *testing.T) {
 }
 
 // `schild preflight` reads the settings from the config of Caddy, and refuses what the
-// module would refuse. A schild.yaml has none.
+// module would refuse. A Caddyfile may have none.
 func TestPreflightReadsTheSettings(t *testing.T) {
 	lines := func(name, text string) (string, error) {
 		t.Helper()
@@ -105,8 +105,8 @@ func TestPreflightReadsTheSettings(t *testing.T) {
 	if out, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"provider": "ipinfo"}}}}}`); err != nil || !strings.Contains(out, "geo provider ipinfo: downloads ipinfo_lite every 24 h") {
 		t.Errorf("%v\n%s", err, out)
 	}
-	if out, err := lines("schild.yaml", "config_version: 0\nnode_name: gw-1\nupstream: {url: \"http://127.0.0.1:9\"}\n"); err != nil || strings.Contains(out, "geo provider") {
-		t.Errorf("schild.yaml: %v\n%s", err, out)
+	if out, err := lines("Caddyfile", "http://a.example {\n\trespond ok\n}\n"); err != nil || strings.Contains(out, "geo provider") {
+		t.Errorf("no settings: %v\n%s", err, out)
 	}
 	if _, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"refresh_hours": 24}}}}}`); err == nil || !strings.Contains(err.Error(), "geo.refresh_hours") {
 		t.Errorf("wrong settings: %v", err)

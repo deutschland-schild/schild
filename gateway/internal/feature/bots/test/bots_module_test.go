@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -170,7 +169,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 	}
 	mods := caddyplugin.Modules()
 	delete(mods, "schild.bots")
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: filepath.Join(h.Dir, "schild.yaml"), NoListeners: true, Modules: apptest.LoadModulesWith(t, mods, h.AllModuleSettings())})
+	gw, err := core.NewGateway(t.Context(), h.CoreOptions(apptest.LoadModulesWith(t, mods, h.AllModuleSettings())))
 	if err != nil {
 		t.Fatal(err)
 	}

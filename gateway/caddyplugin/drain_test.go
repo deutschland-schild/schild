@@ -83,13 +83,9 @@ func TestSIGTERMDrainsANode(t *testing.T) {
 	}
 }
 
-// runNode is `schild run --adapter schild` for the JSON of Caddy at path. It does not return.
+// runNode is `schild run` for the JSON of Caddy at path. It does not return.
 func runNode(t *testing.T, path string) {
-	body, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := adaptSite(t, path, body)
+	cfg, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

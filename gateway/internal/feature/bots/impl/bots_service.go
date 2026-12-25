@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
@@ -24,9 +23,9 @@ type BotsService struct {
 	*BotDetector
 
 	// dependencies
-	site     *config.Site
-	websites func() *modules.WebsitesOfConfig
-	log      *slog.Logger
+	robotsUpstream string
+	websites       func() *modules.WebsitesOfConfig
+	log            *slog.Logger
 
 	// instantiated
 	robots *RobotsObserver // from Connect, nil when nothing is observed
@@ -36,7 +35,7 @@ type BotsService struct {
 }
 
 // NewBotsService: now is the clock for the age of the ranges, nil for time.Now.
-func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites func() *modules.WebsitesOfConfig, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
+func NewBotsService(settings bots_config.BotsConfig, websites func() *modules.WebsitesOfConfig, now func() time.Time, log *slog.Logger, state *BotsState) (*BotsService, error) {
 	catalogue, err := parseShippedCatalogue()
 	if err != nil {
 		return nil, err
@@ -45,27 +44,25 @@ func NewBotsService(settings bots_config.BotsConfig, site *config.Site, websites
 	if err != nil {
 		return nil, err
 	}
-	return &BotsService{BotDetector: detector, site: site, websites: websites, log: log}, nil
+	return &BotsService{BotDetector: detector, robotsUpstream: settings.RobotsUpstream, websites: websites, log: log}, nil
 }
 
 // Connect observes robots.txt only for a monitoring: nobody else shows what comes of it.
 func (s *BotsService) Connect(builtModules modules.BuiltModules) error {
 	m, err := builtModules.FindOrAbsent(monitoring.NoMonitoring)
 	if m.Settings().Enabled {
-		s.robots = newRobotsObserverOf(s.site, s.websites, s.log, s.state)
+		s.robots = newRobotsObserverOf(s.robotsUpstream, s.websites, s.log, s.state)
 	}
 	return err
 }
 
-// newRobotsObserverOf returns nil when nothing is observed. In proxy mode the gateway
-// fetches the robots.txt of each website from the upstream once an hour. In ingress mode
-// there is no single upstream to ask (backends may be file servers or FastCGI); the
-// websites stay "unklar" there.
-func newRobotsObserverOf(cfg *config.Site, websites func() *modules.WebsitesOfConfig, log *slog.Logger, state *BotsState) *RobotsObserver {
-	if cfg.CaddyIngress() || cfg.Upstream.URL == "" {
+// newRobotsObserverOf returns nil when nothing is observed (RobotsUpstream). The websites stay
+// "unklar" then.
+func newRobotsObserverOf(upstream string, websites func() *modules.WebsitesOfConfig, log *slog.Logger, state *BotsState) *RobotsObserver {
+	if upstream == "" {
 		return nil
 	}
-	fetch, err := newUpstreamFetch(cfg.Upstream.URL, 0)
+	fetch, err := newUpstreamFetch(upstream, 0)
 	if err != nil {
 		log.Warn("robots.txt observation off", "err", err)
 		return nil

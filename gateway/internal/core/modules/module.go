@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -77,15 +77,23 @@ type SchildCore struct {
 	// Websites are those of the config that runs. While a config is built they are still
 	// those of the config before.
 	Websites func() *WebsitesOfConfig
-	DataDir  string // storage.path
+	// Settings are those of the gateway itself. They hold until it ends.
+	Settings gateway_settings.GatewaySettings
+	// DataDir is where the gateway keeps its databases, also when the environment says so.
+	DataDir string
 	// Caddyfile is the Caddyfile this gateway runs.
 	Caddyfile RunningCaddyfile
-	// Config are the settings of the config the module was made for, with the
-	// changes made in the dashboard since.
-	Config func() *config.Site
-	// SchildYAML is the text of schild.yaml, as the start or the last reload loaded it. Nobody
-	// changes it.
-	SchildYAML func() []byte
+	// OwnSites: the operator wrote the sites for a Caddy of his own, and schild does not know
+	// them. Otherwise they come from the Caddyfile that schild loads.
+	OwnSites bool
+	// CaddyfilePath is that Caddyfile, "" with OwnSites.
+	CaddyfilePath string
+	// Proxies are the ones in front, of the config the module was made for. With OwnSites it
+	// is empty, and Caddy knows them.
+	Proxies ProxiesInFront
+	// SettingsJSON are the settings of the config that runs, of the gateway and all modules:
+	// apps.schild without the Caddyfile. The same settings give the same text.
+	SettingsJSON func() []byte
 	// NoListeners: a module opens none of its own (tests).
 	NoListeners bool
 	Log         *slog.Logger

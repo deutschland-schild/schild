@@ -1,10 +1,6 @@
 package modules
 
-import (
-	"context"
-
-	"github.com/deutschland-schild/schild/contract/config"
-)
+import "context"
 
 // What a reload and the modules know of each other.
 
@@ -38,12 +34,12 @@ type HasWebsiteSettings interface {
 	HasSettings(website string) bool
 }
 
-// UsesSettings is a module that prepares the settings instead of reading
-// SchildCore.Config at each use.
-type UsesSettings interface {
-	// UseSettings is called with the settings of the config before the module
-	// gets its first request. All modules of the config are there to be found by then.
-	UseSettings(ctx context.Context, s Settings)
+// ComesIntoForce is a service that has something to do when its config takes the place of the one
+// before.
+type ComesIntoForce interface {
+	// ComeIntoForce is called before the service gets its first request. All modules of the
+	// config are there to be found by then.
+	ComeIntoForce(ctx context.Context)
 }
 
 // ChecksChangedSettings is a service with settings of its own that people change while the
@@ -60,6 +56,3 @@ type ReloadsOnSignal interface {
 	// ReloadOnSignal says in the log what came of it: nobody is there to read an error.
 	ReloadOnSignal(ctx context.Context)
 }
-
-// Settings are the settings in force.
-type Settings struct{ *config.Site }

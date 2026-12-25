@@ -3,17 +3,22 @@
 package config
 
 // BotsConfig says how a bot that names itself is verified (MVP-22, D35). It only watches:
-// what is blocked says the crawler control. In Caddy's JSON it is
+// what is blocked says the crawler control. In the Caddyfile it is the
+// block bots of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.bots
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type BotsConfig struct {
 	Verify VerifyConfig `json:"verify"`
 	// RangesFetch fetches the published address ranges from the operators of the bots once
 	// a day. No data of clients is sent. Without it the ranges come with a release only, and
 	// after 30 days no bot is checked against them (D67). Default true.
 	RangesFetch *bool `json:"ranges_fetch"`
+	// RobotsUpstream is the URL of the one application behind this gateway. Schild fetches
+	// the robots.txt of each website from there once an hour, for the page of the crawlers.
+	// Empty: nothing is fetched. With several backends there is no one to ask.
+	RobotsUpstream string `json:"robots_upstream"`
 }
 
 // VerifyConfig switches the checks of the address of a client that names a bot.

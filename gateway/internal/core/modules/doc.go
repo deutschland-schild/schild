@@ -22,7 +22,7 @@
 //     to know.
 //   - TakesRequests: who takes the requests of the websites, and whether it is ready.
 //   - ReloadsOnSignal: who reads files again after SIGHUP.
-//   - UsesSettings: who prepares the settings of the core.
+//   - ComesIntoForce: who has something to do when its config takes over.
 //   - ProvidesOwnListener, ChecksOwnListener: what it opens, and whether that would work.
 //
 // # What a module gets

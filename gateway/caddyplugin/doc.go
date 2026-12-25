@@ -3,7 +3,7 @@
 //	xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
 //
 // Package standard is this package, the core, with all modules. This package
-// alone has none of them, and refuses a schild.yaml that switches one on.
+// alone has none of them, and refuses settings of a module it does not have.
 //
 // With that Caddy, an existing Caddyfile gets Schild protection by adding the
 // one `schild` directive to a site block, before the handlers schild has to
@@ -11,14 +11,12 @@
 // of `schild run`):
 //
 //	example.com {
-//	    schild {
-//	        config /etc/schild/schild.yaml
-//	    }
+//	    schild
 //	    reverse_proxy localhost:8080
 //	}
 //
-// or plain `schild` for the default schild.yaml ($SCHILD_CONFIG, else
-// /etc/schild/schild.yaml). The directive is the same http.handlers.schild
+// The settings of the gateway and its modules are in the global option `schild` of the same
+// Caddyfile. The directive is the same http.handlers.schild
 // module of internal/core/caddymodule that `schild run` uses; this package
 // brings its missing half: the Caddy app module `schild` that owns the Schild
 // instance. The `schild` binary imports it too.
@@ -29,7 +27,7 @@
 // a caddy.UsagePool, keyed by its data directory. Every config that uses the
 // directory holds one reference (state.go):
 //
-//   - Provision checks the schild.yaml and opens nothing;
+//   - Provision checks the settings and opens nothing;
 //   - Start starts the instance, unless one runs;
 //   - on Caddy's event "started" the instance that runs takes the settings
 //     over: same gate, same counters, no second SQLite handle, no listener

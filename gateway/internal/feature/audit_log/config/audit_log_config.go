@@ -18,7 +18,7 @@ const StreamStdout = "stdout"
 // unlimited is the KeepDays that deletes no change.
 const unlimited = "unlimited"
 
-// AuditLogConfig is apps.schild.modules.audit_log in Caddy's JSON.
+// AuditLogConfig is the block audit_log of the global option schild.
 type AuditLogConfig struct {
 	// KeepDays is how long changes, credentials and privacy entries are kept: a number of days,
 	// or the word unlimited. nil is audit.DefaultKeepDays. Read it with Days.

@@ -4,31 +4,30 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/spf13/pflag"
 )
 
 // missingFlags are the flags to add to args, a command of Caddy that reads a
 // configuration (stop finds the admin socket in it): without --config it is $SCHILD_CONFIG, else
-// /etc/schild/schild.yaml, and a YAML file is a schild.yaml. Caddy itself has
-// no defaults for the two. What the caller names stays, so a Caddyfile or a
-// Caddy JSON works as with caddy.
+// /etc/schild/Caddyfile, and the adapter schild reads every config that is no JSON. What the
+// caller names stays, so `--adapter caddyfile` works as with caddy.
 func missingFlags(args []string, getenv func(string) string) []string {
 	switch args[0] {
 	case "run", "start", "stop", "reload", "validate", "adapt":
 	default:
 		return nil
 	}
+	var missing []string
 	file, adapter := configFlags(args)
-	switch ext := strings.ToLower(filepath.Ext(file)); {
-	case file == "" && adapter == "":
-		return []string{"--config", caddy_config.SettingsPath("", getenv), "--adapter", "schild"}
-	case file == "" && adapter == "schild":
-		return []string{"--config", caddy_config.SettingsPath("", getenv)}
-	case adapter == "" && (ext == ".yaml" || ext == ".yml"):
-		return []string{"--adapter", "schild"}
+	if file == "" && (adapter == "" || adapter == "schild") {
+		file = gateway_settings.ConfigPath("", getenv)
+		missing = append(missing, "--config", file)
 	}
-	return nil
+	if adapter == "" && !strings.EqualFold(filepath.Ext(file), ".json") {
+		missing = append(missing, "--adapter", "schild")
+	}
+	return missing
 }
 
 // configFlags reads --config and --adapter with the flag package of Caddy's

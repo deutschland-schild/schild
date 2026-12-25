@@ -95,7 +95,7 @@ type RepositoryView struct {
 	Counts       Counts           `json:"counts"`
 	LastChangeAt *string          `json:"last_change_at,omitempty"`
 	Licence      string           `json:"licence,omitempty"`
-	// Websites that set a state of their own in schild.yaml (FEAT-02, FEAT-04).
+	// Websites that set a state of their own in the Caddyfile (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
 	Crowdsec *CrowdsecInfo  `json:"crowdsec,omitempty"`

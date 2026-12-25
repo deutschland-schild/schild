@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
-	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/dsse"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
@@ -60,15 +59,6 @@ type testGW struct {
 func newGW(t testing.TB, node string, now time.Time, keep int, keys ...config.AgentKey) *testGW {
 	t.Helper()
 	dir := t.TempDir()
-	b, err := os.ReadFile(exampleConfig)
-	if err != nil {
-		t.Fatal(err)
-	}
-	y := strings.Replace(string(b), "node_name: site-wordpress", "node_name: "+node, 1)
-	site, err := contractconfig.ParseSite([]byte(y))
-	if err != nil {
-		t.Fatalf("config: %v\n%s", err, y)
-	}
 	settings := config.ServerCheckConfig{ReportDir: filepath.Join(dir, "reports"), KeepReports: keep,
 		Agents: config.AgentsConfig{Enabled: true, Listen: "0.0.0.0:8790", IntervalMinutes: 60, Keys: keys}}
 	settings.SetDefaults()
@@ -81,7 +71,7 @@ func newGW(t testing.TB, node string, now time.Time, keep int, keys ...config.Ag
 	}
 	t.Cleanup(func() { st.Close() })
 	c := &clock{t: now}
-	g := newHostInventory(hostInventoryOptions{Settings: settings, Site: site, DataDir: dir, Log: testLog(), Now: c.Now})
+	g := newHostInventory(hostInventoryOptions{Settings: settings, NodeName: node, DataDir: dir, Log: testLog(), Now: c.Now})
 	g.db = st.DB()
 	if err := g.open(context.Background()); err != nil {
 		t.Fatal(err)
@@ -656,7 +646,7 @@ func TestConfigAgentInit(t *testing.T) {
 		Hostname: "app-1.example", Out: &out}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), `"public_key": "`+a.Public+`"`) || !strings.Contains(out.String(), `"keyid": "`+a.KeyID+`"`) {
+	if !strings.Contains(out.String(), "public_key "+a.Public+"\n") || !strings.Contains(out.String(), "keyid "+a.KeyID+"\n") {
 		t.Fatalf("init output: %s", out.String())
 	}
 	if _, err := host_agent.Init(host_agent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {

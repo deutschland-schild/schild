@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
-// LimitsLoader reads the limits from a schild.yaml.
+// LimitsLoader reads the limits from the config of a gateway.
 type LimitsLoader func(path string) (Limits, error)
 
 const usageText = `schild logcheck - which requests would schild's hard limits reject (also in observe mode)?
@@ -33,7 +35,7 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, load LimitsL
 	fs := flag.NewFlagSet("logcheck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	format := fs.String("format", "auto", "log format: "+strings.Join(Formats, ", "))
-	cfgPath := fs.String("config", "", "schild.yaml to read hot_path.request_body_limit_bytes and waf.eval_timeout_ms from (default: $SCHILD_CONFIG or /etc/schild/schild.yaml if present, else the client defaults)")
+	cfgPath := fs.String("config", "", "Caddyfile of schild to read hot_path.request_body_limit_bytes and waf.eval_timeout_ms from (default: $SCHILD_CONFIG or /etc/schild/Caddyfile if present, else the client defaults)")
 	bodyLimit := fs.Int64("body-limit", 0, "override hot_path.request_body_limit_bytes")
 	evalTimeout := fs.Int("eval-timeout-ms", 0, "override waf.eval_timeout_ms")
 	siteName := fs.String("site", "", "site name for stdin and files without SITE=")
@@ -61,12 +63,12 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, load LimitsL
 	path := *cfgPath
 	explicit := path != ""
 	if path == "" {
-		path = os.Getenv("SCHILD_CONFIG")
+		path = os.Getenv(gateway_settings.ConfigPathEnv)
 		explicit = path != ""
 	}
 	if path == "" {
-		if _, err := os.Stat("/etc/schild/schild.yaml"); err == nil {
-			path = "/etc/schild/schild.yaml"
+		if _, err := os.Stat(gateway_settings.DefaultConfigPath); err == nil {
+			path = gateway_settings.DefaultConfigPath
 		}
 	}
 	if path != "" && load != nil {

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strings"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // mkdirAllReadable creates dir and its missing parents with mode 0755, also
@@ -58,7 +58,7 @@ func writeConfig(path string, b []byte, force bool) error {
 		}
 		return f.Close()
 	}
-	tmp, err := os.CreateTemp(dir, ".schild.yaml.*")
+	tmp, err := os.CreateTemp(dir, ".Caddyfile.*")
 	if err != nil {
 		return err
 	}
@@ -77,18 +77,15 @@ func writeConfig(path string, b []byte, force bool) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-var nodeNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-
-// defaultNodeName derives node_name from the host name: its first label in
-// lower case when that is a valid name, else fallbackNodeName.
+// defaultNodeName is the name of a gateway on this host.
 func defaultNodeName(hostname func() (string, error)) string {
-	h, err := hostname()
-	if err != nil {
-		return fallbackNodeName
+	name, _ := hostname() // "" gives the fallback
+	return gateway_settings.NodeNameOf(name)
+}
+
+func checkNodeName(name string) error {
+	if !gateway_settings.ValidNodeName(name) {
+		return fmt.Errorf("--node-name %q: lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", name)
 	}
-	h, _, _ = strings.Cut(strings.ToLower(h), ".")
-	if !nodeNameRe.MatchString(h) {
-		return fallbackNodeName
-	}
-	return h
+	return nil
 }

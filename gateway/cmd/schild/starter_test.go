@@ -15,7 +15,7 @@ import (
 // of the starter file. Without it the Server section would stay empty.
 func TestServerCheckIsOnAfterInit(t *testing.T) {
 	t.Setenv("SCHILD_DATA_DIR", t.TempDir())
-	path := filepath.Join(t.TempDir(), "schild.yaml")
+	path := filepath.Join(t.TempDir(), "Caddyfile")
 	var initCommand cobra.Command
 	caddycmd.Commands()["init"].CobraFunc(&initCommand)
 	initCommand.Run(&initCommand, []string{"--config", path, "--node-name", "web-1"})

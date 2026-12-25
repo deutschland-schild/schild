@@ -2,6 +2,7 @@ package impl
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/caddymodule"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
@@ -27,7 +30,7 @@ func swapInput(t *testing.T, caddyfile string) caddyTakeover {
 	if err := os.WriteFile(cf, []byte(caddyfile), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return caddyTakeover{Path: filepath.Join(dir, "etc", "schild.yaml"), Caddyfile: cf, Hostname: host("Web-1.example.net"), Candidates: []string{}}
+	return caddyTakeover{Path: filepath.Join(dir, "etc", "Caddyfile"), Caddyfile: cf, Hostname: host("Web-1.example.net"), Candidates: []string{}}
 }
 
 // TestInitFlagConflict: the Caddy swap and the proxy behind a web server
@@ -55,26 +58,26 @@ func TestInitFlagConflict(t *testing.T) {
 }
 
 // TestInitCaddyWritesAValidConfig: the file loads with the loader of
-// `schild run` as an ingress config in observe mode with the production
-// profile and the dashboard on loopback; the Caddyfile is not touched.
+// `schild run`, with the websites of the operator, the production
+// profile and the dashboard on loopback; the Caddyfile of the operator is not touched.
 func TestInitCaddyWritesAValidConfig(t *testing.T) {
 	o := swapInput(t, swapCaddyfileBare)
 	var out bytes.Buffer
 	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := caddy_config.LoadSettings(o.Path)
+	cfg, err := caddy_config.LoadSettings(o.Path)
 	if err != nil {
 		t.Fatalf("schild run would not load the file: %v", err)
 	}
-	if err := preflight.Site(cfg).Err(); err != nil {
+	if err := preflight.Gateway().Err(); err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
-	if !cfg.CaddyIngress() || cfg.Ingress.Caddyfile != o.Caddyfile || cfg.Ingress.CaddyStorage != takeoverStorage {
-		t.Fatalf("ingress: %+v", cfg.Ingress)
+	if cfg.Profile != gateway_settings.ProfileProduction || cfg.NodeName != "web-1" {
+		t.Fatalf("settings: %+v", cfg)
 	}
-	if cfg.Profile != "production" || cfg.NodeName != "web-1" || cfg.Upstream.URL != "" {
-		t.Fatalf("config: mode %q profile %q node %q upstream %q", cfg.Mode, cfg.Profile, cfg.NodeName, cfg.Upstream.URL)
+	if adapted, _, err := caddy_config.ReadCaddyfile(o.Path); err != nil || !strings.Contains(string(adapted), "b.example.de") {
+		t.Fatalf("the file does not have the websites: %v", err)
 	}
 	if l, err := new(dashboard.DashboardServiceFactory).ReadListener(o.Path); err != nil || !listenaddr.Loopback(l.Address) {
 		t.Fatalf("dashboard not on loopback: %q (%v)", l.Address, err)
@@ -191,13 +194,13 @@ func TestInitCaddyStorage(t *testing.T) {
 	}
 	// The flag wins over both; a name with a space is quoted for the shell.
 	got = run(own, func(o *caddyTakeover) { o.Storage = flagDir })
-	if !strings.Contains(got, "Caddy's storage: "+flagDir+" (--caddy-storage)") || !strings.Contains(got, "sudo cp -a '"+flagDir+"/.' /var/lib/schild/caddy/") {
+	if !strings.Contains(got, "Caddy's storage: "+flagDir+" (--caddy-storage)") || !strings.Contains(got, "sudo cp -a '"+flagDir+"/.' /srv/caddy-storage/") {
 		t.Errorf("--caddy-storage:\n%s", got)
 	}
 }
 
 // TestInitCaddyRefuses: without a usable Caddyfile, storage or name nothing
-// is written; an existing schild.yaml is kept.
+// is written; an existing file is kept.
 func TestInitCaddyRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		caddyfile string
@@ -209,8 +212,8 @@ func TestInitCaddyRefuses(t *testing.T) {
 		"storage not a dir":   {swapCaddyfileDone, func(o *caddyTakeover) { o.Storage = o.Caddyfile }, "not a directory"},
 		"storage missing":     {swapCaddyfileDone, func(o *caddyTakeover) { o.Storage = o.Caddyfile + ".d" }, "not a directory"},
 		"upper case node":     {swapCaddyfileDone, func(o *caddyTakeover) { o.NodeName = "Web" }, "-node-name"},
-		"yaml in node":        {swapCaddyfileDone, func(o *caddyTakeover) { o.NodeName = "gw\nmode: autoblock" }, "-node-name"},
-		"yaml in the file":    {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += "\"\nmode: autoblock\n#" }, ""},
+		"more in node":        {swapCaddyfileDone, func(o *caddyTakeover) { o.NodeName = "gw\nprofile test" }, "-node-name"},
+		"more in the file":    {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += "\"\n#" }, ""},
 		"newline in the file": {swapCaddyfileDone, func(o *caddyTakeover) { o.Caddyfile += "\nx" }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -228,6 +231,15 @@ func TestInitCaddyRefuses(t *testing.T) {
 	}
 
 	o := swapInput(t, swapCaddyfileDone)
+	o.Path, o.Force = o.Caddyfile, true
+	if err := takeOverCaddy(io.Discard, o); err == nil || !strings.Contains(err.Error(), "is the file schild init writes") {
+		t.Fatalf("the file it writes: %v", err)
+	}
+	if b, _ := os.ReadFile(o.Caddyfile); string(b) != swapCaddyfileDone {
+		t.Fatalf("the Caddyfile of the operator is changed: %q", b)
+	}
+
+	o = swapInput(t, swapCaddyfileDone)
 	if err := os.MkdirAll(filepath.Dir(o.Path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -245,37 +257,32 @@ func TestInitCaddyRefuses(t *testing.T) {
 	if err := takeOverCaddy(&out, o); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _, err := caddy_config.LoadSettings(o.Path); err != nil || !cfg.CaddyIngress() {
+	if cfg, err := caddy_config.LoadSettings(o.Path); err != nil || cfg.NodeName != "web-1" {
 		t.Fatalf("after -force: %v", err)
 	}
 }
 
-// TestCaddyQuickstart keeps deploy/quickstart/caddy/schild.yaml loadable as
-// an ingress configuration that matches what `schild init --caddyfile`
-// writes (same Caddyfile path and storage), and its compose file on the
-// same storage path.
+// TestCaddyQuickstart keeps deploy/quickstart/caddy/Caddyfile loadable around the Caddyfile of
+// an operator, and its compose file on the storage of `schild init --caddyfile`.
 func TestCaddyQuickstart(t *testing.T) {
-	b, err := os.ReadFile("../../../../deploy/quickstart/caddy/schild.yaml")
+	b, err := os.ReadFile("../../../../deploy/quickstart/caddy/Caddyfile")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	cf := filepath.Join(dir, "Caddyfile")
-	if err := os.WriteFile(cf, []byte(swapCaddyfileDone), 0o644); err != nil {
+	cf, p := filepath.Join(dir, "own"), filepath.Join(dir, "Caddyfile")
+	if !strings.Contains(string(b), "\nimport /etc/caddy/Caddyfile\n") {
+		t.Fatal("the quickstart does not import the Caddyfile that compose.yaml mounts")
+	}
+	for path, text := range map[string]string{cf: swapCaddyfileDone, p: strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := caddy_config.LoadSettings(p); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), "caddyfile: /etc/caddy/Caddyfile\n") || !strings.Contains(string(b), "storage: "+takeoverStorage+"\n") {
-		t.Fatal("quickstart config: Caddyfile path or storage differ from schild init --caddyfile")
-	}
-	p := filepath.Join(dir, "schild.yaml")
-	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _, err := caddy_config.LoadSettings(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ing, err := caddy_config.CheckCaddyfile(cfg, t.TempDir(), nil)
+	ing, err := caddy_config.CheckCaddyfile(p, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

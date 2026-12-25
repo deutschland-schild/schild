@@ -36,7 +36,6 @@ func (r runningCaddyfile) LoadSiteBlocks(text string) (loaded bool, err error) {
 // checkSiteBlocksOf checks what runs with text as the site blocks of module. replaces is the
 // SHA-256 of what runs. next is nil when text runs already.
 func (gw *Gateway) checkSiteBlocksOf(module, text string) (next *caddy_config.CheckedCaddyfile, replaces string, err error) {
-	cfg := gw.Config()
 	// A reload pauses the changes until it is through. So this waits for its end, and
 	// starts from what runs then.
 	defer resumeChanges(gw.pauseChanges())
@@ -47,7 +46,7 @@ func (gw *Gateway) checkSiteBlocksOf(module, text string) (next *caddy_config.Ch
 	if text == running.SiteBlocksOfModules[module] {
 		return nil, "", nil
 	}
-	next, err = gw.configFor(cfg, gw.modules.Load().factories).CheckCaddyfile(running.Text, running.SiteBlocksOfModules.With(module, text))
+	next, err = gw.configFor(gw.opts.Caddyfile.File, gw.modules.Load().factories).CheckCaddyfile(running.Text, running.SiteBlocksOfModules.With(module, text))
 	if err != nil {
 		return nil, "", err
 	}

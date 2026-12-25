@@ -82,11 +82,12 @@ func TestAStartWithARouteOnAnotherPort(t *testing.T) {
 	foreign := s.route("m.example.test")
 	foreign.Hosts = []string{"m.example.test:" + port}
 	s.storeRoutes(s.route("b.example.test"), foreign, s.route("z.example.test"))
-	body, err := os.ReadFile(s.yaml)
+	s.writeSettings()
+	body, err := os.ReadFile(s.caddyfile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, warnings, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": s.yaml})
+	_, warnings, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": s.caddyfile})
 	if err != nil || !slices.ContainsFunc(warnings, func(w caddyconfig.Warning) bool { return strings.Contains(w.Message, "m.example.test") }) {
 		t.Errorf("the start does not name the route: %v, %v", warnings, err)
 	}

@@ -5,14 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // TestInstalledAtIsTheFirstStart: the first start of a data directory notes when it was, and
 // a later one keeps that.
 func TestInstalledAtIsTheFirstStart(t *testing.T) {
-	core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler), Config: func() *config.Site { return &config.Site{} }}
+	core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.DiscardHandler)}
 	open := func() *StorageState {
 		s, err := OpenStorageState(core)
 		if err != nil {

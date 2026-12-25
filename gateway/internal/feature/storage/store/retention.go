@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
-// Retention limits (schild.yaml retention, concept 24 V1).
+// Retention limits (retention of the module storage, concept 24 V1).
 type Retention struct {
 	RawIPDays     int
 	EventsDays    int

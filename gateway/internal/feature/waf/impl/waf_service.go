@@ -78,7 +78,7 @@ func (s *WAFService) Load(ctx context.Context) error {
 	}
 	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
 		for i, key := range changed {
-			changed[i] = "apps.schild.modules.waf." + key
+			changed[i] = "waf." + key
 		}
 		return fmt.Errorf("a reload cannot change %s yet: restart schild to apply it, or take the change back", strings.Join(changed, ", "))
 	}

@@ -207,7 +207,7 @@ func (u *databaseUpdater) downloadDatabases(ctx context.Context) string {
 		secrets = append(secrets, token[i+1:])
 	}
 	// Everyone may read the files: they are public reference data, without a visitor or
-	// the token in them. By default the directory lies below storage.path (0700) anyway.
+	// the token in them. By default the directory lies below data_dir (0700) anyway.
 	if err := os.MkdirAll(u.directory, 0o755); err != nil { //nolint:gosec // see above
 		u.log.Warn("geo download failed, the last good database stays in use", "provider", u.provider, "error", geo.DownloadErrorFailed, "detail", withoutSecrets(err, secrets...))
 		return geo.DownloadErrorFailed

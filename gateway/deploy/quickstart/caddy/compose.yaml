@@ -1,7 +1,8 @@
 # Schild Gateway quickstart: schild runs as your Caddy, in place of the stock Caddy container.
-# It loads the same Caddyfile and starts with a copy of Caddy's certificates.
+# It loads your Caddyfile and starts with a copy of Caddy's certificates.
 #
-#   1. Put this file and schild.yaml into a folder of their own and say in a
+#   1. Put this file and the Caddyfile next to it into a folder of their own
+#      and say in a
 #      file .env next to them where your Caddyfile is and what the volume is
 #      called that your Caddy container mounts at /data ("docker volume ls"):
 #        CADDYFILE=/path/to/your/Caddyfile
@@ -91,9 +92,10 @@ services:
       # Lets the Caddyfile reach an application that listens on the Docker host.
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./schild.yaml:/etc/schild/schild.yaml:ro
+      # What schild runs: its settings, and an import of your Caddyfile.
+      - ./Caddyfile:/etc/schild/Caddyfile:ro
       # The Caddyfile your Caddy container used.
-      - ${CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ${CADDYFILE:?say in the file .env where your Caddyfile is}:/etc/caddy/Caddyfile:ro
       - schild-data:/var/lib/schild
       # Server check (after "sudo schild check install" on the host): the
       # reports, read only, and the request directory of "Jetzt prüfen".

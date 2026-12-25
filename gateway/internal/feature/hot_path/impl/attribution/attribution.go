@@ -28,7 +28,7 @@ func (a *Attribution) EnterClient(facts *hot_path.RequestFacts, r *http.Request,
 	a.Proxies.Note(facts.Start, client.Ignored)
 	facts.Client, facts.ClientPort, facts.ClientAttribution = client.IP, client.Port, client.Attribution
 	facts.ClientIsProxy = resolver.Trusted(client.IP)
-	facts.PeerIsProxy = client.Peer.IsValid() && resolver.Trusted(client.Peer)
+	facts.PeerIsProxy = client.Attribution == clientip.TrustedProxy || client.Peer.IsValid() && resolver.Trusted(client.Peer)
 	facts.RequestID = facts.EventID
 	// A trusted front proxy's request id joins the local event to the proxy's
 	// logs (and the test lab's ground truth). Local only.

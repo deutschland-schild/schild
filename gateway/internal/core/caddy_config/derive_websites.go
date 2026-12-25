@@ -3,35 +3,16 @@ package caddy_config
 import (
 	"os"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
-// DeriveWebsites are the websites of cfg (FEAT-04): the site blocks of the Caddyfile, or the
-// one website in front of upstream.url. loaded are the modules, which change the config the
-// websites are read from.
-func DeriveWebsites(cfg *config.Site, dataDir string, loaded map[string]modules.SchildServiceFactory) *modules.WebsitesOfConfig {
-	if !cfg.CaddyIngress() {
-		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: cfg.Upstream.SiteHosts})
-	}
-	// A Caddyfile that cannot be read is named by the reading below, and
-	// site blocks that cannot be read by their module.
-	var body []byte // nil: the file
-	text, _ := os.ReadFile(cfg.Ingress.Caddyfile)
-	if added, _ := ReadSiteBlocksOfModules(dataDir); len(text) > 0 {
-		body = added.Behind(text)
-	}
-	ing, err := ConfigFor{Site: cfg, DataDir: dataDir, Loaded: loaded}.prepare(body)
-	return websitesOf(cfg, body, ing, err)
-}
-
 // websitesOf are the websites of the Caddyfile text body (nil: the file) from ing and
 // err, which ConfigFor.prepare made of it.
-func websitesOf(cfg *config.Site, body []byte, ing *Ingress, err error) *modules.WebsitesOfConfig {
+func websitesOf(caddyfile string, body []byte, ing *Ingress, err error) *modules.WebsitesOfConfig {
 	in := websites.Input{Mode: websites.ModeIngress}
 	if ing != nil {
-		in.Blocks, err = SiteBlocksOf(cfg.Ingress.Caddyfile, body, ing.Check)
+		in.Blocks, err = SiteBlocksOf(caddyfile, body, ing.Check)
 	}
 	w := modules.NewWebsitesOfConfig(in)
 	if err != nil && w.Err == nil {
@@ -46,9 +27,20 @@ func NotDerived(w *modules.WebsitesOfConfig) bool {
 	return w.Err != nil && len(w.Websites) == 1 && w.Websites[0].ID == websites.DefaultID
 }
 
-// WebsiteCount is the number of websites of cfg (the metrics.db bound of
-// the disk budget grows with it; preflight runs before the gateway exists). A module
-// changes nothing of it.
-func WebsiteCount(cfg *config.Site, dataDir string) int {
-	return len(DeriveWebsites(cfg, dataDir, nil).Websites)
+// WebsiteCount is the number of websites in the Caddyfile at caddyfile ("": none, everything
+// is one website). The metrics.db bound of the disk budget grows with it, and preflight runs
+// before the gateway exists. A module changes nothing of it.
+func WebsiteCount(caddyfile, dataDir string) int {
+	if caddyfile == "" {
+		return 1
+	}
+	// A Caddyfile that cannot be read is named by the reading below, and
+	// site blocks that cannot be read by their module.
+	var body []byte // nil: the file
+	text, _ := os.ReadFile(caddyfile)
+	if added, _ := ReadSiteBlocksOfModules(dataDir); len(text) > 0 {
+		body = added.Behind(text)
+	}
+	ing, err := ConfigFor{Caddyfile: caddyfile, DataDir: dataDir}.prepare(body)
+	return len(websitesOf(caddyfile, body, ing, err).Websites)
 }

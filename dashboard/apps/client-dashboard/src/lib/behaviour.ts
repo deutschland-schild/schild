@@ -396,7 +396,7 @@ export function thresholdsText(id: ScenarioId, t: ScenarioThresholds): string {
   return text
 }
 
-/** Bounds of the thresholds form, as in schild.schema.json (D93). The gateway decides. */
+/** Bounds of the thresholds form, as in the module behaviour (D93). The gateway decides. */
 export const THRESHOLD_BOUNDS: Record<ScenarioId, { minCount: number, minWindowS: number, maxWindowS: number }> = {
   login_bruteforce: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },
   credential_stuffing: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },

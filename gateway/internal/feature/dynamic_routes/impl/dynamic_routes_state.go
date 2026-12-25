@@ -252,8 +252,8 @@ const (
 	routeRetryMax = time.Minute
 )
 
-// errNoIngress: this gateway runs no Caddyfile, so it loads no routes.
-var errNoIngress = errors.New("ingress.caddyfile is not configured")
+// errNoIngress: the operator wrote the sites for a Caddy of his own, so schild loads no routes.
+var errNoIngress = errors.New("this gateway runs without a Caddyfile that schild loads")
 
 // NewDynamicRoutesState reads nothing: a table that cannot be read refuses the calls
 // and no config, and the notes of the group are there only once the group runs.

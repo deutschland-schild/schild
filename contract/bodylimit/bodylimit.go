@@ -211,7 +211,7 @@ const (
 	RateMinBytesPerS = 1024
 )
 
-// Temp space of bodies under storage.path (E11, D38).
+// Temp space of bodies under data_dir (E11, D38).
 const TempDir = "tmp"
 
 // TempFilePrefixes are the file names the gateway removes from TempDir at

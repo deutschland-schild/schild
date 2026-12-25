@@ -14,16 +14,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 )
 
-const smallSite = "config_version: 0\nnode_name: gw-1\nupstream: {url: \"http://127.0.0.1:9\"}\n"
+const smallSite = "http://a.example:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
 
 const exportToNATS = `{"nats":{"enabled":true,"urls":["nats://127.0.0.1:9"]}}`
 
-// adapted is the Caddy config that `--adapter schild` makes of a small schild.yaml, and
+// adapted is the Caddy config that `--adapter schild` makes of a small Caddyfile, and
 // the app schild in it.
 func adapted(t *testing.T) (whole, app map[string]any) {
 	t.Helper()
 	t.Setenv("SCHILD_DATA_DIR", t.TempDir())
-	b, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(smallSite), map[string]any{"filename": filepath.Join(t.TempDir(), "schild.yaml")})
+	b, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(smallSite), map[string]any{"filename": filepath.Join(t.TempDir(), "Caddyfile")})
 	if err != nil {
 		t.Fatal(err)
 	}

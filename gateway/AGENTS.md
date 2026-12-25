@@ -162,5 +162,5 @@ scorecard with `cd gateway && go test -v -run TestCodeQualityReport .`.
 - Ship focused tests next to the code. If the package introduces a boundary, add it to the rules
   of `arch_test.go`.
 - The settings of a module are a struct in its `config/`, and lie in Caddy's JSON at
-  `apps.schild.modules.<name>`. A new field of `schild.yaml` starts in `contract/`. Never read a
+  `apps.schild.modules.<name>`. A setting of the gateway itself lies in `internal/core/gateway_settings`. Never read a
   config file on the request path.

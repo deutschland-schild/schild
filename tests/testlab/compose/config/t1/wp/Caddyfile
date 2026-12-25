@@ -1,0 +1,43 @@
+# TEST ONLY: WordPress (compose profile full). See ../../README.md.
+{
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static 10.66.17.7/32 10.66.20.0/28
+		client_ip_headers X-Forwarded-For
+	}
+	schild {
+		profile production
+		node_name site-wp
+		data_dir /var/lib/schild
+		dashboard {
+			listen 0.0.0.0:8788
+		}
+		metrics {
+			listen 0.0.0.0:9101
+		}
+		hot_path {
+			request_body_limit_bytes 13107200
+		}
+		waf {
+			eval_timeout_ms 1000
+		}
+		storage {
+			retention {
+				raw_ip_days 7
+				events_days 14
+			}
+		}
+	}
+}
+
+http://:8080 {
+	schild
+	reverse_proxy http://app-wp:80 {
+		transport http {
+			response_header_timeout 30s
+		}
+	}
+}

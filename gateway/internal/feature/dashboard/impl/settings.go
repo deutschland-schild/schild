@@ -29,7 +29,7 @@ type settingsChange struct {
 
 func (s *DashboardService) settingsView() settings {
 	keep := s.storage.Retention()
-	return settings{Profile: s.config().Profile,
+	return settings{Profile: s.core.Settings.Profile,
 		Retention: settingsRetention{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays, Fixed: s.storage.FixedRetention()}}
 }
 

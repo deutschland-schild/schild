@@ -239,7 +239,7 @@ func (r *RobotsObserver) refreshWebsite(ctx context.Context, website *websiteRob
 	}
 }
 
-// newUpstreamFetch reads /robots.txt from the upstream of proxy mode (upstream.url), with
+// newUpstreamFetch reads /robots.txt from the upstream set in bots.robots_upstream, with
 // the Host header the reverse proxy of the gateway would send, but not through the gateway:
 // no proxy from the environment, at most 5 redirects, and only to the same upstream. A
 // redirect to the public host would come back through the gateway, so it is not followed,

@@ -41,6 +41,6 @@
 //     first entry says why (audit.start).
 //   - Refused calls are counted in memory and written with their minute: a flood of them must
 //     not fill the file.
-//   - config.apply names the keys that changed in schild.yaml. Their values are never stored,
+//   - config.apply names the settings that changed. Their values are never stored,
 //     only a digest with a key that is drawn for each log.
 package audit_log

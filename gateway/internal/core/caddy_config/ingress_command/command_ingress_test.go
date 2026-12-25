@@ -40,7 +40,7 @@ func TestIngressValidate(t *testing.T) {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
 	loaded := map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}
-	if hc, _, _ := caddy_config.LoadSettings(hidden); caddy_config.CheckCaddyfileBeforeStart(io.Discard, hc, t.TempDir(), loaded) == nil {
+	if caddy_config.CheckCaddyfileBeforeStart(io.Discard, hidden, t.TempDir(), loaded) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
 	broken := test_commands.WriteStandalone(t, "http://shop.example.de:18080 {\n\tschild\n\treverse_proxy\n")
@@ -48,39 +48,21 @@ func TestIngressValidate(t *testing.T) {
 		t.Fatal("broken Caddyfile accepted")
 	}
 	// Preflight: production without keys passes, the Caddyfile is checked.
-	cfg, _, err := caddy_config.LoadSettings(good)
-	if err != nil {
+	if err := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, good, t.TempDir(), loaded); err != nil {
 		t.Fatal(err)
 	}
-	if err := caddy_config.CheckCaddyfileBeforeStart(os.Stdout, cfg, t.TempDir(), loaded); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _, _ = caddy_config.LoadSettings(bad)
-	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, cfg, t.TempDir(), loaded); err == nil {
+	if err := caddy_config.CheckCaddyfileBeforeStart(io.Discard, bad, t.TempDir(), loaded); err == nil {
 		t.Fatal("preflight accepted an unprotected site")
 	}
 }
 
-// TestDeployExample keeps deploy/schild.standalone.yaml and
-// deploy/Caddyfile.ingress valid together (adapt and directive check).
+// TestDeployExample keeps deploy/Caddyfile.ingress valid (adapt and directive check).
 func TestDeployExample(t *testing.T) {
-	cf, err := filepath.Abs("../../../../deploy/Caddyfile.ingress")
-	if err != nil {
+	const example = "../../../../deploy/Caddyfile.ingress"
+	if _, err := caddy_config.LoadSettings(example); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile("../../../../deploy/schild.standalone.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := filepath.Join(t.TempDir(), "schild.yaml")
-	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "/etc/caddy/Caddyfile", cf, 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, _, err := caddy_config.LoadSettings(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ing, err := caddy_config.CheckCaddyfile(cfg, t.TempDir(), nil)
+	ing, err := caddy_config.CheckCaddyfile(example, t.TempDir(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +70,24 @@ func TestDeployExample(t *testing.T) {
 	// logrotate rule needs copytruncate (ADR-0011 section 6).
 	if len(ing.Check.Warnings) != 1 || !strings.HasPrefix(ing.Check.Warnings[0], "log_roll_disabled: output file /var/log/caddy/access.log ") || len(ing.Check.Sites) != 3 {
 		t.Fatalf("deploy example: %+v", ing.Check)
+	}
+}
+
+// TestTestlabCaddyfiles keeps the Caddyfiles of the test lab valid. Its own module cannot
+// import the gateway.
+func TestTestlabCaddyfiles(t *testing.T) {
+	t.Setenv("SCHILD_HOST_AGENTS", "1") // config/t1/api-agents
+	files, err := filepath.Glob("../../../../../tests/testlab/compose/config/*/*/Caddyfile")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no Caddyfiles of the test lab: %v", err)
+	}
+	for _, file := range files {
+		if _, err := caddy_config.LoadSettings(file); err != nil {
+			t.Errorf("%s: %v", file, err)
+		}
+		if _, err := caddy_config.CheckCaddyfile(file, t.TempDir(), nil); err != nil {
+			t.Errorf("%s: %v", file, err)
+		}
 	}
 }
 

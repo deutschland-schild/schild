@@ -34,7 +34,6 @@ func init() {
 //	    rules {
 //	        crs detect
 //	    }
-//	    config /etc/schild/schild.yaml
 //	}
 //	schild off
 //
@@ -46,12 +45,8 @@ func init() {
 // `rules` sets the state of a rule repository (crs, crowdsec, local) for this website: off,
 // detect or block. A repository that is left out has the state of the gateway.
 //
-// Without `config` the settings are the schild.yaml `schild run` loaded (or,
-// in an external Caddy built with gateway/caddyplugin, the default
-// $SCHILD_CONFIG, else /etc/schild/schild.yaml). The `config` option names
-// the schild.yaml of the schild instance of the site block; it is for the
-// plugin: in the standalone `schild` binary the ingress check refuses it,
-// because the configuration is the schild.yaml that started the process.
+// The settings of schild itself stand in the global option schild.
+//
 // The directive takes no argument but off (a matcher before it is allowed, as
 // for every handler directive).
 func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
@@ -72,12 +67,8 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 			if err := unmarshalRules(d, &h.Rules); err != nil {
 				return err
 			}
-		case "config":
-			if !d.AllArgs(&h.Config) {
-				return d.ArgErr()
-			}
 		default:
-			return d.Errf("unrecognized schild option %q; settings live in schild.yaml (a site block has `name <website>` and `rules { ... }`, and `config <path>` for a Caddy built with gateway/caddyplugin)", d.Val())
+			return d.Errf("unrecognized schild option %q: a site block has `name <website>` and `rules { ... }`. All other settings stand in the global option schild", d.Val())
 		}
 	}
 	return nil

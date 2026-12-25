@@ -126,7 +126,6 @@ func counters24hCoverage(now, started, lastDrop time.Time) (partial bool, since 
 // Overview builds the Overview (also served to agents in getAgentStatus).
 func (s *DashboardService) Overview(ctx context.Context) Overview {
 	now := s.now()
-	c := s.config()
 	codes := s.reasons(now)
 	s.state.lock.Lock()
 	current := map[string]bool{}
@@ -152,7 +151,7 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 	case len(codes) > 0:
 		baseline.State = "degraded"
 	}
-	overview := Overview{GeneratedAt: timeText(now), Profile: c.Profile, Baseline: baseline,
+	overview := Overview{GeneratedAt: timeText(now), Profile: s.core.Settings.Profile, Baseline: baseline,
 		Version: buildinfo.String()}
 	counts := s.hotPath.RequestCounts(now)
 	overview.Counters24h = overviewCounters{Requests: counts.Requests, Evaluated: counts.Inspected, Blocked: counts.Blocked, WouldBlock: counts.WouldBlock, Incidents: counts.Incidents}

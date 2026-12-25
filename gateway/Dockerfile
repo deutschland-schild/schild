@@ -34,18 +34,18 @@
 #
 #   docker run -d --name schild --read-only --cap-drop ALL \
 #     --security-opt no-new-privileges:true \
-#     -v /etc/schild/schild.yaml:/etc/schild/schild.yaml:ro \
+#     -v /etc/schild/Caddyfile:/etc/schild/Caddyfile:ro \
 #     -v schild-data:/var/lib/schild -p 8080:8080 schild:local
 #
 # Dashboard (8788) and metrics (9101) listen on 127.0.0.1 by default, so they
 # are not reachable from outside the container's network namespace. With
 # network_mode host that is the host's loopback (SSH tunnel). On a bridge
-# network set listen of the module dashboard (JSON config of Caddy) to
-# 0.0.0.0:8788 and publish it on loopback only (-p 127.0.0.1:8788:8788), never
+# network set dashboard { listen 0.0.0.0:8788 } in the option schild of the
+# Caddyfile and publish it on loopback only (-p 127.0.0.1:8788:8788), never
 # on a public address. The HEALTHCHECK
 # asks http://127.0.0.1:9101/readyz; if you move metrics.listen, override it.
-# In ingress mode (ingress.caddyfile) also mount the Caddy storage and the log
-# directories the Caddyfile writes to.
+# Also mount the files the Caddyfile imports, the storage it names and the log
+# directories it writes to.
 #
 # All base images are pinned by digest; bump the digests on purpose.
 
@@ -195,7 +195,7 @@ COPY --from=build /out/etc/schild /etc/schild
 COPY --from=geo /geo/ /usr/share/schild/geo/
 COPY gateway/NOTICE /usr/share/doc/schild/NOTICE
 COPY --from=build /out/THIRD_PARTY_LICENSES /usr/share/doc/schild/THIRD_PARTY_LICENSES
-ENV SCHILD_CONFIG=/etc/schild/schild.yaml \
+ENV SCHILD_CONFIG=/etc/schild/Caddyfile \
     SCHILD_DATA_DIR=/var/lib/schild \
     SCHILD_LOG_FORMAT=json
 USER 65532:65532

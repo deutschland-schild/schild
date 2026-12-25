@@ -4,10 +4,10 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"op\":\"scope\",\"path\":\"storage.path\"}",
+  "input_raw": "{\"op\":\"scope\",\"path\":\"data_dir\"}",
   "input_decoded": {
     "op": "scope",
-    "path": "storage.path"
+    "path": "data_dir"
   },
   "expect": {
     "valid": true,

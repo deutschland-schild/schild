@@ -76,10 +76,7 @@ func adaptCaddyfile(path string, body []byte) ([]byte, []string, error) {
 // (nil: the file), and imports stay relative to the file. Automatic HTTPS and the storage
 // checks stay as the Caddyfile says.
 func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
-	if f.Site.Ingress.Caddyfile == "" {
-		return nil, errors.New("caddyfile: ingress.caddyfile is not set")
-	}
-	raw, warnings, err := adaptCaddyfile(f.Site.Ingress.Caddyfile, body)
+	raw, warnings, err := adaptCaddyfile(f.Caddyfile, body)
 	if err != nil {
 		return nil, err
 	}
@@ -95,9 +92,9 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 		return nil, fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
 	if apps, ok := m["apps"].(map[string]any); ok {
-		delete(apps, "schild") // the adapter has read its settings, AddSchild adds the app
+		delete(apps, "schild") // the adapter has read the settings and adds the app itself
 	}
-	root, replaced, err := f.applyStorage(m)
+	root, err := f.applyStorage(m)
 	if err != nil {
 		return nil, err
 	}
@@ -112,36 +109,28 @@ func (f ConfigFor) prepare(body []byte) (*Ingress, error) {
 		ing.Check.Warnings = append(ing.Check.Warnings, "the admin option of the Caddyfile is ignored: the Caddy admin API stays disabled under schild (changes of the Caddyfile: schild reload)")
 	}
 	m["admin"] = map[string]any{"disabled": true, "config": map[string]any{"persist": false}}
-	ing.Check.Warnings = append(ing.Check.Warnings, replaced...)
 	ing.JSON, err = json.Marshal(m)
 	return ing, err
 }
 
-// applyStorage decides the Caddy storage root and writes it into m: ingress.storage, the
-// storage option of the Caddyfile, or a folder of the data directory. It returns "" for a
-// storage module other than file_system, which stays as the Caddyfile has it. warnings say
-// what the Caddyfile loses.
-func (f ConfigFor) applyStorage(m map[string]any) (root string, warnings []string, err error) {
-	root = f.Site.Ingress.CaddyStorage
-	cur, _ := m["storage"].(map[string]any)
+// applyStorage gives m a folder of the data directory for the certificates, when the
+// Caddyfile has no storage option. It returns the folder, "" for a storage module other than
+// file_system, which stays as the Caddyfile has it.
+func (f ConfigFor) applyStorage(m map[string]any) (root string, err error) {
+	storage, _ := m["storage"].(map[string]any)
 	switch {
-	case root != "":
-		if cur != nil && (cur["module"] != "file_system" || cur["root"] != root) {
-			warnings = append(warnings, "the storage option of the Caddyfile is replaced by ingress.storage "+root)
-		}
-	case cur != nil:
-		if cur["module"] != "file_system" {
-			return "", nil, nil
-		}
-		root, _ = cur["root"].(string)
-	default:
+	case storage == nil:
 		root = DefaultStorage(f.DataDir)
+		m["storage"] = map[string]any{"module": "file_system", "root": root}
+	case storage["module"] != "file_system":
+		return "", nil
+	default:
+		root, _ = storage["root"].(string)
 	}
 	if root == "" {
-		return "", nil, errors.New("caddyfile: no storage root (set ingress.storage)")
+		return "", errors.New("caddyfile: the storage option names no folder (storage file_system FOLDER)")
 	}
-	m["storage"] = map[string]any{"module": "file_system", "root": root}
-	return root, warnings, nil
+	return root, nil
 }
 
 // storageRootAfter is the root of the storage after the changes of the modules, "" for a

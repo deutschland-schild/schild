@@ -22,7 +22,7 @@ import (
 )
 
 // The settings of the rules the dashboard changes (waf_runtime_config_v1), those of
-// schild.yaml (settings_overlay_v1), and who set the state of a rule repository
+// the gateway (settings_overlay_v1), and who set the state of a rule repository
 // (rules_state_by_v1): a setting set, changed on the other gateway, and set back to what the file says, so
 // the last entry of both values is gone; then a setting on each gateway at
 // the same moment, the first ones after that.

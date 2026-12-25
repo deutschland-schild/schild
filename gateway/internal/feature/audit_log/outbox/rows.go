@@ -224,7 +224,7 @@ func DeleteWaiting(ctx context.Context, st *store.Store, ids []string) error {
 }
 
 // ConfigDigests returns the digests of the configuration of a source
-// (schild_yaml, caddyfile) as they were when it was last applied.
+// (caddyfile) as they were when it was last applied.
 func ConfigDigests(ctx context.Context, st *store.Store, source string) (map[string]string, error) {
 	rows, err := st.Querier(ctx).QueryContext(ctx, `SELECT k, digest FROM audit_config WHERE source = ?`, source)
 	if err != nil {

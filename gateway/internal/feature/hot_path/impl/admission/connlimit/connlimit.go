@@ -212,7 +212,7 @@ func (l *Limiter) refuse(scope string) {
 		l.o.Refused(scope)
 	}
 	if l.o.Log != nil {
-		l.warnings.Warn(l.o.Log, "connection limit reached, connection closed; behind a proxy check ingress.trusted_proxies", "scope", scope)
+		l.warnings.Warn(l.o.Log, "connection limit reached, connection closed; behind a proxy check trusted_proxies in the Caddyfile", "scope", scope)
 	}
 }
 

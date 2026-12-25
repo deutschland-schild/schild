@@ -236,7 +236,7 @@ nats:
 	}
 }
 
-// Each value on its own. These were the limits of schild.schema.json.
+// Each value on its own.
 func TestExportRejectsValuesOutOfRange(t *testing.T) {
 	long := strings.Repeat("a", 2049)
 	for key, yml := range map[string]string{

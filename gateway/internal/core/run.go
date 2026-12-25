@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -11,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
@@ -37,7 +35,6 @@ type runState struct {
 func (gw *Gateway) Start() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	gw.run.cancel = cancel
-	cfg := gw.Config()
 	if gw.opts.BeforeLoops != nil {
 		gw.opts.BeforeLoops(gw)
 	}
@@ -45,7 +42,7 @@ func (gw *Gateway) Start() error {
 	if gw.opts.NoListeners {
 		return nil
 	}
-	return gw.openHealthListener(cfg.Listen.Health)
+	return gw.openHealthListener(gw.opts.Settings.HealthListen)
 }
 
 // openHealthListener binds the listener before it serves, so an address that cannot be bound
@@ -139,28 +136,13 @@ func (gw *Gateway) DrainTraffic() {
 	}
 }
 
-// ValidateCaddySite is the non-colliding validation the Caddy plugin runs on
-// a new schild.yaml before it stops the instance that serves the data
-// directory: a bad config fails the reload with the previous instance
-// untouched. It checks what Start would refuse before binding anything:
-// enabled management listeners that would not open (dashboard names every
-// interface without dashboard.tls, invalid addresses), a dashboard TLS
-// certificate that does not load or is of the test lab, a listener on the
-// address of the dashboard, and the same rules config.ParseSite leaves
-// to the runtime. loaded are the modules of the config, with their settings.
-// A listener of the agent API or the integration API that
-// does not open is an error in the log and never stops the gateway, so it is
-// none here. The body itself was already parsed and validated by
-// config.ParseSite in loadInstance.
-func ValidateCaddySite(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	if cfg == nil {
-		return errors.New("schild: empty config")
-	}
-	if addr := cfg.Listen.Health; addr != "" {
-		if _, _, err := net.SplitHostPort(addr); err != nil {
-			return fmt.Errorf("health listener %q: %w", addr, err)
-		}
-	}
+// CheckOwnListeners is what a new config is checked for before it takes the place of the one
+// that serves the data directory: a listener of a module that would not open, such as a
+// dashboard that names every interface without TLS, or whose certificate does not load. It binds
+// nothing. loaded are the modules of the config, with their settings. A listener of the agent API
+// or the integration API that does not open is an error in the log and never stops the gateway,
+// so it is none here.
+func CheckOwnListeners(loaded map[string]modules.SchildServiceFactory) error {
 	for _, id := range slices.Sorted(maps.Keys(loaded)) {
 		if m, ok := loaded[id].(modules.ChecksOwnListener); ok {
 			if err := m.CheckOwnListener(); err != nil {

@@ -17,53 +17,27 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/body_temp"
 )
 
-// writeSiteAt writes a minimal valid schild.yaml at dir/schild.yaml with the
-// given dashboard and metrics addresses and a data dir under dir. extra is
-// appended YAML.
-func writeSiteAt(t *testing.T, dir, dash, metrics, extra string) string {
-	t.Helper()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(crowdsec.TestURLEnv, "http://127.0.0.1:9") // tests never reach the real hub
-	p := filepath.Join(dir, "schild.yaml")
-	yaml := `config_version: 0
-node_name: plugin-test
-listen:
-  proxy: "` + testport.Free(t) + `"
-upstream:
-  url: "http://127.0.0.1:9"
-storage:
-  path: ` + filepath.Join(dir, "data") + `
-` + extra
-	if err := os.WriteFile(p, []byte(yaml), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dashboardAt(t, p, dash)
-	metricsAt(t, p, metrics)
-	return p
-}
-
-// TestFailedReloadKeepsPreviousSession: a reload that fails (invalid YAML, or
-// a config whose listener is busy) must not leave the previous live session
+// TestFailedReloadKeepsPreviousSession: a reload that fails (a wrong
+// setting, or a config whose listener is busy) must not leave the previous live session
 // stopped behind the old Caddy config (the "zombie gate"). The previous
 // session stays running and serving, and a failed load leaves no pool
 // reference behind.
 func TestFailedReloadKeepsPreviousSession(t *testing.T) {
-	site := writeSite(t, "")
-	u1 := loadSite(t, site.cfgPath)
+	site := writeSite(t)
+	u1 := loadSite(t, site.dir)
 	s1 := sessionOf(u1)
 	key := site.dataDir()
 	if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
 		t.Fatal("first session not serving")
 	}
-	// refused loads the schild.yaml at path as Caddy does and wants an error.
-	refused := func(path, what string) {
+	// refused loads the settings as Caddy does and wants an error.
+	refused := func(what string) {
 		t.Helper()
-		a, err := provisionSite(t, path)
+		a, err := provisionSite(t, site.dir)
 		if err == nil {
 			err = a.Start()
 			_ = cleanUp(a)
@@ -79,32 +53,17 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 		}
 	}
 
-	// (1) Reload to YAML that config.ParseSite rejects.
-	badPath := filepath.Join(site.dir, "bad.yaml")
-	if err := os.WriteFile(badPath, []byte("listen: [unterminated\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	refused(badPath, "invalid YAML")
+	settingsAt(t, site.dir, "hot_path", `{"no_such_setting": 1}`)
+	refused("an unknown setting")
+	settingsAt(t, site.dir, "hot_path", `{}`)
 
-	// (2) Reload to a different schild.yaml for the same data directory whose
-	// dashboard listener is already taken.
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = busy.Close() }()
-	busyDir := filepath.Join(site.dir, "busy")
-	badListen := writeSiteAt(t, busyDir, busy.Addr().String(), site.metrics, "")
-	// Same data dir as the running session (storage.path = site.dir/data).
-	raw, err := os.ReadFile(badListen)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw = []byte(strings.Replace(string(raw), filepath.Join(busyDir, "data"), key, 1))
-	if err := os.WriteFile(badListen, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	refused(badListen, "a busy dashboard listener")
+	dashboardAt(t, site.dir, busy.Addr().String())
+	refused("a busy dashboard listener")
 
 	// A handler of the old config still reaches its gate.
 	if gateOf(t, u1) != gateIn(s1) {
@@ -120,26 +79,28 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 	}
 }
 
-// TestFailedCheckReleasesPoolHold: a missing schild.yaml never takes a pool
-// hold. A load on a gate that is not ready fails, its Cleanup gives its hold
+// TestFailedCheckReleasesPoolHold: a config with a wrong setting never takes a
+// pool hold. A load on a gate that is not ready fails, its Cleanup gives its hold
 // back, and the last Cleanup stops the session.
 func TestFailedCheckReleasesPoolHold(t *testing.T) {
-	site := writeSite(t, "")
-	if _, err := provisionSite(t, filepath.Join(site.dir, "missing.yaml")); err == nil {
-		t.Fatal("load of a missing config succeeded")
+	site := writeSite(t)
+	settingsAt(t, site.dir, "hot_path", `{"no_such_setting": 1}`)
+	if _, err := provisionSite(t, site.dir); err == nil {
+		t.Fatal("load of a wrong setting succeeded")
 	}
+	settingsAt(t, site.dir, "hot_path", `{}`)
 	states.Range(func(k, _ any) bool {
 		t.Errorf("the failed load holds the state of %v", k)
 		return true
 	})
 
-	u := loadSite(t, site.cfgPath)
+	u := loadSite(t, site.dir)
 	key := site.dataDir()
 	if n, ok := states.References(key); !ok || n != 1 {
 		t.Fatalf("references after the load: %d %v", n, ok)
 	}
 	gateOf(t, u).SetReady(false)
-	if _, err := provisionSite(t, site.cfgPath); err == nil {
+	if _, err := provisionSite(t, site.dir); err == nil {
 		t.Fatal("load on an unready gate succeeded")
 	}
 	if n, _ := states.References(key); n != 1 {
@@ -160,12 +121,12 @@ func TestFailedCheckReleasesPoolHold(t *testing.T) {
 }
 
 // TestMultipleSiteBlocksShareOneInstance: one Caddyfile with two site blocks
-// that both name the same schild.yaml, loaded into Caddy, makes one Schild
+// with schild, loaded into Caddy, makes one Schild
 // instance (one gate, one hold of the config); both sites serve through it;
 // a config without schild releases the hold and the shared instance stops.
 func TestMultipleSiteBlocksShareOneInstance(t *testing.T) {
 	backend, _ := e2eBackend(t)
-	site := writeSite(t, "")
+	site := writeSite(t)
 	port1, port2 := testport.Free(t), testport.Free(t)
 	_, p1, _ := net.SplitHostPort(port1)
 	_, p2, _ := net.SplitHostPort(port2)
@@ -174,19 +135,15 @@ func TestMultipleSiteBlocksShareOneInstance(t *testing.T) {
 	admin off
 }
 http://a.example.test:` + p1 + ` {
-	schild {
-		config ` + site.cfgPath + `
-	}
+	schild
 	reverse_proxy ` + strings.TrimPrefix(backend.URL, "http://") + `
 }
 http://b.example.test:` + p2 + ` {
-	schild {
-		config ` + site.cfgPath + `
-	}
+	schild
 	reverse_proxy ` + strings.TrimPrefix(backend.URL, "http://") + `
 }
 `
-	cfg := adaptedCaddyfile(t, text)
+	cfg := adaptedCaddyfile(t, withOptions(t, text, site.dir, site.dataDir()))
 	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)
@@ -308,6 +265,7 @@ func overOneConnection(t *testing.T, addr string) func(host string) (int, string
 // stepwise: freeing A while B is alive leaves TMPDIR on B (not on A's now
 // deleted directory); freeing B restores the value TMPDIR had before.
 func TestTmpdirStack(t *testing.T) {
+	t.Setenv(crowdsec.TestURLEnv, "http://127.0.0.1:9") // tests never reach the real hub
 	dirA, dirB := t.TempDir(), t.TempDir()
 	origDir := t.TempDir()
 	t.Setenv("TMPDIR", origDir)
@@ -315,10 +273,13 @@ func TestTmpdirStack(t *testing.T) {
 	if orig != origDir {
 		t.Fatalf("TMPDIR = %q, want %q", orig, origDir)
 	}
-	cfgA := writeSiteAt(t, dirA, testport.Free(t), testport.Free(t), "")
-	cfgB := writeSiteAt(t, dirB, testport.Free(t), testport.Free(t), "")
+	optionsFor := func(dir string) core.Options {
+		settings := gateway_settings.GatewaySettings{NodeName: "plugin-test", DataDir: filepath.Join(dir, "data")}
+		settings.SetDefaults()
+		return core.Options{Settings: settings, BodyTemp: true, NoListeners: true, Modules: modulesForTest(t)}
+	}
 
-	gw, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgA, BodyTemp: true, NoListeners: true, Modules: modulesForTest(t)})
+	gw, err := core.NewGateway(t.Context(), optionsFor(dirA))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +288,7 @@ func TestTmpdirStack(t *testing.T) {
 	if got := os.Getenv("TMPDIR"); got != dirAEnv {
 		t.Fatalf("TMPDIR after session A build = %q, want %q", got, dirAEnv)
 	}
-	b, err := core.NewGateway(t.Context(), core.Options{ConfigPath: cfgB, BodyTemp: true, NoListeners: true, Modules: modulesForTest(t)})
+	b, err := core.NewGateway(t.Context(), optionsFor(dirB))
 	if err != nil {
 		t.Fatal(err)
 	}

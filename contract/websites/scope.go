@@ -18,10 +18,10 @@ import (
 // SchemaScope is the input schema of the website-scope vectors.
 const SchemaScope = "website-scope"
 
-// The scopes of a key of schild.yaml (x-scope in config/schild.schema.json)
+// The scopes of a setting (x-scope in config/settings.schema.json)
 // are ScopeGateway and ScopeWebsite.
 
-// Kinds of a key of schild.yaml.
+// Kinds of a setting.
 const (
 	KindObject = "object" // holds further keys
 	KindValue  = "value"  // one value: the first set layer holds
@@ -29,7 +29,7 @@ const (
 	KindItems  = "items"  // a list whose items name their website themselves
 )
 
-// Setting is the scope and the kind of one key of schild.yaml.
+// Setting is the scope and the kind of one setting of the gateway.
 type Setting struct {
 	Path  string `json:"-"`
 	Scope string `json:"scope"`
@@ -37,35 +37,21 @@ type Setting struct {
 }
 
 var (
-	configOnce    sync.Once
-	configDoc     map[string]any
-	configLoadErr error
+	settingsOnce sync.Once
+	settingsDoc  map[string]any
+	settingsErr  error
 )
 
-func configSchema() (map[string]any, error) {
-	configOnce.Do(func() {
-		b, ok := schema.Files()[schema.ConfigSite+".schema.json"]
+func settingsSchema() (map[string]any, error) {
+	settingsOnce.Do(func() {
+		b, ok := schema.Files()[schema.Settings+".schema.json"]
 		if !ok {
-			configLoadErr = fmt.Errorf("websites: schema %s is not embedded", schema.ConfigSite)
+			settingsErr = fmt.Errorf("websites: schema %s is not embedded", schema.Settings)
 			return
 		}
-		if configLoadErr = json.Unmarshal(b, &configDoc); configLoadErr == nil {
-			addModuleSettings(configDoc)
-		}
+		settingsErr = json.Unmarshal(b, &settingsDoc)
 	})
-	return configDoc, configLoadErr
-}
-
-// addModuleSettings adds the settings that lie with a module (x-modules) as sections. A
-// website holds them under the same paths as before they moved.
-func addModuleSettings(doc map[string]any) {
-	modules, _ := doc["x-modules"].(map[string]any)
-	props, _ := doc["properties"].(map[string]any)
-	for name, section := range modules {
-		if node, ok := section.(map[string]any); ok {
-			props[name] = node
-		}
-	}
+	return settingsDoc, settingsErr
 }
 
 // deref follows a reference into $defs of the same file. A reference to
@@ -134,11 +120,10 @@ func settingIn(doc map[string]any, path string) (Setting, bool) {
 	return Setting{Path: path, Scope: scope, Kind: kindOf(doc, node, path)}, true
 }
 
-// SettingOf returns the scope and kind of a key of schild.yaml, named by its
-// keys joined with a dot (rules.crs.state). ok is false for a key that neither
-// schild.yaml nor a module has.
+// SettingOf returns the scope and kind of a setting, named by its
+// keys joined with a dot (rules.crs.state). ok is false for a setting that does not exist.
 func SettingOf(path string) (Setting, bool) {
-	doc, err := configSchema()
+	doc, err := settingsSchema()
 	if err != nil {
 		return Setting{}, false
 	}
@@ -172,11 +157,11 @@ func settingsIn(doc map[string]any) []Setting {
 	return out
 }
 
-// Settings lists every named key of schild.yaml with its scope and kind, in
+// Settings lists every setting with its scope and kind, in
 // the order of their paths. The keys of a map (behaviour.preset_limit_modes)
 // have no name and are not listed.
 func Settings() []Setting {
-	doc, err := configSchema()
+	doc, err := settingsSchema()
 	if err != nil {
 		return nil
 	}
@@ -386,13 +371,13 @@ func RunScopeVector(raw []byte) (any, error) {
 	case "scope":
 		s, ok := SettingOf(path)
 		if !ok {
-			return nil, schemaErr("schild.yaml has no key %s", path)
+			return nil, schemaErr("there is no setting %s", path)
 		}
 		return s, nil
 	case "value":
 		s, ok := SettingOf(path)
 		if !ok {
-			return nil, schemaErr("schild.yaml has no key %s", path)
+			return nil, schemaErr("there is no setting %s", path)
 		}
 		if s.Scope != ScopeWebsite {
 			return nil, schemaErr("%s has scope %s", path, s.Scope)

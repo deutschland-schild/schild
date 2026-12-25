@@ -84,7 +84,7 @@ var (
 	ErrClientGone = &LimitError{Status: http.StatusBadRequest, Code: bodylimit.CodeClientGone}
 )
 
-// DefaultLimits mirror schild.yaml defaults (Body) and schild's fixed hard
+// DefaultLimits mirror the defaults of the settings (Body) and schild's fixed hard
 // limits. Args 1000 is PHP's default max_input_vars, so a Laravel or
 // WordPress backend never sees more anyway. The query, header and cookie
 // limits are far above what browsers, Laravel, WordPress and Livewire send

@@ -60,7 +60,7 @@ func ConfigHashOf(gw *core.Gateway) string {
 	if rules, ok := moduleOf[waf.Rules](gw); ok {
 		local = rules.LocalRulesText()
 	}
-	return agentapi.ConfigVersion(gw.Core().SchildYAML(), local)
+	return agentapi.ConfigVersion(gw.Core().SettingsJSON(), local)
 }
 
 // SettingsDropped: settings stored by the dashboard were not applied at the start, and have

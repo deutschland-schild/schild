@@ -17,7 +17,7 @@ import (
 //
 //	apps.schild.modules.allowlist
 //
-// schild.yaml has no such section. Entries of the dashboard, of `schild allow` and of the
+// Entries of the dashboard, of `schild allow` and of the
 // websites lie in schild.db and count in addition. A change needs a reload.
 //
 // Nothing has a default: an entry says itself what it allows, and until when.

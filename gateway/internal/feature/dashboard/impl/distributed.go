@@ -117,7 +117,7 @@ type distributedSettingsPatch struct {
 }
 
 // thresholdsFromPatches checks a thresholds patch against the bounds of
-// schild.schema.json (distributedDetector), so a refused value names its
+// the module behaviour, so a refused value names its
 // field. The config validation of the commit stays the authority.
 func thresholdsFromPatches(in map[string]detectorThresholdsPatch) (map[string]config.DetectorThresholds, []dashboard.FieldError) {
 	out := map[string]config.DetectorThresholds{}
@@ -309,7 +309,7 @@ func (s *DashboardService) endWave(w http.ResponseWriter, r *http.Request) {
 
 func (s *DashboardService) distributedSettings(ctx context.Context) distributedSettings {
 	c, in := s.rules.Settings(), s.rules.Rules()
-	out := distributedSettings{LearningDays: c.LearningDays, LearningUntil: timeTextOrNil(in.LearningUntil), GatewayObserve: s.config().Mode == "observe",
+	out := distributedSettings{LearningDays: c.LearningDays, LearningUntil: timeTextOrNil(in.LearningUntil), GatewayObserve: s.core.Settings.Mode() == "observe",
 		RouteTighten: c.RouteTighten, AccountSlowdown: c.AccountSlowdown, Routes: c.Routes, FingerprintKind: behaviourFPHeaders}
 	if c.JA4Header != "" {
 		out.FingerprintKind = behaviourFPJA4

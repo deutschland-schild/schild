@@ -21,9 +21,9 @@ func TestMonitoringBounds(t *testing.T) {
 		}
 		return monitoringBounds(path)
 	}
-	defaults, err := bounds("schild.yaml", "config_version: 0\nnode_name: gw-1\nupstream: {url: \"http://127.0.0.1:9\"}\n")
+	defaults, err := bounds("Caddyfile", "http://a.example {\n\trespond ok\n}\n")
 	if err != nil || defaults.MetricsBoundBytes(1) == 0 || defaults.RequestsMaxSizeMB != 512 || defaults.MaxTrackedWebsites != 32 {
-		t.Fatalf("schild.yaml: %v, %+v", err, defaults)
+		t.Fatalf("without settings: %v, %+v", err, defaults)
 	}
 	for modules, want := range map[string]struct {
 		metrics    bool

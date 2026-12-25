@@ -177,7 +177,7 @@ func (m *HostInventory) verifyAndStoreReport(ctx context.Context, raw []byte) (s
 		ratelog.Error(m.log, "agent trust store", "err", err)
 		return "retry", "", ""
 	}
-	vctx := &verify.Context{Now: m.now(), Trust: ts, Gateway: m.site.NodeName,
+	vctx := &verify.Context{Now: m.now(), Trust: ts, Gateway: m.nodeName,
 		Revoked: func(k string) bool { return revoked[k] },
 		Seen: func(n string) bool {
 			_, ok := m.nonceDigest(ctx, n)

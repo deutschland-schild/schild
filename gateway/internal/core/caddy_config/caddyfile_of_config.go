@@ -1,20 +1,19 @@
 package caddy_config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
 
-	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON
 // of the app schild.
 type Caddyfile struct {
+	// File is its path. Imports are relative to it.
+	File string `json:"file"`
 	Text string `json:"text"`
 	// SiteBlocksOfModules go behind Text.
 	SiteBlocksOfModules SiteBlocksOfModules `json:"site_blocks_of_modules,omitempty"`
@@ -32,9 +31,11 @@ type Caddyfile struct {
 // config with the websites bound.
 type CheckedCaddyfile struct {
 	Ingress             *Ingress
+	File                string // the path of Text
 	Text                []byte
 	SiteBlocksOfModules SiteBlocksOfModules
 	Websites            *modules.WebsitesOfConfig
+	Proxies             modules.ProxiesInFront
 	// WarningsOfModules are those of Ingress.Check.Warnings that come from the checks of
 	// the modules.
 	WarningsOfModules []string
@@ -42,13 +43,13 @@ type CheckedCaddyfile struct {
 
 // Caddyfile is n for the JSON of the app schild. replaces is Caddyfile.Replaces.
 func (n *CheckedCaddyfile) Caddyfile(replaces string) *Caddyfile {
-	return &Caddyfile{Text: string(n.Text), SiteBlocksOfModules: n.SiteBlocksOfModules, Digest: textSHA(n.Ingress.JSON), Replaces: replaces}
+	return &Caddyfile{File: n.File, Text: string(n.Text), SiteBlocksOfModules: n.SiteBlocksOfModules, Digest: textSHA(n.Ingress.JSON), Replaces: replaces}
 }
 
 // ConfigFor says for which gateway a config of Caddy is made.
 type ConfigFor struct {
-	Site    *config.Site
-	DataDir string
+	Caddyfile string // its path
+	DataDir   string
 	// Loaded are the modules of the config by their ID, with their settings. They change
 	// and check it.
 	Loaded map[string]modules.SchildServiceFactory
@@ -58,13 +59,13 @@ type ConfigFor struct {
 	RunningWebsites *modules.WebsitesOfConfig
 }
 
-// CheckCaddyfile takes text (nil: the file of ingress.caddyfile) with added behind it
+// CheckCaddyfile takes text (nil: the file at f.Caddyfile) with added behind it
 // all the way to a config: Caddy's adapter makes JSON of it, the modules change it, the
 // core refuses what no module may allow, each website gets its name, and the modules check
 // the result. After an error Ingress has what the report shows, nil when there is nothing.
 func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*CheckedCaddyfile, error) {
-	n := &CheckedCaddyfile{Text: text, SiteBlocksOfModules: added}
-	hosts, err := added.check(f.Site.Ingress.Caddyfile)
+	n := &CheckedCaddyfile{File: f.Caddyfile, Text: text, SiteBlocksOfModules: added}
+	hosts, err := added.check(f.Caddyfile)
 	if err != nil {
 		return n, err
 	}
@@ -73,10 +74,13 @@ func (f ConfigFor) CheckCaddyfile(text []byte, added SiteBlocksOfModules) (*Chec
 		return n, f.blameModules(text, added, err)
 	}
 	n.Ingress.Check.HostsOfModules = hosts
+	if n.Proxies, err = proxiesInFront(n.Ingress.JSON); err != nil {
+		return n, err
+	}
 	if err := f.checkSiteBlocks(text, added, n.Ingress.JSON); err != nil {
 		return n, err
 	}
-	n.Websites = websitesOf(f.Site, body, n.Ingress, nil)
+	n.Websites = websitesOf(f.Caddyfile, body, n.Ingress, nil)
 	// Without websites the config is refused below. The checks come first: most often it is
 	// a site without schild, and they say how to add it.
 	websites := n.Websites
@@ -110,20 +114,20 @@ func (f ConfigFor) CheckCaddyfileOf(file *Caddyfile) (*CheckedCaddyfile, error) 
 	if textSHA(n.Ingress.JSON) != file.Digest {
 		if n.Ingress.StorageRoot != "" && FileStorageRoot(n.Ingress.JSON) == "" {
 			// A module put a storage of its own around the folder, as the group of gateways does.
-			return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. After a change of cluster settings in the JSON of Caddy load that file with --adapter schild, which makes the config anew for a gateway of a group. Otherwise a file the Caddyfile imports changed while it was read, or the command has other variables of the environment than schild")
+			return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. The settings of the module cluster in it are other ones than those the config was made with: load the Caddyfile with schild reload, which makes the config anew. Otherwise a file the Caddyfile imports changed while it was read, or the command has other variables of the environment than schild")
 		}
 		return nil, errors.New("ingress: the Caddyfile gives another config here than in the command. Either a file it imports changed while it was read: run the command again. Or it uses variables of the environment, and the command has others than schild: use systemctl reload schild")
 	}
 	return n, nil
 }
 
-// CheckFiles checks that the Caddyfile at caddyfile and the site blocks of the modules still
+// CheckFiles checks that the Caddyfile and the site blocks of the modules still
 // are what the adapter read. loading are the IDs of the modules that load other site blocks
 // right now.
-func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, loading []string) error {
+func (file *Caddyfile) CheckFiles(dataDir string, running InForce, loading []string) error {
 	// The adapter read the files in the process of the command. They
 	// have to hold the same still.
-	text, err := os.ReadFile(caddyfile)
+	text, err := os.ReadFile(file.File)
 	if err != nil {
 		return fmt.Errorf("ingress: %w", err)
 	}
@@ -144,28 +148,4 @@ func (file *Caddyfile) CheckFiles(caddyfile, dataDir string, running InForce, lo
 		}
 	}
 	return nil
-}
-
-// AddSchild adds to the Caddy config m of the sites what makes it a config of
-// schild: the app schild, and the admin API on a socket that only the user of
-// schild opens. file is nil without a Caddyfile. settings are the JSON of the
-// modules by their name.
-func AddSchild(m map[string]any, path string, base map[string]any, dataDir string, file *Caddyfile, settings map[string]json.RawMessage) ([]byte, error) {
-	m["admin"] = map[string]any{
-		"listen": "unix/" + host_commands.SocketPath(dataDir) + "|0600",
-		// The files of the operator are the configuration. A stored copy
-		// would be a second one.
-		"config": map[string]any{"persist": false},
-	}
-	apps, _ := m["apps"].(map[string]any)
-	if apps == nil {
-		apps = map[string]any{}
-		m["apps"] = apps
-	}
-	schild := map[string]any{"config_file": path, "site": base, "modules": settings}
-	if file != nil {
-		schild["caddyfile"] = file
-	}
-	apps["schild"] = schild
-	return json.Marshal(m)
 }

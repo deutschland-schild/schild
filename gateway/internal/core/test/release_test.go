@@ -3,31 +3,18 @@
 package test
 
 import (
-	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
-const releaseYAML = `config_version: 0
-profile: test
-node_name: rel
-upstream: { url: "http://127.0.0.1:9" }
-storage: { path: %s }
-`
-
 // Release builds refuse the test profile (E5, ADR-0012). Test keys are refused by
-// the module schild.servercheck before core.NewGateway runs (the keys of agents); the gateway holds no other key (FEAT-17).
+// the module schild.servercheck (the keys of agents); the gateway holds no other key (FEAT-17).
 func TestReleaseRefusesTestProfile(t *testing.T) {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "schild.yaml")
-	if err := os.WriteFile(p, []byte(strings.Replace(releaseYAML, "%s", filepath.Join(dir, "data"), 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := core.NewGateway(context.Background(), core.Options{ConfigPath: p, NoListeners: true}); err == nil || !strings.Contains(err.Error(), "test") {
+	settings := gateway_settings.GatewaySettings{Profile: gateway_settings.ProfileTest, NodeName: "rel"}
+	settings.SetDefaults()
+	if err := settings.Check(); err == nil || !strings.Contains(err.Error(), "test") {
 		t.Fatalf("test profile accepted in a release build: %v", err)
 	}
 }

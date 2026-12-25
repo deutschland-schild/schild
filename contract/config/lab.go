@@ -30,6 +30,11 @@ type LabConfig struct {
 	Dashboard     LabDashboard `json:"dashboard"`
 }
 
+// Storage is where the lab keeps its data.
+type Storage struct {
+	Path string `json:"path"`
+}
+
 type Identity struct {
 	Operator string `json:"operator"`
 	Lab      string `json:"lab"`

@@ -16,7 +16,7 @@ func TestCompileAll(t *testing.T) {
 	if err := Check(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{Ack, ConfigLab, ConfigSite, Checkpoint, commonName, Envelope, Events, Feedback, Results, RuleBundle, Signal, Stream, Submission, Withdrawal}
+	want := []string{Ack, ConfigLab, Settings, Checkpoint, commonName, Envelope, Events, Feedback, Results, RuleBundle, Signal, Stream, Submission, Withdrawal}
 	got := strings.Join(Names(), ",")
 	for _, w := range want {
 		if !strings.Contains(got, w) {

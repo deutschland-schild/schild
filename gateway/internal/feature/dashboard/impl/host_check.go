@@ -33,8 +33,8 @@ func (s *DashboardService) checkHost(next http.Handler) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = fmt.Fprintf(w, "schild dashboard: the host name %q is not allowed here.\n\n"+
-			"Open the dashboard with localhost or the IP address of this server, or add the name to %s in the JSON config of Caddy (apps.schild.modules) and load it with schild reload --config FILE:\n\n"+
-			"\"dashboard\": {\"allowed_hosts\": [%q]}\n", name, allowedHostsKey, name)
+			"Open the dashboard with localhost or the IP address of this server, or add the name to %s in the global option schild of the Caddyfile and run schild reload:\n\n"+
+			"dashboard {\n\tallowed_hosts %s\n}\n", name, allowedHostsKey, name)
 	})
 }
 

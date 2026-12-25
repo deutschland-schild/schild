@@ -38,10 +38,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -56,13 +54,13 @@ import (
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
-	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
@@ -94,6 +92,8 @@ type Harness struct {
 	endModules  func() // of core.NewGateway, without Listeners
 	cancel      context.CancelFunc
 	Password    string
+	// Settings are those of the gateway itself, for the next Reload.
+	Settings gateway_settings.GatewaySettings
 	// ModuleSettings are those of Options for the next Reload.
 	ModuleSettings map[string]string
 	// ownSettings is what the harness itself sets, for modules that are not in
@@ -111,7 +111,6 @@ type Options struct {
 	// (ADR-0004); "" and autoblock are every other gateway.
 	Mode    string
 	Profile string // "" or test
-	Extra   string // appended YAML
 	// Rules are the settings of the module waf as YAML lines (two spaces deep), e.g.
 	// "  crs: {state: detect}\n". The harness adds local.dir <dir>/rules.d
 	// and crowdsec.auto_update false unless they name local or crowdsec;
@@ -119,8 +118,7 @@ type Options struct {
 	Rules string
 	// ModuleSettings is the JSON of modules by their name (apps.schild.modules), e.g.
 	// "export". A test with Listeners may change Harness.ModuleSettings before a Reload.
-	// The harness adds the address of the dashboard (Harness.DashAddr) unless the JSON of
-	// "dashboard" has a listen.
+	// The harness adds what a test cannot run without (AllModuleSettings).
 	ModuleSettings map[string]string
 	// Listeners starts the gateway through Caddy, as the binary does, with
 	// real listeners (sites, dashboard, metrics) on free ports instead of
@@ -131,11 +129,14 @@ type Options struct {
 	SentCaddyfile string
 	// Dir reuses a directory (restart tests).
 	Dir string
-	// Caddyfile switches to ingress mode (ADR-0014): the text is written to
+	// Caddyfile are the websites (ADR-0014): the text is written to
 	// <dir>/Caddyfile with {backend} replaced by the backend's host:port and
-	// {port} by a free port (Harness.IngressAddr); listen.proxy and upstream
-	// are left out.
+	// {port} by a free port (Harness.IngressAddr). The harness adds the settings of
+	// schild to the global options. Without it there is one website for every host, as
+	// `schild proxy` has it.
 	Caddyfile string
+	// TrustedProxies are the proxies in front, nil for this machine (not with Listeners).
+	TrustedProxies []string
 	// CoreOnly runs the gateway as a small build with the modules of NeededModules only
 	// (not with Listeners).
 	CoreOnly bool
@@ -215,11 +216,9 @@ func New(t testing.TB, o Options) *Harness {
 		t.Fatal(err)
 	}
 	h.setModuleSettings(o, geoDatabase)
-	yaml := h.yaml(o)
-	cfgPath := filepath.Join(h.Dir, "schild.yaml")
-	if err := os.WriteFile(cfgPath, []byte(yaml), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.Settings = gateway_settings.GatewaySettings{Profile: o.Profile, NodeName: "test-node", DataDir: filepath.Join(h.Dir, "data")}
+	h.Settings.SetDefaults()
+	path := h.writeFirstCaddyfile(o)
 	ctx, cancel := context.WithCancel(context.Background())
 	h.cancel = cancel
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -230,7 +229,7 @@ func New(t testing.TB, o Options) *Harness {
 	var err error
 	loaded := caddyplugin.Modules()
 	if o.Listeners {
-		gw, err = h.startCaddy(ctx, cfgPath, []byte(yaml), log, o)
+		gw, err = h.startCaddy(ctx, path, log, o)
 		if o.StartFails {
 			if err == nil {
 				t.Error("the gateway started, the test expects it to refuse")
@@ -245,8 +244,17 @@ func New(t testing.TB, o Options) *Harness {
 		}
 		delete(loaded, o.Without)
 		var forConfig core.LoadedModules
-		if forConfig, h.endModules, err = oneConfig(t, loaded, h.withDashboardAddress(h.AllModuleSettings())); err == nil {
-			gw, err = core.NewGateway(ctx, core.Options{ConfigPath: cfgPath, Modules: forConfig, Log: log, NoListeners: true, BotsNow: botsNow(o)})
+		opts := h.CoreOptions(core.LoadedModules{})
+		opts.Log, opts.BotsNow = log, botsNow(o)
+		if o.TrustedProxies != nil {
+			opts.ProxiesInFront.Trusted = o.TrustedProxies
+		}
+		if o.Caddyfile != "" {
+			opts.Caddyfile, err = CheckedCaddyfile(path)
+		}
+		if forConfig, h.endModules, err = oneConfigUnless(err, t, loaded, h.AllModuleSettings()); err == nil {
+			opts.Modules = forConfig
+			gw, err = core.NewGateway(ctx, opts)
 		}
 	}
 	if o.NewFails {
@@ -270,6 +278,7 @@ func New(t testing.TB, o Options) *Harness {
 			o.BeforeLoops(gw)
 		}
 		gw.Loops(ctx)
+		gw.FirstConfigRuns(ctx) // as Caddy says once every app has started
 	}
 	backendURL := h.Backend.URL
 	forward := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -290,6 +299,13 @@ func New(t testing.TB, o Options) *Harness {
 	h.Client = &http.Client{Jar: jar}
 	t.Cleanup(h.Close)
 	return h
+}
+
+// CoreOptions are the options of a gateway without Caddy that has the settings of h.
+func (h *Harness) CoreOptions(loaded core.LoadedModules) core.Options {
+	return core.Options{Settings: h.Settings, Modules: loaded, NoListeners: true,
+		Load:           func([]byte) error { return errors.New("this gateway runs without Caddy") },
+		ProxiesInFront: modules.ProxiesInFront{Trusted: []string{"127.0.0.1/32", "::1/128"}}}
 }
 
 type runningDashboard interface {
@@ -376,6 +392,14 @@ func oneConfig(t testing.TB, factories map[string]modules.SchildServiceFactory, 
 	}, err
 }
 
+// oneConfigUnless is oneConfig, but with err there is no config.
+func oneConfigUnless(err error, t testing.TB, factories map[string]modules.SchildServiceFactory, settings map[string]string) (core.LoadedModules, func(), error) {
+	if err != nil {
+		return core.LoadedModules{}, func() {}, err
+	}
+	return oneConfig(t, factories, settings)
+}
+
 // cleanUp does what Caddy does with the modules of a config that ended.
 func cleanUp(t testing.TB, loaded map[string]modules.SchildServiceFactory) {
 	for id, m := range loaded {
@@ -387,33 +411,11 @@ func cleanUp(t testing.TB, loaded map[string]modules.SchildServiceFactory) {
 	}
 }
 
-// adapt makes the Caddy config of the schild.yaml and puts AllModuleSettings into it. Such
-// a JSON goes through the adapter again, because settings can change the rest of the
-// config (caddy_config.AdaptSchildYAML).
-func (h *Harness) adapt(path string, body []byte) ([]byte, []caddyconfig.Warning, error) {
-	b, said, err := caddyconfig.GetAdapter("schild").Adapt(body, map[string]any{"filename": path})
-	if err != nil {
-		return b, said, err
-	}
-	var cfg map[string]any
-	if err := json.Unmarshal(b, &cfg); err != nil {
-		return nil, said, err
-	}
-	loaded := cfg["apps"].(map[string]any)["schild"].(map[string]any)["modules"].(map[string]any)
-	for name, settings := range h.withDashboardAddress(h.AllModuleSettings()) {
-		loaded[name] = json.RawMessage(settings)
-	}
-	if b, err = json.Marshal(cfg); err != nil {
-		return nil, said, err
-	}
-	return caddyconfig.GetAdapter("schild").Adapt(b, map[string]any{"filename": filepath.Join(h.Dir, "caddy.json")})
-}
-
 // startCaddy starts the gateway as `schild run` does: the config of the
 // adapter, loaded by Caddy, which starts the module schild. It returns when
 // all of it runs. Caddy stops when ctx ends or the process gets SIGTERM, the
 // signal a drain sends.
-func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log *slog.Logger, o Options) (*core.Gateway, error) {
+func (h *Harness) startCaddy(ctx context.Context, path string, log *slog.Logger, o Options) (*core.Gateway, error) {
 	var gw *core.Gateway
 	core.TestOptions = func(opts *core.Options) {
 		// TMPDIR belongs to the whole test binary.
@@ -433,7 +435,7 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 	}
 	term := make(chan os.Signal, 1)
 	signal.Notify(term, syscall.SIGTERM)
-	cfg, _, err := h.adapt(path, body)
+	cfg, _, err := adapted(path)
 	if err == nil {
 		err = caddy.Load(cfg, true)
 	}
@@ -454,59 +456,6 @@ func (h *Harness) startCaddy(ctx context.Context, path string, body []byte, log 
 		h.done <- caddy.Stop()
 	}()
 	return gw, nil
-}
-
-// Reload is `schild reload`: the adapter reads schild.yaml and the Caddyfile
-// again, and Caddy loads the config.
-func (h *Harness) Reload() (warnings []string, err error) {
-	path := filepath.Join(h.Dir, "schild.yaml")
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	cfg, said, err := h.adapt(path, body)
-	for _, w := range said {
-		warnings = append(warnings, w.Message)
-	}
-	if err != nil {
-		return warnings, err
-	}
-	return warnings, caddy.Load(cfg, true)
-}
-
-// yaml is schild.yaml: the plain proxy to the backend, or a Caddyfile.
-func (h *Harness) yaml(o Options) string {
-	t := h.T
-	var b strings.Builder
-	b.WriteString("config_version: 0\nnode_name: test-node\n")
-	if o.Profile == "test" {
-		b.WriteString("profile: test\n")
-	}
-	if o.Caddyfile != "" {
-		h.IngressAddr = FreeAddr(t)
-		_, port, _ := net.SplitHostPort(h.IngressAddr)
-		text := strings.NewReplacer("{backend}", strings.TrimPrefix(h.Backend.URL, "http://"), "{port}", port).Replace(o.Caddyfile)
-		cf := filepath.Join(h.Dir, "Caddyfile")
-		if err := os.WriteFile(cf, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if o.SentCaddyfile != "" {
-			sent := filepath.Join(h.Dir, "data", "ingress", "sent.caddyfile")
-			text := strings.NewReplacer("{backend}", strings.TrimPrefix(h.Backend.URL, "http://"), "{port}", port).Replace(o.SentCaddyfile)
-			if err := os.MkdirAll(filepath.Dir(sent), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(sent, []byte(text), 0o600); err != nil {
-				t.Fatal(err)
-			}
-		}
-		fmt.Fprintf(&b, "ingress:\n  caddyfile: %q\n  storage: %q\n", cf, filepath.Join(h.Dir, "caddy"))
-	} else {
-		fmt.Fprintf(&b, "listen:\n  proxy: %q\nupstream:\n  url: %q\n", h.ProxyAddr, h.Backend.URL)
-	}
-	fmt.Fprintf(&b, "storage:\n  path: %s\n%s",
-		filepath.Join(h.Dir, "data"), o.Extra)
-	return b.String()
 }
 
 // Stop ends the gateway (Caddy too in listener mode) and returns its error, with

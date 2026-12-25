@@ -8,9 +8,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
-	"sync/atomic"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -42,14 +40,14 @@ type moduleSet struct {
 	leavesTraffic        []modules.LeavesTraffic
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
 	loadsSiteBlocks       map[string]modules.LoadsSiteBlocks
-	usesSettings          []modules.UsesSettings
+	comesIntoForce        []modules.ComesIntoForce
 	checksChangedSettings []modules.ChecksChangedSettings
 	reloadsOnSignal       []modules.ReloadsOnSignal
 	pausesChanges         []modules.PausesChangesDuringReload
 	hasWebsiteSettings    []modules.HasWebsiteSettings
 	providesHostCommands  []host_commands.ProvidesHostCommands
-	// next are the settings of the config while it does not run yet.
-	next atomic.Pointer[config.Site]
+	// proxies are SchildCore.Proxies.
+	proxies modules.ProxiesInFront
 	// settings is LoadedModules.Settings.
 	settings map[string]json.RawMessage
 	// atConfigEnd is LoadedModules.AtConfigEnd.
@@ -68,34 +66,33 @@ func (gw *Gateway) RunningModules() modules.BuiltModules { return gw.modules.Loa
 func (gw *Gateway) core() modules.SchildCore { return gw.coreOf(gw.modules.Load()) }
 
 func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
+	caddyfilePath := ""
+	if gw.opts.Caddyfile != nil {
+		caddyfilePath = gw.opts.Caddyfile.File
+	}
 	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
 		Started:      gw.started,
 		NoListeners:  gw.opts.NoListeners,
 		CaddyStorage: gw.caddyStorage, EndProcess: gw.Drain,
 		AtConfigEnd: set.atConfigEnd,
-		Config: func() *config.Site {
-			if next := set.next.Load(); next != nil {
-				return next
-			}
-			return gw.Config()
-		},
-		SchildYAML: gw.schildYAML,
+		Settings:    gw.opts.Settings, OwnSites: gw.opts.Caddyfile == nil, CaddyfilePath: caddyfilePath, Proxies: set.proxies,
+		SettingsJSON: func() []byte { return gw.settingsOf(gw.modules.Load()).JSON() },
 	}
 }
 
-// makeModules takes the modules of a config with the settings next through Build, Connect
-// and Load. They do not work yet: useModules puts them to work. After an error none of
+// makeModules takes the modules of a config through Build, Connect and Load. file is its
+// Caddyfile, nil when schild does not know the sites. They do not work yet: useModules puts them to work. After an error none of
 // them does, and the modules that run stay as they are.
-func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, next *config.Site) (*moduleSet, error) {
+func (gw *Gateway) makeModules(ctx context.Context, loaded LoadedModules, file *caddy_config.CheckedCaddyfile) (*moduleSet, error) {
 	from := loaded.Factories
-	if next == nil {
-		next = gw.Config()
-	}
-	if err := caddy_config.CheckModuleListeners(next, from); err != nil {
+	if err := caddy_config.CheckModuleListeners(gw.opts.Settings, from); err != nil {
 		return nil, err
 	}
 	set := &moduleSet{ids: slices.Sorted(maps.Keys(from)), factories: from, settings: loaded.Settings, atConfigEnd: loaded.AtConfigEnd}
-	set.next.Store(next)
+	set.proxies = gw.opts.ProxiesInFront
+	if file != nil {
+		set.proxies = file.Proxies
+	}
 	core := gw.coreOf(set)
 	for _, id := range set.ids {
 		core.Caddyfile = runningCaddyfile{gw: gw, module: id}
@@ -126,7 +123,7 @@ func (set *moduleSet) connect() (err error) {
 	if set.recordsAppliedConfig, err = set.running.FindOrAbsent(modules.NeverRecordsAppliedConfig); err != nil {
 		return err
 	}
-	set.usesSettings = set.running.FindAll[modules.UsesSettings]()
+	set.comesIntoForce = set.running.FindAll[modules.ComesIntoForce]()
 	set.checksChangedSettings = set.running.FindAll[modules.ChecksChangedSettings]()
 	set.reloadsOnSignal = set.running.FindAll[modules.ReloadsOnSignal]()
 	set.pausesChanges = set.running.FindAll[modules.PausesChangesDuringReload]()
@@ -174,11 +171,12 @@ func (set *moduleSet) load(ctx context.Context) error {
 	return nil
 }
 
-// useModules puts set in place of the modules of the config before. Called as
-// tellSettings.
+// useModules puts set in place of the modules of the config before. Called with gw.mu held, or
+// before anything else runs.
 func (gw *Gateway) useModules(ctx context.Context, set *moduleSet) {
-	gw.tellSettings(ctx, set, gw.Config())
-	set.next.Store(nil)
+	for _, m := range set.comesIntoForce {
+		m.ComeIntoForce(ctx)
+	}
 	gw.modules.Store(set)
 	set.takesRequests.TakeOver()
 }

@@ -125,7 +125,7 @@ func TestBudgetReserveCappedOnLargeDisk(t *testing.T) {
 }
 
 func TestBudgetBeforeFirstStart(t *testing.T) {
-	// storage.path does not exist yet: the file system of its parent.
+	// data_dir does not exist yet: the file system of its parent.
 	base := t.TempDir()
 	seen := fakeFS(t, 100*gib, 50*gib)
 	f, err := Check(0, 100, both, filepath.Join(base, "a", "b"), 0)

@@ -15,21 +15,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
-// ingressFiles are a schild.yaml and the Caddyfile it names, with options in the block schild.
-func ingressFiles(t *testing.T, options string) (yaml string) {
+// caddyfileWith is a Caddyfile with options in the global option schild.
+func caddyfileWith(t *testing.T, options string) (path string) {
 	t.Helper()
 	dir := t.TempDir()
-	file := filepath.Join(dir, "Caddyfile")
-	yaml = filepath.Join(dir, "schild.yaml")
-	for path, text := range map[string]string{
-		file: "{\n\tschild {\n" + options + "\n\t}\n}\n\nhttp://shop.example:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:1\n}\n",
-		yaml: "config_version: 0\nprofile: test\nnode_name: test\ningress:\n  caddyfile: " + file + "\nstorage:\n  path: " + dir + "/data\n",
-	} {
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	path = filepath.Join(dir, "Caddyfile")
+	text := "{\n\tschild {\n\t\tdata_dir " + dir + "/data\n" + options + "\n\t}\n}\n\nhttp://shop.example:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:1\n}\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	return yaml
+	return path
 }
 
 func modulesOf(t *testing.T, cfg []byte) map[string]json.RawMessage {
@@ -80,12 +75,12 @@ func TestGlobalOptionRefuses(t *testing.T) {
 
 // The adapter and the commands that run next to the gateway get the settings of the block.
 func TestSettingsOfTheGlobalOption(t *testing.T) {
-	yaml := ingressFiles(t, "waf {\ncrs {\nstate detect\n}\n}")
-	body, err := os.ReadFile(yaml)
+	path := caddyfileWith(t, "waf {\ncrs {\nstate detect\n}\n}")
+	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, _, err := caddy_config.AdaptSchildYAML(yaml, body)
+	cfg, _, err := caddy_config.Adapt(path, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +92,7 @@ func TestSettingsOfTheGlobalOption(t *testing.T) {
 			State string `json:"state"`
 		} `json:"crs"`
 	}
-	if err := caddy_config.ModuleSettings(yaml, "waf", &own); err != nil {
+	if err := caddy_config.ModuleSettings(path, "waf", &own); err != nil {
 		t.Fatal(err)
 	}
 	if own.CRS.State != "detect" {

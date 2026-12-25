@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,11 +25,6 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 )
-
-// withModule puts another module next to the hot path and the storage.
-func withModule(cfg []byte, module string) []byte {
-	return bytes.Replace(cfg, []byte(`"modules":{"hot_path":{},"storage":{}}`), []byte(`"modules":{"hot_path":{},"storage":{},`+module+`}`), 1)
-}
 
 // TestCoreWithWhatItNeedsAlone: the plugin without package standard brings no module. With
 // the hot path and the storage it serves the website, and nothing inspects the requests.
@@ -48,42 +42,30 @@ func TestCoreWithWhatItNeedsAlone(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	addr := testport.Free(t)
-	load := func(site string) error {
-		cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "schild.yaml")})
-		if err != nil {
+	adapt := func(options string) ([]byte, error) {
+		text := fmt.Sprintf("{\n\tauto_https off\n\tschild {\n%s\n\t}\n}\nhttp://%s {\n\tschild\n\treverse_proxy %s\n}\n", options, addr, backend.Listener.Addr())
+		path := filepath.Join(dir, "Caddyfile")
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return caddy.Load(cfg, true)
+		cfg, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(text), map[string]any{"filename": path})
+		return cfg, err
 	}
-	site := fmt.Sprintf("config_version: 0\nnode_name: t\nlisten: {proxy: %q}\nupstream: {url: %q}\n",
-		addr, backend.URL)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	// A gateway that belongs to a group never runs alone: settings of a module that the
-	// build lacks are refused, by Caddy and by the adapter, which reads them first.
-	group := fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), filepath.Join(dir, "secret"))
-	refusesGroup := func(yaml string) {
-		t.Helper()
-		adapter, file := caddyconfig.GetAdapter("schild"), map[string]any{"filename": filepath.Join(dir, "schild.yaml")}
-		cfg, _, err := adapter.Adapt([]byte(yaml), file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		inGroup := withModule(cfg, `"cluster":`+group)
-		if err := caddy.Load(inGroup, true); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
-			t.Fatalf("%v, want an error that names the module", err)
-		}
-		if _, _, err := adapter.Adapt(inGroup, file); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
-			t.Fatalf("the adapter: %v, want an error that names the module", err)
-		}
+	// build lacks are refused, by the adapter and by Caddy.
+	if _, err := adapt("cluster {\nenabled on\n}"); err == nil || !strings.Contains(err.Error(), "cluster") {
+		t.Fatalf("the adapter: %v, want an error that names the module", err)
 	}
-	refusesGroup(site)
-	// With a Caddyfile the storage of its certificates is of the module as well.
-	caddyfile := filepath.Join(dir, "Caddyfile")
-	if err := os.WriteFile(caddyfile, []byte("{\n\tauto_https off\n}\nhttp://a.example.test:8080 {\n\tschild\n}\n"), 0o600); err != nil {
+	cfg, err := adapt("")
+	if err != nil {
 		t.Fatal(err)
 	}
-	refusesGroup(strings.NewReplacer("listen: {proxy: "+strconv.Quote(addr)+"}\n", "", "upstream: {url: "+strconv.Quote(backend.URL)+"}", "ingress: {caddyfile: "+caddyfile+"}").Replace(site))
-	if err := load(site); err != nil {
+	inGroup := bytes.Replace(cfg, []byte(`"modules":{`), []byte(`"modules":{"cluster":{"enabled":true},`), 1)
+	if err := caddy.Load(inGroup, true); err == nil || !strings.Contains(err.Error(), "schild.cluster") {
+		t.Fatalf("%v, want an error that names the module", err)
+	}
+	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{"/hello": 200, "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E": 200} {

@@ -59,7 +59,6 @@ func TestSiteBlocksThatAreRefused(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	const own = "http://own.example.test:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
 	path := embedded_caddy.WriteFile(t, dir, "Caddyfile", own)
-	cfg := siteOf(t, "ingress: {caddyfile: "+path+"}\n")
 	site := func(address string) string {
 		return address + " {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
 	}
@@ -88,13 +87,13 @@ func TestSiteBlocksThatAreRefused(t *testing.T) {
 		{"no schild in front of the backend", SiteBlocksOfModules{"schild.a": strings.Replace(site("http://a.example.test:8080"), "\tschild\n", "", 1)}, []string{"schild"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			n, err := ConfigFor{Site: cfg, DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(own), tc.added)
+			n, err := ConfigFor{Caddyfile: path, DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(own), tc.added)
 			if tc.want == nil {
 				if err != nil {
 					t.Fatal(err)
 				}
 				var report strings.Builder
-				PrintCaddyfileCheck(&report, cfg, n.Ingress, nil)
+				PrintCaddyfileCheck(&report, path, n.Ingress, nil)
 				for _, line := range []string{"module    schild.a added the sites of: a.example.test\n", "module    schild.b added the sites of: b.example.test\n"} {
 					if !strings.Contains(report.String(), line) {
 						t.Errorf("the report lacks %q:\n%s", line, report.String())
@@ -133,8 +132,8 @@ func TestSiteBlocksThatChangedMeanwhile(t *testing.T) {
 		{"others run and are not stored yet", none, other, []string{"schild.b"}, true},
 		{"another module loads", none, other, []string{"schild.a"}, false},
 	} {
-		file := &Caddyfile{Text: string(text), SiteBlocksOfModules: tc.read}
-		err := file.CheckFiles(path, t.TempDir(), InForce{SiteBlocksOfModules: tc.running}, tc.loading)
+		file := &Caddyfile{File: path, Text: string(text), SiteBlocksOfModules: tc.read}
+		err := file.CheckFiles(t.TempDir(), InForce{SiteBlocksOfModules: tc.running}, tc.loading)
 		if (err != nil) != tc.refused || err != nil && !strings.Contains(err.Error(), "the module schild.b changed") {
 			t.Errorf("%s: %v", tc.name, err)
 		}
@@ -156,7 +155,7 @@ func TestSiteBlocksOnThePortOfTheRedirects(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := embedded_caddy.Dir(t)
 			path := embedded_caddy.WriteFile(t, dir, "Caddyfile", tc.options+own)
-			_, err := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+path+"}\n"), DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(tc.options+own), SiteBlocksOfModules{"schild.a": plain})
+			_, err := ConfigFor{Caddyfile: path, DataDir: dir, Loaded: onlyHotPath()}.CheckCaddyfile([]byte(tc.options+own), SiteBlocksOfModules{"schild.a": plain})
 			if tc.refused != (err != nil) || err != nil && !strings.Contains(err.Error(), "the listen addresses change") {
 				t.Errorf("got %v", err)
 			}
@@ -175,7 +174,7 @@ func TestSiteBlocksAStartLeavesOut(t *testing.T) {
 	x, y := site("http://x.example.test:8081"), site("http://y.example.test:8082")
 	broken := SiteBlocksOfModules{"schild.a": x + "http://a.example.test:8080 {\n\tnowhere\n}\n"}
 	dir := embedded_caddy.Dir(t)
-	f := ConfigFor{Site: siteOf(t, "ingress: {caddyfile: "+embedded_caddy.WriteFile(t, dir, "Caddyfile", own)+"}\n"), DataDir: dir, Loaded: onlyHotPath()}
+	f := ConfigFor{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", own), DataDir: dir, Loaded: onlyHotPath()}
 	for _, tc := range []struct {
 		name        string
 		added, want SiteBlocksOfModules

@@ -109,7 +109,7 @@ func TestGroupDecidesAboutTraffic(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-			s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
+			s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()}, resolver)
 			if err := s.Connect(append(slices.Clone(tc.builtModules), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)
 			}
@@ -143,7 +143,7 @@ func (nothingFound) Close() error                          { return nil }
 func TestNobodyInspectsAndNobodyKnows(t *testing.T) {
 	resolver, _ := clientip.New(nil, nil)
 	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-	s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
+	s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()}, resolver)
 	if err := s.Connect(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestBuildWithoutAStage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resolver, _ := clientip.New(nil, nil)
 			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-			s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()})
+			s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()}, resolver)
 			if err := s.Connect(append(slices.Clone(tc.builtModules), test_config.Storage(nil))); err != nil {
 				t.Fatal(err)
 			}

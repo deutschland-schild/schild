@@ -128,7 +128,7 @@ A connection without a running request holds memory that sections 1 to 2a do not
 
 `cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, as in section 1. Semantic checks (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_open` when set. `schild run` warns when a limit lies below the same limit of `hot_path.requests`, because a client on HTTP/1.1 would then meet the closed connection first, not the answer of section 2a.
 
-**The peer is not always the client.** The listener sees only the address of the connection, before any header. A peer in `ingress.trusted_proxies`, and every peer of a server with `proxy_protocol` in its listener wrappers, counts for the gateway alone (op `conn_admit`, `proxy`). Behind a proxy the client and network limits of this section therefore do not act: there the proxy's own limits and sections 1 and 2a do. With a list that is too broad (G5) nobody is a proxy, as for client attribution. A proxy that is missing from the list meets the client limit; the log says so, at most once per minute.
+**The peer is not always the client.** The listener sees only the address of the connection, before any header. A peer in Caddy's `trusted_proxies`, and every peer of a server with `proxy_protocol` in its listener wrappers, counts for the gateway alone (op `conn_admit`, `proxy`). Behind a proxy the client and network limits of this section therefore do not act: there the proxy's own limits and sections 1 and 2a do. With a list that is too broad (G5) nobody is a proxy, as for client attribution. A proxy that is missing from the list meets the client limit; the log says so, at most once per minute.
 
 **Decision** (op `conn_admit`), first match wins:
 
@@ -207,7 +207,7 @@ Go: `bodylimit.Prom*`, `ReadSecondsBuckets`, `RateBuckets`. `schild_bodies_abort
 
 ## 7. Temp space
 
-[storage-bounds.md](storage-bounds.md) section 8: bodies spool to `<storage.path>/tmp`, in the disk budget, cleaned at start. D14: bodies are stored only temporarily during the request.
+[storage-bounds.md](storage-bounds.md) section 8: bodies spool to `<data_dir>/tmp`, in the disk budget, cleaned at start. D14: bodies are stored only temporarily during the request.
 
 ## 8. Settings of the first server
 

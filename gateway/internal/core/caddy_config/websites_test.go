@@ -17,7 +17,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
@@ -47,7 +46,7 @@ func TestSiteBlocksRealWorld(t *testing.T) {
 				t.Fatal(err)
 			}
 			p, _ := filepath.Abs(filepath.Join(d, "Caddyfile"))
-			ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
+			ing, err := checkedIngress(p, t.TempDir())
 			if ing == nil {
 				t.Fatal(err)
 			}
@@ -169,7 +168,7 @@ a.example.org {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "{\n\tadmin off\n}\n"+tc.caddyfile+"\n")
-			ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
+			ing, err := checkedIngress(p, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -239,7 +238,7 @@ www.verein.example {
 	redir https://verein.example{uri}
 }
 `)
-	ing, err := checkedIngress(config.Ingress{Caddyfile: p}, t.TempDir())
+	ing, err := checkedIngress(p, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,8 +498,7 @@ func TestNameOfAWebsite(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
-			site := &config.Site{Ingress: config.Ingress{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile)}}
-			n, err := ConfigFor{Site: site, DataDir: dir}.CheckCaddyfile(nil, nil)
+			n, err := ConfigFor{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", c.caddyfile), DataDir: dir}.CheckCaddyfile(nil, nil)
 			if c.refused != "" {
 				if err == nil || !strings.Contains(err.Error(), c.refused) {
 					t.Fatalf("got %v, want an error with %q", err, c.refused)

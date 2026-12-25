@@ -17,11 +17,12 @@ import (
 
 // BehaviourConfig is the scenarios over several requests, the rate limits per route and
 // the detectors of distributed attacks. Everything is decided and kept on this gateway.
-// In Caddy's JSON it is
+// In the Caddyfile it is the
+// block behaviour of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.behaviour
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type BehaviourConfig struct {
 	// Presets are the applications behind this gateway, for their login routes and rate
 	// limits. Not set: all.

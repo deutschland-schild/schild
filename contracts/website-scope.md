@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in `config-schild`, vector set `website-scope`, and `contract/websites`; (2) the state of a rule repository in the site block of the website (`schild { rules { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in [config/settings.schema.json](config/settings.schema.json), vector set `website-scope`, and `contract/websites`; (2) the state of a rule repository in the site block of the website (`schild { rules { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -15,11 +15,11 @@ A website is what [`contract/websites`](../contract/websites/) derives at every 
 
 ## 2. Scope of a setting
 
-Every property of `config-schild` carries `x-scope`: `gateway` or `website`. A property without one takes the scope of the nearest property above it that has one. A test of the contract fails when a property has no scope (`contract/websites`, `Settings`).
+Every property of [config/settings.schema.json](config/settings.schema.json) carries `x-scope`: `gateway` or `website`. A property without one takes the scope of the nearest property above it that has one. A test of the contract fails when a property has no scope (`contract/websites`, `Settings`).
 
-A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`. Own IPs are such items too. They are no key of `schild.yaml`: those of the config lie with the module `allowlist` of Caddy's JSON (RFC-0153).
+A key of scope `website` has one of three kinds. **Value:** one value, and section 3 says which holds; a list such as `behaviour.presets` is one value, so a website has its own list or the list of the gateway. **Union:** the three `disabled_rules`; the list of a website adds to the list of the gateway, because a rule the gateway leaves out is in no WAF instance. **Items:** `behaviour.rate_limits`; every item names its website itself, and they are not below `websites.<website id>`. Own IPs are such items too. They have no path of their own: those of the config are entries of the block `allowlist` (RFC-0153).
 
-The settings of the rule repositories are those of the Caddy module `schild.waf` (`apps.schild.modules.waf`). The keys below keep the prefix `rules.` for them, and the annotation `x-modules` of the schema has their scopes.
+The settings of the rule repositories are those of the module `waf`, in its block of the global option `schild`. The keys below keep the prefix `rules.` for them.
 
 | Scope `website` | Key |
 | --- | --- |
@@ -30,11 +30,11 @@ The settings of the rule repositories are those of the Caddy module `schild.waf`
 | Scenarios | `behaviour.scenarios.*` (mode and thresholds of the five scenarios) |
 | Presets | `behaviour.presets`, `behaviour.preset_limits`, `behaviour.preset_limit_modes` |
 | Rate limits | an item of `behaviour.rate_limits` with `site` (section 10) |
-| Own IPs | an entry of the allowlist with `website` (section 5), no key of `schild.yaml` |
+| Own IPs | an entry of the allowlist with `website` (section 5) |
 | Block page | `block_page.contact_url` (new) |
 
-The keys of `behaviour` are no longer in `config-schild`: they are the settings of the module `schild.behaviour` in the Caddy config, under the same names. How a website sets them is open until this part is built.
-Everything else has scope `gateway`. That includes: listeners, TLS, `ingress.*`, `upstream.*`, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
+The keys of `behaviour` are not in the list of the contract: they are the settings of the module `behaviour`, under the same names. How a website sets them is open until this part is built.
+Everything else has scope `gateway`. That includes: listeners, TLS, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
 
 What is per website today stays as it is and gets no second form: access protection, maintenance, browser verification, crawler policy, rule exceptions.
 
@@ -45,8 +45,8 @@ What is per website today stays as it is and gets no second form: access protect
 - **In the file.** The site block of the website in the Caddyfile holds its values, inside `schild { ... }`: `rules { crs detect }` sets `rules.crs.state`. The value holds for the whole website, on all of its hosts and in all of its site blocks. A `schild` of the website that names no value agrees with the others; two that name different ones are refused, and so are values in a site block without a host and a name, and in a named route.
 - **At runtime.** What the dashboard or an API sets is an entry of the thing `website_settings_v1` in the key-value store (class `settings` of the group). The key of an entry is the website id and the path.
 - **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call. For a union the lists of all five add up.
-- **What is set.** A call sets one key of kind value or union. A key of the gateway or a whole section is refused with 422 and the code `not_website_setting`, a key `schild.yaml` does not have with 422 and `unknown_setting`.
-- **Lock.** `websites_locked` in `schild.yaml` lists paths of scope `website`. A locked path takes no website value at runtime, from no caller; the call is refused with 409 and the code `locked`, and the reading call says `locked: true`. A lock on a path holds for every key below it. A value that was set at runtime before the lock does not hold while the path is locked; a call that takes it away is not refused. A website value in the file is not touched by a lock: the file is the operator's.
+- **What is set.** A call sets one key of kind value or union. A key of the gateway or a whole section is refused with 422 and the code `not_website_setting`, a key that does not exist with 422 and `unknown_setting`.
+- **Lock.** `websites_locked` in the settings lists paths of scope `website`. A locked path takes no website value at runtime, from no caller; the call is refused with 409 and the code `locked`, and the reading call says `locked: true`. A lock on a path holds for every key below it. A value that was set at runtime before the lock does not hold while the path is locked; a call that takes it away is not refused. A website value in the file is not touched by a lock: the file is the operator's.
 - **Bounds.** At most 64 website values set at runtime per website. For the gateway: 20 000 in all (not measured; the number comes from the measurement with 500 websites).
 
 ## 4. Detect only and the rules of a website
@@ -147,15 +147,15 @@ Every change of this contract writes an entry ([audit.md](audit.md)) with `websi
 
 Nothing of this is in a published contract before the build serves it (as for the audit log, D108).
 
-- `config-schild`: `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `website` of an entry of the allowlist; the meaning of `rate_limits[].site`.
+- Settings: `websites_locked`, `detect_only`, `block_page.contact_url`, `behaviour.block_scope`, `behaviour.escalate_websites`, `behaviour.client_websites`; `website` of an entry of the allowlist; the meaning of `rate_limits[].site`.
 - `events`: scope and website of a block; scope of `allowlisted`.
 - `cluster-record`: version 2 of `incident_blocks`, `allowlist`, `ip_exceptions`, `rule_decisions`; the thing `website_settings_v1`.
 - Client dashboard API and agent API: `website` on own IPs, releases, blocks and incidents; reading and setting a website value with `inherited` and `locked`; the list of what is out of force (section 9).
-- Vectors: `config-schild`, `events`, `cluster-record` gain cases. No existing vector changes.
+- Vectors: `events`, `cluster-record` gain cases. No existing vector changes.
 
 Served since 2026-11-29:
 
-- `http.handlers.schild` in Caddy's JSON has `rules`, with the state of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteStates`. `websites` left `config-schild` with `schild.yaml` (RFC-0153).
+- `http.handlers.schild` in Caddy's JSON has `rules`, with the state of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteStates`.
 - A request with no website has the state of the gateway. A website that says `schild off` in all its site blocks counts as none for the warning.
 - A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
 - The rule test of the agent API answers with the state of the website it names.
@@ -165,14 +165,14 @@ Served since 2026-11-29:
 
 In the contract since 2026-11-29, served by nothing:
 
-- `config-schild`: `x-scope` on the keys of today. An annotation: it changes nothing a file may hold.
+- [config/settings.schema.json](config/settings.schema.json): `x-scope` on the settings of today.
 - Vectors: the set `website-scope` ([website-scope.schema.json](website-scope.schema.json)), one decision per input, named by `op`: `scope` (section 2), `value` and `set` (section 3), `decide` (sections 5 and 6), in Go and Python.
 - Go: `contract/websites` with `SettingOf`, `Settings`, `Value`, `CheckSet`, `Locked`, `Decide`.
 
 ## 15. Decided by the maintainer (2026-11-28)
 
 1. **File and runtime (section 3).** Website values may stand in the site block of the Caddyfile and be set at runtime; the runtime value comes first, as for gateway values.
-2. **Lock (section 3).** A lock is set in `schild.yaml` only.
+2. **Lock (section 3).** A lock is set in the Caddyfile only.
 3. **Weakening (section 4).** First decided as never; changed on the same day: the operator sets per portal key which mechanisms a session may set and whether it may only make them stricter or also weaker. Everything the operator can set for one website can be allowed.
 4. **Manual block (sections 5, 6).** A manual block comes before an own IP of a website.
 5. **Escalation (section 7).** 3 websites, and counters on 8 websites per client, as start values. Both are settings and not measured.

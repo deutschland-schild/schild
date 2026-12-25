@@ -3,8 +3,6 @@ package config
 import (
 	"errors"
 	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
@@ -12,97 +10,6 @@ import (
 )
 
 const examples = "../../contracts/config/examples/"
-
-func TestSiteExampleT0(t *testing.T) {
-	s, err := LoadSite(examples + "schild.t0.yaml")
-	if keys.Release {
-		if !errors.Is(err, ErrTestProfileInRelease) {
-			t.Fatalf("release build accepted the test profile: %v", err)
-		}
-		return
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Profile != "test" || s.Mode != "observe" {
-		t.Fatal("test profile")
-	}
-	if s.Listen.Proxy != "0.0.0.0:8080" {
-		t.Fatal("values")
-	}
-}
-
-func TestSiteExampleProduction(t *testing.T) {
-	s, err := LoadSite(examples + "schild.production.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Profile != "production" {
-		t.Fatal("defaults")
-	}
-}
-
-func TestSiteExampleStandalone(t *testing.T) {
-	s, err := LoadSite(examples + "schild.standalone.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !s.CaddyIngress() || s.Profile != "production" || s.Mode != "autoblock" {
-		t.Fatal("standalone ingress not recognised")
-	}
-	if s.Listen.Proxy != "" || !s.Upstream.IsZero() {
-		t.Fatalf("plain proxy defaults applied with a Caddyfile: %+v %+v", s.Listen, s.Upstream)
-	}
-	if s.Ingress.CaddyStorage != "/data/caddy" {
-		t.Fatal("ingress values")
-	}
-}
-
-// D72: the keys of the lab network are unknown keys now.
-func TestNetworkKeysRefused(t *testing.T) {
-	base := "config_version: 0\nnode_name: web-1\nupstream: {url: \"http://app:80\"}\n"
-	if _, err := ParseSite([]byte(base)); err != nil {
-		t.Fatal(err)
-	}
-	for _, k := range []string{"network: {enabled: false}", "channel: schild-main", "labs: []", "min_independent_operators: 3", "test_profile: {simulated_operators: []}",
-		"relays: []", "remote_rules: {enabled: false}", "signals: {enabled: false}", "site_key: {keyid: a, private_key_file: /k}"} {
-		if _, err := ParseSite([]byte(base + k + "\n")); contract.CodeOf(err) != contract.CodeSchema {
-			t.Errorf("%s: want schema error, got %v", k, err)
-		}
-	}
-}
-
-// D73: the old keys of the rule repositories are refused, and so is their section: it
-// lies with the module.
-func TestRulesOldKeys(t *testing.T) {
-	base, err := os.ReadFile(examples + "schild.standalone.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, old := range []string{"crowdsec_hub: {state: block}\n", "rules: {crs: {state: block}}\n", "waf: {crs: {paranoia_level: 2}}\n"} {
-		if _, err := ParseSite(append(append([]byte{}, base...), old...)); contract.CodeOf(err) != contract.CodeSchema {
-			t.Errorf("%q: want schema error, got %v", old, err)
-		}
-	}
-}
-
-func TestBackendInCode(t *testing.T) {
-	s := &Site{Upstream: Upstream{URL: "http://app:80"}}
-	s.defaults()
-	if err := s.check(); err != nil {
-		t.Fatalf("plain proxy rejected: %v", err)
-	}
-	s = &Site{Upstream: Upstream{URL: "http://app:80"}, Ingress: Ingress{Caddyfile: "/etc/caddy/Caddyfile"}}
-	s.defaults()
-	if err := s.check(); contract.CodeOf(err) != contract.CodeConfig {
-		t.Fatalf("caddyfile with upstream accepted: %v", err)
-	}
-	s = &Site{}
-	s.defaults()
-	if err := s.check(); contract.CodeOf(err) != contract.CodeConfig {
-		t.Fatalf("no backend accepted: %v", err)
-	}
-}
 
 func TestLabExample(t *testing.T) {
 	l, err := LoadLab(examples + "lab.t0.yaml")
@@ -125,22 +32,6 @@ func TestLabExample(t *testing.T) {
 	}
 	if !*l.Publish.RequireHumanApproval || l.Scoring.MinIssuers != 3 {
 		t.Fatal("defaults")
-	}
-}
-
-// D89: there is no mode to set. Only the test profile observes, and an old mode in
-// schild.yaml is refused: a gateway that only watched must not start to block unnoticed.
-func TestModeIsGone(t *testing.T) {
-	const site = "config_version: 0\nnode_name: web-1\nupstream:\n  url: http://app:80\n"
-	for profile, want := range map[string]string{"production": ModeAutoblock, "test": ModeObserve} {
-		if s, err := ParseSite([]byte(site + "profile: " + profile + "\n")); err != nil || s.Mode != want {
-			t.Errorf("profile %s: %+v %v, want the mode %s", profile, s, err, want)
-		}
-	}
-	for _, old := range []string{"observe", "autoblock", "review"} {
-		if _, err := ParseSite([]byte(site + "mode: " + old + "\n")); contract.CodeOf(err) != contract.CodeSchema || !strings.Contains(err.Error(), "mode") {
-			t.Errorf("mode %s: %v, want an error that names the key", old, err)
-		}
 	}
 }
 
@@ -169,19 +60,14 @@ func TestYAMLStrict(t *testing.T) {
 }
 
 func TestSchemaErrors(t *testing.T) {
-	b, _ := os.ReadFile(examples + "schild.production.yaml")
-	in := strings.Replace(string(b), "node_name: web-1", "node_name: web-1\nmode: block", 1)
-	if _, err := ParseSite([]byte(in)); contract.CodeOf(err) != contract.CodeSchema {
-		t.Fatalf("want schema error, got %v", err)
+	b, err := os.ReadFile(examples + "lab.t0.yaml")
+	if err != nil {
+		t.Fatal(err)
 	}
-	in = strings.Replace(string(b), "node_name: web-1", "node_name: web-1\nnode_name: web-2", 1)
-	if _, err := ParseSite([]byte(in)); contract.CodeOf(err) != contract.CodeMalformed {
-		t.Fatalf("duplicate YAML key: %v", err)
+	if _, err := ParseLab(append(b, "surprise: 1\n"...)); contract.CodeOf(err) != contract.CodeSchema {
+		t.Fatalf("an unknown key: %v", err)
 	}
-	p := filepath.Join(t.TempDir(), "s.yaml")
-	_ = os.WriteFile(p, b, 0o600)
-	t.Setenv(SitePathEnv, p)
-	if _, err := LoadSite(""); err != nil {
-		t.Fatalf("env path: %v", err)
+	if _, err := ParseLab(append(b, "config_version: 0\n"...)); contract.CodeOf(err) != contract.CodeMalformed {
+		t.Fatalf("a duplicate key: %v", err)
 	}
 }

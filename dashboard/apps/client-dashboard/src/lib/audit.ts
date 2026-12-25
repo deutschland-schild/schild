@@ -236,7 +236,7 @@ export function actorKind(a: AuditActor): string {
     case 'agent': return 'Agent mit Token'
     case 'integration': return 'Portal'
     case 'cli': return 'Konto auf dem Server'
-    case 'config': return 'schild.yaml oder Caddyfile'
+    case 'config': return 'Caddyfile'
     case 'system': return 'ohne Zutun einer Person'
     default: return ''
   }

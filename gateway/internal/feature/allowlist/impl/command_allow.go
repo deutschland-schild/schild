@@ -31,8 +31,8 @@ var AllowCommand = command_line.Command{
 
 func runAllowCommand(args []string) error {
 	fs := flag.NewFlagSet("allow", flag.ExitOnError)
-	cfgPath := fs.String("config", "", "schild.yaml")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
 	level := fs.String("level", allowlist.AllowNoBlock, "no_block or bypass_waf")
@@ -42,7 +42,7 @@ func runAllowCommand(args []string) error {
 	}
 	// Flags anywhere: schild allow --mine --ttl 30d, schild allow 203.0.113.7
 	// --ttl 24h, schild allow rm ID --config FILE (FEAT-04 fix round 2: --config
-	// after the ID was ignored and /etc/schild/schild.yaml opened).
+	// after the ID was ignored and /etc/schild/Caddyfile opened).
 	pos := command_line.ParseInterleaved(fs, args)
 	target := ""
 	if len(pos) > 0 {

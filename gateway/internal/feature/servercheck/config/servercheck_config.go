@@ -17,11 +17,12 @@ import (
 )
 
 // ServerCheckConfig says where the reports about the servers come from
-// (contracts/host-check.md). In Caddy's JSON it is
+// (contracts/host-check.md). In the Caddyfile it is the
+// block servercheck of the global option schild, in Caddy's JSON
 //
 //	apps.schild.modules.servercheck
 //
-// schild.yaml has no such section. A change needs a reload.
+// A change needs a reload.
 type ServerCheckConfig struct {
 	ReportDir   string       `json:"report_dir"`   // where `schild check` writes
 	KeepReports int          `json:"keep_reports"` // for each server

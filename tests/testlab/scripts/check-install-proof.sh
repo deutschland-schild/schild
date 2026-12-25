@@ -18,7 +18,7 @@
 #
 # Each proves: units written and enabled, first report 0640 and readable by the
 # reader group only, the gateway imports it (host_reports in schild.db), a
-# request as the gateway starts a run, a broken schild.yaml does not wedge
+# request as the gateway starts a run, a broken Caddyfile does not wedge
 # schild-check.path, a boot brings timer, path unit and request directory
 # back, a second install changes nothing, uninstall removes the units and
 # keeps the reports.

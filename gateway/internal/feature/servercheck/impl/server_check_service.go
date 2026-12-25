@@ -41,7 +41,7 @@ type ServerCheckService struct {
 }
 
 func NewServerCheckService(settings config.ServerCheckConfig, core modules.SchildCore, u *ServerCheckState) *ServerCheckService {
-	g := newHostInventory(hostInventoryOptions{Settings: settings, Site: core.Config(), DataDir: core.DataDir, Log: core.Log, State: u})
+	g := newHostInventory(hostInventoryOptions{Settings: settings, NodeName: core.Settings.NodeName, Caddyfile: core.CaddyfilePath, DataDir: core.DataDir, Log: core.Log, State: u})
 	g.checkInProcess = os.Getenv("SCHILD_HOST_CHECK_INPROCESS") == "1"
 	g.checkTriggerFile = os.Getenv("SCHILD_HOST_CHECK_TRIGGER")
 	g.checkVersion = buildinfo.Version

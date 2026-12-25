@@ -9,18 +9,18 @@ import (
 
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
-	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Every listener schild opens for itself has an address of its own (ADR-0007): session
 // and token routes never share a port, and visitors never share one with the management.
-// Some addresses lie in schild.yaml, the others with their modules.
+// One address is a setting of the gateway, the others lie with their modules.
 
-// listenersOfSite are those whose address lies in schild.yaml.
-func listenersOfSite(cfg *config.Site) []modules.OwnListener {
+// listenersOfGateway are those of the gateway itself.
+func listenersOfGateway(s gateway_settings.GatewaySettings) []modules.OwnListener {
 	own := []modules.OwnListener{
-		{Setting: "listen.health", Address: cfg.Listen.Health, Opens: true},
+		{Setting: "health_listen", Address: s.HealthListen, Opens: true},
 	}
 	return slices.DeleteFunc(own, withoutAddress)
 }
@@ -39,9 +39,9 @@ func listenersOfModules(loaded map[string]modules.SchildServiceFactory) []module
 func withoutAddress(l modules.OwnListener) bool { return l.Address == "" }
 
 // CheckModuleListeners refuses a module whose listener has the address of another
-// listener of schild. The ones of schild.yaml are checked against each other with the file.
-func CheckModuleListeners(cfg *config.Site, loaded map[string]modules.SchildServiceFactory) error {
-	taken := listenersOfSite(cfg)
+// listener of schild.
+func CheckModuleListeners(settings gateway_settings.GatewaySettings, loaded map[string]modules.SchildServiceFactory) error {
+	taken := listenersOfGateway(settings)
 	for _, l := range listenersOfModules(loaded) {
 		for _, other := range taken {
 			if sameAddress(l.Address, other.Address) {
@@ -77,30 +77,17 @@ func CheckWebsitesOfCaddy(http *caddyhttp.App, loaded map[string]modules.SchildS
 
 // CheckSites checks the sites of the adapter once more where the modules have the settings
 // of Caddy's JSON: as the adapter does it, and that no website has the address of a module.
-// It makes them anew from f.Site and file (nil: no Caddyfile), so that `schild validate`
+// It makes them anew from file (nil: no Caddyfile), so that `schild validate`
 // sees a refusal too, which starts nothing.
 func (f ConfigFor) CheckSites(file *Caddyfile) error {
-	var sites []byte
-	switch {
-	case !f.Site.CaddyIngress():
-		site, err := f.changedUpstream()
-		if err != nil {
-			return err
-		}
-		if found := f.checkByModules(site, nil, nil); found.err != nil {
-			return found.err
-		}
-		sites = site
-	case file != nil:
-		n, err := f.CheckCaddyfile([]byte(file.Text), file.SiteBlocksOfModules)
-		if err != nil {
-			return fmt.Errorf("ingress: %w", err)
-		}
-		sites = n.Ingress.JSON
-	default:
+	if file == nil {
 		return nil // the operator wrote the sites, and schild does not know them
 	}
-	return checkNoWebsiteOn(listenersOfModules(f.Loaded), sites)
+	n, err := f.CheckCaddyfile([]byte(file.Text), file.SiteBlocksOfModules)
+	if err != nil {
+		return fmt.Errorf("ingress: %w", err)
+	}
+	return checkNoWebsiteOn(listenersOfModules(f.Loaded), n.Ingress.JSON)
 }
 
 // checkNoWebsiteOn refuses the Caddy config cfgJSON when it has a website on the address

@@ -65,8 +65,8 @@ func (m *ClusterServiceFactory) OwnListener() modules.OwnListener {
 	return modules.OwnListener{Setting: "cluster.listen", Address: m.Listen, Opens: true}
 }
 
-func (m *ClusterServiceFactory) ChangeCaddyConfig(next map[string]any, of modules.CaddyConfigFor) error {
-	return impl.ChangeCaddyConfig(next, of, m.Membership())
+func (m *ClusterServiceFactory) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
+	return impl.ChangeCaddyConfig(next, m.Membership())
 }
 
 func (m *ClusterServiceFactory) CheckCaddyConfig(next, _ []byte, _ modules.CaddyConfigFor) ([]string, error) {

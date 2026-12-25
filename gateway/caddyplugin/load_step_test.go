@@ -70,11 +70,11 @@ func (s *stepsRecorder) Stop()                      { s.record("stop") }
 // loadRecordingSteps loads the site, and returns the steps the two modules took until then.
 func loadRecordingSteps(t *testing.T, s *testSite, refuse bool) ([]string, error) {
 	t.Helper()
-	settings := modulesOfTest(t, s.cfgPath)
+	settings := modulesOfTest(t, s.dir)
 	settings["test_steps_z"] = map[string]any{"refuse_load": refuse}
-	cfg := siteConfig(t, s.cfgPath, map[string]any{"schild": map[string]any{"config_file": s.cfgPath, "modules": settings}})
+	cfg := siteConfig(t, s.dir, map[string]any{"schild": appOf(s.dir, settings)})
 	recordedSteps = nil
-	err := caddy.Load(withDashboard(t, cfg, s.cfgPath), true)
+	err := caddy.Load(cfg, true)
 	return slices.Clone(recordedSteps), err
 }
 
@@ -94,7 +94,7 @@ func wantSteps(t *testing.T, got []string, want ...string) {
 
 // A start ends with the error of Load, and no module has started.
 func TestLoadRefusesAStart(t *testing.T) {
-	s := writeSite(t, "")
+	s := writeSite(t)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	steps, err := loadRecordingSteps(t, s, true)
 	wantRefusedByLoad(t, err)
@@ -107,7 +107,7 @@ func TestLoadRefusesAStart(t *testing.T) {
 // Every module takes a step before any takes the next one, at a start and at a reload. A
 // reload that Load refuses leaves the config before and its modules in force.
 func TestLoadRefusesAReload(t *testing.T) {
-	s := writeSite(t, "")
+	s := writeSite(t)
 	t.Cleanup(func() { _ = caddy.Stop() })
 	steps, err := loadRecordingSteps(t, s, false)
 	if err != nil {

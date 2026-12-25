@@ -41,104 +41,81 @@ Caddy of `schild run`):
 ```caddyfile
 {
 	email you@example.org
+	schild {
+		node_name web-1
+	}
 }
 
 example.com {
-	schild {
-		config /etc/schild/schild.yaml
-	}
+	schild
 	reverse_proxy 127.0.0.1:3000
 }
 ```
 
-- `schild` alone uses the default configuration: `$SCHILD_CONFIG`, else
-  `/etc/schild/schild.yaml`.
-- `schild { config <path> }` names another schild.yaml. One Caddy runs one
-  Schild instance (one gate, one set of counters, one SQLite database), so
-  every site block has to name the same file.
+- The settings are in the global option `schild { … }` of the same Caddyfile. Without it
+  schild runs with its defaults and the data directory `/var/lib/schild`.
+- One Caddy runs one Schild instance: one gate, one set of counters, one SQLite database.
 - Every site that reaches a backend (`reverse_proxy`, `php_fastcgi`,
   `handle_errors`) needs the directive, just as under `schild run`; a plain
   `file_server` site may leave it out.
 
-The schild.yaml is the same file `schild run` reads: `storage.path` (data
-directory with `schild.db`), `waf` (limits for requests), `retention`,
-`metrics.listen` (default `127.0.0.1:9101`). The settings of the modules are not in
-it, see "Settings of the modules". Its
-`listen.proxy` and `upstream` are not used in the plugin: Caddy serves the
-sites; the `reverse_proxy` in the site block (not `upstream.url`) names the
-application. `config.ParseSite` still validates the file as a whole, so
-`upstream.url` has to be present and valid unless `ingress.caddyfile` is set —
-the plugin never dials it. Do not set `ingress.caddyfile` in a schild.yaml
-used by the plugin: that Caddyfile and its `schild` directive belong to
-`schild run`'s embedded Caddy, and the plugin's Caddy is the one that serves
-the sites. Start with a schild.yaml written by `schild init` (its
-`upstream.url` may stay; it only has to be valid) and change what you need.
+Proxies in front of Caddy are Caddy's own options, `trusted_proxies` and
+`client_ip_headers` in `servers`. schild takes the client address from Caddy. With
+`trusted_proxies` it needs `trusted_proxies_strict` too: without that, Caddy believes the
+first address of the header, which any client can write.
 
 Schild logs through Caddy, under the logger name `schild`: the `log` options
 of your Caddyfile decide where the lines go, their level and their format.
-After a reload they follow the new config. With `--adapter schild` and no
-Caddyfile (proxy mode), `SCHILD_LOG_LEVEL` (default `info`),
-`SCHILD_CADDY_LOG_LEVEL` (default `warn`) and `SCHILD_LOG_FORMAT` (`json`,
-`text`) set the log up on `stderr`.
+After a reload they follow the new config.
 
 ## Settings of the modules
 
-The rules, the allowlist, the dashboard, the agent API and the other modules have
-their settings in Caddy's JSON at `apps.schild.modules.<name>`. A Caddyfile has no
-place for them: with a Caddyfile every module of the build runs with its defaults.
-For other settings run Caddy with JSON: `caddy adapt --config Caddyfile --pretty >
-caddy.json`, then add the app `schild` with the settings you change. Every module of the
-build runs, also when it is not named there. To switch one off, use its own setting, such
-as `"agentapi": { "enabled": false }`.
+The rules, the allowlist, the dashboard, the agent API and the other modules each have a
+block in the global option `schild`. In Caddy's JSON the same settings lie at
+`apps.schild.modules.<name>`, under the same names. Every module of the build runs, also
+when it is not named. To switch one off, use its own setting.
 
-```json
+```caddyfile
 {
-  "apps": {
-    "schild": {
-      "modules": {
-        "dashboard": { "listen": "127.0.0.1:9788" },
-        "waf": { "crs": { "state": "detect" } }
-      }
-    }
-  }
+	schild {
+		node_name web-1
+		data_dir /var/lib/schild
+		dashboard {
+			listen 127.0.0.1:9788
+		}
+		waf {
+			crs {
+				state detect
+			}
+		}
+		agentapi {
+			enabled off
+		}
+	}
 }
 ```
 
+What the Caddyfile sets is fixed: the dashboard shows it and cannot change it. What it
+leaves out, or sets to the word `dashboard`, is chosen in the dashboard.
+
+The first start prints the setup code of the dashboard to the Caddy log (`setup_code`).
+
 The module `cluster` needs `--adapter schild`.
-
-## Caddyfile bootstrap
-
-`caddy run --config Caddyfile` bootstraps Schild from the Caddyfile alone:
-the `schild` directive acquires the instance named by `config` (or the
-default schild.yaml) when Caddy provisions the config, and the first start
-prints the dashboard setup code to the Caddy log (`setup_code`). The
-metrics listen on the address of the schild.yaml, the dashboard and the agent API on
-their defaults, as under `schild run`.
-
-A Caddyfile with `schild { config <path> }` under `schild run` is refused by
-its ingress check: the standalone binary uses the schild.yaml that started
-it. The option is for the plugin only.
 
 ## `--adapter schild`
 
-The config adapter `schild` turns a `schild.yaml` into Caddy JSON, so
-`caddy run --config /etc/schild/schild.yaml --adapter schild` needs no
-Caddyfile of its own: in proxy mode it serves `listen.proxy` in front of
-`upstream.url`, with `ingress.caddyfile` it serves that Caddyfile after the
-check that every backend sits behind `schild`. The admin API listens on
-`caddy-admin.sock` (mode 0600) in the data directory, not on TCP. The content
-of `schild.yaml` is part of the config, in the app `schild`.
-
-The adapter also reads its own output, with the settings of the modules edited:
-`caddy run --config /etc/schild/caddy.json --adapter schild`. It takes
-`apps.schild.site` (the copy of `schild.yaml`) and `apps.schild.modules` from the file
-and makes the rest anew.
+The config adapter `schild` reads the same Caddyfile as Caddy's own:
+`caddy run --config /etc/caddy/Caddyfile --adapter schild`. In addition it checks that every
+backend sits behind `schild`, tells schild which websites the Caddyfile has, keeps the
+certificates in the data directory unless the option `storage` says otherwise, and puts the
+admin API on `caddy-admin.sock` (mode 0600) in the data directory, not on TCP. `schild run`
+uses this adapter.
 
 ## Host commands
 
 Each module brings its commands, so your Caddy has them as well: `caddy lock`,
 `caddy allow`, `caddy token` and so on (`caddy help` lists them). They read the
-schild.yaml of `--config`, else `$SCHILD_CONFIG`, else `/etc/schild/schild.yaml`.
+Caddyfile of `--config`, else `$SCHILD_CONFIG`, else `/etc/schild/Caddyfile`.
 `init`, `preflight`, `ingress`, `status`, `health`, `front`, `logcheck` and
 `audit` are in the binary `schild` only.
 
@@ -156,7 +133,7 @@ The Schild instance is held in a `caddy.UsagePool`, keyed by its data
 directory. Every Caddy config that uses the directory holds one reference:
 
 - `caddy reload` **keeps** the running instance: same gate, no reset of
-  counters, no second SQLite handle. Changed settings of the schild.yaml are
+  counters, no second SQLite handle. Changed settings are
   taken over into it.
 - For now, some settings are only read at a start (limits, the modules
   `cluster`, `monitoring` and `waf`, which modules run, and others). A reload that changes one of them is refused
@@ -169,7 +146,7 @@ directory. Every Caddy config that uses the directory holds one reference:
 - A reload without the `schild` directive, or `caddy stop`, **stops** the
   instance: background loops cancelled, listeners shut down, events and
   summaries flushed, SQLite closed.
-- `caddy validate` checks the schild.yaml and opens neither the store nor a
+- `caddy validate` checks the settings and opens neither the store nor a
   listener.
 
 ## How it works
@@ -182,7 +159,7 @@ directory. Every Caddy config that uses the directory holds one reference:
   answered 503.
 - `gateway/caddyplugin` registers the app module `schild` (`schild`) and
   finds the modules of the build in the Caddy namespace `schild` (`modules.go`).
-  Its `Provision` only checks (the schild.yaml, its certificates, the database); its `Start` builds the instance with `core.NewGateway`
+  Its `Provision` only checks (the settings, the certificates, the database); its `Start` builds the instance with `core.NewGateway`
   and opens the listeners Schild owns (dashboard, metrics, health, agent API, integration API). The
   site listeners stay with Caddy. Its `Cleanup` calls `UsagePool.Delete`; the
   pool's `Destruct` is `App.Stop`.

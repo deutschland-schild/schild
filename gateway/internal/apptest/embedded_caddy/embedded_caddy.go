@@ -39,7 +39,7 @@ func BindGateway(t testing.TB, g *request_path.Gate, l *connlimit.Limiter) {
 	if IsBound() {
 		t.Fatal("another gate is bound")
 	}
-	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: g, Connections: l})}
+	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: g, Connections: l}, nil)}
 	close(gateway.Started)
 	t.Cleanup(gateway.UseAsStandIn())
 }

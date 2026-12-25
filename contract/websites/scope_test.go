@@ -3,12 +3,13 @@ package websites
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
-// website-scope.md section 2: the keys of schild.yaml a website may hold.
+// website-scope.md section 2: the settings a website may hold.
 // Everything below one of them has scope website too.
 var websiteKeys = []string{
 	"rules.crowdsec.disabled_rules",
@@ -22,7 +23,7 @@ var websiteKeys = []string{
 
 func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {
 	all := Settings()
-	if len(all) < 30 {
+	if len(all) < 40 {
 		t.Fatalf("%d keys: the schema was not read", len(all))
 	}
 	var website []string
@@ -47,19 +48,21 @@ func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {
 
 func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 	var doc map[string]any
-	if err := json.Unmarshal(schema.Files()[schema.ConfigSite+".schema.json"], &doc); err != nil {
+	if err := json.Unmarshal(schema.Files()[schema.Settings+".schema.json"], &doc); err != nil {
 		t.Fatal(err)
 	}
 	props := doc["properties"].(map[string]any)
-	delete(props["storage"].(map[string]any), "x-scope")
+	delete(doc, "x-scope")
+	doc["properties"] = map[string]any{"data_dir": props["data_dir"], "rules": props["rules"]}
+	props = doc["properties"].(map[string]any)
 	props["new_section"] = map[string]any{"type": "object", "properties": map[string]any{"key": map[string]any{"type": "string"}}}
 	var without []string
 	for _, s := range settingsIn(doc) {
-		if s.Scope == "" {
+		if s.Scope == "" && !strings.HasPrefix(s.Path, "rules") {
 			without = append(without, s.Path)
 		}
 	}
-	want := []string{"new_section", "new_section.key", "storage", "storage.path"}
+	want := []string{"data_dir", "new_section", "new_section.key"}
 	if !slices.Equal(without, want) {
 		t.Errorf("keys without a scope:\n got %v\nwant %v", without, want)
 	}

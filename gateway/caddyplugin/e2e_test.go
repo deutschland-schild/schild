@@ -16,6 +16,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -62,7 +63,6 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 		logging["logs"] = logs
 	}
 	logs["default"] = map[string]any{"level": "ERROR"}
-	m["apps"].(map[string]any)["schild"] = map[string]any{"modules": modulesOfTest(t, p)}
 	out, err := json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
@@ -70,20 +70,38 @@ func adaptedCaddyfile(t *testing.T, text string) []byte {
 	return out
 }
 
-// caddyfileWithSchild is a Caddyfile whose one site uses schild (with the
-// config option naming the schild.yaml) in front of a reverse_proxy.
-func caddyfileWithSchild(port, backendURL, cfgPath string) string {
-	return fmt.Sprintf(`{
+// caddyfileWithSchild is a Caddyfile whose one site uses schild in front of a
+// reverse_proxy, with the settings in dir.
+func caddyfileWithSchild(t *testing.T, port, backendURL, dir, dataDir string) string {
+	t.Helper()
+	return withOptions(t, fmt.Sprintf(`{
 	auto_https off
 	admin off
 }
 http://a.example.test:%s {
-	schild {
-		config %s
-	}
+	schild
 	reverse_proxy %s
 }
-`, port, cfgPath, strings.TrimPrefix(backendURL, "http://"))
+`, port, strings.TrimPrefix(backendURL, "http://")), dir, dataDir)
+}
+
+// withOptions adds the global option schild to a Caddyfile, with the settings in dir, and has
+// Caddy take the client from the header the tests send.
+func withOptions(t *testing.T, caddyfile, dir, dataDir string) string {
+	t.Helper()
+	return withSettings(t, caddyfile, dataDir, settingsOf(t, dir))
+}
+
+func withSettings(t *testing.T, caddyfile, dataDir string, modules map[string]string) string {
+	t.Helper()
+	option, err := config_text.SchildOption(fmt.Sprintf(`{"node_name": "plugin-test", "data_dir": %q}`, dataDir), modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(config_text.WithoutGlobalOptions(caddyfile), "\tservers {") {
+		option = config_text.ProxiesOnThisMachine + option
+	}
+	return config_text.WithGlobalOptions(caddyfile, option)
 }
 
 // waitTCP waits until a listener accepts connections on addr.
@@ -139,11 +157,11 @@ func do(t *testing.T, addr, path, xff string) (int, string) {
 // SQLite handle left behind).
 func TestCaddyLoadServeReloadStop(t *testing.T) {
 	backend, hits := e2eBackend(t)
-	site := writeSite(t, "")
+	site := writeSite(t)
 	port := testport.Free(t)
 	_, p, _ := net.SplitHostPort(port)
 	addr := "127.0.0.1:" + p
-	cfg := withDashboard(t, adaptedCaddyfile(t, caddyfileWithSchild(p, backend.URL, site.cfgPath)), site.cfgPath)
+	cfg := adaptedCaddyfile(t, caddyfileWithSchild(t, p, backend.URL, site.dir, site.dataDir()))
 	key := site.dataDir()
 	if err := caddy.Load(cfg, true); err != nil {
 		t.Fatalf("caddy.Load: %v", err)

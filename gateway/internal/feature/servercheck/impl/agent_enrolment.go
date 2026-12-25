@@ -51,8 +51,8 @@ func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, err
 	}
 	u := m.agentURL(requestHost)
-	return &servercheck.Enrolment{Code: code, Label: label, ExpiresAt: exp, GatewayURL: u, GatewayName: m.site.NodeName, GatewayPin: m.certificatePin,
-		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.site.NodeName + " --pin " + m.certificatePin + " --code " + code}, nil
+	return &servercheck.Enrolment{Code: code, Label: label, ExpiresAt: exp, GatewayURL: u, GatewayName: m.nodeName, GatewayPin: m.certificatePin,
+		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.nodeName + " --pin " + m.certificatePin + " --code " + code}, nil
 }
 
 // newEnrolmentCode returns a one-time code XXXX-XXXX-XXXX-XXXX (80 bits).
@@ -104,7 +104,7 @@ func (m *HostInventory) agentURL(requestHost string) string {
 		}
 	}
 	if host == "" {
-		host = m.site.NodeName
+		host = m.nodeName
 	}
 	return "https://" + net.JoinHostPort(host, port)
 }
@@ -157,7 +157,7 @@ func (m *HostInventory) verifyAndStoreEnrolment(ctx context.Context, raw []byte)
 	if !m.agentsEnabled() {
 		return "rejected", "enrolment_code", "agents are not enabled on this gateway"
 	}
-	vctx := &verify.Context{Now: m.now(), Gateway: m.site.NodeName, Seen: func(n string) bool {
+	vctx := &verify.Context{Now: m.now(), Gateway: m.nodeName, Seen: func(n string) bool {
 		_, ok := m.nonceDigest(ctx, n)
 		return ok
 	}}

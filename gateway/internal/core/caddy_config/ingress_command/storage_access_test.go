@@ -27,7 +27,7 @@ func TestIngressValidateAdvice(t *testing.T) {
 	if strings.Contains(out, "add to ") || strings.Contains(out, "certificates:") {
 		t.Errorf("ready Caddyfile, empty storage, -adapt-only:\n%s", out)
 	}
-	cert := filepath.Join(filepath.Dir(good), "caddy", "certificates", "local", "shop.example.de")
+	cert := filepath.Join(filepath.Dir(good), "data", "caddy", "certificates", "local", "shop.example.de")
 	if err := os.MkdirAll(cert, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestIngressValidateStorageAccess(t *testing.T) {
 		t.Skip("root may read everything")
 	}
 	cfg := test_commands.WriteStandalone(t, readyCaddyfile)
-	root := filepath.Join(filepath.Dir(cfg), "caddy")
+	root := filepath.Join(filepath.Dir(cfg), "data", "caddy")
 	old := readUnitSandbox
 	defer func() { readUnitSandbox = old }()
 	readUnitSandbox = func() unitSandbox { return unitSandbox{Known: true, Strict: true} }
@@ -132,14 +132,14 @@ func TestIngressValidateStorageAccess(t *testing.T) {
 			}
 		})
 	}
-	// In a container the user has no name and there is no sudo.
+	// In a container the user has no name and there is no sudo, and the data directory is the volume.
 	readUnitSandbox = func() unitSandbox { return unitSandbox{None: true} }
 	if err := os.Chmod(root, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	out, err := run()
 	_ = os.Chmod(root, 0o700)
-	if want := fmt.Sprintf(": chown -R %d:%d %s (as root", os.Getuid(), os.Getgid(), root); err == nil || !strings.Contains(out, want) {
+	if want := fmt.Sprintf(": chown -R %d:%d %s (as root", os.Getuid(), os.Getgid(), filepath.Dir(root)); err == nil || !strings.Contains(out, want) {
 		t.Errorf("container: %v, output lacks %q:\n%s", err, want, out)
 	}
 	// A storage that does not exist yet is created by schild.
@@ -341,7 +341,7 @@ func TestIngressValidateStorageLink(t *testing.T) {
 		t.Skip("root may read everything")
 	}
 	cfg := test_commands.WriteStandalone(t, readyCaddyfile)
-	root := filepath.Join(filepath.Dir(cfg), "caddy")
+	root := filepath.Join(filepath.Dir(cfg), "data", "caddy")
 	target := filepath.Join(t.TempDir(), "real")
 	cert := filepath.Join(target, "certificates", "local", "shop.example.de")
 	if err := os.MkdirAll(cert, 0o700); err != nil {
@@ -353,6 +353,9 @@ func TestIngressValidateStorageLink(t *testing.T) {
 	}
 	// A link inside the storage is not followed.
 	if err := os.Symlink("/nonexistent", filepath.Join(target, "stray")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(root), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, root); err != nil {

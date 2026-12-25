@@ -12,7 +12,7 @@
 # `schild-agent enrol` inside their containers and never leave them. The
 # config-enrolled test keys agent-a (enrolled) and agent-c (revoked) are only
 # used by the smoke driver (contract/testkeys) and named in
-# compose/config/t1/api-agents/caddy.json.
+# compose/config/t1/api-agents/Caddyfile.
 #
 # Idempotent: existing files are kept unless FORCE=1.
 set -euo pipefail

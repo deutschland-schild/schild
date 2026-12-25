@@ -12,10 +12,9 @@ import (
 
 // Who the client of a request is, from the proxies in front (FEAT-01).
 
-// newResolver reads ingress.trusted_proxies and ingress.client_ip_headers.
-func newResolver(c modules.SchildCore) (*clientip.Resolver, error) {
-	ingress := c.Config().Ingress
-	resolver, err := clientip.New(ingress.TrustedProxies, ingress.ClientIPHeaders)
+// NewResolver takes the proxies of the config.
+func NewResolver(c modules.SchildCore) (*clientip.Resolver, error) {
+	resolver, err := clientip.New(c.Proxies.Trusted, c.Proxies.Headers)
 	if err != nil {
 		return nil, err
 	}
@@ -23,16 +22,19 @@ func newResolver(c modules.SchildCore) (*clientip.Resolver, error) {
 		// G5, FEAT-01: a too broad trusted proxy list would let anybody pick the
 		// client address, so forwarding headers are ignored and every client
 		// counts as its TCP peer until it is fixed.
-		c.Log.Error("ingress.trusted_proxies is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
+		c.Log.Error("trusted_proxies in the Caddyfile is too broad: forwarding headers are ignored, every client counts as its TCP peer", "ranges", strings.Join(broad, ","))
 	}
 	return resolver, nil
 }
 
+// resolver is the one of the config that runs.
+func (s *HotPathState) resolver() *clientip.Resolver { return s.Gate.Settings().Resolver }
+
 func (s *HotPathService) ClientOf(r *http.Request) clientip.Result {
-	return s.state.resolver.Resolve(r)
+	return s.state.resolver().Resolve(r)
 }
 
-func (s *HotPathService) ProxiesTooBroad() bool { return len(s.state.resolver.TooBroad()) > 0 }
+func (s *HotPathService) ProxiesTooBroad() bool { return len(s.state.resolver().TooBroad()) > 0 }
 
 func (s *HotPathService) GatewayAddresses() func(client netip.Prefix) bool {
 	var host []netip.Addr
@@ -43,8 +45,9 @@ func (s *HotPathService) GatewayAddresses() func(client netip.Prefix) bool {
 			}
 		}
 	}
+	resolver := s.state.resolver()
 	return func(client netip.Prefix) bool {
-		if s.state.resolver.TrustedOverlaps(client) {
+		if resolver.TrustedOverlaps(client) {
 			return true
 		}
 		for _, h := range host {

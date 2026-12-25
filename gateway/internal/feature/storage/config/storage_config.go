@@ -4,7 +4,7 @@ package config
 
 import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 
-// StorageConfig is apps.schild.modules.storage in Caddy's JSON. Where the data lies is no
+// StorageConfig is the block storage of the global option schild. Where the data lies is no
 // setting of the module: the data directory belongs to the whole gateway.
 type StorageConfig struct {
 	// Retention says how long data is kept.

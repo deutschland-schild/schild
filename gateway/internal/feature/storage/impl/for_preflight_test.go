@@ -17,7 +17,7 @@ import (
 )
 
 // TestPreflightStorageBudget: schild preflight and schild run refuse a
-// budget larger than the file system of storage.path (ADR-0011).
+// budget larger than the file system of data_dir (ADR-0011).
 func TestPreflightStorageBudget(t *testing.T) {
 	good := test_commands.WriteStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	data := t.TempDir()

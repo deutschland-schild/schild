@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // HotPathService is the way of a request in one config:
@@ -33,6 +34,7 @@ import (
 type HotPathService struct {
 	settings config.HotPathConfig
 	state    *HotPathState
+	resolver *clientip.Resolver // for the proxies of this config
 
 	// dependencies
 	asks request_path.Modules // of Connect
@@ -40,8 +42,8 @@ type HotPathService struct {
 	started bool
 }
 
-func NewHotPathService(settings config.HotPathConfig, state *HotPathState) *HotPathService {
-	return &HotPathService{settings: settings, state: state}
+func NewHotPathService(settings config.HotPathConfig, state *HotPathState, resolver *clientip.Resolver) *HotPathService {
+	return &HotPathService{settings: settings, state: state, resolver: resolver}
 }
 
 // Connect finds what the gate asks.
@@ -103,10 +105,10 @@ func (s *HotPathService) TakeOver() {
 	s.state.Gate.UseModules(s.asks)
 }
 
-// UseSettings takes the settings a reload may change.
-func (s *HotPathService) UseSettings(_ context.Context, settings modules.Settings) {
+// ComeIntoForce takes the settings a reload may change.
+func (s *HotPathService) ComeIntoForce(context.Context) {
 	next := s.state.Gate.Settings()
-	next.Mode = settings.Site.Mode
+	next.Resolver = s.resolver
 	s.state.Gate.SetSettings(next)
 	s.state.Gate.SetWaitingPage(s.settings.WaitingPageOn())
 }
@@ -155,7 +157,7 @@ func (s *HotPathService) ProxyMissing(now time.Time) bool {
 var (
 	_ modules.SchildService    = (*HotPathService)(nil)
 	_ modules.ConnectsToOthers = (*HotPathService)(nil)
-	_ modules.UsesSettings     = (*HotPathService)(nil)
+	_ modules.ComesIntoForce   = (*HotPathService)(nil)
 	_ modules.TakesRequests    = (*HotPathService)(nil)
 	_ hot_path.HotPath         = (*HotPathService)(nil)
 	_ hot_path.UsesTempSpace   = (*HotPathService)(nil)

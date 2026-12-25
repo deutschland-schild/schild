@@ -39,7 +39,7 @@ const (
 	Stream     = "stream"
 	Events     = "events"
 	Results    = "results"
-	ConfigSite = "config/schild"
+	Settings   = "config/settings"
 	ConfigLab  = "config/lab"
 	commonName = "common"
 	// v0.3 (host-check.md)

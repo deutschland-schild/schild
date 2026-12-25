@@ -85,8 +85,8 @@ func runPortal(args []string, out io.Writer, now func() time.Time) error {
 	sub, rest := args[0], args[1:]
 	fs := flag.NewFlagSet("portal "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	cfgPath := fs.String("config", "", "schild.yaml")
-	data := fs.String("data", "", "data directory")
+	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
+	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
 	var sites, allow multiFlag
 	fs.Var(&sites, "website", "website id")
 	fs.Var(&allow, "allow", contract.CapabilityList())

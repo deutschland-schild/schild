@@ -27,7 +27,7 @@ const crawlersPath = "/agent/v0/crawlers"
 
 func crawlerAgent(t *testing.T) *apptestAgent {
 	t.Helper()
-	a := blockAgent(t, "autoblock", "")
+	a := blockAgent(t, "autoblock")
 	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	return a
 }

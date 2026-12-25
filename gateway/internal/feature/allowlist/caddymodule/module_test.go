@@ -81,7 +81,7 @@ func TestSettingsFromCaddy(t *testing.T) {
 	}
 }
 
-// `schild status` counts the entries of the config. A schild.yaml has none.
+// `schild status` counts the entries of the config. A Caddyfile may have none.
 func TestCountConfigEntries(t *testing.T) {
 	count := func(name, text string) (int, error) {
 		t.Helper()
@@ -97,8 +97,8 @@ func TestCountConfigEntries(t *testing.T) {
 	if n, err := count("caddy.json", inCaddy(office+", "+office)); err != nil || n != 2 {
 		t.Errorf("%d, %v, want 2", n, err)
 	}
-	if n, err := count("schild.yaml", "config_version: 0\nnode_name: gw-1\nupstream: {url: \"http://127.0.0.1:9\"}\n"); err != nil || n != 0 {
-		t.Errorf("schild.yaml: %d, %v, want 0", n, err)
+	if n, err := count("Caddyfile", "http://a.example {\n\trespond ok\n}\n"); err != nil || n != 0 {
+		t.Errorf("no entries: %d, %v, want 0", n, err)
 	}
 	if _, err := count("caddy.json", inCaddy(`{"ip": "203.0.113.42"}`)); err == nil || !strings.Contains(err.Error(), "allowlist.entries[0].label") {
 		t.Errorf("a wrong entry: %v", err)

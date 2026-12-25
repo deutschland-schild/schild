@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
@@ -14,9 +14,8 @@ import (
 // changes nothing has none.
 func TestLogOfSettings(t *testing.T) {
 	core := testCore(t)
-	site := config.Site{Mode: "observe"}
 	core.Started = time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
-	core.Config = func() *config.Site { return &site }
+	core.Settings.Profile = gateway_settings.ProfileTest
 	state := openState(t, core)
 	defer func() { _ = state.Destruct() }()
 	entries := func() int {

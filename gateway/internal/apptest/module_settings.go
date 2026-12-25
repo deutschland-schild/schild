@@ -31,29 +31,33 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 }
 
 // AllModuleSettings are ModuleSettings and what the harness sets itself, for
-// LoadModulesWith.
+// LoadModulesWith: whole modules, the address of the dashboard and the application behind the
+// gateway, unless ModuleSettings have their own.
 func (h *Harness) AllModuleSettings() map[string]string {
 	all := maps.Clone(h.ownSettings)
 	maps.Copy(all, h.ModuleSettings)
+	h.setUnlessSet(all, "dashboard", "listen", h.DashAddr)
+	if h.IngressAddr == "" { // as `schild proxy` does
+		h.setUnlessSet(all, "bots", "robots_upstream", h.Backend.URL)
+		h.setUnlessSet(all, "hot_path", "expose_server_headers", true)
+	}
 	return all
 }
 
-// withDashboardAddress is settings with DashAddr as the address of the dashboard, unless
-// they name one. JSON that is no object stays as it is: the module refuses it.
-func (h *Harness) withDashboardAddress(settings map[string]string) map[string]string {
-	dashboard := map[string]any{}
-	if raw := settings["dashboard"]; raw != "" && json.Unmarshal([]byte(raw), &dashboard) != nil {
-		return settings
+// setUnlessSet gives the module name the value for key. JSON that is no object stays as it is:
+// the module refuses it.
+func (h *Harness) setUnlessSet(all map[string]string, name, key string, value any) {
+	settings := map[string]any{}
+	if raw := all[name]; raw != "" && json.Unmarshal([]byte(raw), &settings) != nil {
+		return
 	}
-	if dashboard["listen"] == nil {
-		dashboard["listen"] = h.DashAddr
+	if settings[key] != nil {
+		return
 	}
-	with, err := json.Marshal(dashboard)
+	settings[key] = value
+	with, err := json.Marshal(settings)
 	if err != nil {
 		h.T.Fatal(err)
 	}
-	all := map[string]string{}
-	maps.Copy(all, settings)
-	all["dashboard"] = string(with)
-	return all
+	all[name] = string(with)
 }

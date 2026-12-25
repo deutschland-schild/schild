@@ -1132,7 +1132,7 @@ paths:
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200":
-          description: Updated settings (written to schild.yaml, validated with the same validator).
+          description: The settings that hold now.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settings" }
@@ -2957,8 +2957,8 @@ components:
           required: [version, differing]
           description: >-
             A hint, nothing is distributed: every gateway tells the others the version of its configuration (SHA-256
-            over schild.yaml and the settings of the module cluster, without node_name, cluster.listen and
-            cluster.advertise, and over rules.d).
+            over the settings, without those that differ between nodes by design such as node_name and
+            cluster.listen, and over rules.d).
           properties:
             version: { type: string, pattern: "^[0-9a-f]{12}$", description: "Start of this node's config version." }
             differing: { type: array, maxItems: 16, items: { type: string, maxLength: 63 }, description: "Names of the gateways whose config version differs from this node's." }
@@ -4064,7 +4064,7 @@ components:
       description: >-
         Where a request came from, derived from the Referer header (never stored or returned in
         full). _direct: no Referer; _intern: the request's own host or its registrable domain, or a host of any website of this gateway, protected or not - an exact or wildcard host of a website
-        (contract/websites Set.OwnHost, vectors website-derive own_hosts; proxy mode: upstream.site_hosts), never
+        (contract/websites Set.OwnHost, vectors website-derive own_hosts; proxy mode: site_hosts), never
         through the host-less catch-all - so a visitor moving from one app to another on the same gateway is internal,
         not a referral; ai:<assistant>: a known AI
         assistant with all of its hosts grouped (contract/monitoring AIAssistants, e.g. ai:chatgpt for chatgpt.com and
@@ -4128,7 +4128,7 @@ components:
         of retention.max_size_mb; traffic_spike requests over the last 5 min >= 5 x the mean of the previous hour (and
         >= 10/s); monitoring_degraded the sampler skipped a sample or exceeded its budget in 10 min. Storage (contracts/storage-bounds.md): store_cap_unreachable (warning) the size cap of schild.db could not get below
         retention.max_size_mb without deleting the newest rows every class keeps (value = used bytes, threshold = the
-        cap); storage_budget (notice; object = storage.path) the
+        cap); storage_budget (notice; object = data_dir) the
         configured bounds (cap + 10 %, two WAL limits, metrics.db bound, request ring) would leave less than the reserve max(1 GiB,
         min(5 % of the file system, 20 GiB)) free when they fill up (threshold = the reserve in bytes); disk_fill_projection (notice under 14 days, warning under 3; object =
         mount, value = days left) the mount fills up at the steady growth of the last 7 days (Theil-Sen slope of the daily
@@ -5082,7 +5082,7 @@ components:
         Stable id of a website, derived by contract/websites from its first host: lower case, punycode
         A-labels, no port; a wildcard label written _ (*.example.org -> _.example.org); an IPv4 literal as is; an IPv6
         literal as ipv6-<canonical form with - for :>; _any for site blocks without a host; default for a proxy-mode
-        gateway without upstream.site_hosts (local to that gateway, never merged across gateways).
+        gateway without site_hosts (local to that gateway, never merged across gateways).
       type: string
       maxLength: 253
       pattern: "^(_any|(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\\.(_|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?))*)$"

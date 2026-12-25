@@ -79,6 +79,7 @@ func TestRead(t *testing.T) {
 		"the name is on":   {"mod {\nenabled\nminutes 5\n}", `{"enabled":true,"minutes":5}`},
 		"a list":           {"mod {\nhosts a b\nhosts c\n}", `{"hosts":["a","b","c"]}`},
 		"an empty list":    {"mod {\nhosts\n}", `{"hosts":[]}`},
+		"no structs":       {"mod {\nentries\n}", `{"entries":[]}`},
 		"reads itself":     {"mod {\nstate detect\n}", `{"state":"detect"}`},
 		"dashboard":        {"mod {\nstate dashboard\nminutes dashboard\nlisten x\n}", `{"listen":"x"}`},
 		"a number or word": {"mod {\nkeep unlimited\n}", `{"keep":"unlimited"}`},

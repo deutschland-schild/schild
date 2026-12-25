@@ -59,9 +59,7 @@ type BehaviourService struct {
 	loops background_loops.BackgroundLoops
 	// settings are config with what people changed: those in force.
 	settings atomic.Pointer[config.BehaviourConfig]
-	// site is what the core said last (UseSettings). Under runtime.mu.
-	site modules.Settings
-	// installedAt is the first start of the data directory, from UseSettings on.
+	// installedAt is the first start of the data directory, from ComeIntoForce on.
 	installedAt time.Time
 }
 
@@ -74,7 +72,7 @@ const (
 
 // NewBehaviourService works by the config file alone. What people changed comes in Load.
 func NewBehaviourService(cfg config.BehaviourConfig, core modules.SchildCore, s *BehaviourState) *BehaviourService {
-	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, loops: background_loops.BackgroundLoops{Log: core.Log}, site: modules.Settings{Site: core.Config()}}
+	m := &BehaviourService{BehaviourState: s, core: core, config: cfg, loops: background_loops.BackgroundLoops{Log: core.Log}}
 	m.settings.Store(&cfg)
 	s.runtime.mu.Lock()
 	defer s.runtime.mu.Unlock()
@@ -89,7 +87,7 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	for _, l := range m.runtime.change.RateLimits {
 		dash[l.ID] = true
 	}
-	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.site.Mode == contractconfig.ModeObserve, InstalledAt: m.installedAt}
+	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.core.Settings.Mode() == contractconfig.ModeObserve, InstalledAt: m.installedAt}
 }
 
 func (m *BehaviourService) Connect(builtModules modules.BuiltModules) (err error) {
@@ -152,12 +150,12 @@ func (m *BehaviourService) Load(ctx context.Context) error {
 	return nil
 }
 
-// UseSettings also brings back the kept blocks, the first time: they need the
+// ComeIntoForce also brings back the kept blocks, the first time: they need the
 // modules schild.geo and schild.allowlist, which have loaded what they stored by then.
-func (m *BehaviourService) UseSettings(ctx context.Context, s modules.Settings) {
+func (m *BehaviourService) ComeIntoForce(ctx context.Context) {
 	installedAt := m.store.InstalledAt(ctx)
 	m.runtime.mu.Lock()
-	m.site, m.installedAt = s, installedAt
+	m.installedAt = installedAt
 	if settings, err := m.effective(m.runtime.change); err == nil {
 		m.settings.Store(&settings)
 	} else {
@@ -208,7 +206,7 @@ var (
 	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
 	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
 	_ behaviour.CalledFromHotPath                 = (*BehaviourService)(nil)
-	_ modules.UsesSettings                        = (*BehaviourService)(nil)
+	_ modules.ComesIntoForce                      = (*BehaviourService)(nil)
 	_ behaviour.Blocks                            = (*BehaviourService)(nil)
 	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)
 	_ behaviour.ReleasesIncidents                 = (*BehaviourService)(nil)

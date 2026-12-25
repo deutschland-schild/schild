@@ -11,14 +11,14 @@ import (
 func TestCheckRemovesTriggerBeforeConfigError(t *testing.T) {
 	dir := t.TempDir()
 	trigger := filepath.Join(dir, "request")
-	cfg := filepath.Join(dir, "schild.yaml")
+	cfg := filepath.Join(dir, "Caddyfile")
 	if err := os.WriteFile(trigger, []byte("now\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfg, []byte("config_version: [broken\n"), 0o640); err != nil {
+	if err := os.WriteFile(cfg, []byte("{\n\tschild {\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}, SettingsOfSchildYAML); code != ExitCheckError {
+	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}, CaddyfileOfConfig); code != ExitCheckError {
 		t.Fatalf("exit %d, want %d", code, ExitCheckError)
 	}
 	if _, err := os.Stat(trigger); !os.IsNotExist(err) {

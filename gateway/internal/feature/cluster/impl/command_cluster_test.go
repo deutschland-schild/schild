@@ -33,7 +33,7 @@ func clusterConfig(t *testing.T, name, listen, secretFile string) (cfgPath, data
 	if listen != "" {
 		settings = fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, listen, secretFile)
 	}
-	caddyJSON := fmt.Sprintf(`{"apps": {"schild": {"site": {"config_version": 0, "node_name": %q, "upstream": {"url": "http://127.0.0.1:8081"}, "storage": {"path": %q}}, "modules": {"cluster": %s}}}}`, name, dataDir, settings)
+	caddyJSON := fmt.Sprintf(`{"apps": {"schild": {"node_name": %q, "data_dir": %q, "modules": {"cluster": %s}}}}`, name, dataDir, settings)
 	if err := os.WriteFile(cfgPath, []byte(caddyJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
