@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Every Go module compiles, tests too, and go vet finds nothing"
+set -euo pipefail
+
+# In a folder, go looks at the module of that folder only. A change in contract/ can break lab/ or
+# tests/testlab/ unseen, so this asks for all modules of go.work.
+modules=$(go list -m -f '{{.Dir}}/...')
+# shellcheck disable=SC2086 # a list of patterns
+go vet $modules
+echo "vet: OK"

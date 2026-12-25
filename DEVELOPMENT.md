@@ -7,6 +7,8 @@ mise run //gateway:test         # go vet and the gateway's tests
 mise run //gateway:dev          # local, with TEST ONLY keys: proxy on 127.0.0.1:8080 in front of an app on 127.0.0.1:8081
 mise run //gateway:image:build  # image schild:dev (dev build, dashboard built in the image) with the geo test fixture, no download
 mise run test                   # contracts and every Go module, in short mode (as in CI)
+mise run test:commit            # the same for the last commit, in a clean copy: what CI will see
+mise run check:vet              # every Go module compiles, tests too: run it after a change in contract/
 mise run //dashboard:check      # dashboards: typecheck, lint, tests, build
 mise run //site:dev             # website on http://localhost:3000
 ```
