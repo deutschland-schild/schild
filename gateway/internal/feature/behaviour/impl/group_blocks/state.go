@@ -8,6 +8,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -47,7 +48,7 @@ type Block struct {
 	Level    int
 	Incident decisions.Incident
 	EventID  string
-	NetClass string
+	NetClass netclass.Class
 	Duration time.Duration
 	// Node is the name of the node that decided the block; Self reports
 	// whether that node is this node.

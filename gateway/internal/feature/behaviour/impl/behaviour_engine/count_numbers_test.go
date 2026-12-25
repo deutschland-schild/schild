@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // TestCountsStayWithTheirLimit: a limit that comes in front of others or goes away moves no
@@ -22,7 +23,7 @@ func TestCountsStayWithTheirLimit(t *testing.T) {
 			b.RateLimits = tc.before
 			e, _, c := newEngine(b)
 			exceeded := func(path string) bool {
-				r := req(c, "203.0.113.5", "hosting", "GET", path)
+				r := req(c, "203.0.113.5", netclass.Hosting, "GET", path)
 				key, bits := KeyOf(r.IP)
 				return e.observeLimits(r, key, bits, true).Stops()
 			}

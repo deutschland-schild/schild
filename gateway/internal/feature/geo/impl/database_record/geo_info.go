@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
@@ -34,18 +35,18 @@ var cgnatRange = netip.MustParsePrefix("100.64.0.0/10")
 
 // netClassWords are looked for in the name of who runs the network, from top to bottom.
 var netClassWords = []struct {
-	class string
+	class netclass.Class
 	words []string
 }{
-	{"tor", []string{"tor exit", "torservers", "tor project"}},
-	{"vpn", []string{" vpn", "vpn ", "mullvad", "nordvpn", "proton ag", "expressvpn", "private internet access"}},
-	{"education", []string{"university", "universitaet", "universität", "hochschule", "college", "dfn", "research and education", "school"}},
-	{"government", []string{"government", "bundes", "ministry", "ministerium", "landesamt", "itzbund"}},
-	{"mobile", []string{"mobile", "wireless", "cellular", "vodafone gmbh", "telefonica germany", "o2 "}},
-	{"hosting", []string{"hosting", "cloud", "server", "datacenter", "data center", "amazon", "aws", "google llc", "microsoft",
+	{netclass.Tor, []string{"tor exit", "torservers", "tor project"}},
+	{netclass.VPN, []string{" vpn", "vpn ", "mullvad", "nordvpn", "proton ag", "expressvpn", "private internet access"}},
+	{netclass.Education, []string{"university", "universitaet", "universität", "hochschule", "college", "dfn", "research and education", "school"}},
+	{netclass.Government, []string{"government", "bundes", "ministry", "ministerium", "landesamt", "itzbund"}},
+	{netclass.Mobile, []string{"mobile", "wireless", "cellular", "vodafone gmbh", "telefonica germany", "o2 "}},
+	{netclass.Hosting, []string{"hosting", "cloud", "server", "datacenter", "data center", "amazon", "aws", "google llc", "microsoft",
 		"hetzner", "ovh", "digitalocean", "linode", "akamai", "contabo", "scaleway", "ionos", "strato", "alibaba", "tencent",
 		"oracle", "vultr", "leaseweb", "netcup", "m247", "choopa", "colocrossing"}},
-	{"residential", []string{"telekom", "kabel", "vodafone", "comcast", "telecom", "broadband", "dsl", "fiber", "versatel", "netcologne", "1&1"}},
+	{netclass.Residential, []string{"telekom", "kabel", "vodafone", "comcast", "telecom", "broadband", "dsl", "fiber", "versatel", "netcologne", "1&1"}},
 }
 
 // LookupDownloaded asks the databases of IPinfo or MaxMind, in the order of the config:
@@ -66,8 +67,8 @@ func LookupBundled(country, asn *maxminddb.Reader, addr netip.Addr) geo.GeoInfo 
 		}
 		info.City = record.City.Names["en"]
 		info.ASN, info.ASOrg = record.ASN, record.ASOrg
-		if record.NetClass != "" {
-			info.NetClass = record.NetClass
+		if class, err := netclass.Parse(record.NetClass); err == nil {
+			info.NetClass = class
 		}
 	}
 	if asn != nil {
@@ -90,7 +91,7 @@ func geoInfoFromRecord(addr netip.Addr, n normalizedRecord, mapped bool) geo.Geo
 			info.ASN = uint32(n.asn)
 		}
 		info.ASOrg = n.asName
-		if c := n.netClass(); c != "" {
+		if c := n.netClass(); !c.IsZero() {
 			info.NetClass = c
 		}
 	}
@@ -106,7 +107,7 @@ func completed(addr netip.Addr, info geo.GeoInfo) geo.GeoInfo {
 	if len(info.Country) != 2 {
 		info.Country = cgeo.UnknownCountry
 	}
-	if info.NetClass == "unknown" {
+	if info.NetClass == netclass.Unknown {
 		info.NetClass = guessNetClass(addr, info.ASOrg)
 	}
 	return info
@@ -114,13 +115,13 @@ func completed(addr netip.Addr, info geo.GeoInfo) geo.GeoInfo {
 
 // guessNetClass goes by the name of who runs the network, for databases that know no
 // class. It is coarse, and "unknown" is an honest answer.
-func guessNetClass(addr netip.Addr, asOrg string) string {
+func guessNetClass(addr netip.Addr, asOrg string) netclass.Class {
 	if cgnatRange.Contains(addr) {
-		return "cgnat"
+		return netclass.CGNAT
 	}
 	o := " " + strings.ToLower(asOrg) + " "
 	if strings.TrimSpace(o) == "" {
-		return "unknown"
+		return netclass.Unknown
 	}
 	for _, cw := range netClassWords {
 		for _, w := range cw.words {
@@ -129,7 +130,7 @@ func guessNetClass(addr netip.Addr, asOrg string) string {
 			}
 		}
 	}
-	return "unknown"
+	return netclass.Unknown
 }
 
 // addressInDatabase: the databases know an IPv4-mapped address as IPv4, and no zones.

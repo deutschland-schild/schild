@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // PHP behind nginx or Caddy, Laravel and Symfony serve "//wp-login.php",
@@ -47,7 +48,7 @@ func TestRouteVariantsMatch(t *testing.T) {
 	e, _, c := newEngine(b)
 	limited := 0
 	for _, p := range []string{"/xmlrpc.php", "//xmlrpc.php", "/xmlrpc.php/", "/./xmlrpc.php"} {
-		if v := check(e, req(c, "203.0.113.5", "residential", "POST", p)); v.RateLimited {
+		if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", p)); v.RateLimited {
 			limited++
 		}
 	}
@@ -74,16 +75,16 @@ func TestRateLimitClockStepsBack(t *testing.T) {
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{{ID: "xmlrpc", Route: "/xmlrpc.php", Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
-	if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/xmlrpc.php")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/xmlrpc.php")); v.RateLimited {
 		t.Fatal("first request limited")
 	}
 	c.add(-time.Hour)
 	for i := 0; i < 2; i++ {
-		if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/xmlrpc.php")); v.RateLimited {
+		if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/xmlrpc.php")); v.RateLimited {
 			t.Fatalf("request %d after the clock stepped back limited (retry %v)", i+2, v.RetryAfter)
 		}
 	}
-	if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/xmlrpc.php")); !v.RateLimited {
+	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/xmlrpc.php")); !v.RateLimited {
 		t.Fatal("the burst no longer holds")
 	}
 }

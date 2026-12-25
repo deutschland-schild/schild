@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -115,7 +116,7 @@ func TestAWaveOutlivesAReload(t *testing.T) {
 	before := apptest.BehaviourOf(h.Gateway).Engine
 	login := func(i int) *behaviour_engine.Request {
 		return &behaviour_engine.Request{Time: time.Now(), IP: netip.MustParseAddr(fmt.Sprintf("198.18.%d.%d", i/250, i%250+1)),
-			Client: events.Client{Geo: events.Geo{Country: "DE", NetClass: "hosting"}}, Host: "shop.example", Method: "POST", Path: "/wp-login.php",
+			Client: events.Client{Geo: events.Geo{Country: "DE", NetClass: netclass.Hosting}}, Host: "shop.example", Method: "POST", Path: "/wp-login.php",
 			UserAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"}
 	}
 	waves := func(e *behaviour_engine.Engine) int {
@@ -176,7 +177,7 @@ func TestKeptBlockOverAReload(t *testing.T) {
 	block := func(ip string) {
 		t.Helper()
 		m, _ := h.Gateway.RunningModules().FindRequired[behaviour.Blocks]()
-		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 48 * time.Hour, Time: time.Now()}); !ok {
+		if _, ok := m.Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: 48 * time.Hour, Time: time.Now()}); !ok {
 			t.Fatalf("%s is not blocked", ip)
 		}
 	}

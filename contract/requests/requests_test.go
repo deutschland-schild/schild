@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -132,7 +133,7 @@ func i(v int64) *int64 { return &v }
 func record() Record {
 	return Record{T: "2026-10-29T10:15:02.120Z", Site: "default", Host: "verein.example", Path: "/wp-login.php", PathKind: "template", Method: "POST", Status: 403,
 		Outcome: BlockedWAF, AnomalyScore: 10, Rules: []string{"942100", "949110"}, EventID: "6f1c2b7e-1d4a-4c8e-9b2f-6a5d4e3c2b16", Country: "DE", ASN: 64496,
-		NetClass: "residential", Browser: "none", OS: "none", Device: "unknown", BotCategory: bots.LikelyAutomated, Referrer: monitoring.ReferrerDirect,
+		NetClass: netclass.Residential, Browser: "none", OS: "none", Device: "unknown", BotCategory: bots.LikelyAutomated, Referrer: monitoring.ReferrerDirect,
 		DurationMS: monitoring.BucketBound(20), BytesOut: 512, Visitor: VisitorKey(bytes.Repeat([]byte{7}, 32), netip.MustParseAddr("198.51.100.7"))}
 }
 

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_schema"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
@@ -180,7 +181,7 @@ func TestRecordDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
 	r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
-		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential"}
+		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: netclass.Residential}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q) // warm every shard's top tables
 	}
@@ -212,7 +213,7 @@ func traffic(m *Monitor) {
 	ip := netip.MustParseAddr("198.51.100.4")
 	for i := 0; i < 10; i++ {
 		q := countedRequest{R: newReq(fmt.Sprintf("/termine/%d", i), chromeUA, ""), Class: classForwarded, Status: 200, Timed: true, Total: 40 * time.Millisecond,
-			UpstreamDur: 39 * time.Millisecond, Client: ip, Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential", BytesOut: 1000}
+			UpstreamDur: 39 * time.Millisecond, Client: ip, Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: netclass.Residential, BytesOut: 1000}
 		if i < 2 {
 			q.WouldBlock, q.Detection, q.Rules = true, true, []string{"942100"}
 		}
@@ -220,11 +221,11 @@ func traffic(m *Monitor) {
 	}
 	for i := 0; i < 3; i++ {
 		m.record(countedRequest{R: newReq("/wp-login.php", "sqlmap/1.8", ""), Class: classBlockedWAF, Status: 403, Detection: true, Rules: []string{"913100", "930120"},
-			Client: netip.MustParseAddr("203.0.113.9"), Country: "NL", ASN: 24940, ASOrg: "Hetzner Online", NetClass: "hosting", Timed: true, Total: time.Millisecond})
+			Client: netip.MustParseAddr("203.0.113.9"), Country: "NL", ASN: 24940, ASOrg: "Hetzner Online", NetClass: netclass.Hosting, Timed: true, Total: time.Millisecond})
 	}
-	m.record(countedRequest{R: newReq("/api/x", "curl/8", ""), Class: classRateLimited, Status: 429, Country: "US", NetClass: "hosting"})
-	m.record(countedRequest{R: newReq("/upload", "curl/8", ""), Class: classRejectedLimit, Status: 413, Country: "US", NetClass: "hosting"})
-	m.record(countedRequest{R: newReq("/", chromeUA, ""), Class: classFailBusy, Status: 503, Country: "DE", NetClass: "residential"})
+	m.record(countedRequest{R: newReq("/api/x", "curl/8", ""), Class: classRateLimited, Status: 429, Country: "US", NetClass: netclass.Hosting})
+	m.record(countedRequest{R: newReq("/upload", "curl/8", ""), Class: classRejectedLimit, Status: 413, Country: "US", NetClass: netclass.Hosting})
+	m.record(countedRequest{R: newReq("/", chromeUA, ""), Class: classFailBusy, Status: 503, Country: "DE", NetClass: netclass.Residential})
 }
 
 func TestMonitorCountsExactlyAndServesTheContract(t *testing.T) {

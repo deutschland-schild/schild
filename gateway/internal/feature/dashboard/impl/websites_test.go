@@ -15,6 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -207,7 +208,7 @@ func TestBlockLongCount(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	for i, lv := range []int{1, 3} {
 		since := now.Add(-time.Duration(i+1) * time.Minute)
-		if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: "hosting",
+		if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: netclass.Hosting,
 			Source: decisions.Behaviour("login_bruteforce"), Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
 			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: decisions.IncidentOfRecord(fmt.Sprintf("K7QM-4XB%d", 2+i))}); err != nil {
 			t.Fatal(err)
@@ -280,23 +281,23 @@ func TestEventBreakdownFilters(t *testing.T) {
 	if ev := list("ua_class=browser&cursor=" + *page.NextCursor); len(ev) != 1 || ev[0].ID == page.Items[0].ID {
 		t.Fatalf("ua_class browser next page: %+v", ev)
 	}
-	nc := ""
+	var nc netclass.Class
 	for _, e := range all {
-		if e.Geo != nil && e.Geo.NetClass != "" {
+		if e.Geo != nil && !e.Geo.NetClass.IsZero() {
 			nc = e.Geo.NetClass
 		}
 	}
-	if nc == "" {
+	if nc.IsZero() {
 		t.Fatal("no net class in the events")
 	}
-	if ev := list("net_class=" + nc); len(ev) < 3 {
+	if ev := list("net_class=" + nc.String()); len(ev) < 3 {
 		t.Fatalf("net_class %s: %d", nc, len(ev))
 	}
-	other := "tor"
-	if nc == "tor" {
-		other = "vpn"
+	other := netclass.Tor
+	if nc == netclass.Tor {
+		other = netclass.VPN
 	}
-	if ev := list("net_class=" + other); len(ev) != 0 {
+	if ev := list("net_class=" + other.String()); len(ev) != 0 {
 		t.Fatalf("net_class %s: %+v", other, ev)
 	}
 	expect(t, h, "GET", "/events?net_class=moon", nil, 400, "Problem")

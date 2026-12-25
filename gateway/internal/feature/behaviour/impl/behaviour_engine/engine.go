@@ -35,6 +35,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
@@ -311,14 +312,9 @@ func (e *EngineState) now() time.Time {
 }
 
 // blockDuration is the block of a ladder level (1-based) for a net class.
-func blockDuration(netClass string, level int) time.Duration {
+func blockDuration(netClass netclass.Class, level int) time.Duration {
 	return time.Duration(events.BlockDurationS(netClass, level)) * time.Second
 }
-
-// sharedNetClass reports whether many people share one address (concept 18
-// G1): cgnat, mobile and tor exits (tor decided by the initiator 2026-10-28).
-// Such addresses are never blocked by behaviour or limits.
-func sharedNetClass(nc string) bool { return nc == "cgnat" || nc == "mobile" || nc == "tor" }
 
 // decide is the action ladder of one hit (pure function).
 //
@@ -327,16 +323,16 @@ func sharedNetClass(nc string) bool { return nc == "cgnat" || nc == "mobile" || 
 //
 // It returns the action taken, the action mode block would take for this
 // client ("hätte gesperrt"), and why the action stayed below the mode.
-func decide(mode, netClass, exempt string) (action, would, reason string) {
+func decide(mode string, netClass netclass.Class, exempt string) (action, would, reason string) {
 	would = actionBlock
-	if sharedNetClass(netClass) || exempt != "" {
+	if netClass.Shared() || exempt != "" {
 		would = actionObserve
 	}
 	if mode == actionBlock {
 		switch {
 		case exempt != "":
 			return actionObserve, would, exempt
-		case sharedNetClass(netClass):
+		case netClass.Shared():
 			return actionObserve, would, reasonNetClass
 		}
 		return actionBlock, would, ""

@@ -8,6 +8,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // A record of a class this build does not have is kept as it came, counted
@@ -67,7 +68,7 @@ func TestUnreadRecordsAreReadAtTheStartOfALaterBuild(t *testing.T) {
 	knowEachOther(t, a, b)
 	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 	blk := &contract.IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: contract.ScopeGateway, Source: decisions.Dashboard, Level: 1,
-		Since: contract.TimeText(until.Add(-time.Hour)), Until: contract.TimeText(until), DurationS: 3600, NetClass: "hosting", Node: "web-2"}
+		Since: contract.TimeText(until.Add(-time.Hour)), Until: contract.TimeText(until), DurationS: 3600, NetClass: netclass.Hosting, Node: "web-2"}
 	if _, err := b.node.Publish(contract.ClassIncidentBlocks, "K7QF-2M9X", blk, false, until); err != nil {
 		t.Fatal(err)
 	}

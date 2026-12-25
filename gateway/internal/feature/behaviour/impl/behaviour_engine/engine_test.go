@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
@@ -100,7 +101,7 @@ func newEngineInstalled(b behaviourconfig.BehaviourConfig, installed time.Time) 
 	return e, r, c
 }
 
-func req(c *clock, ip, netClass, method, path string) *Request {
+func req(c *clock, ip string, netClass netclass.Class, method, path string) *Request {
 	a := netip.MustParseAddr(ip)
 	return &Request{Time: c.t, IP: a, Method: method, Host: "verein.example", Path: path, UserAgent: "Mozilla/5.0",
 		Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "DE", ASN: 64496, NetClass: netClass}}}
@@ -127,7 +128,7 @@ func check(e *Engine, r *Request) checked {
 	return checked{b, hit, blocked, hit.Stops(), hit.Observed}
 }
 
-func failLogin(e *Engine, c *clock, ip, netClass string) checked {
+func failLogin(e *Engine, c *clock, ip string, netClass netclass.Class) checked {
 	r := req(c, ip, netClass, "POST", "/wp-login.php")
 	v := check(e, r)
 	if v.blocked || v.RateLimited {
@@ -139,19 +140,21 @@ func failLogin(e *Engine, c *clock, ip, netClass string) checked {
 
 func TestDecideLadder(t *testing.T) {
 	for _, c := range []struct {
-		mode, nc, exempt string
-		action, would    string
-		reason           string
+		mode          string
+		nc            netclass.Class
+		exempt        string
+		action, would string
+		reason        string
 	}{
-		{"observe", "residential", "", "observe", "block", ""},
-		{"block", "residential", "", "block", "block", ""},
-		{"block", "cgnat", "", "observe", "observe", reasonNetClass},
-		{"block", "mobile", "", "observe", "observe", reasonNetClass},
-		{"block", "residential", reasonAllowlisted, "observe", "observe", reasonAllowlisted},
-		{"block", "hosting", reasonReleased, "observe", "observe", reasonReleased},
-		{"block", "residential", reasonUnverifiedBot, "observe", "observe", reasonUnverifiedBot},
-		{"observe", "mobile", "", "observe", "observe", ""},
-		{"block", "tor", "", "observe", "observe", reasonNetClass},
+		{"observe", netclass.Residential, "", "observe", "block", ""},
+		{"block", netclass.Residential, "", "block", "block", ""},
+		{"block", netclass.CGNAT, "", "observe", "observe", reasonNetClass},
+		{"block", netclass.Mobile, "", "observe", "observe", reasonNetClass},
+		{"block", netclass.Residential, reasonAllowlisted, "observe", "observe", reasonAllowlisted},
+		{"block", netclass.Hosting, reasonReleased, "observe", "observe", reasonReleased},
+		{"block", netclass.Residential, reasonUnverifiedBot, "observe", "observe", reasonUnverifiedBot},
+		{"observe", netclass.Mobile, "", "observe", "observe", ""},
+		{"block", netclass.Tor, "", "observe", "observe", reasonNetClass},
 	} {
 		a, w, r := decide(c.mode, c.nc, c.exempt)
 		if a != c.action || w != c.would || r != c.reason {
@@ -183,7 +186,7 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 				c.t = t0.Add(tc.at)
 				const ip = "198.51.100.7"
 				for range 5 {
-					failLogin(e, c, ip, "residential")
+					failLogin(e, c, ip, netclass.Residential)
 					c.add(time.Second)
 				}
 				hits := r.triggered()
@@ -191,7 +194,7 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 					t.Fatalf("%s: %d hits", mode, len(hits))
 				}
 				h := hits[0]
-				v := check(e, req(c, ip, "residential", "GET", "/"))
+				v := check(e, req(c, ip, netclass.Residential, "GET", "/"))
 				acted := h.Action != config.BehaviourObserve
 				if acted != tc.blocks || (mode == config.BehaviourBlock && v.blocked != tc.blocks) {
 					t.Fatalf("%s: action %s, block %v; want acting=%v", mode, h.Action, v.blocked, tc.blocks)
@@ -213,14 +216,14 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
 	// FEAT-05 amendment: the ladder follows the client's net class.
 	for _, tc := range []struct {
-		netClass string
+		netClass netclass.Class
 		steps    []time.Duration
 	}{
-		{"hosting", []time.Duration{15 * time.Minute, time.Hour, 24 * time.Hour, 7 * 24 * time.Hour, 7 * 24 * time.Hour}},
-		{"residential", []time.Duration{15 * time.Minute, time.Hour, 4 * time.Hour, 24 * time.Hour, 24 * time.Hour}},
-		{"vpn", []time.Duration{15 * time.Minute, time.Hour, 4 * time.Hour, 24 * time.Hour, 24 * time.Hour}},
+		{netclass.Hosting, []time.Duration{15 * time.Minute, time.Hour, 24 * time.Hour, 7 * 24 * time.Hour, 7 * 24 * time.Hour}},
+		{netclass.Residential, []time.Duration{15 * time.Minute, time.Hour, 4 * time.Hour, 24 * time.Hour, 24 * time.Hour}},
+		{netclass.VPN, []time.Duration{15 * time.Minute, time.Hour, 4 * time.Hour, 24 * time.Hour, 24 * time.Hour}},
 	} {
-		t.Run(tc.netClass, func(t *testing.T) {
+		t.Run(tc.netClass.String(), func(t *testing.T) {
 			e, r, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
 			var kept []events.ActiveBlock
 			e.Sink.Persist = func(ab events.ActiveBlock) { kept = append(kept, ab) }
@@ -273,7 +276,7 @@ func TestLoginBruteforceBlockExpiryAndEscalation(t *testing.T) {
 				t.Fatalf("persisted %d blocks, want %d: %+v", len(kept), wantKept, kept)
 			}
 			for _, ab := range kept {
-				if ab.ClientKey != ip || ab.KeyBits != 32 || ab.NetClass != "hosting" || ab.DurationS != 604800 || ab.Level != 4 || ab.Source != decisions.Behaviour("login_bruteforce") {
+				if ab.ClientKey != ip || ab.KeyBits != 32 || ab.NetClass != netclass.Hosting || ab.DurationS != 604800 || ab.Level != 4 || ab.Source != decisions.Behaviour("login_bruteforce") {
 					t.Fatalf("kept block %+v", ab)
 				}
 			}
@@ -300,9 +303,9 @@ func blockHosting(t *testing.T, e *Engine, c *clock, ip string) events.ActiveBlo
 	e.Sink.Persist = func(ab events.ActiveBlock) { kept = append(kept, ab) }
 	for step := 0; step < 4; step++ {
 		for i := 0; i < 5; i++ {
-			failLogin(e, c, ip, "hosting")
+			failLogin(e, c, ip, netclass.Hosting)
 		}
-		v := check(e, req(c, ip, "hosting", "GET", "/"))
+		v := check(e, req(c, ip, netclass.Hosting, "GET", "/"))
 		if !v.blocked {
 			t.Fatalf("step %d: not blocked", step)
 		}
@@ -334,17 +337,17 @@ func TestLongBlockSurvivesRestart(t *testing.T) {
 	if n != 1 || len(drop) != 3 {
 		t.Fatalf("restored %d, dropped %v", n, drop)
 	}
-	v := check(e2, req(c, ip, "hosting", "GET", "/"))
+	v := check(e2, req(c, ip, netclass.Hosting, "GET", "/"))
 	if !v.blocked || v.Incident != ab.Incident || v.Until.UTC().Format(time.RFC3339) != ab.Until {
 		t.Fatalf("restored block: %+v", v)
 	}
 	bi, ok := e2.ActiveBlock(netip.MustParseAddr(ip))
-	if !ok || !bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != "hosting" || bi.Level != 4 {
+	if !ok || !bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != netclass.Hosting || bi.Level != 4 {
 		t.Fatalf("block info %+v", bi)
 	}
 	// Expiry is always enforced.
 	c.t = v.Until.Add(time.Second)
-	if v := check(e2, req(c, ip, "hosting", "GET", "/")); v.blocked {
+	if v := check(e2, req(c, ip, netclass.Hosting, "GET", "/")); v.blocked {
 		t.Fatal("restored block did not expire")
 	}
 	var gone []string
@@ -361,7 +364,7 @@ func TestLongBlockSurvivesEviction(t *testing.T) {
 	blockHosting(t, e, c, ip)
 	key, _ := KeyOf(netip.MustParseAddr(ip))
 	e.blocks.delete(key) // as if a flood evicted it
-	if v := check(e, req(c, ip, "hosting", "GET", "/")); !v.blocked {
+	if v := check(e, req(c, ip, netclass.Hosting, "GET", "/")); !v.blocked {
 		t.Fatal("kept block lost with its table entry")
 	}
 }
@@ -387,7 +390,7 @@ func TestLongBlockDeletionAndAllowlistWin(t *testing.T) {
 			if ended != 1 || len(gone) != 1 || gone[0] != ip {
 				t.Fatalf("ended %d, unpersisted %v", ended, gone)
 			}
-			if v := check(e, req(c, ip, "hosting", "GET", "/")); v.blocked {
+			if v := check(e, req(c, ip, netclass.Hosting, "GET", "/")); v.blocked {
 				t.Fatal("still blocked")
 			}
 			if _, ok := e.ActiveBlock(a); ok {
@@ -400,7 +403,7 @@ func TestLongBlockDeletionAndAllowlistWin(t *testing.T) {
 func TestSlowLoginBruteforce(t *testing.T) {
 	e, r, c := newEngine(modes(nil))
 	for i := 0; i < 30; i++ {
-		failLogin(e, c, "198.51.100.8", "residential")
+		failLogin(e, c, "198.51.100.8", netclass.Residential)
 		c.add(100 * time.Second) // 1 per 100 s: never 5 per minute
 	}
 	hits := r.triggered()
@@ -412,7 +415,7 @@ func TestSlowLoginBruteforce(t *testing.T) {
 func TestSuccessfulLoginsDoNotCount(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
 	for i := 0; i < 50; i++ {
-		rq := req(c, "198.51.100.9", "residential", "POST", "/wp-login.php")
+		rq := req(c, "198.51.100.9", netclass.Residential, "POST", "/wp-login.php")
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 302, Location: "https://verein.example/wp-admin/"}})
 		c.add(time.Second)
@@ -427,8 +430,8 @@ func TestSharedAddressesNeverBlocked(t *testing.T) {
 		config.ScenarioAggressiveCrawl: config.BehaviourBlock, config.ScenarioWAFRepeat: config.BehaviourBlock, config.ScenarioCredentialStuffing: config.BehaviourBlock})
 	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
-	for _, nc := range []string{"cgnat", "mobile", "tor"} {
-		ip := map[string]string{"cgnat": "100.64.1.1", "mobile": "2001:db8:7:1::5", "tor": "198.51.100.200"}[nc]
+	for _, nc := range []netclass.Class{netclass.CGNAT, netclass.Mobile, netclass.Tor} {
+		ip := map[netclass.Class]string{netclass.CGNAT: "100.64.1.1", netclass.Mobile: "2001:db8:7:1::5", netclass.Tor: "198.51.100.200"}[nc]
 		for i := 0; i < 200; i++ {
 			rq := req(c, ip, nc, "POST", "/wp-login.php")
 			if v := check(e, rq); v.blocked || v.RateLimited {
@@ -465,7 +468,7 @@ func TestAllowlistedAndReleasedExempt(t *testing.T) {
 	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 20; i++ {
-		rq := req(c, "192.0.2.10", "business", "POST", "/wp-login.php")
+		rq := req(c, "192.0.2.10", netclass.Business, "POST", "/wp-login.php")
 		rq.Allowlisted = true
 		if v := check(e, rq); v.blocked || v.RateLimited {
 			t.Fatalf("allowlisted blocked: %+v", v)
@@ -481,7 +484,7 @@ func TestAllowlistedAndReleasedExempt(t *testing.T) {
 	// An exception for this scenario (released in the dashboard).
 	exc := released{decisions.Behaviour("login_bruteforce"), decisions.RateLimit("login")}
 	for i := 0; i < 20; i++ {
-		rq := req(c, "198.51.100.20", "residential", "POST", "/wp-login.php")
+		rq := req(c, "198.51.100.20", netclass.Residential, "POST", "/wp-login.php")
 		rq.Released = exc
 		if v := check(e, rq); v.blocked || v.RateLimited {
 			t.Fatalf("released blocked: %+v", v)
@@ -494,10 +497,10 @@ func TestAllowlistedAndReleasedExempt(t *testing.T) {
 func TestReleaseEndsBlock(t *testing.T) {
 	e, _, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
 	for i := 0; i < 5; i++ {
-		failLogin(e, c, "2001:db8:1:2::7", "residential")
+		failLogin(e, c, "2001:db8:1:2::7", netclass.Residential)
 	}
 	// The key is the /64: another address of the same /64 is blocked too.
-	if v := check(e, req(c, "2001:db8:1:2::99", "residential", "GET", "/")); !v.blocked {
+	if v := check(e, req(c, "2001:db8:1:2::99", netclass.Residential, "GET", "/")); !v.blocked {
 		t.Fatal("/64 not blocked")
 	}
 	if _, ok := e.ActiveBlock(netip.MustParseAddr("2001:db8:1:2::7")); !ok {
@@ -506,14 +509,14 @@ func TestReleaseEndsBlock(t *testing.T) {
 	if n := e.release(netip.MustParseAddr("2001:db8:1:2::7")); n != 1 {
 		t.Fatalf("released %d blocks", n)
 	}
-	if v := check(e, req(c, "2001:db8:1:2::7", "residential", "GET", "/")); v.blocked {
+	if v := check(e, req(c, "2001:db8:1:2::7", netclass.Residential, "GET", "/")); v.blocked {
 		t.Fatal("still blocked after release")
 	}
 	if !e.ReleasedSince(netip.MustParseAddr("2001:db8:1:2::1"), t0.Add(-time.Minute)) {
 		t.Fatal("release not remembered")
 	}
 	// Different /64: not affected.
-	if v := check(e, req(c, "2001:db8:1:3::7", "residential", "GET", "/")); v.blocked {
+	if v := check(e, req(c, "2001:db8:1:3::7", netclass.Residential, "GET", "/")); v.blocked {
 		t.Fatal("other /64 blocked")
 	}
 }
@@ -527,7 +530,7 @@ func TestEndedReportsIncident(t *testing.T) {
 		var got []decisions.Incident
 		e.Sink.Ended = func(incident decisions.Incident, at time.Time) { got = append(got, incident) }
 		for i := 0; i < 5; i++ {
-			failLogin(e, c, "198.51.100.7", "residential")
+			failLogin(e, c, "198.51.100.7", netclass.Residential)
 		}
 		bi, ok := e.ActiveBlock(netip.MustParseAddr("198.51.100.7"))
 		if !ok || bi.Incident.IsZero() {
@@ -556,28 +559,28 @@ func TestRateLimit(t *testing.T) {
 	}
 	e, r, c := newEngine(b)
 	for i := 0; i < 3; i++ {
-		if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
+		if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
 			t.Fatalf("request %d limited", i+1)
 		}
 	}
-	v := check(e, req(c, "203.0.113.5", "residential", "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback"))
+	v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback"))
 	if !v.RateLimited || v.LimitID != "contact" || RetryAfterSeconds(v.RetryAfter) != 20 {
 		t.Fatalf("4th request: %+v (retry %d)", v, RetryAfterSeconds(v.RetryAfter))
 	}
 	// GET is not limited, another client neither.
-	if v := check(e, req(c, "203.0.113.5", "residential", "GET", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "GET", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
 		t.Fatal("GET limited")
 	}
-	if v := check(e, req(c, "203.0.113.6", "residential", "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.6", netclass.Residential, "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
 		t.Fatal("other client limited")
 	}
 	c.add(20 * time.Second)
-	if v := check(e, req(c, "203.0.113.5", "residential", "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
 		t.Fatal("token not refilled")
 	}
 	// observe: counted, never answered with 429.
 	for i := 0; i < 10; i++ {
-		if v := check(e, req(c, "203.0.113.7", "residential", "GET", "/search/a/b")); v.RateLimited {
+		if v := check(e, req(c, "203.0.113.7", netclass.Residential, "GET", "/search/a/b")); v.RateLimited {
 			t.Fatal("observe limit answered 429")
 		}
 	}
@@ -599,7 +602,7 @@ func TestObservedRateLimitInVerdict(t *testing.T) {
 	e, _, c := newEngine(b)
 	would := 0
 	for i := 0; i < 10; i++ {
-		v := check(e, req(c, "203.0.113.7", "residential", "GET", "/search"))
+		v := check(e, req(c, "203.0.113.7", netclass.Residential, "GET", "/search"))
 		if v.RateLimited {
 			t.Fatal("observe limit answered 429")
 		}
@@ -612,7 +615,7 @@ func TestObservedRateLimitInVerdict(t *testing.T) {
 	}
 	// Enforced: RateLimited, never WouldRateLimit.
 	for i := 0; i < 3; i++ {
-		v := check(e, req(c, "203.0.113.8", "residential", "POST", "/wp-login.php"))
+		v := check(e, req(c, "203.0.113.8", netclass.Residential, "POST", "/wp-login.php"))
 		if v.WouldRateLimit {
 			t.Fatalf("enforced limit also counted as would: %+v", v)
 		}
@@ -623,7 +626,7 @@ func TestObservedRateLimitInVerdict(t *testing.T) {
 	// Allowlisted sender over a block limit: forwarded, counted as would.
 	would = 0
 	for i := 0; i < 4; i++ {
-		rq := req(c, "192.0.2.10", "residential", "POST", "/wp-login.php")
+		rq := req(c, "192.0.2.10", netclass.Residential, "POST", "/wp-login.php")
 		rq.Allowlisted = true
 		v := check(e, rq)
 		if v.RateLimited {
@@ -661,7 +664,7 @@ func TestPresetLimits(t *testing.T) {
 	// WordPress search (?s=) is limited, other start-page requests are not.
 	var limited bool
 	for i := 0; i < 40; i++ {
-		rq := req(c, "198.51.100.30", "residential", "GET", "/")
+		rq := req(c, "198.51.100.30", netclass.Residential, "GET", "/")
 		rq.RawQuery = "s=test"
 		limited = limited || check(e, rq).RateLimited
 	}
@@ -676,14 +679,14 @@ func TestPresetLimits(t *testing.T) {
 	// "/wp-json/**" is matched as a prefix, also through a path the backend
 	// would clean up.
 	for _, p := range []string{"/wp-json/wp/v2/posts", "/wp-json//wp/v2/posts", "/x/../wp-json/a"} {
-		check(e, req(c, "198.51.100.32", "residential", "POST", p))
+		check(e, req(c, "198.51.100.32", netclass.Residential, "POST", p))
 	}
-	check(e, req(c, "198.51.100.32", "residential", "POST", "/wp-jsonx/a"))
+	check(e, req(c, "198.51.100.32", netclass.Residential, "POST", "/wp-jsonx/a"))
 	if n := e.LimitMatched24h("preset-wordpress-api-write"); n != 3 {
 		t.Fatalf("prefix route matched %d, want 3", n)
 	}
 	for i := 0; i < 40; i++ {
-		if check(e, req(c, "198.51.100.31", "residential", "GET", "/")).RateLimited {
+		if check(e, req(c, "198.51.100.31", netclass.Residential, "GET", "/")).RateLimited {
 			t.Fatal("start page limited")
 		}
 	}
@@ -732,7 +735,7 @@ func TestPresetLimitModes(t *testing.T) {
 func TestPathProbing(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioPathProbing: config.BehaviourBlock}))
 	probe := func(ip, p string, status int) {
-		rq := req(c, ip, "hosting", "GET", p)
+		rq := req(c, ip, netclass.Hosting, "GET", p)
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: status}})
 	}
@@ -761,7 +764,7 @@ func TestPathProbing(t *testing.T) {
 func TestCredentialStuffing(t *testing.T) {
 	e, r, c := newEngine(modes(nil))
 	login := func(ip string, user int) {
-		rq := req(c, ip, "residential", "POST", "/wp-login.php")
+		rq := req(c, ip, netclass.Residential, "POST", "/wp-login.php")
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("user%d@example.org", user))})
 	}
@@ -812,13 +815,13 @@ func TestHLLEstimate(t *testing.T) {
 
 func TestWAFRepeat(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioWAFRepeat: config.BehaviourBlock}))
-	rq := req(c, "203.0.113.9", "hosting", "GET", "/index.php")
+	rq := req(c, "203.0.113.9", netclass.Hosting, "GET", "/index.php")
 	e.Observe(rq, Outcome{WAFRules: []int{942100, 942190, 941100}})
 	if len(r.triggered()) != 0 {
 		t.Fatal("one request with several rules is no repeat")
 	}
 	c.add(10 * time.Second)
-	rq = req(c, "203.0.113.9", "hosting", "GET", "/index.php")
+	rq = req(c, "203.0.113.9", netclass.Hosting, "GET", "/index.php")
 	e.Observe(rq, Outcome{WAFRules: []int{942100}})
 	if h := r.triggered(); len(h) != 1 || h[0].Scenario != config.ScenarioWAFRepeat || h[0].Action != actionBlock {
 		t.Fatalf("waf_repeat: %+v", h)
@@ -829,7 +832,7 @@ func TestAggressiveCrawl(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioAggressiveCrawl: config.BehaviourBlock}))
 	crawl := func(ip, ua string, n int) {
 		for i := 0; i < n; i++ {
-			rq := req(c, ip, "hosting", "GET", fmt.Sprintf("/article/%d", i))
+			rq := req(c, ip, netclass.Hosting, "GET", fmt.Sprintf("/article/%d", i))
 			rq.UserAgent = ua
 			check(e, rq)
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
@@ -855,7 +858,7 @@ func TestGatewayObserveCapsEverything(t *testing.T) {
 	c := &clock{t: t0}
 	e.Now = c.now
 	for i := 0; i < 20; i++ {
-		if v := failLogin(e, c, "198.51.100.80", "hosting"); v.blocked || v.RateLimited {
+		if v := failLogin(e, c, "198.51.100.80", netclass.Hosting); v.blocked || v.RateLimited {
 			t.Fatalf("observe gateway stopped a request: %+v", v)
 		}
 	}
@@ -878,7 +881,7 @@ func TestTorNeverBlockedOrLimited(t *testing.T) {
 	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 50; i++ {
-		if v := failLogin(e, c, "198.51.100.201", "tor"); v.blocked || v.RateLimited {
+		if v := failLogin(e, c, "198.51.100.201", netclass.Tor); v.blocked || v.RateLimited {
 			t.Fatalf("tor exit stopped at %d: %+v", i+1, v)
 		}
 		c.add(time.Second)
@@ -905,7 +908,7 @@ func TestTorNeverBlockedOrLimited(t *testing.T) {
 func TestOffScenarioIsSilent(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourOff}))
 	for i := 0; i < 50; i++ {
-		failLogin(e, c, "198.51.100.50", "residential")
+		failLogin(e, c, "198.51.100.50", netclass.Residential)
 	}
 	if len(r.triggered()) != 0 {
 		t.Fatal("off scenario fired")
@@ -934,7 +937,7 @@ func TestFloodBoundedMemory(t *testing.T) {
 			a = netip.AddrFrom16([16]byte{0x20, 0x01, 0x0d, 0xb8, byte(i >> 24), byte(i >> 16), byte(i >> 8), byte(i), 15: 1})
 		}
 		rq := &Request{Time: c.t, IP: a, Method: "POST", Host: "verein.example", Path: "/wp-login.php",
-			Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: "hosting"}}}
+			Client: events.Client{IP: a.String(), Attribution: "tcp_peer", Geo: events.Geo{Country: "ZZ", NetClass: netclass.Hosting}}}
 		check(e, rq)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
 		pr := *rq
@@ -959,7 +962,7 @@ func TestFloodBoundedMemory(t *testing.T) {
 	// Clean traffic: a normal visitor is neither blocked nor slowed down.
 	start := time.Now()
 	for i := 0; i < 10000; i++ {
-		rq := req(c, "192.0.2.77", "residential", "GET", "/")
+		rq := req(c, "192.0.2.77", netclass.Residential, "GET", "/")
 		if v := check(e, rq); v.blocked || v.RateLimited {
 			t.Fatal("clean visitor stopped")
 		}
@@ -973,9 +976,9 @@ func TestFloodBoundedMemory(t *testing.T) {
 func TestSweep(t *testing.T) {
 	e, _, c := newEngine(modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock}))
 	for i := 0; i < 5; i++ {
-		failLogin(e, c, "198.51.100.60", "residential")
+		failLogin(e, c, "198.51.100.60", netclass.Residential)
 	}
-	failLogin(e, c, "198.51.100.61", "residential")
+	failLogin(e, c, "198.51.100.61", netclass.Residential)
 	c.add(50 * time.Hour)
 	e.Sweep()
 	if cl, _, bl := e.sizes(); cl != 0 || bl != 0 {

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -30,7 +31,7 @@ type AlertFilter struct {
 	Country  string
 	ASN      *uint32
 	Rule     string
-	NetClass string
+	NetClass netclass.Class
 }
 
 // AlertEvents returns the newest detection events of one website: WAF
@@ -87,7 +88,7 @@ func (f AlertFilter) query(max int) (string, []any) {
 			w, args, index = append(w, "country = ?"), append(args, f.Country), "events_alert_country"
 		case f.ASN != nil:
 			w, args, index = append(w, "asn = ?"), append(args, *f.ASN), "events_alert_asn"
-		case f.NetClass != "":
+		case !f.NetClass.IsZero():
 			w, args, index = append(w, events_tables.NetClassExpression+" = ?"), append(args, f.NetClass), "events_alert_net"
 		case f.Path != "":
 			// A range on the path (the index), not LIKE.

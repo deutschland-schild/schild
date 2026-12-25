@@ -13,6 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -110,7 +111,7 @@ func TestAgentBlockListNamesTheSource(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	set := func(ip string, by decisions.Source) {
 		t.Helper()
-		if _, created := apptest.BehaviourOf(a.h.Gateway).Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
+		if _, created := apptest.BehaviourOf(a.h.Gateway).Set(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: netclass.Hosting, Duration: time.Hour, Time: time.Now()}); !created {
 			t.Fatalf("no block of %s", ip)
 		}
 	}
@@ -373,7 +374,7 @@ func TestAgentBlockKept(t *testing.T) {
 	_, ev := incidentOf(t, a, attacker)
 	tok := a.token(contractapi.ScopeBlocksWrite, "Wachdienst")
 	res := decodeResult(t, a.do("POST", blocksPath, tok, "application/json", blockBody("event_id", ev, 200000)).Body.Bytes())
-	if !res.Persisted || res.NetClass != "hosting" {
+	if !res.Persisted || res.NetClass != netclass.Hosting {
 		t.Fatalf("%+v", res)
 	}
 	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()

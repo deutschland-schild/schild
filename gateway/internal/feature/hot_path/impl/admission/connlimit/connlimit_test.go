@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 type fakeAddr string
@@ -36,16 +37,16 @@ type fixture struct {
 	open    float64
 	refused map[string]int
 	evicted map[string]int
-	nets    map[string]string
+	nets    map[string]netclass.Class
 	trusted map[string]bool
 	proxied bool
 }
 
 func newFixture(lim bodylimit.ConnLimits) *fixture {
-	f := &fixture{now: time.Unix(1000, 0), refused: map[string]int{}, evicted: map[string]int{}, nets: map[string]string{}, trusted: map[string]bool{}}
+	f := &fixture{now: time.Unix(1000, 0), refused: map[string]int{}, evicted: map[string]int{}, nets: map[string]netclass.Class{}, trusted: map[string]bool{}}
 	f.l = New(Options{Limits: lim, Now: func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now },
 		Trusted:  func(a netip.Addr) bool { return f.trusted[a.String()] },
-		NetClass: func(a netip.Addr) string { return f.nets[a.String()] },
+		NetClass: func(a netip.Addr) netclass.Class { return f.nets[a.String()] },
 		Open:     func(d float64) { f.mu.Lock(); f.open += d; f.mu.Unlock() },
 		Refused:  func(s string) { f.mu.Lock(); f.refused[s]++; f.mu.Unlock() },
 		Evicted:  func(s string) { f.mu.Lock(); f.evicted[s]++; f.mu.Unlock() }})
@@ -125,14 +126,14 @@ func TestNetworkLimit(t *testing.T) {
 
 func TestSharedAddressFactor(t *testing.T) {
 	f := newFixture(small)
-	f.nets["192.0.2.1"] = "cgnat"
-	f.nets["192.0.2.2"] = "tor"
+	f.nets["192.0.2.1"] = netclass.CGNAT
+	f.nets["192.0.2.2"] = netclass.Tor
 	mustOpen(t, f, "192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.1", "192.0.2.1")
 	if c, _ := f.dial("192.0.2.1"); c != nil {
 		t.Fatal("cgnat over four times the limit")
 	}
 	f = newFixture(small)
-	f.nets["192.0.2.2"] = "tor"
+	f.nets["192.0.2.2"] = netclass.Tor
 	mustOpen(t, f, "192.0.2.2", "192.0.2.2")
 	if c, _ := f.dial("192.0.2.2"); c != nil {
 		t.Fatal("tor keeps the plain limit")

@@ -13,6 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bots"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
@@ -255,7 +256,7 @@ func (r *ringRecord) countryCode() string {
 func (r *ringRecord) wire(bn reqring.BotNames) cr.Record {
 	out := cr.Record{T: reqring.FormatMs(r.T), Site: r.Site, Host: r.Host, Path: r.Path, PathKind: "template", Method: reqring.Methods[r.Method],
 		Status: int(r.Status), Outcome: cr.Outcomes[r.Outcome], AnomalyScore: int(r.Score), Country: r.countryCode(), ASN: r.ASN,
-		NetClass: reqring.NetClasses[r.NetClass&15], Browser: pick(cm.BrowserFamilies, r.Browser), OS: pick(cm.OSFamilies, r.OS),
+		NetClass: netclass.Classes[r.NetClass&15], Browser: pick(cm.BrowserFamilies, r.Browser), OS: pick(cm.OSFamilies, r.OS),
 		Device: pick(cm.DeviceClasses, r.Device), BotCategory: pick(cm.BotCategories, r.BotCat), Referrer: r.Ref,
 		DurationMS: reqring.LatencyMS(r.Dur), BytesOut: r.BytesOut, PageView: r.PageView, Visitor: cr.VisitorPrefix + hex.EncodeToString(r.Visitor[:])}
 	if r.IP.IsValid() {

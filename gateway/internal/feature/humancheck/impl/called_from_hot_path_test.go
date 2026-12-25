@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -87,10 +88,10 @@ func TestPageOfTheCheck(t *testing.T) {
 func TestOverObservedLimit(t *testing.T) {
 	g := checkOfTest(hc.Policy{Website: "example.org", Mode: hc.ModeFindings})
 	for _, tc := range []struct {
-		netClass string
+		netClass netclass.Class
 		over     bool
 		want     hot_path.StageOutcome
-	}{{"cgnat", true, hot_path.Answered}, {"mobile", true, hot_path.Answered}, {"tor", true, hot_path.Answered}, {"cgnat", false, hot_path.GoesOn}, {"hosting", true, hot_path.GoesOn}} {
+	}{{netclass.CGNAT, true, hot_path.Answered}, {netclass.Mobile, true, hot_path.Answered}, {netclass.Tor, true, hot_path.Answered}, {netclass.CGNAT, false, hot_path.GoesOn}, {netclass.Hosting, true, hot_path.GoesOn}} {
 		r := httptest.NewRequest("GET", "https://example.org/", nil)
 		r.Header.Set("Accept", "text/html")
 		facts := asked(netip.MustParseAddr("203.0.113.10"), time.Now())

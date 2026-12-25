@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // noBody is the form of a request without body.
@@ -71,7 +72,7 @@ func TestResolvedLoginCounts(t *testing.T) {
 	e, _, c := newEngine(b)
 	thr := e.Thresholds(config.ScenarioLoginBruteforce)
 	for i := 0; i < thr.Count+1; i++ {
-		rq := req(c, "203.0.113.20", "hosting", "POST", "/wp-login.php")
+		rq := req(c, "203.0.113.20", netclass.Hosting, "POST", "/wp-login.php")
 		rq.RawQuery = "action=lostpassword"
 		e.ResolveLogin(rq, func() Form { return Form{Fields: "log=admin&pwd=x&action=login"} })
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
@@ -82,7 +83,7 @@ func TestResolvedLoginCounts(t *testing.T) {
 	// A real lost-password form stays no login attempt.
 	e, _, c = newEngine(b)
 	for i := 0; i < thr.Count+1; i++ {
-		rq := req(c, "203.0.113.21", "hosting", "POST", "/wp-login.php")
+		rq := req(c, "203.0.113.21", netclass.Hosting, "POST", "/wp-login.php")
 		rq.RawQuery = "action=lostpassword"
 		e.ResolveLogin(rq, func() Form { return Form{Fields: "user_login=a&redirect_to=&wp-submit=x"} })
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
@@ -129,7 +130,7 @@ func TestQueryMatchingSemicolonAndHPP(t *testing.T) {
 	limited := false
 	queries := []string{"foo=1;bar=2&task=reset.request", "task=other&task=reset.request"}
 	for i := 0; i < 6; i++ {
-		rq := req(c, "203.0.113.10", "hosting", "POST", "/index.php")
+		rq := req(c, "203.0.113.10", netclass.Hosting, "POST", "/index.php")
 		rq.RawQuery = queries[i%len(queries)]
 		if v := check(e, rq); v.RateLimited {
 			limited = true
@@ -151,7 +152,7 @@ func TestTrustedProxyNeverBlockedOrLimited(t *testing.T) {
 	e, r, c := newEngine(b)
 
 	for i := 0; i < 20; i++ {
-		rq := req(c, "198.51.100.2", "hosting", "POST", "/wp-login.php")
+		rq := req(c, "198.51.100.2", netclass.Hosting, "POST", "/wp-login.php")
 		rq.TrustedProxy = true
 		v := check(e, rq)
 		if v.blocked || v.RateLimited {
@@ -177,7 +178,7 @@ func TestAggressiveCrawlBlocksSpoofedSearchBot(t *testing.T) {
 
 	// Verified/non-impersonating search bot is observed with reasonUnverifiedBot, never blocked.
 	for i := 0; i < 250; i++ {
-		rq := req(c, "66.249.66.1", "hosting", "GET", fmt.Sprintf("/p/%d", i))
+		rq := req(c, "66.249.66.1", netclass.Hosting, "GET", fmt.Sprintf("/p/%d", i))
 		rq.UserAgent = googleUA
 		if v := check(e, rq); v.blocked {
 			t.Fatalf("non-impersonating search bot was blocked on req %d", i)
@@ -192,7 +193,7 @@ func TestAggressiveCrawlBlocksSpoofedSearchBot(t *testing.T) {
 	// Impersonator claiming Googlebot UA is NOT skipped and gets blocked.
 	blocked := false
 	for i := 0; i < 250; i++ {
-		rq := req(c, "203.0.113.99", "hosting", "GET", fmt.Sprintf("/p/%d", i))
+		rq := req(c, "203.0.113.99", netclass.Hosting, "GET", fmt.Sprintf("/p/%d", i))
 		rq.UserAgent = googleUA
 		rq.BotImpersonator = true
 		if v := check(e, rq); v.blocked {
@@ -213,7 +214,7 @@ func TestRouteWaveAndInconsistencyRequireMultipleSenders(t *testing.T) {
 
 	// One single IP sending 40 failed inconsistent logins must not trigger route_wave or inconsistency.
 	for i := 0; i < 40; i++ {
-		rq := req(c, "203.0.113.5", "hosting", "POST", "/wp-login.php")
+		rq := req(c, "203.0.113.5", netclass.Hosting, "POST", "/wp-login.php")
 		rq.Inconsistent = true
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
 		c.add(50 * time.Millisecond)
@@ -228,7 +229,7 @@ func TestRouteWaveAndInconsistencyRequireMultipleSenders(t *testing.T) {
 	e2, r2, c2 := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 	for i := 0; i < 40; i++ {
 		ip := fmt.Sprintf("203.0.113.%d", (i%5)+10)
-		rq := req(c2, ip, "hosting", "POST", "/wp-login.php")
+		rq := req(c2, ip, netclass.Hosting, "POST", "/wp-login.php")
 		rq.Inconsistent = true
 		e2.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}})
 		c2.add(50 * time.Millisecond)
@@ -248,19 +249,19 @@ func TestKnownHostGuardsSiteTables(t *testing.T) {
 	e.KnownHost = func(host string) bool { return host == "shop.example" }
 
 	// Real site records a cookie and a site entry.
-	real := req(c, "192.0.2.10", "residential", "GET", "/wp-login.php")
+	real := req(c, "192.0.2.10", netclass.Residential, "GET", "/wp-login.php")
 	real.Host = "shop.example"
 	e.Observe(real, Outcome{Forwarded: true, Response: Response{Status: 200, CookieNames: []string{"session_id"}}})
 
 	// Flood arbitrary Host headers beyond site/cookie table capacities.
 	for i := 0; i < 600; i++ {
-		rq := req(c, "203.0.113.7", "hosting", "GET", "/wp-login.php")
+		rq := req(c, "203.0.113.7", netclass.Hosting, "GET", "/wp-login.php")
 		rq.Host = fmt.Sprintf("evil-%d.invalid", i)
 		e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200, CookieNames: []string{"fake_cookie"}}})
 	}
 
 	// Real site must still be present in cookies table and sites table.
-	check := req(c, "192.0.2.11", "residential", "POST", "/wp-login.php")
+	check := req(c, "192.0.2.11", netclass.Residential, "POST", "/wp-login.php")
 	check.Host = "shop.example"
 	check.CookieNames = []string{"session_id"}
 	if !e.hasSession(check) {

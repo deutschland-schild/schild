@@ -5,6 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -138,7 +139,7 @@ func validKept(ab events.ActiveBlock) bool {
 	}
 	if ab.Source.IsAgent() {
 		limit := events.MaxBlockDefaultS
-		if ab.NetClass == "hosting" {
+		if ab.NetClass == netclass.Hosting {
 			limit = events.MaxBlockHostingS
 		}
 		return ab.Level == 1 && ab.DurationS <= limit

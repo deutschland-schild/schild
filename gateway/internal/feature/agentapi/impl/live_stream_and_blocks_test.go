@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
@@ -127,7 +128,7 @@ func TestEventStreamLiveFiltersAndReplay(t *testing.T) {
 		if err := json.Unmarshal([]byte(f.data), &first); err != nil {
 			t.Fatal(err)
 		}
-		if first.ID != f.id || first.Outcome != "blocked" || first.Score < 5 || first.Geo == nil || first.Geo.NetClass != "hosting" {
+		if first.ID != f.id || first.Outcome != "blocked" || first.Score < 5 || first.Geo == nil || first.Geo.NetClass != netclass.Hosting {
 			t.Fatalf("unexpected event: %+v", first)
 		}
 	case <-time.After(5 * time.Second):
@@ -211,7 +212,7 @@ func TestListAgentEventsMinScoreAndNetClass(t *testing.T) {
 		t.Fatalf("expected matching high-score hosting event, got 0")
 	}
 	for _, ev := range page.Items {
-		if ev.Score < 5 || ev.Geo == nil || ev.Geo.NetClass != "hosting" {
+		if ev.Score < 5 || ev.Geo == nil || ev.Geo.NetClass != netclass.Hosting {
 			t.Fatalf("event did not match filter: %+v", ev)
 		}
 	}
@@ -271,7 +272,7 @@ func TestListAgentBlocksAndBudgetHeaders(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
 	}
-	if list.Total != 1 || len(list.Items) != 1 || !list.Items[0].Source.IsAgent() || list.Items[0].NetClass != "hosting" || list.Budget.Running != 1 {
+	if list.Total != 1 || len(list.Items) != 1 || !list.Items[0].Source.IsAgent() || list.Items[0].NetClass != netclass.Hosting || list.Budget.Running != 1 {
 		t.Fatalf("unexpected block list: %+v", list)
 	}
 

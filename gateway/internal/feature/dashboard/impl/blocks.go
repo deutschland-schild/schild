@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -31,7 +32,7 @@ type runningBlock struct {
 	Until     string             `json:"until"`
 	DurationS int                `json:"duration_s"`
 	Level     int                `json:"level"`
-	NetClass  string             `json:"net_class"`
+	NetClass  netclass.Class     `json:"net_class"`
 	Incident  decisions.Incident `json:"incident"`
 	Kept      bool               `json:"kept"`
 	// Node is the node of the group that decided the block, NodeSelf whether
@@ -182,11 +183,11 @@ func (s *DashboardService) createBlock(w http.ResponseWriter, r *http.Request) {
 		refuse("own_address")
 		return
 	}
-	geo := events.Geo{Country: "ZZ", NetClass: "unknown"}
+	geo := events.Geo{Country: "ZZ", NetClass: netclass.Unknown}
 	if s.GeoOf != nil {
 		geo = s.GeoOf(ip)
 	}
-	if (geo.NetClass == "mobile" || geo.NetClass == "cgnat" || geo.NetClass == "tor") && !req.SharedOK {
+	if geo.NetClass.Shared() && !req.SharedOK {
 		refuse("shared_address")
 		return
 	}

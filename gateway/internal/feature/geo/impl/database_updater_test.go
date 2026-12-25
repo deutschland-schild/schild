@@ -20,6 +20,7 @@ import (
 	"time"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
@@ -218,7 +219,8 @@ func TestMaxMindDownload(t *testing.T) {
 	h.wantFiles("GeoLite2-Country.mmdb", "GeoLite2-ASN.mmdb")
 	for _, n := range test_databases.Networks {
 		a := netip.MustParsePrefix(n.CIDR).Addr().Next()
-		want := geo.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: n.NetClass}
+		class, _ := netclass.Parse(n.NetClass)
+		want := geo.GeoInfo{Country: n.Country, ASN: n.ASN, ASOrg: n.ASOrg, NetClass: class}
 		if got := h.db.Lookup(a); got != want {
 			t.Errorf("%s: %+v want %+v", a, got, want)
 		}
@@ -237,10 +239,10 @@ func TestMaxMindPaidOptionalFields(t *testing.T) {
 	h.prov.set("/geoip/databases/GeoLite2-ASN/download", tarGz(t, "GeoLite2-ASN", test_databases.GeoLite2ASN(t, test_databases.BuiltAt)))
 	h.prov.set("/geoip/databases/GeoIP2-Anonymous-IP/download", tarGz(t, "GeoIP2-Anonymous-IP", test_databases.AnonymousIP(t, test_databases.BuiltAt)))
 	h.update("")
-	if got := h.db.Lookup(netip.MustParseAddr("203.0.113.5")); got.NetClass != "vpn" {
+	if got := h.db.Lookup(netip.MustParseAddr("203.0.113.5")); got.NetClass != netclass.VPN {
 		t.Fatalf("anonymous vpn: %+v", got)
 	}
-	if got := h.db.Lookup(probe); got.NetClass != "hosting" {
+	if got := h.db.Lookup(probe); got.NetClass != netclass.Hosting {
 		t.Fatalf("hosting: %+v", got)
 	}
 	if got := h.db.DatabaseSource().OptionalFields; strings.Join(got, ",") != "is_vpn,is_proxy,is_tor,is_hosting" {

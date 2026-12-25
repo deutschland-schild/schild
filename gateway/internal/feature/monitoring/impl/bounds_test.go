@@ -11,6 +11,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
@@ -80,7 +81,7 @@ func TestBreakdownBoundAcrossBuckets(t *testing.T) {
 			asn := uint32(64512 + za.Uint64())
 			truthPath[pathtpl.Template(p)]++
 			truthASN[asnKey(asn)]++
-			m.record(countedRequest{R: newReq(p, chromeUA, ""), Class: classForwarded, Status: 200, Client: ip, Country: "DE", ASN: asn, NetClass: "residential"})
+			m.record(countedRequest{R: newReq(p, chromeUA, ""), Class: classForwarded, Status: 200, Client: ip, Country: "DE", ASN: asn, NetClass: netclass.Residential})
 		}
 		m.Tick(at)
 		m.flushWrites()
@@ -131,7 +132,7 @@ func TestMemoryFlatWithDistinctLongInputs(t *testing.T) {
 	m := newTestMonitor(t, now.Add(-time.Second))
 	long := strings.Repeat("a", 1200)
 	r := newReq("/", chromeUA, "")
-	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", NetClass: "residential"}
+	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", NetClass: netclass.Residential}
 	heap := func() uint64 {
 		runtime.GC()
 		var ms runtime.MemStats

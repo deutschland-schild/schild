@@ -76,7 +76,7 @@ func (t *siteTopLists) wire(k int) *cm.BucketTop {
 	}
 	return &cm.BucketTop{
 		Path: t.path.top(k, true), ASN: t.asn.top(k, false), Country: t.country.top(k, false), Referrer: t.referrer.top(k, false), Rule: t.rule.top(k, false),
-		NetClass: dimensionTopList(t.netClass[:], listKey(reqring.NetClasses)), UAClass: dimensionTopList(t.uaClass[:], listKey(cm.UAClasses)), Method: dimensionTopList(t.method[:], listKey(reqring.Methods)),
+		NetClass: dimensionTopList(t.netClass[:], netClassKey), UAClass: dimensionTopList(t.uaClass[:], listKey(cm.UAClasses)), Method: dimensionTopList(t.method[:], listKey(reqring.Methods)),
 		Browser: dimensionTopList(t.browser[:], listKey(cm.BrowserFamilies)), OS: dimensionTopList(t.os[:], listKey(cm.OSFamilies)), Device: dimensionTopList(t.device[:], listKey(cm.DeviceClasses)),
 		BotCategory: dimensionTopList(t.bot[:], listKey(cm.BotCategories)),
 	}

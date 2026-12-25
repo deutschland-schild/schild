@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 )
@@ -21,11 +22,11 @@ func TestFixtureLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := map[string]geo.GeoInfo{
-		"203.0.113.42": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
-		"198.51.100.7": {Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Telekom", NetClass: "residential"},
-		"2001:db8::17": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: "hosting"},
+		"203.0.113.42": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: netclass.Hosting},
+		"198.51.100.7": {Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Telekom", NetClass: netclass.Residential},
+		"2001:db8::17": {Country: "NL", City: "Amsterdam", ASN: 64500, ASOrg: "Example Hosting B.V.", NetClass: netclass.Hosting},
 		"8.8.8.8":      geo.UnknownGeo,
-		"100.64.1.1":   {Country: "ZZ", City: "", ASN: 0, ASOrg: "", NetClass: "cgnat"},
+		"100.64.1.1":   {Country: "ZZ", City: "", ASN: 0, ASOrg: "", NetClass: netclass.CGNAT},
 	}
 	for ip, want := range cases {
 		if got := db.Lookup(netip.MustParseAddr(ip)); got != want {

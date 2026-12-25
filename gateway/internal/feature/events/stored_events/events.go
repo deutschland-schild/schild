@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -169,7 +170,7 @@ type EventFilter struct {
 	// class in the event body; Method an HTTP method, with OtherMethods set
 	// every method outside that list instead (OTHER); Match a filter SQL
 	// cannot express (ua_class), applied to the rows read (ListEvents).
-	NetClass     string
+	NetClass     netclass.Class
 	Method       string
 	OtherMethods []string
 	Match        func(*EventRow) bool
@@ -240,7 +241,7 @@ func (f EventFilter) where() (string, []any, error) {
 	if f.Site != "" {
 		w, args = append(w, "site = ?"), append(args, f.Site)
 	}
-	if f.NetClass != "" {
+	if !f.NetClass.IsZero() {
 		w, args = append(w, "json_extract(CAST(body AS TEXT), '$.data.client.geo.net_class') = ?"), append(args, f.NetClass)
 	}
 	if len(f.OtherMethods) > 0 {

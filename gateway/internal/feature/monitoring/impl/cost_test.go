@@ -11,6 +11,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
@@ -210,7 +211,7 @@ func BenchmarkRecordCommon(b *testing.B) {
 	rc := newTestRecorder(time.Now())
 	q := countedRequest{R: newReq("/products/123", chromeUA, "https://www.google.com/search?q=x"), Class: classForwarded, Status: 200, Timed: true,
 		Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond, BytesOut: 12000,
-		Client: netip.MustParseAddr("198.51.100.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom AG", NetClass: "residential"}
+		Client: netip.MustParseAddr("198.51.100.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom AG", NetClass: netclass.Residential}
 	for i := 0; i < 64; i++ {
 		rc.record(&q)
 	}
@@ -228,7 +229,7 @@ func BenchmarkRecordMixedUA(b *testing.B) {
 	for i := range reqs {
 		reqs[i] = newReq("/products/123", uaCorpus[i%len(uaCorpus)]+fmt.Sprint(i), "")
 	}
-	q := countedRequest{Class: classForwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.10"), Country: "DE", NetClass: "residential"}
+	q := countedRequest{Class: classForwarded, Status: 200, Timed: true, Client: netip.MustParseAddr("198.51.100.10"), Country: "DE", NetClass: netclass.Residential}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

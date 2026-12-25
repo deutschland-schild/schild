@@ -7,6 +7,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
@@ -97,7 +98,7 @@ func TestRecordBotVerification(t *testing.T) {
 // Recording a verified bot request (address in the range) does not allocate.
 func TestRecordVerifiedBotDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
-	q := countedRequest{R: newReq("/robots.txt", googlebotUA, ""), Class: classForwarded, Status: 200, Timed: true, Client: googleAddr(t), Country: "US", ASN: 15169, ASOrg: "Google LLC", NetClass: "hosting"}
+	q := countedRequest{R: newReq("/robots.txt", googlebotUA, ""), Class: classForwarded, Status: 200, Timed: true, Client: googleAddr(t), Country: "US", ASN: 15169, ASOrg: "Google LLC", NetClass: netclass.Hosting}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}

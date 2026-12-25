@@ -14,6 +14,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -76,7 +77,7 @@ func (g *GroupNode) PutKept(t *testing.T, mark int, rows ...events.ActiveBlock) 
 
 // blockAgent sets a block as an agent does, in the engine of the node.
 func (g *GroupNode) BlockAgent(ip string, incident decisions.Incident) {
-	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok"), NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, incident)
+	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok"), NetClass: netclass.Hosting, Duration: 15 * time.Minute, Time: time.Now()}, incident)
 }
 
 // endExceptions lets the exceptions of an address run out: over in the

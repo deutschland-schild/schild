@@ -17,6 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 )
@@ -76,8 +77,6 @@ var (
 	uuidPattern    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 	outcomes       = map[string]bool{"passed": true, "blocked": true, "would_block": true}
-	netClasses     = map[string]bool{"residential": true, "mobile": true, "cgnat": true, "hosting": true, "business": true, "education": true,
-		"government": true, "tor": true, "vpn": true, "proxy": true, "unknown": true}
 )
 
 // eventRule is one rule the engine reported in the stored body of an event.
@@ -92,10 +91,10 @@ type eventBody struct {
 	Data struct {
 		Client struct {
 			Geo struct {
-				Country  string `json:"country"`
-				ASN      uint32 `json:"asn"`
-				ASOrg    string `json:"as_org"`
-				NetClass string `json:"net_class"`
+				Country  string         `json:"country"`
+				ASN      uint32         `json:"asn"`
+				ASOrg    string         `json:"as_org"`
+				NetClass netclass.Class `json:"net_class"`
 			} `json:"geo"`
 		} `json:"client"`
 		Rules            []eventRule `json:"rules"`
@@ -370,11 +369,7 @@ func (out *Event) readBody(body []byte, detail bool) {
 	}
 	g := b.Data.Client.Geo
 	if countryPattern.MatchString(g.Country) {
-		nc := g.NetClass
-		if !netClasses[nc] {
-			nc = "unknown"
-		}
-		out.Client.Country, out.Client.ASN, out.Client.ASOrg, out.Client.NetClass = g.Country, g.ASN, sanitize(g.ASOrg, 256), nc
+		out.Client.Country, out.Client.ASN, out.Client.ASOrg, out.Client.NetClass = g.Country, g.ASN, sanitize(g.ASOrg, 256), g.NetClass.OrUnknown()
 	}
 	if out.Outcome == "would_block" && out.Kind == "request" && slices.Contains(events.WouldBlockReasons, b.Data.WouldBlockReason) {
 		out.WouldBlockReason = b.Data.WouldBlockReason

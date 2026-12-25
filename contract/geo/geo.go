@@ -18,6 +18,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -46,17 +47,17 @@ const (
 // Record is the normalised result of one lookup. Optional fields are nil
 // (absent) when the database does not provide them.
 type Record struct {
-	Country   string  `json:"country"`
-	ASN       *int64  `json:"asn"`
-	ASName    string  `json:"as_name,omitempty"`
-	ASDomain  string  `json:"as_domain,omitempty"`
-	IsVPN     *bool   `json:"is_vpn,omitempty"`
-	IsProxy   *bool   `json:"is_proxy,omitempty"`
-	IsTor     *bool   `json:"is_tor,omitempty"`
-	IsHosting *bool   `json:"is_hosting,omitempty"`
-	IsMobile  *bool   `json:"is_mobile,omitempty"`
-	Carrier   string  `json:"carrier,omitempty"`
-	NetClass  *string `json:"net_class,omitempty"`
+	Country   string          `json:"country"`
+	ASN       *int64          `json:"asn"`
+	ASName    string          `json:"as_name,omitempty"`
+	ASDomain  string          `json:"as_domain,omitempty"`
+	IsVPN     *bool           `json:"is_vpn,omitempty"`
+	IsProxy   *bool           `json:"is_proxy,omitempty"`
+	IsTor     *bool           `json:"is_tor,omitempty"`
+	IsHosting *bool           `json:"is_hosting,omitempty"`
+	IsMobile  *bool           `json:"is_mobile,omitempty"`
+	Carrier   string          `json:"carrier,omitempty"`
+	NetClass  *netclass.Class `json:"net_class,omitempty"`
 }
 
 // OptionalFields are the paid-tier fields a database may provide.
@@ -285,11 +286,11 @@ func (r *Record) maxmindOptional(rec map[string]any) error {
 
 // netClass derives the net class from the flags (tor, vpn, proxy, mobile,
 // hosting; the first one that is true), nil when none is.
-func netClass(r Record) *string {
+func netClass(r Record) *netclass.Class {
 	for _, f := range []struct {
 		v *bool
-		c string
-	}{{r.IsTor, "tor"}, {r.IsVPN, "vpn"}, {r.IsProxy, "proxy"}, {r.IsMobile, "mobile"}, {r.IsHosting, "hosting"}} {
+		c netclass.Class
+	}{{r.IsTor, netclass.Tor}, {r.IsVPN, netclass.VPN}, {r.IsProxy, netclass.Proxy}, {r.IsMobile, netclass.Mobile}, {r.IsHosting, netclass.Hosting}} {
 		if f.v != nil && *f.v {
 			c := f.c
 			return &c

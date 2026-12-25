@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/firewall"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
@@ -55,7 +56,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	addBlock := func(ip string, dur time.Duration, inc string) {
 		eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip),
 			By:       decisions.Dashboard,
-			NetClass: "hosting",
+			NetClass: netclass.Hosting,
 			Duration: dur,
 			Time:     now}, decisions.IncidentOfRecord(inc))
 	}

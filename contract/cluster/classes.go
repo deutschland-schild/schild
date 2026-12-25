@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // RoleGateway is the role of a member; this version has no other.
@@ -88,7 +89,7 @@ type IncidentBlock struct {
 	Until     string           `json:"until"`
 	DurationS int              `json:"duration_s"`
 	EventID   string           `json:"event_id,omitempty"`
-	NetClass  string           `json:"net_class"`
+	NetClass  netclass.Class   `json:"net_class"`
 	// Node is the name of the node that decided the block.
 	Node string `json:"node"`
 }
@@ -131,7 +132,7 @@ func (b *IncidentBlock) valid() bool {
 	if b.Source.IsZero() || len(b.Source.String()) > 96 || b.Level < 1 || b.Level > 16 || b.DurationS < 1 || b.DurationS > MaxBlockS {
 		return false
 	}
-	return len(b.EventID) <= 64 && len(b.NetClass) <= 32 && len(b.Node) <= 63
+	return len(b.EventID) <= 64 && len(b.NetClass.String()) <= 32 && len(b.Node) <= 63
 }
 
 // ValidScope says whether s is a scope of a block this version has.

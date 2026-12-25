@@ -1,6 +1,10 @@
 package agentapi
 
-import "github.com/deutschland-schild/schild/contract/decisions"
+import (
+	"github.com/deutschland-schild/schild/contract/decisions"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
 
 // Wire types of gateway-agent.openapi.yaml. No field carries a full IP
 // address: clients are ClientPseudonym pseudonyms and ClientNet networks.
@@ -8,10 +12,10 @@ import "github.com/deutschland-schild/schild/contract/decisions"
 
 // Geo of a client without the city.
 type Geo struct {
-	Country  string `json:"country"`
-	ASN      uint32 `json:"asn"`
-	ASOrg    string `json:"as_org,omitempty"`
-	NetClass string `json:"net_class"`
+	Country  string         `json:"country"`
+	ASN      uint32         `json:"asn"`
+	ASOrg    string         `json:"as_org,omitempty"`
+	NetClass netclass.Class `json:"net_class"`
 }
 
 // RuleMatch is a matched rule of an event (detail only).
@@ -105,32 +109,32 @@ type IncidentPage struct {
 // client dashboard record with the visitor as VisitorPseudonym; host, path
 // and referrer are Sanitize'd and capped.
 type Request struct {
-	T            string   `json:"t"`
-	Site         string   `json:"site"`
-	Host         string   `json:"host"` // untrusted
-	Path         string   `json:"path"` // untrusted
-	PathKind     string   `json:"path_kind"`
-	Method       string   `json:"method"`
-	Status       int      `json:"status"`
-	Outcome      string   `json:"outcome"`
-	AnomalyScore int      `json:"anomaly_score"`
-	Rules        []string `json:"rules,omitempty"`
-	EventID      string   `json:"event_id,omitempty"`
-	Country      string   `json:"country"`
-	ASN          uint32   `json:"asn"`
-	NetClass     string   `json:"net_class,omitempty"`
-	Browser      string   `json:"browser"`
-	OS           string   `json:"os"`
-	Device       string   `json:"device"`
-	Bot          string   `json:"bot,omitempty"`
-	BotCategory  string   `json:"bot_category"`
-	Verification string   `json:"verification,omitempty"`
-	Referrer     string   `json:"referrer"` // untrusted
-	DurationMS   float64  `json:"duration_ms"`
-	BytesOut     uint32   `json:"bytes_out"`
-	PageView     bool     `json:"page_view"`
-	Visitor      string   `json:"visitor"` // VisitorPseudonym
-	IP           string   `json:"ip,omitempty"`
+	T            string         `json:"t"`
+	Site         string         `json:"site"`
+	Host         string         `json:"host"` // untrusted
+	Path         string         `json:"path"` // untrusted
+	PathKind     string         `json:"path_kind"`
+	Method       string         `json:"method"`
+	Status       int            `json:"status"`
+	Outcome      string         `json:"outcome"`
+	AnomalyScore int            `json:"anomaly_score"`
+	Rules        []string       `json:"rules,omitempty"`
+	EventID      string         `json:"event_id,omitempty"`
+	Country      string         `json:"country"`
+	ASN          uint32         `json:"asn"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	Browser      string         `json:"browser"`
+	OS           string         `json:"os"`
+	Device       string         `json:"device"`
+	Bot          string         `json:"bot,omitempty"`
+	BotCategory  string         `json:"bot_category"`
+	Verification string         `json:"verification,omitempty"`
+	Referrer     string         `json:"referrer"` // untrusted
+	DurationMS   float64        `json:"duration_ms"`
+	BytesOut     uint32         `json:"bytes_out"`
+	PageView     bool           `json:"page_view"`
+	Visitor      string         `json:"visitor"` // VisitorPseudonym
+	IP           string         `json:"ip,omitempty"`
 }
 
 // RequestPage is the answer of queryRequests.
@@ -207,7 +211,7 @@ type BlockBudgetStatus struct {
 type ActiveBlock struct {
 	ClientPseudonym string             `json:"client_pseudonym"`
 	ClientNet       string             `json:"client_net"`
-	NetClass        string             `json:"net_class"`
+	NetClass        netclass.Class     `json:"net_class"`
 	Source          decisions.Source   `json:"source"`
 	Incident        decisions.Incident `json:"incident,omitzero"`
 	EventID         string             `json:"event_id,omitempty"`

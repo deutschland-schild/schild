@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
@@ -45,7 +46,7 @@ func TestIntegrationAPIReleasesAutomaticBlocksOnly(t *testing.T) {
 			Sources: sources, Site: "a.example"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, created := apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: "hosting",
+		if _, created := apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: by, NetClass: netclass.Hosting,
 			Duration: 15 * time.Minute, EventID: event, Time: time.Now()}, incident); !created {
 			t.Fatalf("block of %s not set", ip)
 		}

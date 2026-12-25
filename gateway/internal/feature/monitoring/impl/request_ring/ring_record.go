@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/netip"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
@@ -315,7 +316,7 @@ func decodeRecord(p []byte, base int64, d *segmentTexts, r *ringRecord) error {
 	}
 	r.Dur = rd.byte()
 	r.BytesOut = uint32(rd.uvarint())
-	if rd.err || int(r.Outcome) > int(reqring.OutcomeBlockedCrawler) || int(r.Method) >= len(reqring.Methods) || int(r.NetClass) >= len(reqring.NetClasses) {
+	if rd.err || int(r.Outcome) > int(reqring.OutcomeBlockedCrawler) || int(r.Method) >= len(reqring.Methods) || int(r.NetClass) >= len(netclass.Classes) {
 		return errCorrupt
 	}
 	r.tail = len(p) - len(rd.b)

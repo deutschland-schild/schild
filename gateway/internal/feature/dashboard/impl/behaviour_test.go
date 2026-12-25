@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
@@ -295,7 +296,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 func TestBehaviourTorExit(t *testing.T) {
 	saved := geo.FixtureEntries
 	geo.FixtureEntries = append(append([]geo.FixtureEntry(nil), saved...),
-		geo.FixtureEntry{CIDR: "192.0.2.192/26", Country: "DE", City: "Berlin", ASOrg: "Example Tor Exit (TEST ONLY)", NetClass: "tor", ASN: 64510})
+		geo.FixtureEntry{CIDR: "192.0.2.192/26", Country: "DE", City: "Berlin", ASOrg: "Example Tor Exit (TEST ONLY)", NetClass: netclass.Tor, ASN: 64510})
 	defer func() { geo.FixtureEntries = saved }()
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
 		"scenarios": {"login_bruteforce": {"mode": "block"}},
@@ -321,7 +322,7 @@ func TestBehaviourTorExit(t *testing.T) {
 		t.Fatalf("tor exit not counted: %s", b)
 	}
 	for _, x := range page.Items {
-		if x.Action != "observe" || x.Reason != "net_class" || x.Geo == nil || x.Geo.NetClass != "tor" {
+		if x.Action != "observe" || x.Reason != "net_class" || x.Geo == nil || x.Geo.NetClass != netclass.Tor {
 			t.Fatalf("tor hit: %+v", x)
 		}
 	}

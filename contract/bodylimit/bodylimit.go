@@ -15,6 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -313,16 +314,10 @@ type Decision struct {
 	RetryAfter *int    `json:"retry_after"`
 }
 
-// Shared reports whether a client of netClass never gets a 429 (D29): they
-// are answered 503, with the waiting page for a document navigation (E5).
-func Shared(netClass string) bool {
-	return netClass == "cgnat" || netClass == "mobile" || netClass == "tor"
-}
-
 // Factor of the client and network limits for a net class. tor is shared, but
 // keeps the plain limits, like the evaluation slots.
-func Factor(netClass string) int {
-	if netClass == "cgnat" || netClass == "mobile" {
+func Factor(netClass netclass.Class) int {
+	if netClass.SharedByCustomers() {
 		return SharedFactor
 	}
 	return 1
@@ -332,7 +327,7 @@ func Factor(netClass string) int {
 // is false without a valid client address: only the gateway-wide limits apply.
 // draw is a uniform random value per response. Client and network come first,
 // so that a client over its share gets its own answer whatever else is full.
-func Admit(l Limits, s State, netClass string, clientKnown bool, draw uint32) Decision {
+func Admit(l Limits, s State, netClass netclass.Class, clientKnown bool, draw uint32) Decision {
 	f := Factor(netClass)
 	switch {
 	case clientKnown && s.Client >= l.MaxPerClient*f:
@@ -372,7 +367,7 @@ type RequestState struct {
 // without a valid client address: only the gateway-wide limit applies. Client and
 // network come first, so that a client over its share gets its own answer
 // whatever else is full.
-func AdmitRequest(l RequestLimits, s RequestState, netClass string, clientKnown bool, draw uint32) Decision {
+func AdmitRequest(l RequestLimits, s RequestState, netClass netclass.Class, clientKnown bool, draw uint32) Decision {
 	f := Factor(netClass)
 	switch {
 	case clientKnown && s.Client >= l.MaxPerClient*f:
@@ -459,7 +454,7 @@ type ConnDecision struct {
 // do not apply to it, only the limit of the gateway. A full scope first takes the
 // place of its oldest idle connection and refuses only when all of them are busy:
 // a client behind one address with many idle browsers does not lock itself out.
-func AdmitConnection(l ConnLimits, s ConnState, netClass string, peerKnown, proxy bool) ConnDecision {
+func AdmitConnection(l ConnLimits, s ConnState, netClass netclass.Class, peerKnown, proxy bool) ConnDecision {
 	f, perPeer := Factor(netClass), peerKnown && !proxy
 	switch {
 	case perPeer && connsFull(s.Client, l.MaxPerClient*f):
@@ -543,8 +538,8 @@ func ReadEndOutcome(end string) string {
 // over applies a limit of waiting bytes: 0 applies none.
 func over(n, limit int64) bool { return limit > 0 && n >= limit }
 
-func share(code, netClass, scope string, draw uint32) Decision {
-	if Shared(netClass) {
+func share(code string, netClass netclass.Class, scope string, draw uint32) Decision {
+	if netClass.Shared() { // never a 429 (D29): 503, with the waiting page for a document navigation (E5)
 		return refused(code, scope)
 	}
 	status, class := 429, ClassRejectedLimit
@@ -767,22 +762,22 @@ const MaxInputBytes = 64 << 10
 
 // vector inputs: body-limits.schema.json.
 type vectorInput struct {
-	Op             string    `json:"op"`
-	Limits         Limits    `json:"limits"`
-	State          State     `json:"state"`
-	NetClass       string    `json:"net_class"`
-	ClientKnown    bool      `json:"client_known"`
-	JitterDraw     uint32    `json:"jitter_draw"`
-	Configured     int       `json:"configured"`
-	MemoryBytes    int64     `json:"memory_bytes"`
-	ContentType    string    `json:"content_type"`
-	ContentTypes   []string  `json:"content_types"`
-	Bytes          int64     `json:"bytes"`
-	RawLimitBytes  int64     `json:"raw_limit_bytes"`
-	BodyLimitBytes int64     `json:"body_limit_bytes"`
-	Arrivals       []Arrival `json:"arrivals"`
-	EndMS          int64     `json:"end_ms"`
-	ConfiguredB    int64     `json:"configured_bytes"`
+	Op             string         `json:"op"`
+	Limits         Limits         `json:"limits"`
+	State          State          `json:"state"`
+	NetClass       netclass.Class `json:"net_class"`
+	ClientKnown    bool           `json:"client_known"`
+	JitterDraw     uint32         `json:"jitter_draw"`
+	Configured     int            `json:"configured"`
+	MemoryBytes    int64          `json:"memory_bytes"`
+	ContentType    string         `json:"content_type"`
+	ContentTypes   []string       `json:"content_types"`
+	Bytes          int64          `json:"bytes"`
+	RawLimitBytes  int64          `json:"raw_limit_bytes"`
+	BodyLimitBytes int64          `json:"body_limit_bytes"`
+	Arrivals       []Arrival      `json:"arrivals"`
+	EndMS          int64          `json:"end_ms"`
+	ConfiguredB    int64          `json:"configured_bytes"`
 	// D45
 	RequestLimits RequestLimits `json:"request_limits"`
 	RequestState  RequestState  `json:"request_state"`

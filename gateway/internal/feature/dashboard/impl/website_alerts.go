@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -87,7 +88,11 @@ func applyAlertFilter(w http.ResponseWriter, f *monitoring.Filter, af *stored_ev
 	case "rule":
 		af.Rule = f.Value
 	case "net_class":
-		af.NetClass = f.Value
+		class, err := netclass.Parse(f.Value)
+		if err != nil {
+			return true, true // no event has it
+		}
+		af.NetClass = class
 	case "bot_category":
 		return true, true
 	}
@@ -244,7 +249,7 @@ func alertOf(e *stored_events.EventRow, b *alertBody, rc wouldBlockContext) (web
 	if countryPattern.MatchString(e.Country) {
 		it.Country = e.Country
 	}
-	if nc := b.Data.Client.Geo.NetClass; nc != "" {
+	if nc := b.Data.Client.Geo.NetClass; !nc.IsZero() {
 		it.NetClass = nc
 	}
 	var ok bool

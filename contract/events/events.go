@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/verify"
 )
@@ -114,11 +115,11 @@ type Client struct {
 
 // Geo is derived from the bundled geo database, never looked up remotely.
 type Geo struct {
-	Country  string `json:"country"`
-	City     string `json:"city,omitempty"`
-	ASN      uint32 `json:"asn"`
-	ASOrg    string `json:"as_org,omitempty"`
-	NetClass string `json:"net_class"`
+	Country  string         `json:"country"`
+	City     string         `json:"city,omitempty"`
+	ASN      uint32         `json:"asn"`
+	ASOrg    string         `json:"as_org,omitempty"`
+	NetClass netclass.Class `json:"net_class"`
 }
 
 // MatchedRule is one rule that matched a request.

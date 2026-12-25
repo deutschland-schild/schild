@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // The list of FEAT-10: blocks of the table and kept ones, each once, ended ones
@@ -27,7 +28,7 @@ func TestRunningBlocks(t *testing.T) {
 	// A kept block that is not in the table any more (after a restart).
 	k6, _ := KeyOf(netip.MustParseAddr("203.0.113.5"))
 	e.putLong(k6, longBlock{ab: events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, Source: decisions.Behaviour("aggressive_crawl"), Level: 2, DurationS: 172800,
-		Since: now.Add(-2 * time.Hour).UTC().Format(time.RFC3339), Incident: decisions.IncidentOfRecord("CCCC-DDDD"), NetClass: "hosting"}, until: now.Add(46 * time.Hour).UnixNano()})
+		Since: now.Add(-2 * time.Hour).UTC().Format(time.RFC3339), Incident: decisions.IncidentOfRecord("CCCC-DDDD"), NetClass: netclass.Hosting}, until: now.Add(46 * time.Hour).UnixNano()})
 	got := e.RunningBlocks()
 	if len(got) != 3 {
 		t.Fatalf("%d blocks: %+v", len(got), got)

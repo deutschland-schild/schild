@@ -10,6 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
@@ -205,7 +206,7 @@ func TestUnblockAfterTheAllowlistEndedTheBlockNotesItsLift(t *testing.T) {
 func TestKeptBlockCarriesWhoDecidedIt(t *testing.T) {
 	ctx := context.Background()
 	s := open(t)
-	b := events.ActiveBlock{ClientKey: "203.0.113.1", KeyBits: 32, NetClass: "hosting", Source: decisions.Dashboard, Level: 1, DurationS: 172800,
+	b := events.ActiveBlock{ClientKey: "203.0.113.1", KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Dashboard, Level: 1, DurationS: 172800,
 		Since: "2026-11-26T10:00:00Z", Until: "2026-11-28T10:00:00Z", Incident: decisions.IncidentOfRecord("K7QM-AAA2")}
 	if err := stored_blocks.NewStoredBlocks(s).Put(ctx, b); err != nil {
 		t.Fatal(err)
@@ -253,7 +254,7 @@ func TestKeptBlocksOfTheBuildBeforeStayAfterTheUpdate(t *testing.T) {
 	}
 	defer s.Close()
 	rows, err := stored_blocks.NewStoredBlocks(s).List(ctx)
-	want := events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("path_probing"), Level: 3, DurationS: 172800,
+	want := events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Behaviour("path_probing"), Level: 3, DurationS: 172800,
 		Since: since.Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-AAA5")}
 	if err != nil || len(rows) != 1 || rows[0] != want {
 		t.Fatalf("kept blocks after the update: %+v (%v), want %+v", rows, err, want)

@@ -9,22 +9,25 @@ import (
 
 	"github.com/maxmind/mmdbwriter"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // FixtureEntry is one network of the test fixture database.
 type FixtureEntry struct {
-	CIDR, Country, City, ASOrg, NetClass string
-	ASN                                  uint32
+	CIDR, Country, City, ASOrg string
+	NetClass                   netclass.Class
+	ASN                        uint32
 }
 
 // FixtureEntries covers the documentation ranges (RFC 5737, RFC 3849) with
 // documentation ASNs (RFC 5398). TEST ONLY data, no real network.
 var FixtureEntries = []FixtureEntry{
-	{"203.0.113.0/24", "NL", "Amsterdam", "Example Hosting B.V.", "hosting", 64500},
-	{"198.51.100.0/24", "DE", "Berlin", "Example Telekom", "residential", 64496},
-	{"192.0.2.0/24", "DE", "Hamburg", "Example University", "education", 64501},
-	{"2001:db8::/32", "NL", "Amsterdam", "Example Hosting B.V.", "hosting", 64500},
-	{"10.66.0.0/16", "DE", "Testlab", "Schild Testlab", "residential", 64511},
+	{"203.0.113.0/24", "NL", "Amsterdam", "Example Hosting B.V.", netclass.Hosting, 64500},
+	{"198.51.100.0/24", "DE", "Berlin", "Example Telekom", netclass.Residential, 64496},
+	{"192.0.2.0/24", "DE", "Hamburg", "Example University", netclass.Education, 64501},
+	{"2001:db8::/32", "NL", "Amsterdam", "Example Hosting B.V.", netclass.Hosting, 64500},
+	{"10.66.0.0/16", "DE", "Testlab", "Schild Testlab", netclass.Residential, 64511},
 }
 
 // fixtureBuiltAt is the build day of WriteFixture, fixed for reproducible files.
@@ -61,7 +64,7 @@ func writeFixtureBuiltAt(path string, builtAt time.Time) error {
 			"city":                           mmdbtype.Map{"names": mmdbtype.Map{"en": mmdbtype.String(e.City)}},
 			"autonomous_system_number":       mmdbtype.Uint32(e.ASN),
 			"autonomous_system_organization": mmdbtype.String(e.ASOrg),
-			"schild_net_class":               mmdbtype.String(e.NetClass),
+			"schild_net_class":               mmdbtype.String(e.NetClass.String()),
 		}
 		if err := t.Insert(n, rec); err != nil {
 			return fmt.Errorf("geo fixture %s: %w", e.CIDR, err)

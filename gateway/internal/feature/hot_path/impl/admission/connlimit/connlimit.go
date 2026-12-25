@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -39,7 +40,7 @@ type Options struct {
 	// limit of the gateway applies to it.
 	Trusted func(netip.Addr) bool
 	// NetClass is the net class of a peer, for the factor of cgnat and mobile.
-	NetClass func(netip.Addr) string
+	NetClass func(netip.Addr) netclass.Class
 	// Open follows the number of open connections, Refused and Evicted count by
 	// scope. Each may be nil.
 	Open             func(delta float64)
@@ -126,7 +127,7 @@ func (l *Limiter) admit(c net.Conn, proxied bool) *Conn {
 	peer, _ := clientip.Peer(c.RemoteAddr().String())
 	known := peer.IsValid()
 	proxy := proxied || (known && l.o.Trusted != nil && l.o.Trusted(peer))
-	netClass := ""
+	var netClass netclass.Class
 	if known && !proxy && l.o.NetClass != nil {
 		netClass = l.o.NetClass(peer)
 	}

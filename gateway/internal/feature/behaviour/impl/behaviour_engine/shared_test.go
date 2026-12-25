@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/netip"
 	"testing"
@@ -88,7 +89,7 @@ func TestGroupLimitCountsForTheGroup(t *testing.T) {
 		n := 0
 		// 10 requests a second for a minute, round robin.
 		for i := 0; i < 600; i++ {
-			if v := check(g.engs[i%nodes], req(g.c, "203.0.113.5", "residential", "GET", "/api/items")); !v.RateLimited {
+			if v := check(g.engs[i%nodes], req(g.c, "203.0.113.5", netclass.Residential, "GET", "/api/items")); !v.RateLimited {
 				n++
 			}
 			g.c.add(100 * time.Millisecond)
@@ -113,13 +114,13 @@ func TestGroupLimitCountsForTheGroup(t *testing.T) {
 	// Another client is not touched by the counts of the first.
 	g := newGroup(t, 2, b)
 	for i := 0; i < 30; i++ {
-		check(g.engs[0], req(g.c, "203.0.113.5", "residential", "GET", "/api/items"))
+		check(g.engs[0], req(g.c, "203.0.113.5", netclass.Residential, "GET", "/api/items"))
 	}
 	g.tell()
-	if v := check(g.engs[1], req(g.c, "203.0.113.6", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(g.engs[1], req(g.c, "203.0.113.6", netclass.Residential, "GET", "/api/items")); v.RateLimited {
 		t.Error("the counts of one client limited another")
 	}
-	if v := check(g.engs[1], req(g.c, "203.0.113.5", "residential", "GET", "/api/items")); !v.RateLimited {
+	if v := check(g.engs[1], req(g.c, "203.0.113.5", netclass.Residential, "GET", "/api/items")); !v.RateLimited {
 		t.Error("the second node lets the client pass that used its limit on the first")
 	}
 }
@@ -132,7 +133,7 @@ func TestGroupLoginBruteforceCountsForTheGroup(t *testing.T) {
 		g := newGroup(t, nodes, modes(nil))
 		for i := 0; i < th.Count+nodes; i++ {
 			e := g.engs[i%nodes]
-			failLogin(e, g.c, "198.51.100.40", "hosting")
+			failLogin(e, g.c, "198.51.100.40", netclass.Hosting)
 			g.c.add(200 * time.Millisecond)
 			if talk {
 				g.tell()
@@ -155,7 +156,7 @@ func TestGroupCredentialStuffingCountsForTheGroup(t *testing.T) {
 	run := func(talk bool) int {
 		g := newGroup(t, nodes, modes(nil))
 		for i := 0; i < 12; i++ {
-			rq := req(g.c, "198.51.100.41", "residential", "POST", "/wp-login.php")
+			rq := req(g.c, "198.51.100.41", netclass.Residential, "POST", "/wp-login.php")
 			e := g.engs[i%nodes]
 			check(e, rq)
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("user%d@example.org", i))})
@@ -186,7 +187,7 @@ func TestGroupPathProbingCountsForTheGroup(t *testing.T) {
 	run := func(talk bool) int {
 		g := newGroup(t, nodes, modes(nil))
 		for i := 0; i < th.Count+nodes; i++ {
-			rq := req(g.c, "198.51.100.42", "hosting", "GET", fmt.Sprintf("/missing-%d", i))
+			rq := req(g.c, "198.51.100.42", netclass.Hosting, "GET", fmt.Sprintf("/missing-%d", i))
 			e := g.engs[i%nodes]
 			check(e, rq)
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 404}})
@@ -223,16 +224,16 @@ func TestApplyCountsBoundsItsInput(t *testing.T) {
 		Clients: []ClientCount{{Client: "::/0", LoginFailed: 1 << 40}, {Client: "203.0.113.5/32", Crawl: -1, WAFHits: -5}},
 		Sites:   []SiteCount{{Host: "no-such-site.example", Crawl: 1 << 40}},
 	})
-	if v := check(e, req(c, "203.0.113.5", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "GET", "/api/items")); v.RateLimited {
 		t.Error("counts that do not parse limited a client")
 	}
 	// A count far over the limit keeps a client out for one more burst at most.
-	if v := check(e, req(c, "203.0.113.9", "residential", "GET", "/api/items")); !v.RateLimited || v.RetryAfter > 2*time.Minute+5*time.Second {
+	if v := check(e, req(c, "203.0.113.9", netclass.Residential, "GET", "/api/items")); !v.RateLimited || v.RetryAfter > 2*time.Minute+5*time.Second {
 		t.Errorf("an absurd count: limited %v, retry after %s, want at most two minutes", v.RateLimited, v.RetryAfter)
 	}
 	// A single gateway notes nothing.
 	single, _, c2 := newEngine(b)
-	check(single, req(c2, "203.0.113.5", "residential", "GET", "/api/items"))
+	check(single, req(c2, "203.0.113.5", netclass.Residential, "GET", "/api/items"))
 	if single.TakeCounts() != nil {
 		t.Error("an engine without sharing noted counts")
 	}
@@ -245,7 +246,7 @@ func TestSweepKeepsRunningBlocksWithoutLadder(t *testing.T) {
 	for name, src := range map[string]decisions.Source{"by hand": decisions.Dashboard, "by an agent": decisions.Agent("")} {
 		ip := netip.MustParseAddr("203.0.113.77")
 		e.release(ip)
-		e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: src, NetClass: "residential", Duration: time.Hour, Time: c.now()}, decisions.IncidentOfRecord("S-1"))
+		e.SetAgentBlock(behaviour.NewBlock{Client: ip, By: src, NetClass: netclass.Residential, Duration: time.Hour, Time: c.now()}, decisions.IncidentOfRecord("S-1"))
 		c.add(61 * time.Second)
 		e.Sweep()
 		if _, ok := e.ActiveBlock(ip); !ok {
@@ -268,7 +269,7 @@ func TestGroupLimitIsNotStricterForASustainedClient(t *testing.T) {
 		g := newGroup(t, nodes, b)
 		n := 0
 		for i := 0; i < 240; i++ { // 4 a second for a minute
-			if v := check(g.engs[i%nodes], req(g.c, "203.0.113.5", "residential", "GET", "/api/items")); !v.RateLimited {
+			if v := check(g.engs[i%nodes], req(g.c, "203.0.113.5", netclass.Residential, "GET", "/api/items")); !v.RateLimited {
 				n++
 			}
 			g.c.add(250 * time.Millisecond)

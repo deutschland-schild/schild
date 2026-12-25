@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -66,7 +67,7 @@ type behaviourBlock struct {
 	Until     string             `json:"until"`
 	Level     int                `json:"level"`
 	Incident  decisions.Incident `json:"incident,omitzero"`
-	NetClass  string             `json:"net_class,omitempty"`
+	NetClass  netclass.Class     `json:"net_class,omitzero"`
 	DurationS int                `json:"duration_s,omitempty"`
 	Persisted bool               `json:"persisted,omitempty"`
 	// EndedAt (contracts v0.5): set once the block is no longer in force

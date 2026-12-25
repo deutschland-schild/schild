@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -24,7 +25,7 @@ type blockDependencies struct {
 	// isReleased: an unblock exception of the operator runs for this client.
 	isReleased func(ip netip.Addr) bool
 	// NetClass of an address from the geo data ("" unknown).
-	NetClass func(ip netip.Addr) string
+	NetClass func(ip netip.Addr) netclass.Class
 	emit     func(id, typ string, t time.Time, data any, idx events.Index)
 	Incident func(in *stored_events.Incident)
 	// FlushIncidents stores what Incident queued, until ctx ends.
@@ -48,7 +49,7 @@ func (s *AgentAPIService) blockDependencies() *blockDependencies {
 			return ip.IsValid() && s.ownAddresses()(netip.PrefixFrom(ip, ip.BitLen()))
 		},
 		isReleased: func(ip netip.Addr) bool { return s.releasedClients.Running(ip, time.Now()) },
-		NetClass:   func(ip netip.Addr) string { return s.geo.Lookup(ip).NetClass },
+		NetClass:   func(ip netip.Addr) netclass.Class { return s.geo.Lookup(ip).NetClass },
 		emit: func(id, typ string, t time.Time, data any, idx events.Index) {
 			s.eventLog.EmitWithID(id, typ, t, data, idx)
 		},

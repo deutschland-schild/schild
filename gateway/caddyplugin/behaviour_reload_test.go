@@ -15,6 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
@@ -92,7 +93,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	}
 	http.DefaultClient.CloseIdleConnections()
 
-	if _, created := behaviourOf(t, s).Set(behaviour.NewBlock{Client: netip.MustParseAddr(blocked), By: decisions.Dashboard, NetClass: "hosting", Duration: time.Hour, Time: time.Now()}); !created {
+	if _, created := behaviourOf(t, s).Set(behaviour.NewBlock{Client: netip.MustParseAddr(blocked), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: time.Hour, Time: time.Now()}); !created {
 		t.Fatal("the client is blocked already")
 	}
 	for i := range 4 {

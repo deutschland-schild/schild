@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 
@@ -88,8 +89,8 @@ const (
 var flagFields = []struct {
 	bit   uint8
 	field string
-	class string
-}{{flagTor, "is_tor", "tor"}, {flagVPN, "is_vpn", "vpn"}, {flagProxy, "is_proxy", "proxy"}, {flagMobile, "is_mobile", "mobile"}, {flagHosting, "is_hosting", "hosting"}}
+	class netclass.Class
+}{{flagTor, "is_tor", netclass.Tor}, {flagVPN, "is_vpn", netclass.VPN}, {flagProxy, "is_proxy", netclass.Proxy}, {flagMobile, "is_mobile", netclass.Mobile}, {flagHosting, "is_hosting", netclass.Hosting}}
 
 // lookupRecord reports false when nothing usable is known of the address.
 func lookupRecord(provider string, readers []*maxminddb.Reader, ip netip.Addr) (normalizedRecord, bool) {
@@ -235,13 +236,13 @@ func (n *normalizedRecord) setFlag(bit uint8, vs ...*bool) {
 	}
 }
 
-func (n normalizedRecord) netClass() string {
+func (n normalizedRecord) netClass() netclass.Class {
 	for _, f := range flagFields {
 		if n.set&f.bit != 0 {
 			return f.class
 		}
 	}
-	return ""
+	return netclass.Class{}
 }
 
 func (n normalizedRecord) contractRecord() cgeo.Record {
@@ -259,7 +260,7 @@ func (n normalizedRecord) contractRecord() cgeo.Record {
 			*f.dst = &b
 		}
 	}
-	if c := n.netClass(); c != "" {
+	if c := n.netClass(); !c.IsZero() {
 		r.NetClass = &c
 	}
 	return r

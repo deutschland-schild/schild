@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/config"
@@ -95,6 +96,6 @@ func (s *HotPathState) stop() {
 	}
 }
 
-func (s *HotPathState) netClass(address netip.Addr) string {
+func (s *HotPathState) netClass(address netip.Addr) netclass.Class {
 	return s.Gate.Modules().Geo.Lookup(address).NetClass
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
@@ -88,7 +89,7 @@ func (r *RequestRing) toRecord(e *reqring.RequestEntry, rec *ringRecord, now tim
 	if rec.HasBot && r.cfg.RobotsDisallowed != nil && e.RawPath != "" {
 		rec.Disallowed = r.cfg.RobotsDisallowed(rec.Site, e.Bot, e.RawPath)
 	}
-	rec.NetClass = clampToLen(rec.NetClass, len(reqring.NetClasses))
+	rec.NetClass = clampToLen(rec.NetClass, len(netclass.Classes))
 	rec.Method = clampToLen(rec.Method, len(reqring.Methods))
 	rec.UAClass = clampToLen(rec.UAClass, len(cm.UAClasses))
 	rec.BotCat = clampBotCat(rec.BotCat)

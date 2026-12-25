@@ -1,6 +1,10 @@
 package events
 
-import "github.com/deutschland-schild/schild/contract/decisions"
+import (
+	"github.com/deutschland-schild/schild/contract/decisions"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
 
 // Behaviour block ladder per net class (D29 amendment, initiator
 // 2026-10-29; events.schema.json behaviourTriggered enforces the same
@@ -28,8 +32,8 @@ const (
 )
 
 // Ladder returns the ladder of a net class.
-func Ladder(netClass string) []int {
-	if netClass == "hosting" {
+func Ladder(netClass netclass.Class) []int {
+	if netClass == netclass.Hosting {
 		return LadderHosting
 	}
 	return LadderDefault
@@ -37,7 +41,7 @@ func Ladder(netClass string) []int {
 
 // BlockDurationS returns the block duration of a level (1-based) for a net
 // class.
-func BlockDurationS(netClass string, level int) int {
+func BlockDurationS(netClass netclass.Class, level int) int {
 	l := Ladder(netClass)
 	if level < 1 {
 		level = 1
@@ -57,7 +61,7 @@ func BlockDurationS(netClass string, level int) int {
 type ActiveBlock struct {
 	ClientKey string             `json:"client_key"` // IPv4 address or IPv6 /64 (local only)
 	KeyBits   int                `json:"key_bits"`   // 32 or 64
-	NetClass  string             `json:"net_class"`
+	NetClass  netclass.Class     `json:"net_class"`
 	Source    decisions.Source   `json:"source"`
 	Level     int                `json:"level"`
 	DurationS int                `json:"duration_s"`

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -80,7 +81,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 				rules := []string{fmt.Sprint(900000 + rng.IntN(60000)), fmt.Sprint(900000 + rng.IntN(60000))}
 				m.record(countedRequest{R: r, Website: website, Class: classBlockedWAF, Detection: true, Rules: rules, Status: 403, Timed: true, Total: time.Duration(rng.IntN(5000)) * time.Millisecond,
 					Client: netip.AddrFrom4([4]byte{10, byte(rng.IntN(256)), byte(rng.IntN(256)), byte(rng.IntN(256))}), Country: c,
-					ASN: uint32(64512 + rng.IntN(1000)), ASOrg: randWord(rng, 500), NetClass: "hosting"})
+					ASN: uint32(64512 + rng.IntN(1000)), ASOrg: randWord(rng, 500), NetClass: netclass.Hosting})
 			}
 		}
 		m.Tick(base.Add(time.Duration(s) * time.Second))

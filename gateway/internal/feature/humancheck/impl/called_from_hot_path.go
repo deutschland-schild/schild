@@ -219,7 +219,7 @@ func (s *HumanCheckService) decide(r *http.Request, facts hot_path.RequestFacts,
 		Allowlisted:       facts.FromOwnAddress(),
 		GoodBot:           isGoodBotCategory(s.verifiedBotCategory(userAgent, facts.Client)),
 		Clearance:         clearance,
-		SharedScenarioHit: overObservedLimit && isSharedNetwork(facts.Geo.NetClass),
+		SharedScenarioHit: overObservedLimit && facts.Geo.NetClass.Shared(),
 		Now:               now,
 	})
 	return humanCheckDecision{
@@ -276,11 +276,6 @@ func isGoodBotCategory(category string) bool {
 		return true
 	}
 	return false
-}
-
-// isSharedNetwork reports whether many visitors share an address of the network.
-func isSharedNetwork(netClass string) bool {
-	return netClass == "cgnat" || netClass == "mobile" || netClass == "tor"
 }
 
 func validKeys(current, before []byte) [][]byte {

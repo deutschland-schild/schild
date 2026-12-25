@@ -237,7 +237,7 @@ func (a *trafficAccumulator) bucket(start time.Time, res cm.Resolution, step int
 		d := &a.dimensions
 		b.Top = &cm.BucketTop{
 			Path: a.path.top(cm.TopK, true), ASN: a.asn.top(cm.TopK, false), Referrer: a.referrer.top(cm.TopK, false), Rule: a.rule.top(cm.TopK, false),
-			Country: dimensionTopList(d.country[:], countryCode), NetClass: dimensionTopList(d.netClass[:], listKey(reqring.NetClasses)), UAClass: dimensionTopList(d.uaClass[:], listKey(cm.UAClasses)),
+			Country: dimensionTopList(d.country[:], countryCode), NetClass: dimensionTopList(d.netClass[:], netClassKey), UAClass: dimensionTopList(d.uaClass[:], listKey(cm.UAClasses)),
 			Method: dimensionTopList(d.method[:], listKey(reqring.Methods)), Browser: dimensionTopList(d.browser[:], listKey(cm.BrowserFamilies)), OS: dimensionTopList(d.os[:], listKey(cm.OSFamilies)),
 			Device: dimensionTopList(d.device[:], listKey(cm.DeviceClasses)), BotCategory: dimensionTopList(d.bot[:], listKey(cm.BotCategories)),
 		}

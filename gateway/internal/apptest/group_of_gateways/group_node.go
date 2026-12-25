@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -101,7 +102,7 @@ func NewGroup(t *testing.T, names ...string) []*GroupNode {
 }
 
 func (g *GroupNode) Block(ip string, incident decisions.Incident, d time.Duration) {
-	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: d, Time: time.Now()}, incident)
+	apptest.BehaviourOf(g.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: d, Time: time.Now()}, incident)
 }
 
 func (g *GroupNode) Blocked(ip string) decisions.Incident {

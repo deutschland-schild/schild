@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
@@ -28,10 +29,10 @@ var (
 )
 
 type eventGeoBody struct {
-	Country  string `json:"country"`
-	ASN      uint32 `json:"asn"`
-	ASOrg    string `json:"as_org"`
-	NetClass string `json:"net_class"`
+	Country  string         `json:"country"`
+	ASN      uint32         `json:"asn"`
+	ASOrg    string         `json:"as_org"`
+	NetClass netclass.Class `json:"net_class"`
 }
 
 type eventCrowdsecBody struct {
@@ -64,8 +65,6 @@ type eventBody struct {
 }
 
 var countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
-var netClasses = map[string]bool{"residential": true, "mobile": true, "cgnat": true, "hosting": true, "business": true, "education": true,
-	"government": true, "tor": true, "vpn": true, "proxy": true, "unknown": true}
 
 func (s *AgentAPIService) listEvents(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := parseTimeRange(w, r, contractapi.EventWindow)
@@ -155,7 +154,7 @@ type agentEventFilter struct {
 	typ         string
 	outcome     string
 	site        string
-	netClass    string
+	netClass    netclass.Class
 	hasMinScore bool
 	minScore    int
 }
@@ -165,7 +164,6 @@ func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Reques
 	var f agentEventFilter
 	f.typ = q.Get("type")
 	f.outcome = q.Get("outcome")
-	f.netClass = q.Get("net_class")
 	site, ok := s.parseWebsite(w, r)
 	if !ok {
 		return f, false
@@ -179,7 +177,8 @@ func (s *AgentAPIService) parseEventFilter(w http.ResponseWriter, r *http.Reques
 		writeInvalidParameter(w, "outcome", "passed, blocked or would_block")
 		return f, false
 	}
-	if f.netClass != "" && !netClasses[f.netClass] {
+	f.netClass, _ = netclass.Parse(q.Get("net_class"))
+	if q.Get("net_class") != "" && f.netClass.IsZero() {
 		writeInvalidParameter(w, "net_class", "known net class")
 		return f, false
 	}
@@ -211,7 +210,7 @@ func (f agentEventFilter) matchesRow(e *stored_events.EventRow) bool {
 }
 
 func (f agentEventFilter) matchesEvent(ev contractapi.Event) bool {
-	if f.netClass != "" {
+	if !f.netClass.IsZero() {
 		if ev.Geo == nil || ev.Geo.NetClass != f.netClass {
 			return false
 		}
@@ -327,11 +326,7 @@ func (g eventGeoBody) geo() *contractapi.Geo {
 	if !countryPattern.MatchString(g.Country) {
 		return nil
 	}
-	nc := g.NetClass
-	if !netClasses[nc] {
-		nc = "unknown"
-	}
-	return &contractapi.Geo{Country: g.Country, ASN: g.ASN, ASOrg: contractapi.Sanitize(g.ASOrg, 256), NetClass: nc}
+	return &contractapi.Geo{Country: g.Country, ASN: g.ASN, ASOrg: contractapi.Sanitize(g.ASOrg, 256), NetClass: g.NetClass.OrUnknown()}
 }
 
 // eventMatches turns the rules of a detail answer into matches: at most 128,

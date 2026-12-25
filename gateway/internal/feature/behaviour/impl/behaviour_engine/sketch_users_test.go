@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // The HyperLogLog sketch alone cannot hold a threshold of 10: with 64
@@ -85,7 +86,7 @@ func TestCredentialStuffingFiresAtTheThresholdNotBefore(t *testing.T) {
 		e, r, c := newEngine(modes(nil))
 		ip := fmt.Sprintf("198.51.%d.%d", 100+trial/250, trial%250+1)
 		login := func(user int) {
-			rq := req(c, ip, "residential", "POST", "/wp-login.php")
+			rq := req(c, ip, netclass.Residential, "POST", "/wp-login.php")
 			check(e, rq)
 			e.Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: HashUser(fmt.Sprintf("t%d-user%d@example.org", trial, user))})
 			c.add(30 * time.Second) // slow, so login_bruteforce does not fire first

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
 )
 
@@ -52,7 +53,7 @@ func TestRestartedNodeTakesTheFailedLoginsOfTheGroup(t *testing.T) {
 	run := func(warm bool) int {
 		g := newGroup(t, 2, modes(nil))
 		for i := 0; i < th.Count-1; i++ {
-			failLogin(g.engs[0], g.c, ip, "hosting")
+			failLogin(g.engs[0], g.c, ip, netclass.Hosting)
 			g.c.add(time.Second)
 			g.tell()
 		}
@@ -61,7 +62,7 @@ func TestRestartedNodeTakesTheFailedLoginsOfTheGroup(t *testing.T) {
 			hand(t, g.engs[0], e, false, nil)
 		}
 		g.c.add(time.Second)
-		failLogin(e, g.c, ip, "hosting")
+		failLogin(e, g.c, ip, netclass.Hosting)
 		return len(g.triggered(config.ScenarioLoginBruteforce))
 	}
 	if n := run(false); n != 0 {
@@ -80,7 +81,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 	const ip = "203.0.113.70"
 	g := newGroup(t, 2, b)
 	for i := 0; i < 10; i++ {
-		if v := check(g.engs[0], req(g.c, ip, "residential", "GET", "/api/items")); v.RateLimited {
+		if v := check(g.engs[0], req(g.c, ip, netclass.Residential, "GET", "/api/items")); v.RateLimited {
 			t.Fatalf("request %d of 10 was limited before the restart", i+1)
 		}
 	}
@@ -92,7 +93,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 	hand(t, g.engs[0], e, true, nil)
 	passed := 0
 	for i := 0; i < 20; i++ {
-		if v := check(e, req(g.c, ip, "residential", "GET", "/api/items")); !v.RateLimited {
+		if v := check(e, req(g.c, ip, netclass.Residential, "GET", "/api/items")); !v.RateLimited {
 			passed++
 		}
 	}
@@ -100,7 +101,7 @@ func TestRestartedNodeTakesTheTokensUsedOfARateLimit(t *testing.T) {
 		t.Errorf("the restarted node let %d of 20 requests pass, want the 10 the limit had left", passed)
 	}
 	// Another client has the whole limit.
-	if v := check(e, req(g.c, "203.0.113.71", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(e, req(g.c, "203.0.113.71", netclass.Residential, "GET", "/api/items")); v.RateLimited {
 		t.Error("a client the member never saw is limited after the handover")
 	}
 }
@@ -114,13 +115,13 @@ func TestSecondPassOnlyRaises(t *testing.T) {
 	}
 	const ip = "198.51.100.61"
 	g := newGroup(t, 2, modes(nil))
-	failLogin(g.engs[0], g.c, ip, "hosting")
-	failLogin(g.engs[0], g.c, ip, "hosting")
+	failLogin(g.engs[0], g.c, ip, netclass.Hosting)
+	failLogin(g.engs[0], g.c, ip, netclass.Hosting)
 	e := g.restart(1, modes(nil))
 	hand(t, g.engs[0], e, false, nil)
 	// The member counts one more and does not tell (the tell is lost); the
 	// second pass brings it, and brings it once however often it runs.
-	failLogin(g.engs[0], g.c, ip, "hosting")
+	failLogin(g.engs[0], g.c, ip, netclass.Hosting)
 	g.engs[0].TakeCounts()
 	for i := 0; i < 3; i++ {
 		hand(t, g.engs[0], e, true, nil)
@@ -144,7 +145,7 @@ func TestHandoverLeavesOutAnErasedAddress(t *testing.T) {
 	const erased, other = "198.51.100.62", "198.51.100.63"
 	g := newGroup(t, 2, modes(nil))
 	for _, ip := range []string{erased, other} {
-		failLogin(g.engs[0], g.c, ip, "hosting")
+		failLogin(g.engs[0], g.c, ip, netclass.Hosting)
 	}
 	held := func(e *Engine, ip string) bool {
 		key, _ := KeyOf(netip.MustParseAddr(ip))
@@ -196,7 +197,7 @@ func TestApplyWarmBoundsWhatItTakes(t *testing.T) {
 	// The bucket is at most one burst below zero: after two minutes of
 	// refill the client passes again.
 	c.add(2 * time.Minute)
-	if v := check(e, req(c, "203.0.113.80", "residential", "GET", "/api/items")); v.RateLimited {
+	if v := check(e, req(c, "203.0.113.80", netclass.Residential, "GET", "/api/items")); v.RateLimited {
 		t.Error("a state that names a huge use keeps a client limited beyond what a count could")
 	}
 }
@@ -209,7 +210,7 @@ func TestHandoverComesInPages(t *testing.T) {
 	const clients = 3 * warmPageEntries
 	for i := 0; i < clients; i++ {
 		ip := netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}).String()
-		check(g.engs[0], req(g.c, ip, "residential", "GET", "/api/items"))
+		check(g.engs[0], req(g.c, ip, netclass.Residential, "GET", "/api/items"))
 	}
 	e := g.restart(1, b)
 	if pages := hand(t, g.engs[0], e, false, nil); pages < 3 {

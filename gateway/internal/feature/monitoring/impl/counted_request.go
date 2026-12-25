@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // requestClass is what schild did with a request (disjoint, spec FEAT-11 counting).
@@ -54,7 +56,7 @@ type countedRequest struct {
 	Country   string
 	ASN       uint32
 	ASOrg     string
-	NetClass  string
+	NetClass  netclass.Class
 	Rules     []string // rule ids of a detection
 	// request ring (FEAT-11): the event written for the request (""
 	// none), the CRS anomaly score, up to 3 matched rule ids (highest

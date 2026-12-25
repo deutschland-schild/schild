@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // Block is a block of a client that runs.
@@ -19,7 +20,7 @@ type Block struct {
 	// Level is the step of the ladder, NetClass the kind of network whose ladder
 	// it is, Duration the length of the whole block.
 	Level    int
-	NetClass string
+	NetClass netclass.Class
 	Duration time.Duration
 	Incident decisions.Incident
 	EventID  string
@@ -81,7 +82,7 @@ type NewBlock struct {
 	Client netip.Addr
 	// By is decisions.Dashboard or decisions.Agent.
 	By       decisions.Source
-	NetClass string
+	NetClass netclass.Class
 	Duration time.Duration
 	EventID  string
 	Time     time.Time

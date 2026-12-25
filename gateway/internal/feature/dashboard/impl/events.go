@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -15,11 +16,11 @@ import (
 )
 
 type eventGeo struct {
-	Country  string `json:"country"`
-	City     string `json:"city,omitempty"`
-	ASN      uint32 `json:"asn"`
-	ASOrg    string `json:"as_org,omitempty"`
-	NetClass string `json:"net_class"`
+	Country  string         `json:"country"`
+	City     string         `json:"city,omitempty"`
+	ASN      uint32         `json:"asn"`
+	ASOrg    string         `json:"as_org,omitempty"`
+	NetClass netclass.Class `json:"net_class"`
 }
 
 // eventSummary is one row of a list, and what the event stream sends.

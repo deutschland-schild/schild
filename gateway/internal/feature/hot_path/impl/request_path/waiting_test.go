@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/vectors"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
@@ -105,7 +106,7 @@ func newOverloadedWithEnv(t *testing.T, e *tenv, reason string, inBubble bool) *
 		s := g.Settings()
 		s.Body.MaxInFlight = 1
 		g.SetSettings(s)
-		adm, _ := g.admission.AdmitBody(s.Body, netip.MustParseAddr("203.0.113.200"), "", 1, 0, nil)
+		adm, _ := g.admission.AdmitBody(s.Body, netip.MustParseAddr("203.0.113.200"), netclass.Class{}, 1, 0, nil)
 		o.release = adm.End
 		t.Cleanup(adm.End)
 	}

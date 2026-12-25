@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -30,7 +31,7 @@ func networkKey(ip netip.Addr) string {
 }
 
 // AdmitBody decides on one body and counts it when it is admitted.
-func (l *Admission) AdmitBody(lim bodylimit.Limits, ip netip.Addr, netClass string, declared int64, draw uint32, m *metrics.Metrics) (*AdmittedBody, bodylimit.Decision) {
+func (l *Admission) AdmitBody(lim bodylimit.Limits, ip netip.Addr, netClass netclass.Class, declared int64, draw uint32, m *metrics.Metrics) (*AdmittedBody, bodylimit.Decision) {
 	known := ip.IsValid()
 	client, network := "", ""
 	if known {

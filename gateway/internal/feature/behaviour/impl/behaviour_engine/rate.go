@@ -222,7 +222,7 @@ func (e *Engine) limitExempt(r *Request, id string) string {
 		return reasonAllowlisted
 	case excepted(r, decisions.AnyRateLimit) || excepted(r, decisions.RateLimit(id)):
 		return reasonReleased
-	case sharedNetClass(r.Client.Geo.NetClass):
+	case r.Client.Geo.NetClass.Shared():
 		return reasonNetClass
 	}
 	return ""

@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // distGroup is n engines with the detectors of distributed attacks on
@@ -33,7 +34,7 @@ func distGroup(t *testing.T, n int) *group {
 func (g *group) spread(n int, fp string, talk bool) {
 	for i := 0; i < n; i++ {
 		e := g.engs[i%len(g.engs)]
-		rq := req(g.c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), "residential", "POST", "/wp-login.php")
+		rq := req(g.c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), netclass.Residential, "POST", "/wp-login.php")
 		rq.UserAgent = rotatingUAs[i%len(rotatingUAs)]
 		rq.Fingerprint, rq.FPKind, rq.Inconsistent = fp, FingerprintHeaders, true
 		if v := check(e, rq); !v.blocked && !v.RateLimited {
@@ -110,7 +111,7 @@ func TestGroupDetectsAWaveSpreadOverItsNodes(t *testing.T) {
 	for i, e := range g.engs {
 		limited := 0
 		for j := 0; j < 15; j++ {
-			rq := req(g.c, fmt.Sprintf("203.0.113.%d", j+1), "residential", "POST", "/wp-login.php")
+			rq := req(g.c, fmt.Sprintf("203.0.113.%d", j+1), netclass.Residential, "POST", "/wp-login.php")
 			if v := check(e, rq); v.RateLimited && v.LimitID == "distributed" {
 				limited++
 			}
@@ -137,7 +138,7 @@ func TestGroupShapeWaveAndItsEnd(t *testing.T) {
 	sig := "sha256:" + fmt.Sprintf("%064x", 42)
 	run := func(g *group, talk bool) {
 		for i := 0; i < 24; i++ {
-			rq := req(g.c, fmt.Sprintf("203.0.113.%d", i+1), "hosting", "POST", "/wp-json/gallery/v1/upload")
+			rq := req(g.c, fmt.Sprintf("203.0.113.%d", i+1), netclass.Hosting, "POST", "/wp-json/gallery/v1/upload")
 			g.engs[i%len(g.engs)].Observe(rq, Outcome{Shape: sig, ShapeRules: []int{933100}})
 			g.c.add(100 * time.Millisecond)
 			if talk && i%10 == 9 {
@@ -196,7 +197,7 @@ func TestGroupAccountSlowdown(t *testing.T) {
 	g := distGroup(t, 3)
 	user := HashUser("vorstand@verein.example")
 	for i := 0; i < 15; i++ {
-		rq := req(g.c, fmt.Sprintf("198.18.1.%d", i+1), "residential", "POST", "/wp-login.php")
+		rq := req(g.c, fmt.Sprintf("198.18.1.%d", i+1), netclass.Residential, "POST", "/wp-login.php")
 		g.engs[i%3].Observe(rq, Outcome{Forwarded: true, Response: Response{Status: 200}, HasUser: true, UserHash: user})
 		g.c.add(200 * time.Millisecond)
 		if i%5 == 4 {
@@ -205,7 +206,7 @@ func TestGroupAccountSlowdown(t *testing.T) {
 	}
 	g.tell()
 	for i, e := range g.engs {
-		rq := req(g.c, "198.18.9.9", "residential", "POST", "/wp-login.php")
+		rq := req(g.c, "198.18.9.9", netclass.Residential, "POST", "/wp-login.php")
 		if v := e.AccountWait(rq, user); !v.Stops() {
 			t.Errorf("node %d lets an attempt on the attacked account pass at once", i)
 		}
@@ -292,7 +293,7 @@ func TestApplyDistIsBounded(t *testing.T) {
 // A single gateway notes nothing for others and names its waves at random.
 func TestSingleGatewaySharesNoDetectorCounts(t *testing.T) {
 	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
-	stuffing(e, c, 40, "abcdef012345", "residential")
+	stuffing(e, c, 40, "abcdef012345", netclass.Residential)
 	if e.TakeCounts() != nil {
 		t.Error("a single gateway has counts to tell")
 	}

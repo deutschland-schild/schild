@@ -22,6 +22,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -93,7 +94,7 @@ func TestHeldBlockStartsWhenAnErasureEndsTheOneThatRan(t *testing.T) {
 	apptest.BehaviourOf(b.H.Gateway).SetGroupBlocksMax(0) // the block of web-2 stays its own
 	b.Block(ip, x, 15*time.Minute)
 	// Set three minutes after the erasure to come.
-	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
+	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: 15 * time.Minute, Time: time.Now().Add(3 * time.Minute)}, y)
 	b.H.WaitFor("web-2 holds the later block and runs its own", func() bool { return holds(t, b, contract.ClassIncidentBlocks, y.String()) && b.Blocked(ip) == x })
 	stop := watchBlocked(t, ip, b)
 	// The erasure, as a record of web-1: no dashboard, so no lift.
@@ -654,7 +655,7 @@ func TestSingleGatewayOwnsItsKeptBlocksWhenItJoinsAGroup(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(ip string, incident decisions.Incident) events.ActiveBlock {
-		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Dashboard, Level: 1, DurationS: 172800,
+		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Dashboard, Level: 1, DurationS: 172800,
 			Since: now.Format(time.RFC3339), Until: now.Add(48 * time.Hour).Format(time.RFC3339), Incident: incident}
 	}
 	g.PutKept(t, group_of_gateways.KeptUnmarked, row(ip, incident))
@@ -1361,7 +1362,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		{"198.51.102.77", "198.51.102.0", "K7QM-AAA3", true},
 		{"2001:db8:88:1::5", "2001:db8:88::", "K7QM-AAA4", false},
 	} {
-		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now()}, decisions.IncidentOfRecord(tc.incident))
+		apptest.BehaviourOf(h.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(tc.client), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: 15 * time.Minute, Time: time.Now()}, decisions.IncidentOfRecord(tc.incident))
 		if err := stored_events.InsertIncident(ctx, apptest.DatabaseOf(h.Gateway), &stored_events.Incident{Incident: decisions.IncidentOfRecord(tc.incident), Time: old, IP: tc.short, Status: "blocked", Sources: []decisions.Source{decisions.Dashboard}}); err != nil {
 			t.Fatal(err)
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
@@ -143,7 +144,7 @@ func TestHumanCheckMoments(t *testing.T) {
 	for range 3 {
 		e.do(t, "GET", "/rl", "", "", from(limited))
 	}
-	if len(asked) != 3 || overLimit[0] || !overLimit[2] || asked[2].Geo.NetClass != "cgnat" {
+	if len(asked) != 3 || overLimit[0] || !overLimit[2] || asked[2].Geo.NetClass != netclass.CGNAT {
 		t.Errorf("the rate limit hit is not told: %v, %+v", overLimit, asked)
 	}
 	if q := asked[0]; q.Website != "shop.example" || q.Client.String() != limited || q.FromOwnAddress() || q.Start.IsZero() {

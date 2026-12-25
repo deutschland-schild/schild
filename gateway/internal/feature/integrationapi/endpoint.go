@@ -1,6 +1,10 @@
 package integrationapi
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
 
 // ProvidesIntegrationEndpoints is a module with operations of the integration API.
 type ProvidesIntegrationEndpoints interface {
@@ -30,13 +34,13 @@ type Endpoint struct {
 // Client of an event or a block. Address is set only in a session with addresses full,
 // and only while the gateway still keeps it (retention.raw_ip_days).
 type Client struct {
-	Network   string `json:"network,omitempty"`
-	Pseudonym string `json:"pseudonym,omitempty"`
-	Address   string `json:"address,omitempty"`
-	Country   string `json:"country,omitempty"`
-	ASN       uint32 `json:"asn,omitempty"`
-	ASOrg     string `json:"as_org,omitempty"`
-	NetClass  string `json:"net_class,omitempty"`
+	Network   string         `json:"network,omitempty"`
+	Pseudonym string         `json:"pseudonym,omitempty"`
+	Address   string         `json:"address,omitempty"`
+	Country   string         `json:"country,omitempty"`
+	ASN       uint32         `json:"asn,omitempty"`
+	ASOrg     string         `json:"as_org,omitempty"`
+	NetClass  netclass.Class `json:"net_class,omitzero"`
 }
 
 // Call is who calls an operation, and for which website.

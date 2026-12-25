@@ -12,6 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -36,7 +37,7 @@ func makeBlockRecord(t *testing.T, origin string, incident decisions.Incident, i
 		Until:     contract.TimeText(until),
 		DurationS: max(int(until.Sub(since)/time.Second), 1),
 		EventID:   "evt-1",
-		NetClass:  "hosting",
+		NetClass:  netclass.Hosting,
 		Node:      node,
 	})
 	if err != nil {
@@ -493,7 +494,7 @@ func TestReconcileRuleMatrix(t *testing.T) {
 			{Key: kOwnDash, Incident: decisions.IncidentOfRecord("RECN-DASH"), Source: decisions.Dashboard, Since: now, Until: now.Add(15 * time.Minute), Taken: false},
 			{Key: kTakenOrphan, Incident: decisions.IncidentOfRecord("RECN-ORPH"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
 			{Key: kTakenHeld, Incident: decisions.IncidentOfRecord("RECN-HOLD"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Taken: true},
-			{Key: kOwnNew, Incident: decisions.IncidentOfRecord("RECN-NEW1"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: "hosting"},
+			{Key: kOwnNew, Incident: decisions.IncidentOfRecord("RECN-NEW1"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(15 * time.Minute), Level: 2, Duration: 15 * time.Minute, NetClass: netclass.Hosting},
 			// Own block whose truncated Until <= now is skipped.
 			{Key: mustKey(t, "203.0.113.111"), Incident: decisions.IncidentOfRecord("RECN-TINY"), Source: decisions.Behaviour("scan"), Since: now, Until: now.Add(200 * time.Millisecond)},
 		},

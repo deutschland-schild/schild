@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/jsonx"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
@@ -77,8 +78,8 @@ func ProtectedAddress(a netip.Addr) bool {
 
 // MaxBlockS is the longest block an agent may set for a net class: the cap of
 // the ladder of that class (D29 amendment).
-func MaxBlockS(netClass string) int {
-	if netClass == "hosting" {
+func MaxBlockS(netClass netclass.Class) int {
+	if netClass == netclass.Hosting {
 		return events.MaxBlockHostingS
 	}
 	return events.MaxBlockDefaultS
@@ -88,11 +89,11 @@ func MaxBlockS(netClass string) int {
 // nothing of that name. Gone: the address is no longer stored in full, or the
 // evidence is older than BlockEvidenceWindow.
 type BlockTarget struct {
-	Exists      bool   `json:"exists"`
-	Gone        bool   `json:"gone"`
-	Address     string `json:"address"`
-	Attribution string `json:"attribution"`
-	NetClass    string `json:"net_class"`
+	Exists      bool           `json:"exists"`
+	Gone        bool           `json:"gone"`
+	Address     string         `json:"address"`
+	Attribution string         `json:"attribution"`
+	NetClass    netclass.Class `json:"net_class"`
 	// Own: on the allowlist, an address of the gateway host or in
 	// Caddy's trusted_proxies.
 	Own bool `json:"own"`
@@ -184,7 +185,7 @@ func CheckBlock(in BlockInput) BlockVerdict {
 	if t.Own {
 		return refuse(409, CodeOwnAddress)
 	}
-	if t.NetClass == "cgnat" || t.NetClass == "mobile" || t.NetClass == "tor" {
+	if t.NetClass.Shared() {
 		return refuse(409, CodeSharedAddress)
 	}
 	if t.Released {
@@ -308,7 +309,7 @@ type BlockResult struct {
 	LimitedBy       rules.Limit        `json:"limited_by,omitzero"`
 	ClientPseudonym string             `json:"client_pseudonym"`
 	ClientNet       string             `json:"client_net"`
-	NetClass        string             `json:"net_class"`
+	NetClass        netclass.Class     `json:"net_class"`
 	DurationS       int                `json:"duration_s"`
 	Until           *string            `json:"until"`
 	Persisted       bool               `json:"persisted"`
@@ -327,7 +328,7 @@ type IncidentBlock struct {
 	Source      decisions.Source   `json:"source"`
 	Until       string             `json:"until"`
 	Level       int                `json:"level"`
-	NetClass    string             `json:"net_class,omitempty"`
+	NetClass    netclass.Class     `json:"net_class,omitzero"`
 	DurationS   int                `json:"duration_s,omitempty"`
 	Persisted   bool               `json:"persisted,omitempty"`
 	EndedAt     string             `json:"ended_at,omitempty"`

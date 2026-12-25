@@ -6,6 +6,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -83,7 +84,7 @@ func TestRecordBotDoesNotAllocate(t *testing.T) {
 	rc.websites = newSlotsOfRunningWebsites(testSites(t), websites.MaxTracked)
 	r := siteReq("shop.example.org", "/robots.txt")
 	r.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
-	q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: "hosting"}
+	q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.66"), Country: "US", ASN: 15169, NetClass: netclass.Hosting}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}
@@ -119,7 +120,7 @@ func TestVisitorEstimates(t *testing.T) {
 	rec := func(ua, ip string, c requestClass) {
 		r := siteReq("shop.example.org", "/produkt")
 		r.Header.Set("User-Agent", ua)
-		m.record(countedRequest{R: r, Website: "shop.example.org", Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: "residential"})
+		m.record(countedRequest{R: r, Website: "shop.example.org", Class: c, Status: 200, Client: netip.MustParseAddr(ip), Country: "DE", NetClass: netclass.Residential})
 	}
 	for s := 1; s <= 600; s++ {
 		at := now.Add(time.Duration(s) * time.Second)
@@ -227,7 +228,7 @@ func TestRecordOwnReferrerDoesNotAllocate(t *testing.T) {
 	for _, ref := range []string{"https://a.kunden.example.org/start", "https://www.google.com/search"} {
 		r := newReq("/produkt", chromeUA, ref)
 		r.Host = "shop.example.org"
-		q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: "residential"}
+		q := countedRequest{R: r, Website: "shop.example.org", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("192.0.2.50"), Country: "DE", NetClass: netclass.Residential}
 		for i := 0; i < len(rc.shards)*2; i++ {
 			rc.record(&q)
 		}

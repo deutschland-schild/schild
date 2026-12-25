@@ -20,7 +20,7 @@ func shapeOf(r *http.Request) Shape {
 func costOf(l EvalLimits, s Shape, facts hot_path.RequestFacts) Cost {
 	c := l.Estimate(s)
 	c.Client, c.Net = clientip.ClientKey(facts.Client), netKey(facts.Client)
-	c.Shared = facts.Geo.NetClass == "cgnat" || facts.Geo.NetClass == "mobile"
+	c.Shared = facts.Geo.NetClass.SharedByCustomers()
 	return c
 }
 

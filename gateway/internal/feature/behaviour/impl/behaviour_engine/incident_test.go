@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -51,7 +52,7 @@ func TestDetectorDrawsItsIncidentOnlyForANewBlock(t *testing.T) {
 	e.KnownIncidents(func(id decisions.Incident) bool { asked++; return id == decisions.IncidentOfRecord("AAAA-AAA2") })
 	const ip = "198.51.100.7"
 	for i := 0; i < 4; i++ {
-		failLogin(e, c, ip, "hosting")
+		failLogin(e, c, ip, netclass.Hosting)
 		c.add(time.Second)
 	}
 	if draws != 0 {
@@ -59,7 +60,7 @@ func TestDetectorDrawsItsIncidentOnlyForANewBlock(t *testing.T) {
 	}
 	// The fifth failure, observed twice without a look at the block between
 	// them: the second one meets the block the first one set.
-	r := req(c, ip, "hosting", "POST", "/wp-login.php")
+	r := req(c, ip, netclass.Hosting, "POST", "/wp-login.php")
 	check(e, r)
 	e.Observe(r, Outcome{Forwarded: true, Response: Response{Status: 200}})
 	bi, ok := e.ActiveBlock(netip.MustParseAddr(ip))
@@ -90,7 +91,7 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	e.Sink.PersistTaken = func(ab events.ActiveBlock) { taken = append(taken, ab) }
 	apply := func(ip string, incident decisions.Incident, d time.Duration, isTaken bool) Key {
 		key, _ := KeyOf(netip.MustParseAddr(ip))
-		if !e.ApplyBlock(behaviour.Block{Key: key, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(d), Level: 1, Incident: incident, NetClass: "hosting", Duration: d, Taken: isTaken}) {
+		if !e.ApplyBlock(behaviour.Block{Key: key, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(d), Level: 1, Incident: incident, NetClass: netclass.Hosting, Duration: d, Taken: isTaken}) {
 			t.Fatalf("block of %s not applied", ip)
 		}
 		return key
@@ -98,7 +99,7 @@ func TestBlockKeepsWhoDecidedIt(t *testing.T) {
 	apply("203.0.113.1", decisions.IncidentOfRecord("AAAA-AAA2"), 15*time.Minute, true)
 	apply("203.0.113.2", decisions.IncidentOfRecord("AAAA-AAA3"), 48*time.Hour, true)
 	apply("203.0.113.3", decisions.IncidentOfRecord("AAAA-AAA4"), 48*time.Hour, false)
-	e.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.4"), By: decisions.Dashboard, NetClass: "hosting", Duration: 48 * time.Hour, Time: c.t}, decisions.IncidentOfRecord("AAAA-AAA5"))
+	e.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr("203.0.113.4"), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: 48 * time.Hour, Time: c.t}, decisions.IncidentOfRecord("AAAA-AAA5"))
 	want := map[string]bool{"AAAA-AAA2": true, "AAAA-AAA3": true, "AAAA-AAA4": false, "AAAA-AAA5": false}
 	for _, rb := range e.RunningBlocks() {
 		if rb.Taken != want[rb.Incident.String()] {
@@ -147,7 +148,7 @@ func TestBlockRoomAndDropIncident(t *testing.T) {
 	e.Sink.Ended = func(decisions.Incident, time.Time) { ended++ }
 	addr := func(i int) netip.Addr { return netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)}) }
 	first, _ := KeyOf(addr(1))
-	e.ApplyBlock(behaviour.Block{Key: first, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: decisions.IncidentOfRecord("AAAA-AAA2"), NetClass: "hosting",
+	e.ApplyBlock(behaviour.Block{Key: first, Source: decisions.Dashboard, Since: c.t, Until: c.t.Add(48 * time.Hour), Level: 1, Incident: decisions.IncidentOfRecord("AAAA-AAA2"), NetClass: netclass.Hosting,
 		Duration: 48 * time.Hour, Taken: true})
 	room := e.BlockRoom()
 	if !room(first) {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
@@ -23,7 +24,7 @@ type blockState struct {
 	incident  decisions.Incident
 	eventID   string
 	started   int64
-	netClass  string
+	netClass  netclass.Class
 	persisted bool // handed to Sink.Persist (and kept in long)
 	// taken: another node of the group decided this block and this node
 	// took it from the group's record (ApplyBlock). A node writes only the

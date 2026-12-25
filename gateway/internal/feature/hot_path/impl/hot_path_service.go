@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
@@ -134,7 +135,9 @@ func (s *HotPathService) Gate() *request_path.Gate { return s.state.Gate }
 func (s *HotPathService) Connections() *connlimit.Limiter { return s.state.Connections }
 
 // NetClass is what the limits of connections know of the network of an address.
-func (s *HotPathService) NetClass(address netip.Addr) string { return s.state.netClass(address) }
+func (s *HotPathService) NetClass(address netip.Addr) netclass.Class {
+	return s.state.netClass(address)
+}
 
 func (s *HotPathService) Loaded() bool { return s.state.Gate.Loaded() }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 )
 
@@ -101,17 +102,17 @@ const (
 
 // Annotation is one chart marker.
 type Annotation struct {
-	T            string `json:"t"`
-	Until        string `json:"until,omitempty"`
-	Kind         string `json:"kind"`
-	Ref          string `json:"ref,omitempty"`
-	Detector     string `json:"detector,omitempty"`
-	Count        int64  `json:"count,omitempty"`
-	NetClass     string `json:"net_class,omitempty"`
-	DurationS    int64  `json:"duration_s,omitempty"`
-	ModeFrom     string `json:"mode_from,omitempty"`
-	ModeTo       string `json:"mode_to,omitempty"`
-	ConfigSHA256 string `json:"config_sha256,omitempty"`
+	T            string         `json:"t"`
+	Until        string         `json:"until,omitempty"`
+	Kind         string         `json:"kind"`
+	Ref          string         `json:"ref,omitempty"`
+	Detector     string         `json:"detector,omitempty"`
+	Count        int64          `json:"count,omitempty"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	DurationS    int64          `json:"duration_s,omitempty"`
+	ModeFrom     string         `json:"mode_from,omitempty"`
+	ModeTo       string         `json:"mode_to,omitempty"`
+	ConfigSHA256 string         `json:"config_sha256,omitempty"`
 	// D73: kind rule_repository_changed.
 	Repository string      `json:"repository,omitempty"`
 	StateFrom  string      `json:"state_from,omitempty"`
@@ -142,7 +143,7 @@ type AlertItem struct {
 	Scenario        string             `json:"scenario,omitempty"`
 	Path            string             `json:"path,omitempty"`
 	Country         string             `json:"country,omitempty"`
-	NetClass        string             `json:"net_class,omitempty"`
+	NetClass        netclass.Class     `json:"net_class,omitzero"`
 	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
 	Incident        decisions.Incident `json:"incident,omitzero"`
 	// WouldBlockReason (D36 open items 2026-10-29): why a would_block or

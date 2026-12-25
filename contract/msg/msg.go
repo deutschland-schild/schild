@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // Schema identifiers inside payloads.
@@ -83,11 +85,11 @@ type Signal struct {
 
 // Origin is the coarse, locally derived origin of a request. Never an IP.
 type Origin struct {
-	Country     string `json:"country"`
-	ASN         uint32 `json:"asn"`
-	NetClass    string `json:"net_class"`
-	Attribution string `json:"attribution"`
-	Protected   bool   `json:"protected"`
+	Country     string         `json:"country"`
+	ASN         uint32         `json:"asn"`
+	NetClass    netclass.Class `json:"net_class"`
+	Attribution string         `json:"attribution"`
+	Protected   bool           `json:"protected"`
 }
 
 // Agent is the coarse user agent: family and major version, bot flag.

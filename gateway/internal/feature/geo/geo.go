@@ -1,6 +1,10 @@
 package geo
 
-import "net/netip"
+import (
+	"net/netip"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
 
 // Geo is the module that knows the country and the network of an address.
 type Geo interface {
@@ -15,12 +19,12 @@ type GeoInfo struct {
 	ASN     uint32
 	ASOrg   string
 	// NetClass is the kind of the network, "unknown" when unknown.
-	NetClass string
+	NetClass netclass.Class
 }
 
 // UnknownGeo is an address nothing is known of. Without the module it is every
 // address.
-var UnknownGeo = GeoInfo{Country: "ZZ", NetClass: "unknown"}
+var UnknownGeo = GeoInfo{Country: "ZZ", NetClass: netclass.Unknown}
 
 // NoGeo knows nothing of any address. It stands for the module in a build without it.
 var NoGeo Geo = noGeo{}

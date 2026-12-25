@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/routes"
 )
 
@@ -52,7 +53,7 @@ func blockRecord(t *testing.T, group string, signer ed25519.PrivateKey, seq, hlc
 	t.Helper()
 	until := TimeText(t0.Add(time.Hour))
 	r := &Record{V: Version, Group: group, Class: ClassIncidentBlocks, ID: "K7QF-2M9X", Origin: NodeID(signer.Public().(ed25519.PublicKey)), Seq: seq, HLC: hlc, Expires: until}
-	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: decisions.Behaviour("path_probing"), Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: "hosting", Node: "web-1"}
+	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: decisions.Behaviour("path_probing"), Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: netclass.Hosting, Node: "web-1"}
 	if err := r.Sign(signer, b); err != nil {
 		t.Fatal(err)
 	}

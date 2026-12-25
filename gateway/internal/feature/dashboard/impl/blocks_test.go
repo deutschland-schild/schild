@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 	"net/http"
 	"net/http/httptest"
@@ -70,7 +71,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	now := time.Now()
 	for _, ip := range []string{"203.0.113.7", "2001:db8:1:2::9"} {
-		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok_000000000001"), NetClass: "hosting", Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("AAAA-BBBB")); !ok {
+		if _, ok := engine(h).SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Agent("tok_000000000001"), NetClass: netclass.Hosting, Duration: time.Hour, Time: now}, decisions.IncidentOfRecord("AAAA-BBBB")); !ok {
 			t.Fatalf("%s not blocked", ip)
 		}
 	}
@@ -218,7 +219,7 @@ func TestBlockByHand(t *testing.T) {
 	}
 	// A mobile address needs the confirmation.
 	geoOf := dashboardOf(h).GeoOf
-	dashboardOf(h).GeoOf = func(ip netip.Addr) events.Geo { g := geoOf(ip); g.NetClass = "mobile"; return g }
+	dashboardOf(h).GeoOf = func(ip netip.Addr) events.Geo { g := geoOf(ip); g.NetClass = netclass.Mobile; return g }
 	if p := decode[dashboard.Problem](t, expect(t, h, "POST", "/blocks", body("198.51.100.77", nil), 409, "Problem")); p.Code != "shared_address" {
 		t.Fatalf("shared: %+v", p)
 	}
@@ -228,7 +229,7 @@ func TestBlockByHand(t *testing.T) {
 		t.Fatalf("before: %d", r.StatusCode)
 	}
 	b := decode[dashboard.RunningBlock](t, expect(t, h, "POST", "/blocks", body(attacker, nil), 200, "RunningBlock"))
-	if b.Client != attacker || b.Source != "dashboard" || b.DurationS != 86400 || b.Incident.IsZero() || b.NetClass != "hosting" || b.Firewall != "off" {
+	if b.Client != attacker || b.Source != "dashboard" || b.DurationS != 86400 || b.Incident.IsZero() || b.NetClass != netclass.Hosting || b.Firewall != "off" {
 		t.Fatalf("created: %+v", b)
 	}
 	if r := h.Visit("GET", "/", attacker, "", ""); r.StatusCode != 403 {
@@ -264,7 +265,7 @@ func TestBlockByHand(t *testing.T) {
 			break
 		}
 	}
-	if row == nil || row.IP != attacker || row.Outcome != "blocked" || row.Incident != b.Incident || row.Geo == nil || row.Geo.NetClass != "hosting" {
+	if row == nil || row.IP != attacker || row.Outcome != "blocked" || row.Incident != b.Incident || row.Geo == nil || row.Geo.NetClass != netclass.Hosting {
 		t.Fatalf("block row in the event list: %+v", row)
 	}
 	// The incident page knows it, and the unblock frees it at once.

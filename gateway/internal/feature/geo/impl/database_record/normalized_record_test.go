@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
@@ -219,7 +220,7 @@ func TestOptionalFieldsAndNetClass(t *testing.T) {
 	}
 	a := netip.MustParseAddr("203.0.113.9")
 	n, ok := lookupRecord(cgeo.MaxMind, mm, a)
-	if got := geoInfoFromRecord(a, n, ok); got.NetClass != "vpn" || got.Country != "NL" {
+	if got := geoInfoFromRecord(a, n, ok); got.NetClass != netclass.VPN || got.Country != "NL" {
 		t.Fatalf("anonymous ip: %+v", got)
 	}
 	ipi := []*maxminddb.Reader{test_databases.OpenReader(t, test_databases.IPInfoLite(t, test_databases.BuiltAt, mmdbtype.Map{"is_mobile": mmdbtype.Bool(true), "carrier_name": mmdbtype.String("Example Mobil")}))}
@@ -227,7 +228,7 @@ func TestOptionalFieldsAndNetClass(t *testing.T) {
 		t.Fatalf("ipinfo optional %v", got)
 	}
 	n, ok = lookupRecord(cgeo.IPInfo, ipi, a)
-	if got := geoInfoFromRecord(a, n, ok); got.NetClass != "mobile" {
+	if got := geoInfoFromRecord(a, n, ok); got.NetClass != netclass.Mobile {
 		t.Fatalf("ipinfo mobile: %+v", got)
 	}
 }

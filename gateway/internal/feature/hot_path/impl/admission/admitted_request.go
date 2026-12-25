@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -25,7 +26,7 @@ type AdmittedRequest struct {
 }
 
 // AdmitRequest decides on one request and counts it when it is admitted.
-func (l *Admission) AdmitRequest(lim bodylimit.RequestLimits, ip netip.Addr, netClass string, draw uint32, m *metrics.Metrics) (*AdmittedRequest, bodylimit.Decision) {
+func (l *Admission) AdmitRequest(lim bodylimit.RequestLimits, ip netip.Addr, netClass netclass.Class, draw uint32, m *metrics.Metrics) (*AdmittedRequest, bodylimit.Decision) {
 	known := ip.IsValid()
 	client, network := "", ""
 	if known {

@@ -30,7 +30,7 @@ type RequestEntry struct {
 	Method   uint8   // index into Methods
 	Outcome  uint8   // index into cr.Outcomes
 	WBReason uint8   // 0 none, else 1 + index into events.WouldBlockReasons
-	NetClass uint8   // index into NetClasses
+	NetClass uint8   // index into netclass.Classes
 	UAClass  uint8   // index into cm.UAClasses
 	Browser  uint8   // index into cm.BrowserFamilies
 	OS       uint8   // index into cm.OSFamilies
@@ -55,10 +55,6 @@ type RequestEntry struct {
 
 // Methods in the order of the monitoring method breakdown ("OTHER" last).
 var Methods = []string{"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "CONNECT", "TRACE", "OTHER"}
-
-// NetClasses in the order of common.schema.json netClass (the monitoring
-// net class breakdown).
-var NetClasses = []string{"residential", "mobile", "cgnat", "hosting", "business", "education", "government", "tor", "vpn", "proxy", "unknown"}
 
 // Outcome indices (cr.Outcomes order).
 const (

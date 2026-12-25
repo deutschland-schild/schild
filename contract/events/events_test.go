@@ -6,12 +6,13 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 var now = time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC)
 
 func client() Client {
-	return Client{IP: "198.51.100.23", Port: 40000, Attribution: "tcp_peer", Geo: Geo{Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Net", NetClass: "residential"}}
+	return Client{IP: "198.51.100.23", Port: 40000, Attribution: "tcp_peer", Geo: Geo{Country: "DE", City: "Berlin", ASN: 64496, ASOrg: "Example Net", NetClass: netclass.Residential}}
 }
 
 func TestRequestEvents(t *testing.T) {

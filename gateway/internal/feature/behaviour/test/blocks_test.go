@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
@@ -35,12 +36,12 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	row := func(ip string, until time.Time) events.ActiveBlock {
-		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"), Level: 4, DurationS: 604800,
+		return events.ActiveBlock{ClientKey: ip, KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Behaviour("login_bruteforce"), Level: 4, DurationS: 604800,
 			Since: until.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("inc-" + ip)}
 	}
 	// A residential row of 7 days does not fit its ladder: refused at start.
 	wrong := row("203.0.113.53", now.Add(6*24*time.Hour))
-	wrong.NetClass = "residential"
+	wrong.NetClass = netclass.Residential
 	// A residential address (geo: 198.51.100.0/24) stored as hosting: the
 	// stored net class is not trusted, the row is dropped.
 	lied := row("198.51.100.60", now.Add(6*24*time.Hour))
@@ -68,7 +69,7 @@ func TestKeptBlocksRestartDeleteAllowlist(t *testing.T) {
 	h2.Login()
 	for ip, want := range map[string]bool{"203.0.113.50": true, "203.0.113.51": false, "203.0.113.52": true, "203.0.113.53": false, "203.0.113.54": false, "198.51.100.60": false} {
 		bi, ok := apptest.BehaviourOf(h2.Gateway).Engine.ActiveBlock(apptest.MustAddr(ip))
-		if ok != want || (ok && (!bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != "hosting")) {
+		if ok != want || (ok && (!bi.Persisted || bi.Duration != 7*24*time.Hour || bi.NetClass != netclass.Hosting)) {
 			t.Fatalf("%s after restart: %v %+v", ip, ok, bi)
 		}
 	}
@@ -131,7 +132,7 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 	}
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
-	hit := func(id, ip, netClass string, incident decisions.Incident, level, durationS int, until time.Time) {
+	hit := func(id, ip string, netClass netclass.Class, incident decisions.Incident, level, durationS int, until time.Time) {
 		body, _ := json.Marshal(map[string]any{"type": events.BehaviourTriggered, "data": map[string]any{"scenario": "login_bruteforce", "scope": "client",
 			"mode": "block", "action": "block", "count": 9, "threshold": 5, "window_s": 60, "level": level, "duration_s": durationS,
 			"until": until.Format(time.RFC3339), "incident": incident, "client": map[string]any{"ip": ip, "geo": map[string]any{"net_class": netClass}}}})
@@ -144,10 +145,10 @@ func TestBlockEndAfterRestartAndRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hit("hit-short", "198.51.100.61", "residential", decisions.IncidentOfRecord("K7QM-4XA2"), 1, 900, now.Add(10*time.Minute))
+	hit("hit-short", "198.51.100.61", netclass.Residential, decisions.IncidentOfRecord("K7QM-4XA2"), 1, 900, now.Add(10*time.Minute))
 	long := now.Add(6 * 24 * time.Hour)
-	hit("hit-long", "203.0.113.62", "hosting", decisions.IncidentOfRecord("K7QM-4XA3"), 4, 604800, long)
-	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: "hosting", Source: decisions.Behaviour("login_bruteforce"),
+	hit("hit-long", "203.0.113.62", netclass.Hosting, decisions.IncidentOfRecord("K7QM-4XA3"), 4, 604800, long)
+	if err := stored_blocks.NewStoredBlocks(st).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.62", KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Behaviour("login_bruteforce"),
 		Level: 4, DurationS: 604800, Since: long.Add(-7 * 24 * time.Hour).Format(time.RFC3339), Until: long.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-4XA3")}); err != nil {
 		t.Fatal(err)
 	}

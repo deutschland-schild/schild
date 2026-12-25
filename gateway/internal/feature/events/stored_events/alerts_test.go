@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -86,7 +87,7 @@ func TestAlertFiltersUseAlertIndexes(t *testing.T) {
 		{"country", AlertFilter{Country: "FR"}, "events_alert_country", func(e *EventRow) bool { return e.Country == "FR" }},
 		{"asn", AlertFilter{ASN: &asn}, "events_alert_asn", func(e *EventRow) bool { return e.ASN == asn }},
 		{"path", AlertFilter{Path: "/p/2"}, "events_alert_path", func(e *EventRow) bool { return strings.HasPrefix(e.Path, "/p/2") }},
-		{"net_class", AlertFilter{NetClass: "hosting"}, "events_alert_net", func(e *EventRow) bool { return strings.Contains(string(e.Body), `"hosting"`) }},
+		{"net_class", AlertFilter{NetClass: netclass.Hosting}, "events_alert_net", func(e *EventRow) bool { return strings.Contains(string(e.Body), `"hosting"`) }},
 		{"rule", AlertFilter{Rule: "930010"}, "r USING PRIMARY KEY", func(e *EventRow) bool {
 			for _, r := range e.Rules {
 				if r == "930010" {
@@ -162,7 +163,7 @@ func BenchmarkAlertsMillion(b *testing.B) {
 	base := time.Now().UTC().Add(-7 * 24 * time.Hour)
 	alertMix(b, s, 340000, base)
 	asn := uint32(1)
-	for i, f := range []AlertFilter{{}, {Country: "ZZ"}, {Rule: "999999"}, {Path: "/nothing"}, {NetClass: "tor"}, {ASN: &asn}} {
+	for i, f := range []AlertFilter{{}, {Country: "ZZ"}, {Rule: "999999"}, {Path: "/nothing"}, {NetClass: netclass.Tor}, {ASN: &asn}} {
 		f.Site, f.From, f.To = "shop.example", base, time.Now()
 		b.Run([]string{"none", "country", "rule", "path", "net_class", "asn"}[i], func(b *testing.B) {
 			for i := 0; i < b.N; i++ {

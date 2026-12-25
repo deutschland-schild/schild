@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"
 )
@@ -120,7 +121,7 @@ func (k *dimensionKeys) key(dim string, x *ringRecord) string {
 	case "asn":
 		return k.asnKey(x.ASN)
 	case "net_class":
-		return reqring.NetClasses[x.NetClass&15]
+		return netclass.Classes[x.NetClass&15].String()
 	case "ua_class":
 		return pick(cm.UAClasses, x.UAClass)
 	case "method":

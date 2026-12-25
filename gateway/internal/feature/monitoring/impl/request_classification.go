@@ -2,10 +2,12 @@ package impl
 
 import (
 	"hash/maphash"
+	"slices"
 	"strings"
 	"sync/atomic"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
@@ -78,14 +80,11 @@ func methodIndex(m string) int {
 	return len(reqring.Methods) - 1
 }
 
-func netClassIndex(s string) int {
-	for i, x := range reqring.NetClasses {
-		if s == x {
-			return i
-		}
-	}
-	return len(reqring.NetClasses) - 1
+func netClassIndex(class netclass.Class) int {
+	return slices.Index(netclass.Classes, class.OrUnknown())
 }
+
+func netClassKey(i int) string { return netclass.Classes[i].String() }
 
 // Countries: index of an upper-case ISO code, nCountries-1 for ZZ/unknown.
 const nCountries = 26*26 + 1

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -24,7 +25,7 @@ func TestRecordWithRingDoesNotAllocate(t *testing.T) {
 	rc.requestRing = ring
 	r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 	q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, UpstreamDur: 2 * time.Millisecond,
-		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential",
+		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: netclass.Residential,
 		EventID: msg.NewID(), Start: time.Now(), RingRules: [3]string{"942100"}, NRingRules: 1, Score: 5, WouldBlock: true, WBReason: "gateway_observe"}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
@@ -82,7 +83,7 @@ func BenchmarkRecordWithRing(b *testing.B) {
 			}
 			r := newReq("/blog/my-post", chromeUA, "https://www.google.com/search")
 			q := countedRequest{R: r, Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond, Client: netip.MustParseAddr("192.0.2.10"),
-				Country: "DE", ASN: 3320, NetClass: "residential", Start: time.Now()}
+				Country: "DE", ASN: 3320, NetClass: netclass.Residential, Start: time.Now()}
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
@@ -171,7 +172,7 @@ var methodPattern = regexp.MustCompile(`^[A-Z]{1,16}$`)
 // outside the method breakdown) and ua_class (the monitoring
 // classification of the stored user agent, request events only).
 func (q *query) breakdownFilters(f *stored_events.EventFilter, uaClass func(ua string) string) {
-	f.NetClass = q.enum("net_class", reqring.NetClasses...)
+	f.NetClass = enumOf(q, "net_class", netclass.Classes)
 	if m := q.str("method", 16, methodPattern); m == "OTHER" {
 		f.OtherMethods = reqring.Methods[:len(reqring.Methods)-1] // without OTHER itself
 	} else {

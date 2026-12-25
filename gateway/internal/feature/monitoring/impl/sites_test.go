@@ -12,6 +12,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/server_files"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
@@ -43,7 +44,7 @@ func TestRecordPerSiteDoesNotAllocate(t *testing.T) {
 	rc := newTestRecorder(time.Now())
 	rc.websites = newSlotsOfRunningWebsites(testSites(t), websites.MaxTracked)
 	q := countedRequest{R: siteReq("www.shop.example.org", "/warenkorb"), Website: "shop.example.org", Class: classForwarded, Status: 200, Timed: true, Total: 3 * time.Millisecond,
-		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: "residential"}
+		Client: netip.MustParseAddr("192.0.2.10"), Country: "DE", ASN: 3320, ASOrg: "Deutsche Telekom", NetClass: netclass.Residential}
 	for i := 0; i < len(rc.shards)*2; i++ {
 		rc.record(&q)
 	}
@@ -57,15 +58,15 @@ func TestRecordPerSiteDoesNotAllocate(t *testing.T) {
 func siteTrafficMix(m *Monitor) {
 	for i := 0; i < 4; i++ {
 		m.record(countedRequest{R: siteReq("shop.example.org", "/produkt/"+fmt.Sprint(i)), Website: "shop.example.org", Class: classForwarded, Status: 200, Timed: true, Total: 20 * time.Millisecond,
-			UpstreamDur: 15 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", ASN: 3320, NetClass: "residential"})
+			UpstreamDur: 15 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.4"), Country: "DE", ASN: 3320, NetClass: netclass.Residential})
 	}
 	m.record(countedRequest{R: siteReq("www.shop.example.org", "/suche"), Website: "shop.example.org", Class: classForwarded, WouldBlock: true, Detection: true, Rules: []string{"942100"}, Status: 200,
-		Timed: true, Total: 20 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.5"), Country: "FR", NetClass: "residential"})
+		Timed: true, Total: 20 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.5"), Country: "FR", NetClass: netclass.Residential})
 	m.record(countedRequest{R: siteReq("shop.example.org:443", "/wp-login.php"), Website: "shop.example.org", Class: classBlockedWAF, Detection: true, Rules: []string{"930120"}, Status: 403,
-		Timed: true, Total: time.Millisecond, Client: netip.MustParseAddr("203.0.113.9"), Country: "NL", ASN: 24940, NetClass: "hosting"})
+		Timed: true, Total: time.Millisecond, Client: netip.MustParseAddr("203.0.113.9"), Country: "NL", ASN: 24940, NetClass: netclass.Hosting})
 	for i := 0; i < 2; i++ {
 		m.record(countedRequest{R: siteReq("verein.example", "/termine"), Website: "verein.example", Class: classForwarded, Status: 500, Timed: true, Total: 300 * time.Millisecond,
-			UpstreamDur: 299 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.6"), Country: "DE", NetClass: "residential"})
+			UpstreamDur: 299 * time.Millisecond, Client: netip.MustParseAddr("198.51.100.6"), Country: "DE", NetClass: netclass.Residential})
 	}
 }
 
@@ -244,7 +245,7 @@ func TestSiteNowInItsFirstMinute(t *testing.T) {
 		at := now.Add(time.Duration(s) * time.Second)
 		m.flushWrites()
 		if s == 1 {
-			m.record(countedRequest{R: siteReq("verein.example", "/"), Website: "verein.example", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("198.51.100.1"), Country: "DE", NetClass: "residential"})
+			m.record(countedRequest{R: siteReq("verein.example", "/"), Website: "verein.example", Class: classForwarded, Status: 200, Client: netip.MustParseAddr("198.51.100.1"), Country: "DE", NetClass: netclass.Residential})
 		}
 		m.Tick(at)
 		n := m.Site("verein.example", at)

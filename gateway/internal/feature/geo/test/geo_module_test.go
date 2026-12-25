@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
@@ -76,13 +77,13 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	}
 	before := apptest.ModuleOf[*geo.GeoService](h.Gateway)
 	hosting := apptest.MustAddr("203.0.113.5")
-	if got := apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).GeoOf(hosting); got.NetClass != "hosting" || apptest.HotPathOf(h.Gateway).NetClass(hosting) != "hosting" {
+	if got := apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).GeoOf(hosting); got.NetClass != netclass.Hosting || apptest.HotPathOf(h.Gateway).NetClass(hosting) != netclass.Hosting {
 		t.Fatalf("geo of %s: %+v", hosting, got)
 	}
 
 	// The other database knows the loopback address and nothing else.
 	saved := geo.FixtureEntries
-	geo.FixtureEntries = []geo.FixtureEntry{{CIDR: "127.0.0.0/8", Country: "FR", ASOrg: "Example (TEST ONLY)", NetClass: "mobile", ASN: 64499}}
+	geo.FixtureEntries = []geo.FixtureEntry{{CIDR: "127.0.0.0/8", Country: "FR", ASOrg: "Example (TEST ONLY)", NetClass: netclass.Mobile, ASN: 64499}}
 	other := filepath.Join(h.Dir, "other", "geo.mmdb")
 	err := geo.WriteFixture(other)
 	geo.FixtureEntries = saved
@@ -97,10 +98,10 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 		t.Errorf("country after the reload %q, want FR", got)
 	}
 	local := apptest.MustAddr("127.0.0.1")
-	if got := apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || apptest.HotPathOf(h.Gateway).NetClass(local) != "mobile" || apptest.HotPathOf(h.Gateway).NetClass(hosting) != "unknown" {
+	if got := apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || apptest.HotPathOf(h.Gateway).NetClass(local) != netclass.Mobile || apptest.HotPathOf(h.Gateway).NetClass(hosting) != netclass.Unknown {
 		t.Errorf("the app asks the old database: %+v", got)
 	}
-	if got := h.Module[*agentapi.AgentAPIService]().Blocks.NetClass(local); got != "mobile" {
+	if got := h.Module[*agentapi.AgentAPIService]().Blocks.NetClass(local); got != netclass.Mobile {
 		t.Errorf("net class of the agent API %q", got)
 	}
 	// Many people share a mobile address, so it may open more connections.
@@ -165,7 +166,7 @@ func TestGatewayWithoutGeo(t *testing.T) {
 	if got := blockedFrom(t, apptest.DatabaseOf(gw)); got != "ZZ" {
 		t.Errorf("country %q, want ZZ", got)
 	}
-	if got := apptest.ModuleOf[*dashboard.DashboardService](gw).GeoOf(apptest.MustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != "unknown" || apptest.HotPathOf(gw).NetClass(apptest.MustAddr("203.0.113.5")) != "unknown" {
+	if got := apptest.ModuleOf[*dashboard.DashboardService](gw).GeoOf(apptest.MustAddr("203.0.113.5")); got.Country != "ZZ" || got.NetClass != netclass.Unknown || apptest.HotPathOf(gw).NetClass(apptest.MustAddr("203.0.113.5")) != netclass.Unknown {
 		t.Errorf("geo of an address: %+v", got)
 	}
 	ov := apptest.ModuleOf[*dashboard.DashboardService](gw).Overview(t.Context())

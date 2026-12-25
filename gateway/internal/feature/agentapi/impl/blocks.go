@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
@@ -65,8 +66,8 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sourceFilter := decisions.ParseSource(q.Get("source"))
-	ncFilter := q.Get("net_class")
-	if ncFilter != "" && !netClasses[ncFilter] {
+	ncFilter, unknown := netclass.Parse(q.Get("net_class"))
+	if q.Get("net_class") != "" && unknown != nil {
 		writeInvalidParameter(w, "net_class", "known net class")
 		return
 	}
@@ -84,8 +85,8 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 		if !sourceFilter.IsZero() && !sourceFilter.Covers(block.Source) {
 			continue
 		}
-		netClass := netClassOf(block.NetClass)
-		if ncFilter != "" && netClass != ncFilter {
+		netClass := block.NetClass.OrUnknown()
+		if !ncFilter.IsZero() && netClass != ncFilter {
 			continue
 		}
 		total++
@@ -164,7 +165,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pseudonym, network := s.pseudonymAndNetwork(evidence.ip.String())
-	result := contractapi.BlockResult{Effect: *verdict.Effect, Changed: verdict.Changed, ClientPseudonym: pseudonym, ClientNet: network, NetClass: netClassOf(evidence.target.NetClass),
+	result := contractapi.BlockResult{Effect: *verdict.Effect, Changed: verdict.Changed, ClientPseudonym: pseudonym, ClientNet: network, NetClass: evidence.target.NetClass.OrUnknown(),
 		DurationS: req.DurationS, Persisted: verdict.Persisted}
 	if verdict.LimitedBy != nil {
 		result.LimitedBy = *verdict.LimitedBy
@@ -223,8 +224,8 @@ func (s *AgentAPIService) answerRunning(w http.ResponseWriter, result contractap
 	until := formatTime(running.Until)
 	result.Until, result.Incident, result.Persisted = &until, running.Incident, running.Persisted
 	result.DurationS = min(max(int(running.Duration/time.Second), contractapi.MinBlockS), events.MaxBlockHostingS)
-	if result.NetClass == "" {
-		result.NetClass = netClassOf(running.NetClass)
+	if result.NetClass.IsZero() {
+		result.NetClass = running.NetClass.OrUnknown()
 	}
 	writeJSON(w, result)
 }
@@ -424,7 +425,7 @@ func (s *AgentAPIService) readEvidence(evidence *blockEvidence, row *stored_even
 	evidence.client.IP = evidence.ip.String()
 	evidence.target.Address = evidence.ip.String()
 	evidence.target.NetClass = evidence.client.Geo.NetClass
-	if nc := d.NetClass(evidence.ip); nc != "" {
+	if nc := d.NetClass(evidence.ip); !nc.IsZero() {
 		evidence.target.NetClass = nc
 	}
 	evidence.target.Own = d.isOwn(evidence.ip)
@@ -535,13 +536,6 @@ func blockOutcome(effect rules.Effect) string {
 		return "would_block"
 	}
 	return "blocked"
-}
-
-func netClassOf(nc string) string {
-	if nc == "" {
-		return "unknown"
-	}
-	return nc
 }
 
 func keyBits(ip netip.Addr) int {

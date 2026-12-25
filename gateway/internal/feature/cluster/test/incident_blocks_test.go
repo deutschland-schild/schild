@@ -19,6 +19,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -161,7 +162,7 @@ func blockUntil() time.Time { return time.Now().Add(15 * time.Minute).UTC().Trun
 // writtenBlock is the data of a block record a test writes by hand.
 func writtenBlock(ip, node string, until time.Time) *contract.IncidentBlock {
 	return &contract.IncidentBlock{Client: ip, Bits: 32, Scope: contract.ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: contract.TimeText(until.Add(-15 * time.Minute)),
-		Until: contract.TimeText(until), DurationS: 900, NetClass: "hosting", Node: node}
+		Until: contract.TimeText(until), DurationS: 900, NetClass: netclass.Hosting, Node: node}
 }
 
 // a: two nodes block one client at the same moment under two incidents.
@@ -527,7 +528,7 @@ func TestErasureEndsTheBlockANodeBringsBack(t *testing.T) {
 		}
 	}
 	// Later than the bound of clocks after the erasure.
-	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: "hosting", Duration: 15 * time.Minute, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)}, y)
+	apptest.BehaviourOf(a.H.Gateway).Engine.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, NetClass: netclass.Hosting, Duration: 15 * time.Minute, Time: time.Now().Add(contract.MaxClockAhead + 2*time.Second)}, y)
 	b.H.WaitFor("web-2 runs the block set after the erasure", func() bool { return b.Blocked(ip) == y })
 	time.Sleep(time.Second)
 	for _, g := range []*group_of_gateways.GroupNode{a, b} {
