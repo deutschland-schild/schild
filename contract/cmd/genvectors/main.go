@@ -73,37 +73,26 @@ func main() {
 	genWithdrawal(g)
 	genStream(g)
 	genEvents(g)
-	genSiteConfig(g)
 	genLabConfig(g)
 	genResults(g)
 	genSecLang(g)
 	genLogTree(g)
 	genPeerRequest(g)
 	// v0.3 (host-check.md): appended last so earlier vectors keep their numbers.
-	genSiteConfigV03(g)
 	genHostReport(g)
 	genAgentReport(g)
 	genAgentEnrolment(g)
 	genAgentAck(g)
 	// v0.4 (MVP-17): appended after v0.3.
-	genSiteConfigV04(g)
 	genEventsV04(g)
-	genSiteConfigV04Distributed(g)
 	genEventsV04Distributed(g)
-	// v0.4 (MVP-19): appended after MVP-18.
-	genSiteConfigV04Standalone(g)
-	// v0.4 (MVP-21): appended after MVP-19.
-	genSiteConfigV04Monitoring(g)
-	// v0.4 addendum (2026-10-28): WAF evaluation keys, behaviour reason learning.
+	// v0.4 addendum (2026-10-28): behaviour reason learning.
 	genV04Addendum(g)
-	// v0.5 (MVP-22, D35): request ring, bots, geo; bot catalogue, bot
-	// matching and geo field mapping.
-	genSiteConfigV05(g)
+	// v0.5 (MVP-22, D35): bot catalogue, bot matching and geo field mapping.
 	genBotCatalogue(g)
 	genBotMatch(g)
 	genGeoMap(g)
 	// v0.5 (D36): website derivation, host resolution and status rules.
-	genSiteConfigV05Websites(g)
 	genWebsiteDerive(g)
 	genWebsiteStatus(g)
 	genWebsiteException(g)
@@ -113,7 +102,6 @@ func main() {
 	genWebsiteVisitor(g)
 	genWebsiteDeriveOwnHosts(g)
 	// D37 (2026-10-29, MVP-23 step 1): the waiting page.
-	genSiteConfigV05WaitingPage(g)
 	genWaitingPage(g)
 	// D38 (2026-10-29): storage bounds and log hygiene.
 	genStorageBounds(g)
@@ -141,39 +129,27 @@ func main() {
 	// D57 (2026-11-02, MVP-29): crawler control.
 	genCrawlerPolicy(g)
 	genEventsCrawlerPolicy(g)
-	// D63 (2026-11-04): real paths in the request ring by default.
-	genSiteConfigRequestRingPaths(g)
 	// D69 (2026-11-06): request hosts as Caddy reads them.
 	genWebsiteDeriveCaddyHosts(g)
 	// D70 (2026-11-06): a protected path covers what lies below it.
 	genAccessGateSubpaths(g)
 	// D73 (2026-11-06): rule repositories, one rule effect.
 	genRuleEffect(g)
-	genSiteConfigRuleRepositories(g)
 	genEventsRuleRepositories(g)
-	// D76 (2026-11-10): Host check of the dashboard.
-	retireSiteConfigDashboardAllowedHosts(g)
 	// D84 (2026-11-12): rule exceptions from the dashboard.
 	genEventsDashboardRuleExceptions(g)
 	// D88 (2026-11-18): addresses blocked by hand in the dashboard.
 	genEventsManualBlocks(g)
-	genSiteConfigNoProtectionMode(g)
-	// D92 (2026-11-19): no browser check, recommended scenario modes.
-	g.retireAll("config/schild", 1, 0) // see genSiteConfigV04
-	// D95 (2026-11-19): preset limits switched one by one.
-	g.retireAll("config/schild", 2, 2) // see genSiteConfigV04
 	// D105 (MVP-27): the records of a group of gateways.
 	clusterRecordLate := genClusterRecord(g)
 	// Draft (MVP-36): the audit log.
 	genAudit(g)
-	g.retireAll("config/schild", 5, 5) // the settings of schild.audit_log lie with its Caddy module
 	// D108: the hints of the audit log mark only the server.
 	genWebsiteStatusAudit(g)
 	// Draft (D110, MVP-34): the website scope, appended last.
 	genWebsiteScope(g)
 	genWebsiteScopeSettings(g)
 	genWebsiteStatusCRS(g)
-	retireSiteConfigDashboardTLS(g)
 	// D115: the identity of a rule exception.
 	genRuleException(g)
 	genEventsRuleExceptionKey(g)

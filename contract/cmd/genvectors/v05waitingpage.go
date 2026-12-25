@@ -192,19 +192,3 @@ func genWaitingPage(g *gen) {
 	g.add(c, "duplicate-key", false, contract.CodeMalformed, "D37: duplicate keys are malformed JSON.", ctx,
 		[]byte(`{"fail_closed":"waf_busy","enabled":true,"enabled":false,"method":"GET","headers":{},"host":"musterverein.example","jitter_draw":0}`), nil)
 }
-
-// genSiteConfigV05WaitingPage: schild.yaml waiting_page (D37).
-func genSiteConfigV05WaitingPage(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, wp any) {
-		m := siteConfig()
-		m["waiting_page"] = wp
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "waiting-page-off", "D37: the waiting page can be switched off (default on).", map[string]any{"enabled": false})
-	add(true, "", "waiting-page-empty", "D37: an empty waiting_page keeps the default (on).", map[string]any{})
-	add(false, contract.CodeSchema, "waiting-page-enabled-string", "D37: enabled is a boolean.", map[string]any{"enabled": "yes"})
-	add(false, contract.CodeSchema, "waiting-page-text-override", "D37: per-website text and image overrides are not part of step 1.", map[string]any{"enabled": true, "text": "Bitte warten"})
-	add(false, contract.CodeSchema, "waiting-page-not-object", "D37: waiting_page is an object.", true)
-}

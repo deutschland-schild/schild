@@ -13,9 +13,6 @@ import (
 // v0.4 (MVP-18): distributed attacks. Appended after the MVP-17 vectors so
 // every earlier vector keeps its number.
 
-// genSiteConfigV04Distributed: behaviour.distributed, see genSiteConfigV04.
-func genSiteConfigV04Distributed(g *gen) { g.retireAll("config/schild", 3, 10) }
-
 func genEventsV04Distributed(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}

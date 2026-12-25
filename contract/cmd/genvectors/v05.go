@@ -15,60 +15,6 @@ import (
 // Addresses are documentation ranges (RFC 5737, RFC 3849) only; the
 // catalogue below is TEST ONLY data, not the shipped catalogue.
 
-func genSiteConfigV05(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, m map[string]any) {
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	with := func(base func() map[string]any, key string, v any) map[string]any {
-		m := base()
-		m[key] = v
-		return m
-	}
-
-	g.retire(c, true) // requests-defaults (the settings lie with the module, RFC-0153)
-	g.retire(c, true) // requests-full (the settings lie with the module, RFC-0153)
-	g.retire(c, true) // requests-off (the settings lie with the module, RFC-0153)
-	g.retire(c, true) // requests-monitoring-off (the settings lie with the module, RFC-0153)
-	for range 4 {
-		g.retire(c, true) // geo-ipinfo, geo-ipinfo-env, geo-maxmind-paid, geo-dbip-explicit: settings of the module schild.geo (RFC-0153)
-	}
-	g.retire(c, true) // bots-defaults (the settings lie with the module, RFC-0153)
-	g.retire(c, true) // bots-full (the settings lie with the module, RFC-0153)
-
-	for _, f := range []struct {
-		name string
-		code contract.Code
-		key  string
-		v    any
-		desc string
-	}{
-		{name: "requests-keep-too-long"},
-		{name: "requests-keep-zero"},
-		{name: "requests-size-too-small"},
-		{name: "requests-size-too-large"},
-		{name: "requests-raw-paths-duplicate"},
-		{name: "requests-raw-paths-path"},
-		{name: "requests-store-ip"},
-		{name: "requests-query-strings"},
-		{name: "requests-without-monitoring"},
-		{name: "bots-fcrdns-string"},
-		{name: "bots-block-ai"},
-		{name: "bots-robots-enforce"},
-		{name: "bots-verify-unknown"},
-	} {
-		if f.v == nil { // the settings lie with their module now (RFC-0153)
-			g.retire(c, false)
-			continue
-		}
-		add(false, f.code, f.name, f.desc, with(siteConfig, f.key, f.v))
-	}
-	for range 13 {
-		g.retire(c, false) // geo-token-inline to geo-database-path, the same
-	}
-}
-
 // testCatalogue is the TEST ONLY catalogue of the bot vectors (not the
 // shipped one): three range sets with documentation prefixes, one stale
 // (55 days) and one exactly 30 days old at the vector clock.

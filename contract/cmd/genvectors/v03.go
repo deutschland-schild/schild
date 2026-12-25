@@ -550,16 +550,3 @@ func genAgentAck(g *gen) {
 	add(false, contract.CodeOversize, "oversize", "Ack over 4 KiB.", map[string]any{"schema": hostcheck.SchemaAck, "pad": strings.Repeat("x", 4<<10)})
 	g.add(c, "malformed", false, contract.CodeMalformed, "Not JSON.", ctx, []byte("accepted"), nil)
 }
-
-func genSiteConfigV03(g *gen) {
-	// The settings of the server check left schild.yaml (RFC-0153): the module
-	// schild.servercheck checks them.
-	const c = "config/schild"
-	g.retire(c, true)  // host-check-defaults
-	g.retire(c, true)  // host-check-agents
-	g.retire(c, false) // agent-duplicate-keyid
-	g.retire(c, false) // agent-duplicate-public-key
-	g.retire(c, false) // agent-key-is-lab-key (D72: no lab keys)
-	g.retire(c, false) // keep-reports-zero
-	g.retire(c, false) // host-check-unknown-key
-}

@@ -2,7 +2,7 @@
 
 How much of the gateway's memory, disk and connections request bodies may hold while they are read, and what a client sees when a limit is reached ([ADR-0003](../specs/adr/0003-bounded-waf-and-fail-closed.md), [FEAT-03](../specs/features/hard-limits-and-waiting-page.md)).
 
-Go: `contract/bodylimit`. Vectors: `body-limits` (input [body-limits.schema.json](body-limits.schema.json)), appended to `waiting-page`, `storage-bounds` and `config-schild`, cross-checked by `tools/crosscheck.py`.
+Go: `contract/bodylimit`. Vectors: `body-limits` (input [body-limits.schema.json](body-limits.schema.json)), appended to `waiting-page` and `storage-bounds`, cross-checked by `tools/crosscheck.py`.
 
 **They act in every mode, observe included.** They protect the ingress, not a website. D29 ("observe acts on nobody") is about behaviour and stays. They are resource limits, not rate limits: they count what runs now, not what happened in a window.
 

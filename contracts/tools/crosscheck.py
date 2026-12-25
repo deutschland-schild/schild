@@ -615,8 +615,6 @@ class Checker:
             host_report_check(v)
         elif name == "stream":
             self.stream(v, ctx)
-        elif name == "config/schild":
-            site_config(v)
         elif name == "config/lab":
             lab_config(v)
         elif name == "results":
@@ -672,32 +670,6 @@ def _dup(seen, what, x):
     if x in seen:
         raise Reject("config", "duplicate %s %s" % (what, x))
     seen.add(x)
-
-
-def site_config(v):
-    waf = v.get("waf", {})  # D41: the body limits nest; one body of the largest size fits the byte limit
-    body = waf.get("body", {})
-    per_client, per_net = body.get("max_per_client", 8), body.get("max_per_network", 32)
-    if per_client > per_net or ("max_in_flight" in body and per_net > body["max_in_flight"]):
-        raise Reject("config", "waf.body limits do not nest")
-    if body.get("max_in_flight_bytes", 4 << 30) < 2 * waf.get("request_body_limit_bytes", 13107200):
-        raise Reject("config", "waf.body.max_in_flight_bytes below twice the body limit")
-    wait_client, wait_net = body.get("max_waiting_bytes_per_client", 64 << 20), body.get("max_waiting_bytes_per_network", 256 << 20)
-    if wait_client > wait_net or ("max_waiting_bytes" in body and wait_net > body["max_waiting_bytes"]):  # D44
-        raise Reject("config", "waf.body waiting limits do not nest")
-    req = waf.get("requests", {})  # D45
-    req_client, req_net = req.get("max_waiting_per_client", 1024), req.get("max_waiting_per_network", 4096)
-    if req_client > req_net or ("max_waiting" in req and req_net > req["max_waiting"]):
-        raise Reject("config", "waf.requests limits do not nest")
-    conns = waf.get("connections", {})  # D46
-    conn_client, conn_net = conns.get("max_per_client", 2048), conns.get("max_per_network", 8192)
-    if conn_client > conn_net or ("max_open" in conns and conn_net > conns["max_open"]):
-        raise Reject("config", "waf.connections limits do not nest")
-    lis = v.get("listen", {})
-    met = lis.get("metrics", "127.0.0.1:9101")
-    hl = lis.get("health", "")
-    if hl and hl in (met, lis.get("proxy", "")):
-        raise Reject("config", "listen.health shared")
 
 
 def lab_config(v):

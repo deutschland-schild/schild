@@ -41,26 +41,6 @@ func site(id, label string, prot string, tracked bool, hosts ...string) map[stri
 	return map[string]any{"id": id, "label": label, "hosts": hosts, "protection": prot, "tracked": tracked}
 }
 
-// genSiteConfigV05Websites: upstream.site_hosts (proxy mode).
-func genSiteConfigV05Websites(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, hosts any) {
-		m := siteConfig()
-		m["upstream"].(map[string]any)["site_hosts"] = hosts
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "site-hosts", "D36: proxy mode names its one website after the first of upstream.site_hosts.", []string{"verein.example", "www.verein.example"})
-	add(true, "", "site-hosts-wildcard", "D36: a wildcard host is allowed.", []string{"*.verein.example"})
-	add(false, contract.CodeSchema, "site-hosts-empty", "D36: at least one host when the key is given.", []string{})
-	add(false, contract.CodeSchema, "site-hosts-url", "D36: host names, not URLs.", []string{"https://verein.example"})
-	add(false, contract.CodeSchema, "site-hosts-port", "D36: no port.", []string{"verein.example:443"})
-	add(false, contract.CodeSchema, "site-hosts-duplicate", "D36: each host once.", []string{"verein.example", "verein.example"})
-	m := caddyIngress(standaloneConfig())
-	m["upstream"] = map[string]any{"url": "http://app:80", "site_hosts": []string{"verein.example"}}
-	g.add(c, "site-hosts-ingress", false, contract.CodeSchema, "D36: with ingress.caddyfile the Caddyfile names the websites; upstream (and site_hosts) must be absent.", ctx, mustJSON(m), m)
-}
-
 func genWebsiteDerive(g *gen) {
 	const c = "website-derive"
 	ctx := vectors.Context{}

@@ -15,6 +15,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
+	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
@@ -79,14 +80,13 @@ func withSettings(t *testing.T, cfg []byte, settings map[string]string) []byte {
 	return edited
 }
 
-// TestAdapterTakesEveryValidSite: every schild.yaml the contract calls valid
-// becomes a Caddy config with the app schild, a site listener and the admin
-// API on a socket (AC-12 of RFC-0153). The Caddyfile the vectors name is a
-// test file here.
-func TestAdapterTakesEveryValidSite(t *testing.T) {
-	files, err := filepath.Glob("../../contracts/vectors/config-schild/valid/*.json")
+// TestAdapterTakesEveryExample: every schild.yaml of the examples becomes a Caddy config with
+// the app schild, a site listener and the admin API on a socket (AC-12 of RFC-0153). The
+// Caddyfile an example names is a test file here.
+func TestAdapterTakesEveryExample(t *testing.T) {
+	files, err := filepath.Glob("../../contracts/config/examples/schild.*.yaml")
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no vectors: %v", err)
+		t.Fatalf("no examples: %v", err)
 	}
 	dir := t.TempDir()
 	t.Setenv("SCHILD_DATA_DIR", dir)
@@ -95,21 +95,23 @@ func TestAdapterTakesEveryValidSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range files {
-		t.Run(strings.TrimSuffix(filepath.Base(f), ".json"), func(t *testing.T) {
+		t.Run(strings.TrimSuffix(filepath.Base(f), ".yaml"), func(t *testing.T) {
 			raw, err := os.ReadFile(f)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var v struct {
-				Input map[string]any `json:"input_decoded"`
-			}
-			if err := json.Unmarshal(raw, &v); err != nil {
+			asJSON, err := config.YAMLToJSON(raw)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if ing, ok := v.Input["ingress"].(map[string]any); ok && ing["caddyfile"] != nil {
+			var site map[string]any
+			if err := json.Unmarshal(asJSON, &site); err != nil {
+				t.Fatal(err)
+			}
+			if ing, ok := site["ingress"].(map[string]any); ok && ing["caddyfile"] != nil {
 				ing["caddyfile"] = caddyfile
 			}
-			body, err := json.Marshal(v.Input)
+			body, err := json.Marshal(site)
 			if err != nil {
 				t.Fatal(err)
 			}

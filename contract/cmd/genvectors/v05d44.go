@@ -12,7 +12,6 @@ import (
 
 func genWaitingBodyLimits(g *gen) {
 	genBodyLimitsWaiting(g)
-	genSiteConfigWaitingBodyLimits(g)
 }
 
 func genBodyLimitsWaiting(g *gen) {
@@ -102,20 +101,4 @@ func genBodyLimitsWaiting(g *gen) {
 	bad(contract.CodeSchema, "waiting-limit-no-memory", "D44: memory_bytes is required.", m{"op": "waiting_limit"})
 	bad(contract.CodeSchema, "waiting-limit-low-configured", "D44: a configured value is at least 1 MiB.", wl(gib, 1024))
 	bad(contract.CodeSchema, "content-types-one-value", "D44: content_types is for a header sent more than once.", m{"op": "size", "content_types": []any{"text/plain"}, "bytes": 1, "raw_limit_bytes": rawL, "body_limit_bytes": live})
-}
-
-func genSiteConfigWaitingBodyLimits(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, b m) {
-		x := siteConfig()
-		x["waf"] = m{"body": b}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	const mib = 1 << 20
-	add(true, "", "waf-waiting-all", "D44: every key set.", m{"max_waiting_bytes_per_client": 32 * mib, "max_waiting_bytes_per_network": 128 * mib, "max_waiting_bytes": 256 * mib})
-	add(true, "", "waf-waiting-client-at-network", "D44: equal limits nest.", m{"max_waiting_bytes_per_client": 256 * mib})
-	add(false, contract.CodeConfig, "waf-waiting-client-over-network", "D44: the limits nest.", m{"max_waiting_bytes_per_client": 512 * mib})
-	add(false, contract.CodeConfig, "waf-waiting-network-over-gateway", "D44: the limits nest.", m{"max_waiting_bytes": 128 * mib})
-	add(false, contract.CodeSchema, "waf-waiting-too-low", "D44: at least 1 MiB.", m{"max_waiting_bytes_per_client": 1024})
 }

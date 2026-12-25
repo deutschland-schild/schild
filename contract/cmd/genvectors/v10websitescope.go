@@ -162,39 +162,12 @@ func genWebsiteScope(g *gen) {
 	bad("op-mixed", "Fields of another op.", M{"op": "scope", "path": state, "locked": L{}})
 }
 
-// genWebsiteScopeSettings: the block websites of schild.yaml (D110, MVP-34,
-// website-scope.md section 3), with the first key the gateway serves: the
-// state of a rule repository. Appended after the first website-scope
+// genWebsiteScopeSettings: the block with the values of single websites (D110, MVP-34,
+// website-scope.md section 3). Appended after the first website-scope
 // vectors so they keep their numbers.
 func genWebsiteScopeSettings(g *gen) {
 	ctx := vectors.Context{}
 	type M = map[string]any
-	config := func(valid bool, name, desc string, websites any) {
-		x := siteConfig()
-		x["websites"] = websites
-		var code contract.Code
-		if !valid {
-			code = contract.CodeSchema
-		}
-		g.add("config/schild", name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	state := func(s string) M { return M{"rules": M{"crs": M{"state": s}}} }
-	config(true, "websites-rule-state", "D110: one website only detects with the CRS.", M{"shop.example": state("detect")})
-	config(true, "websites-every-repository", "D110: a state per repository.", M{"shop.example": M{"rules": M{"crs": M{"state": "block"}, "crowdsec": M{"state": "off"}, "local": M{"state": "detect"}}}})
-	config(true, "websites-ids", "D110: the ids websites have: a wildcard, an IPv6 address, the one website of the proxy mode, every host.", M{"_.kunden.example": state("detect"), "ipv6-2001-db8--1": state("off"), "default": state("block"), "_any": state("detect")})
-	config(true, "websites-nothing-set", "D110: a website without a key, and no website at all.", M{"shop.example": M{}})
-	config(true, "websites-empty", "D110: the block may be empty.", M{})
-	config(false, "websites-gateway-key", "D110: the paranoia level is a key of the gateway.", M{"shop.example": M{"rules": M{"crs": M{"paranoia_level": 2}}}})
-	config(false, "websites-key-not-served", "D110: a key of scope website that this version does not serve for a website.", M{"shop.example": M{"rules": M{"crs": M{"inbound_anomaly_threshold": 10}}}})
-	config(false, "websites-unknown-section", "D110: no section of the gateway.", M{"shop.example": M{"storage": M{"path": "/srv"}}})
-	config(false, "websites-state", "D110: off, detect or block.", M{"shop.example": state("observe")})
-	config(false, "websites-id-upper-case", "D110: a website id is in lower case.", M{"Shop.Example": state("detect")})
-	config(false, "websites-id-empty", "D110: and not empty.", M{"": state("detect")})
-	config(false, "websites-list", "D110: websites are named by their id, not listed.", []any{state("detect")})
-	old := siteConfig()
-	old["mode"] = "observe"
-	g.add("config/schild", "old-mode", false, contract.CodeSchema, "D89: mode is an unknown key. Ignored, a gateway that only watched would start to block.", vectors.Context{}, mustJSON(old), old)
-
 	const c = "website-scope"
 	scope := func(name, desc string, m M) {
 		res, err := websites.RunScopeVector(mustJSON(m))

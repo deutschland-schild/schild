@@ -12,10 +12,6 @@ import (
 // v0.4 (MVP-17): behaviour across requests and rate limits. Appended after
 // the v0.3 vectors so that every earlier vector keeps its number.
 
-// genSiteConfigV04 keeps the numbers of the vectors of the section behaviour: the
-// settings lie with the module of the gateway, and its tests have the cases.
-func genSiteConfigV04(g *gen) { g.retireAll("config/schild", 5, 12) }
-
 func genEventsV04(g *gen) {
 	const c = "events"
 	ctx := vectors.Context{}

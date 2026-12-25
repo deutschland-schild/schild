@@ -247,7 +247,7 @@ func (r *Runner) Run(v *Vector) (Verdict, error) {
 		_, verr = verify.Signed(contract.Kind(v.Contract), raw, ctx)
 	case "agent-enrolment":
 		_, verr = verify.AgentEnrolment(raw, ctx)
-	case "submission", "stream", "events", "config/schild", "config/lab", "results", "log-tree", "peer-request", "host-report", "agent-ack":
+	case "submission", "stream", "events", "config/lab", "results", "log-tree", "peer-request", "host-report", "agent-ack":
 		_, verr = verify.Document(verify.Doc(v.Contract), raw, ctx)
 	case "seclang":
 		_, verr = seclang.Validate(v.InputRaw, seclang.Options{MaxAction: v.Context.MaxAction})

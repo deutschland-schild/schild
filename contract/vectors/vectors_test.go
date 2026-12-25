@@ -43,7 +43,7 @@ func TestGoldenVectors(t *testing.T) {
 			t.Errorf("%s: stored under the wrong contract", v.File)
 		}
 	}
-	want := []string{"envelope", "signal", "feedback", "ack", "submission", "checkpoint", "rule-bundle", "withdrawal", "stream", "events", "config/schild", "config/lab", "results", "seclang", "log-tree", "peer-request",
+	want := []string{"envelope", "signal", "feedback", "ack", "submission", "checkpoint", "rule-bundle", "withdrawal", "stream", "events", "config/lab", "results", "seclang", "log-tree", "peer-request",
 		"bot-catalogue", "bot-match", "geo-map", // v0.5 (MVP-22)
 		"website-derive", "website-status", "website-exception", // v0.5 (D36)
 		"website-visitor", // D36 amendment 2026-10-29

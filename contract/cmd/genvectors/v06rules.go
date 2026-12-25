@@ -158,30 +158,6 @@ func genRuleEffect(g *gen) {
 	inv("agent-write-no-operation", "The check names the operation.", map[string]any{"op": "agent_write", "scope": "rules:write"})
 }
 
-// genSiteConfigRuleRepositories writes the schild.yaml vectors of the rule repositories:
-// their settings lie with the module schild.waf, so rules, waf.crs and crowdsec_hub are
-// refused, no aliases.
-func genSiteConfigRuleRepositories(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, name, desc string, edit func(m map[string]any)) {
-		x := siteConfig()
-		edit(x)
-		var code contract.Code
-		if !valid {
-			code = contract.CodeSchema
-		}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	add(false, "rules-old-crowdsec-hub", "D73: crowdsec_hub is gone, no alias.", func(x map[string]any) { x["crowdsec_hub"] = map[string]any{"state": "detect"} })
-	add(false, "rules-old-waf-crs", "D73: waf.crs is gone, no alias; waf keeps the engine limits.", func(x map[string]any) {
-		x["waf"] = map[string]any{"crs": map[string]any{"paranoia_level": 1}}
-	})
-	add(false, "rules-with-the-module", "The settings of the rule repositories lie with the module schild.waf (apps.schild.modules.waf).", func(x map[string]any) {
-		x["rules"] = map[string]any{"crs": map[string]any{"state": "detect"}}
-	})
-}
-
 // genEventsRuleRepositories writes the event vectors of the rule events (D73).
 func genEventsRuleRepositories(g *gen) {
 	add := func(valid bool, name, desc, typ string, d map[string]any) {
