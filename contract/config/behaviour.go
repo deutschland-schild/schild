@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	"strconv"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -174,29 +174,13 @@ func SiteWideRoute(route string) bool {
 	return strings.Contains(route, "*") && strings.Trim(route, "/*") == ""
 }
 
-// ParsePer parses the `per` of a rate limit ("10s", "1m", "1h"; at most 24 h).
+// ParsePer parses the `per` of a rate limit as the contract has it (RateLimitDraft.per): 1s to
+// 59s, 1m to 59m or 1h to 24h.
 func ParsePer(per string) (time.Duration, error) {
-	if len(per) < 2 {
-		return 0, fmt.Errorf("per %q", per)
+	if !perPattern.MatchString(per) {
+		return 0, fmt.Errorf("per %q is not 1s to 59s, 1m to 59m or 1h to 24h", per)
 	}
-	n, err := strconv.Atoi(per[:len(per)-1])
-	if err != nil || n < 1 {
-		return 0, fmt.Errorf("per %q", per)
-	}
-	var unit time.Duration
-	switch per[len(per)-1] {
-	case 's':
-		unit = time.Second
-	case 'm':
-		unit = time.Minute
-	case 'h':
-		unit = time.Hour
-	default:
-		return 0, fmt.Errorf("per %q", per)
-	}
-	d := time.Duration(n) * unit
-	if d > 24*time.Hour {
-		return 0, fmt.Errorf("per %q longer than 24h", per)
-	}
-	return d, nil
+	return time.ParseDuration(per)
 }
+
+var perPattern = regexp.MustCompile(`^(([1-9]|[1-5][0-9])[sm]|([1-9]|1[0-9]|2[0-4])h)$`)

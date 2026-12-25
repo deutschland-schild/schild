@@ -16,7 +16,7 @@ func TestSiteWideRouteAndPer(t *testing.T) {
 			t.Errorf("ParsePer(%q) = %v, %v", p, d, err)
 		}
 	}
-	for _, p := range []string{"", "0s", "25h", "1d", "m"} {
+	for _, p := range []string{"", "0s", "60s", "90s", "1440m", "25h", "1d", "m", "1h30m", "01m"} {
 		if _, err := ParsePer(p); err == nil {
 			t.Errorf("ParsePer(%q) accepted", p)
 		}

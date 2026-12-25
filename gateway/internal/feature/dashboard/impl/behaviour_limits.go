@@ -123,7 +123,7 @@ func (d rateLimitDraft) check() []dashboard.FieldError {
 		fe = append(fe, dashboard.FieldError{Pointer: "/limit", Detail: "1 bis 100000"})
 	}
 	if _, err := config.ParsePer(d.Per); err != nil {
-		fe = append(fe, dashboard.FieldError{Pointer: "/per", Detail: "z. B. 10s, 1m, 1h (höchstens 24h)"})
+		fe = append(fe, dashboard.FieldError{Pointer: "/per", Detail: "1s bis 59s, 1m bis 59m oder 1h bis 24h"})
 	}
 	if d.Burst < 0 || d.Burst > 100000 {
 		fe = append(fe, dashboard.FieldError{Pointer: "/burst", Detail: "1 bis 100000"})

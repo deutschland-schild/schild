@@ -214,8 +214,8 @@ func checkRateLimit(l config.RateLimit) error {
 	}); err != nil {
 		return err
 	}
-	if !period.MatchString(l.Per) {
-		return invalid(key, "per %q is not 1s to 59s, 1m to 59m or 1h to 24h", l.Per)
+	if _, err := config.ParsePer(l.Per); err != nil {
+		return invalid(key, "%v", err)
 	}
 	if l.Site != "" && (len(l.Site) > 253 || !hostName.MatchString(l.Site)) {
 		return invalid(key, "the site %q is no host name", l.Site)
@@ -315,7 +315,6 @@ var (
 	limitID       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	presetLimitID = regexp.MustCompile(`^preset-[a-z0-9-]{1,56}$`)
 	routePattern  = regexp.MustCompile(`^/[A-Za-z0-9._~!&'()+,;=:@%/*-]{0,255}$`)
-	period        = regexp.MustCompile(`^(([1-9]|[1-5][0-9])[sm]|([1-9]|1[0-9]|2[0-4])h)$`)
 	hostName      = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)*[A-Za-z0-9-]{1,63}$`)
 	headerName    = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 )

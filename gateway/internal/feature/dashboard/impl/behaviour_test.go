@@ -271,6 +271,8 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	if dr := decode[dashboard.RateLimitDryRun](t, b); dr.Requests == 0 || dr.WouldLimit == 0 || dr.Clients == 0 || !dr.Sampled {
 		t.Fatalf("dry run: %s", b)
 	}
+	// A period the config refuses is refused here already.
+	expect(t, h, "POST", "/behaviour/rate-limits/dry-run", map[string]any{"route": "/kontakt", "limit": 1, "per": "90s"}, 400, "Problem")
 	expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m"}, 400, "Problem")
 	b = expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m", "confirm_site_wide": true, "label": "Ganze Website"}, 201, "RateLimit")
 	created := decode[dashboard.RateLimit](t, b)
