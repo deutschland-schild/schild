@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="TEST ONLY keys, CA and geo data of the test lab"
+#USAGE flag "--force" help="Make new ones, also when they exist"
+set -euo pipefail
+
+if ${usage_force:-false}; then export FORCE=1; fi
+scripts/gen-secrets.sh

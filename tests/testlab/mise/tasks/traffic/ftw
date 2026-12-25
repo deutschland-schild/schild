@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Regression tests of the OWASP CRS (needs a running t1)"
+set -euo pipefail
+
+out=$(cd ../results && pwd)/runs/ftw
+rm -rf "$out/corpus"
+mkdir -p "$out"
+# Every request gets a signed label, so the stripper records it like other traffic.
+go run ./traffic/cmd/traffic -ftw-render traffic/compose/ftw -ftw-out "$out/corpus" -label-scenario T03
+status=0
+FTW_CORPUS=$out/corpus docker compose -p schild-testlab-t1 -f compose/docker-compose.t1.yaml -f traffic/compose/docker-compose.traffic.yaml \
+  --profile attack run --rm --no-deps attack-ftw >"$out/ftw.json" || status=$?
+cat "$out/ftw.json"
+echo
+jq -e '.run > 0 and (.failed | length) == 0 and (.skipped | length) == 0' "$out/ftw.json" >/dev/null || status=1
+exit "$status"

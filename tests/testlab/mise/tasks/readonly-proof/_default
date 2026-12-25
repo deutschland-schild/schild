@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="schild check changes nothing on a host but its report"
+#MISE depends=['//gateway:image:build --agent', ':image:build']
+set -euo pipefail
+
+scripts/readonly-proof.sh

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Stop the test lab and delete its data"
+#USAGE arg "[profile]" default="t0" help="t0: one site. t1: two sites and the agents" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+set -euo pipefail
+
+files=(-f "compose/docker-compose.$usage_profile.yaml")
+if [ "$usage_profile" = t1 ]; then files+=(-f compose/docker-compose.t1.agents.yaml --profile agents); fi
+docker compose -p "schild-testlab-$usage_profile" "${files[@]}" --profile jobs --profile t12 down -v --remove-orphans

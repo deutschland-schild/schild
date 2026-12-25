@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Check every compose file"
+set -euo pipefail
+
+t0=(-f compose/docker-compose.t0.yaml)
+t1=(-f compose/docker-compose.t1.yaml)
+docker compose "${t0[@]}" config --quiet
+docker compose "${t1[@]}" config --quiet
+docker compose "${t1[@]}" -f compose/docker-compose.t1.agents.yaml --profile agents --profile jobs config --quiet
+docker compose "${t0[@]}" -f traffic/compose/docker-compose.traffic.yaml config --quiet
+echo "testlab: compose files OK"
