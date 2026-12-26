@@ -91,7 +91,7 @@ var (
 	}
 	// managementPackages import of featurePackages the contract only.
 	managementPackages = []string{
-		"internal/feature/agentapi",
+		"feature/agentapi",
 		"internal/feature/dashboard",
 		"internal/feature/integrationapi",
 	}
@@ -100,7 +100,7 @@ var (
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
 		"feature/accesslock",
-		"internal/feature/agentapi",
+		"feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/audit_log/outbox",
@@ -137,7 +137,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"feature/accesslock",
-		"internal/feature/agentapi",
+		"feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/behaviour",

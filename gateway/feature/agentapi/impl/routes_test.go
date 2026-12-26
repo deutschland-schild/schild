@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 )
 
 // A route of a module without a scope is for every token that reads, and only

@@ -16,8 +16,8 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
 type sseFrame struct {

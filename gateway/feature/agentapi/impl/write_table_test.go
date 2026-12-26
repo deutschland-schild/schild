@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
 // oldPostWrite is the list of POST writes as it was before a module said for each

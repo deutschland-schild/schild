@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 )
 
 func TestTokenCLI(t *testing.T) {

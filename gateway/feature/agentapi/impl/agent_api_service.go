@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/agentapi"
-	agent_config "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
+	agent_config "github.com/deutschland-schild/schild/gateway/feature/agentapi/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"

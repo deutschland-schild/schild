@@ -20,8 +20,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/schema"
+	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
@@ -47,7 +47,7 @@ func validate(t *testing.T, doc, name string, body []byte) {
 			_ = c.AddResource(schema.BaseURL+rel, d)
 		}
 		for _, f := range []string{"client-dashboard.openapi.yaml", "gateway-agent.openapi.yaml"} {
-			b, err := os.ReadFile("../../../../../contracts/api/" + f)
+			b, err := os.ReadFile("../../../../contracts/api/" + f)
 			if err != nil {
 				compErr = err
 				return

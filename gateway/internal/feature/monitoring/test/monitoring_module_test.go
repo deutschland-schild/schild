@@ -10,9 +10,9 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	agentapi "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/impl"
 	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )

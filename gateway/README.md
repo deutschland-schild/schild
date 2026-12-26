@@ -393,7 +393,7 @@ Spec FEAT-11. The settings are the block `monitoring` of the global option `schi
 
 Builder benchmarks (Apple M2 Max, `go test -run - -bench . ./internal/feature/monitoring/impl`; the independent measurement decides): `BenchmarkRecordCommon` about 0.55 µs per request, 0 allocations; `BenchmarkClassifyUAMiss` about 0.5 µs per new user agent; `BenchmarkQuerySeries16x1000` about 40 ms and one 14-day breakdown about 60 ms on rings filled with worst-case buckets (`BenchmarkQueryBreakdown14d` runs two).
 
-## Agent API (internal/feature/agentapi)
+## Agent API (feature/agentapi)
 
 Spec FEAT-13. On by default (ADR-0007): a second listener on `listen` of the module `agentapi` (default `127.0.0.1:8789`; loopback, or `0.0.0.0` in a container whose port is published on the host's loopback) serves `/agent/v0` with bearer tokens only, so without a token every call answers 401. `enabled: false` there or the switch under Einstellungen in the dashboard turns it off; the dashboard's value is stored in `schild.db`, holds until it is reset, and opens or closes the listener without a restart. `enabled: false` in the file is final, the dashboard cannot switch on against it. Outside a container (`/.dockerenv`, `/run/.containerenv`, `KUBERNETES_SERVICE_HOST`) a listener on every interface stays closed unless `SCHILD_AGENT_API_ANY_INTERFACE=1`. It describes itself: `GET /agent/v0/openapi.json` is the whole OpenAPI document with a short guide for agents at the top (FEAT-13; bundled from `contracts/api/gateway-agent.openapi.yaml` by `mise run //contract:sync`). No MCP: an agent with a shell needs nothing but `curl` and this document.
 
