@@ -10,7 +10,7 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )

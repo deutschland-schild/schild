@@ -12,8 +12,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
+	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	accesslock "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
 
 func websiteID(t *testing.T, h *apptest.Harness) string {

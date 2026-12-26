@@ -23,10 +23,10 @@ import (
 	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
 )
 
 func newReloadBench(t *testing.T, sites string) *reload_bench.ReloadBench {

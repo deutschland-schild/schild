@@ -9,9 +9,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
 
 // Between PauseChanges and ResumeChanges every change waits, one that comes from the group

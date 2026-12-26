@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/feature/accesslock/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/loaded_build"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/agentapi/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/caddymodule"

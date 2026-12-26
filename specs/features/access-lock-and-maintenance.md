@@ -15,7 +15,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 2. Behavior & Rules
 
-- **Access lock (`contract/access`, `gateway/internal/feature/accesslock`):**
+- **Access lock (`contract/access`, `gateway/feature/accesslock`):**
   - Scoped to a whole website (`site`) or specific path prefixes (`paths`, covering all subpaths beneath each configured prefix).
   - Conditions use strict **`AND` logic**: every configured condition (shared Argon2id password, explicit IP/CIDR addresses, operator own networks) must hold; no automatic expiry (stays active until lifted).
   - Browser sign-in runs at `POST /.schild/access/login` with signed `HttpOnly` session cookies replicated across cluster nodes (`ClassLogins` / `ClassAccess`).
@@ -45,7 +45,7 @@ Lets operators immediately lock down staging sites, admin panels, or websites wi
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/accesslock/impl/` (the Caddy module `schild.accesslock`; a build without it closes no website), `gateway/internal/feature/accesslock/called_from_hot_path.go` (what the hot path asks it; `impl/access_page/` has the pages), `gateway/internal/feature/accesslock/impl/for_caddy_config.go` with `impl/served_routes/` (a reload keeps the routes of a locked website), `gateway/core/modules/reload.go` (`PausesChangesDuringReload`), `gateway/internal/feature/accesslock/impl/command_lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
+- **Implementation:** `gateway/feature/accesslock/impl/` (the Caddy module `schild.accesslock`; a build without it closes no website), `gateway/feature/accesslock/called_from_hot_path.go` (what the hot path asks it; `impl/access_page/` has the pages), `gateway/feature/accesslock/impl/for_caddy_config.go` with `impl/served_routes/` (a reload keeps the routes of a locked website), `gateway/core/modules/reload.go` (`PausesChangesDuringReload`), `gateway/feature/accesslock/impl/command_lock.go`, `dashboard/apps/client-dashboard/src/views/WebsiteAccessView.vue`
 - **Contracts:** `contract/access/`, `contracts/vectors/access-gate/`
-- **Tests:** `gateway/internal/feature/accesslock/{caddymodule,impl,impl/access_page,impl/served_routes}/*_test.go`, `gateway/internal/feature/hot_path/impl/request_path/access_test.go`, `gateway/caddyplugin/lockedsites_test.go`, `gateway/internal/host/failopen/*_test.go`
+- **Tests:** `gateway/feature/accesslock/{caddymodule,impl,impl/access_page,impl/served_routes}/*_test.go`, `gateway/internal/feature/hot_path/impl/request_path/access_test.go`, `gateway/caddyplugin/lockedsites_test.go`, `gateway/internal/host/failopen/*_test.go`
 - **Related ADRs:** [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

@@ -32,7 +32,7 @@ var (
 
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
-		"internal/feature/accesslock",
+		"feature/accesslock",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/behaviour",
@@ -59,7 +59,7 @@ var (
 	// hotPathPackages must reach neither the store nor the management APIs, and what lies
 	// below them neither.
 	hotPathPackages = []string{
-		"internal/feature/accesslock/impl/access_page",
+		"feature/accesslock/impl/access_page",
 		"internal/feature/behaviour",
 		"internal/feature/behaviour/impl/behaviour_engine",
 		"internal/lib/blockpage",
@@ -99,7 +99,7 @@ var (
 	// itself lies in impl below them. What only features need of each other lies
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
-		"internal/feature/accesslock",
+		"feature/accesslock",
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",
@@ -136,7 +136,7 @@ var (
 	// modulePackages are the features that are modules: a build can leave
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
-		"internal/feature/accesslock",
+		"feature/accesslock",
 		"internal/feature/agentapi",
 		"internal/feature/allowlist",
 		"internal/feature/audit_log",

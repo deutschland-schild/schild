@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/accesslock/impl"
 )
 
 func TestLockSpec(t *testing.T) {

@@ -32,7 +32,7 @@ var corePackagesStillOpen = map[string]string{
 // importsNoThirdPartyCouldMake are the imports of a feature that a module of a third party could
 // not make, as "importer -> imported". TEMPORARY: each line says how it goes, and none is added.
 var importsNoThirdPartyCouldMake = map[string]string{
-	"internal/feature/accesslock/impl/served_routes -> internal/core/caddy_config/site_routes":           "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
+	"feature/accesslock/impl/served_routes -> internal/core/caddy_config/site_routes":                    "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
 	"internal/feature/hot_path/impl/no_backend_without_schild -> internal/core/caddy_config/site_routes": "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
 	"internal/feature/cluster/caddymodule -> internal/core/gateway_of_config":                            "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
 	"internal/feature/hot_path/caddymodule -> internal/core/gateway_of_config":                           "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
