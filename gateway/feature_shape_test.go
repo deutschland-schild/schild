@@ -48,7 +48,6 @@ var exportsMoreThanNeeded = []string{
 // parties"). TestCodeOfAFeatureIsInternal fails for one that is renamed and still listed, and for
 // an impl that is not listed, so the list only shrinks.
 var stillNamedImpl = map[string]string{
-	"audit_log": "renamed next: the storage no longer imports its tables",
 	"behaviour": "renamed next: the storage no longer imports its tables",
 	"dashboard": "renamed next: the storage no longer imports its tables",
 	"events":    "renamed next: the storage no longer imports its tables",

@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl_test
+package internal_test
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 )
@@ -200,7 +200,7 @@ func TestAuditList(t *testing.T) {
 	audit := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
-		if err := impl.RunAudit(append(args, "-config", cfg, "-data", data), &out, time.Now); err != nil {
+		if err := internal.RunAudit(append(args, "-config", cfg, "-data", data), &out, time.Now); err != nil {
 			t.Fatalf("audit %v: %v", args, err)
 		}
 		return out.String()
@@ -315,13 +315,13 @@ func TestAuditList(t *testing.T) {
 
 	for _, bad := range [][]string{{"--since", "soon"}, {"--nope"}, {"nope"}, {"check", "--json"}} {
 		var out bytes.Buffer
-		if err := impl.RunAudit(append(bad, "-config", cfg, "-data", data), &out, time.Now); err == nil {
+		if err := internal.RunAudit(append(bad, "-config", cfg, "-data", data), &out, time.Now); err == nil {
 			t.Errorf("audit %v accepted", bad)
 		}
 	}
 	// The command reads: it creates no store where there is none.
 	empty := t.TempDir()
-	if err := impl.RunAudit([]string{"-config", cfg, "-data", empty}, &bytes.Buffer{}, time.Now); err == nil || !strings.Contains(err.Error(), "no store") {
+	if err := internal.RunAudit([]string{"-config", cfg, "-data", empty}, &bytes.Buffer{}, time.Now); err == nil || !strings.Contains(err.Error(), "no store") {
 		t.Errorf("without a store: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(empty, "schild.db")); err == nil {
@@ -350,12 +350,12 @@ func TestAuditVisible(t *testing.T) {
 		"back\\slash":      `"back\\slash"`,
 		"replaced\ufffdok": "replaced\ufffdok",
 	} {
-		if got := impl.Visible(in); got != want {
+		if got := internal.Visible(in); got != want {
 			t.Errorf("visible(%q) = %s, want %s", in, got, want)
 		}
 	}
 	in := map[string]any{"reason": "a\u202eb\x7f\u0085<c>\U000e0001", "n": json.Number("3")}
-	line, err := impl.JSONLine(in)
+	line, err := internal.JSONLine(in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestAuditCheck(t *testing.T) {
 	ctx := context.Background()
 	check := func() (string, error) {
 		var out bytes.Buffer
-		err := impl.RunAudit([]string{"check", "-config", cfg, "-data", data}, &out, time.Now)
+		err := internal.RunAudit([]string{"check", "-config", cfg, "-data", data}, &out, time.Now)
 		return out.String(), err
 	}
 	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"} {
