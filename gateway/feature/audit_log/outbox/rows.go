@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
-// The rows of the audit log in schild.db. impl/audit_log_tables defines their tables, and
+// The rows of the audit log in schild.db. internal/audit_log_tables defines their tables, and
 // every function works in the transaction of its context (store.InTx).
 
 // hasTables reports whether the file has the tables of the audit log. In a build that lacks the

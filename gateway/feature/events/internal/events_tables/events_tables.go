@@ -1,5 +1,5 @@
 // Package events_tables defines the tables of the events, the incidents and the hourly summaries in
-// schild.db. The queries are in stored_events, those of the summaries in impl.
+// schild.db. The queries are in stored_events, those of the summaries in internal.
 package events_tables
 
 import "github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"

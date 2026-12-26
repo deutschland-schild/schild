@@ -55,13 +55,13 @@ Decision table — pick the row before creating a file:
 | Something new the group shares | `internal/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `feature/cluster/internal` | `contract/cluster.md`, `Roster.Check` |
 | New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
 | New work once per period, in a group by one gateway | `internal/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
-| New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `table_definitions.Register` in `init` of the feature's `caddymodule` |
+| New table | `internal/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `table_definitions.Register` in `init` of the feature's `caddymodule` |
 | Rules source or effect | `feature/waf/internal/registry` (+ `feature/waf_crowdsec` for crowdsec) | `contract/rules` |
 | New module, or a contract between modules | `feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
 | What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
 Of another feature only the contract may be imported, its top package, and never its `internal` or
-`internal/core` itself. A few features still have `impl` in place of `internal` (`stillNamedImpl` in
+`internal/core` itself. `preflight` still has `impl` in place of `internal` (`stillNamedImpl` in
 `feature_shape_test.go`). What the tests of others need of a feature lies in `feature/<name>/<name>test`. The core imports no feature. A hot-path package never imports `store` or a
 management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they

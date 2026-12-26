@@ -27,7 +27,7 @@ func OutboxFree(s *Store) bool {
 }
 
 // User, CreateFirstUser and HasUsers are the rows of a feature for the tests of the upgrade. The
-// queries of the dashboard lie in dashboard/impl/stored_accounts, which imports store.
+// queries of the dashboard lie in dashboard/internal/stored_accounts, which imports store.
 type User struct{ Name, Hash, Role string }
 
 func (s *Store) CreateFirstUser(ctx context.Context, u User) error {

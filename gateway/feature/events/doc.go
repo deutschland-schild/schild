@@ -20,7 +20,7 @@
 //   - Index has the columns to search an event by, and RowOf makes a stored event, for a
 //     command of the host that writes one without a gateway.
 //   - stored_events has the queries of the events and the incidents in schild.db, for the APIs
-//     that list them. impl/events_tables defines the tables.
+//     that list them. internal/events_tables defines the tables.
 //
 // # Implementation idea
 //
@@ -34,7 +34,7 @@
 // count, twice a second in one transaction for all (ADR-0011).
 //
 // The event of a request is made at its end, of the hot_path.FinishedRequest
-// (impl/for_hot_path.go). The hot path decides whether there is one.
+// (internal/for_hot_path.go). The hot path decides whether there is one.
 //
 // The hourly summaries count in memory by outcome and country, and go to schild.db once a
 // minute. Every request counts at its end, also one without an event. They may stay longer than the events, because no address is in them.

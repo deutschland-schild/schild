@@ -1,5 +1,5 @@
 // Package dashboard_tables defines the tables of the dashboard in schild.db: the accounts that may
-// log in, and their sessions. The queries are in impl/stored_accounts.
+// log in, and their sessions. The queries are in internal/stored_accounts.
 package dashboard_tables
 
 import "github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"

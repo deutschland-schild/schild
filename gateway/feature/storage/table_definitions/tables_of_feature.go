@@ -1,5 +1,5 @@
 // Package table_definitions is how a feature describes its tables in schild.db to the
-// storage. The package impl/<name>_tables of the feature holds the description, the package
+// storage. The package internal/<name>_tables of the feature holds the description, the package
 // caddymodule registers it (Register), and the storage makes, changes, cleans, erases and shares
 // the rows without knowing what they mean.
 //

@@ -1,5 +1,5 @@
 // Package waf_tables defines the table of the decisions about rules (ADR-0004). The queries are
-// in impl/registry.
+// in internal/registry.
 package waf_tables
 
 import (

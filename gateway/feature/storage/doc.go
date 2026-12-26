@@ -23,7 +23,7 @@
 //     store makes, cleans and shares the tables of every feature of the build. Tables that
 //     more than one module works with lie in store with their queries.
 //   - table_definitions.Register: how a feature brings its tables along. Its package
-//     caddymodule calls it in init, with the description from impl/<name>_tables. A module
+//     caddymodule calls it in init, with the description from internal/<name>_tables. A module
 //     of a third party does the same.
 //   - retention has the settings that people change.
 //

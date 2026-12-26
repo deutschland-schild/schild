@@ -1,5 +1,5 @@
 // Package behaviour_tables defines the table of the blocks that behaviour keeps over a restart. The
-// queries are in impl/stored_blocks.
+// queries are in internal/stored_blocks.
 package behaviour_tables
 
 import (
