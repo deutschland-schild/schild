@@ -4602,6 +4602,38 @@ def cl_wins(a, b):
     return a["seq"] > b["seq"]
 
 
+# The place of created_ms in a row of the things that stay deleted (section 3).
+CL_CREATED = {"users": 3, "agent_tokens": 4}
+
+
+def cl_generation(rec):
+    """When the life of a row began, or up to when a tombstone ends them, in ms; None: not said."""
+    if rec["class"] != "logins":
+        return None
+    at = CL_CREATED.get(cl_thing_of("logins", rec["id"]) or "")
+    if at is None:
+        return None
+    if rec.get("deleted"):
+        expires = cl_time(rec.get("expires", "")) if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", rec.get("expires", "")) else None
+        return None if expires is None else int(expires) * 1000 - 30 * 86400 * 1000
+    try:
+        cl_class_rules(rec)
+        row = json.loads(cl_b64(cl_decode(rec, {"key": "str", "value": "str", "node": "str"})["value"]).decode("utf-8", "replace"), parse_constant=int)
+    except (ClRefuse, ValueError):
+        return None
+    if not isinstance(row, list) or at >= len(row):
+        return None
+    ms = row[at]
+    return ms if isinstance(ms, int) and not isinstance(ms, bool) and 0 <= ms < 1 << 63 else None
+
+
+def cl_outlives(a, b):
+    of, other = cl_generation(a), cl_generation(b)
+    if of is None or other is None:
+        return False
+    return of > other or (of == other and bool(a.get("deleted")) and not b.get("deleted"))
+
+
 def cluster_record(v, now):
     group, roster = v["group"], {}
     for m in v["members"]:
@@ -4619,7 +4651,13 @@ def cluster_record(v, now):
     except ClRefuse as r:
         return {"taken": False, "reason": r.reason, "replaces": None}
     held = v.get("held")
-    return {"taken": True, "reason": "", "replaces": cl_wins(rec, held) if held is not None else None}
+    if held is None:
+        return {"taken": True, "reason": "", "replaces": None}
+    wins = cl_wins(rec, held)
+    out = {"taken": True, "reason": "", "replaces": wins}
+    if cl_outlives(held, rec) if wins else cl_outlives(rec, held):
+        out["writes_again"] = True
+    return out
 
 
 # ---------------------------------------------------------------- audit log (draft, MVP-36)

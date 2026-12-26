@@ -33,6 +33,9 @@ type VectorResult struct {
 	// Replaces: with a held record, whether the record becomes the state in
 	// its place (section 3); null without one or when not taken.
 	Replaces *bool `json:"replaces"`
+	// WritesAgain: the one of the two that is not the state by its clock has to stand, so the
+	// node writes it again with a new clock (section 3, Outlives). Left out when it need not.
+	WritesAgain bool `json:"writes_again,omitempty"`
 }
 
 // Reason is the name of a check error as the vectors carry it.
@@ -85,6 +88,7 @@ func RunVector(raw []byte, now time.Time) (any, error) {
 	if res.Taken && in.Held != nil {
 		w := Wins(in.Record, in.Held)
 		res.Replaces = &w
+		res.WritesAgain = w && Outlives(in.Held, in.Record) || !w && Outlives(in.Record, in.Held)
 	}
 	return res, nil
 }

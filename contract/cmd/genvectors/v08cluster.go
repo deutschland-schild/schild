@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"strings"
 	"time"
 
@@ -361,5 +362,41 @@ func genClusterRecord(g *gen) func() {
 			in(roster, entry(cluster.ClassAccess, "Visitor-Passes", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
 		refused("schema", "table-named-as-a-per-node-key", "A name that stays on its node travels in no class.",
 			in(roster, entry(cluster.ClassLogins, "dashboard_setup_code_v1", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+
+		// What is deleted stays deleted (section 3). The times are minutes after 11:00.
+		user := func(signer ed25519.PrivateKey, seq uint64, written, created time.Duration, hash string) *cluster.Record {
+			row := fmt.Sprintf(`["admin",%q,"admin",%d]`, hash, Now.Add(created-time.Hour).UnixMilli())
+			return rec(signer, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), seq, h(written), false, "", cluster.NewValue(`["admin"]`, []byte(row), "web"))
+		}
+		removed := func(signer ed25519.PrivateKey, seq uint64, written, at time.Duration) *cluster.Record {
+			return rec(signer, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), seq, h(written), true,
+				cluster.TimeText(cluster.RemovalExpires(Now.Add(at-time.Hour))), cluster.Value{K: `["admin"]`, Node: "web"})
+		}
+		again := func(name, desc string, record, held *cluster.Record, replaces, writesAgain bool) {
+			g.addResult(c, name, true, "", desc, ctx, mustJSON(in(roster, record, held)), in(roster, record, held),
+				cluster.VectorResult{Taken: true, Replaces: &replaces, WritesAgain: writesAgain})
+		}
+		const m1, m10, m15, m20, m30 = time.Minute, 10 * time.Minute, 15 * time.Minute, 20 * time.Minute, 30 * time.Minute
+		again("deleted-account-changed-later", "An account deleted at 11:10 and changed at 11:15 where nobody knew: the change is later, and the removal is written again.",
+			user(b, 11, m15, m1, "new"), removed(a, 11, m10, m10), true, true)
+		again("deleted-account-changed-later-other-order", "The same two records in the other order.",
+			removed(a, 11, m10, m10), user(b, 11, m15, m1, "new"), false, true)
+		again("deleted-account-created-again", "An account created after the removal is a new one.",
+			user(b, 11, m15, m15, "new"), removed(a, 11, m10, m10), true, false)
+		again("deleted-account-changed-before", "A change from before the removal lost already.",
+			user(b, 11, m1, m1, "new"), removed(a, 11, m10, m10), false, false)
+		again("deleted-account-removal-written-again", "A removal written again at 11:30 is still the one of 11:10: the account of 11:15 stands.",
+			removed(a, 12, m30, m10), user(b, 11, m15, m15, "new"), true, true)
+		again("deleted-account-earlier-life", "A change of the old account does not replace the one created again.",
+			user(b, 11, m20, m1, "old"), user(a, 12, m15, m15, "new"), true, true)
+		again("deleted-account-two-removals", "Of two removals the later one stands.",
+			removed(b, 11, m30, m10), removed(a, 12, m20, m20), true, true)
+		again("deleted-account-created-with-the-removal", "Created in the millisecond of the removal: the removal stands.",
+			user(b, 11, m15, m10, "new"), removed(a, 11, m10, m10), true, true)
+		again("deleted-account-row-not-read", "A row that does not say when it was created follows the clock alone.",
+			rec(b, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), 11, h(m15), false, "", cluster.NewValue(`["admin"]`, []byte(`["admin","x"]`), "web")), removed(a, 11, m10, m10), true, false)
+		again("deleted-own-address-changed-later", "Every other thing follows the clock alone.",
+			entry(cluster.ClassAccess, "allowlist", `["al_1"]`, 11, false, "", cluster.NewValue(`["al_1"]`, []byte(`["al_1","x","","",1]`), "web-2")),
+			rec(a, cluster.ClassAccess, cluster.EntryID("allowlist", `["al_1"]`), 11, h(m1), true, gone, cluster.Value{K: `["al_1"]`, Node: "web-1"}), true, false)
 	}
 }
