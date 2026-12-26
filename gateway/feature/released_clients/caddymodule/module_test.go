@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

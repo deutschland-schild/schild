@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
