@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"

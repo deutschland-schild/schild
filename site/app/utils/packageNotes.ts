@@ -187,7 +187,7 @@ export const packageNotes: Record<string, string> = {
   'feature/storage': 'Hands the open database of the gateway to the other modules, and opens it for reading.',
   'feature/storage/caddymodule': 'Registers the storage as a Caddy module.',
   'feature/storage/config': 'Holds the settings of the storage with their defaults and checks.',
-  'feature/storage/diskbudget': 'Keeps gateway storage within its configured disk budget.',
+  'feature/storage/internal/diskbudget': 'Keeps gateway storage within its configured disk budget.',
   'feature/storage/internal': 'Opens and upgrades the database, deletes old data and watches the space on the disk.',
   'feature/storage/retention': 'Deletes stored data once it is older or larger than the settings allow.',
   'feature/storage/store': 'Persists gateway data in a local SQLite database.',

@@ -137,7 +137,6 @@ var publicPackagesStillOpen = map[string]string{
 	"feature/servercheck/host_check":         "schild-agent links it too",
 	"feature/servercheck/host_cli":           "the commands of the server check, which schild-agent links too",
 	"feature/servercheck/host_setup":         "the systemd units of the server check, which schild-agent links too",
-	"feature/storage/diskbudget":             "what the parts of the storage may take of the disk. The other packages below storage may be public, this one nobody has decided on",
 	"feature/waf/ruleset":                    "the rule repositories with their states and updates, which the APIs show",
 	"feature/waf_crowdsec":                   "it is no module yet, and comes with the crowdsec rules as one",
 }

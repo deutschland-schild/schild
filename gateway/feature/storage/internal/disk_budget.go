@@ -5,7 +5,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal/diskbudget"
 )
 
 // checkDiskBudgetRegularly checks the budget at the start and once an hour.
