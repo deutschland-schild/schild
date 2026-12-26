@@ -52,16 +52,20 @@ gateway/internal/
     state_pool/         state that outlives a reload
     caddymodule/        the Caddy app schild: loads the factories of the build
     caddy_config/       the way of a config: read, add, check, swap
+    caddyfile_settings/ reads the settings of a struct from a block of the Caddyfile
+    gateway_settings/   what an operator sets for the gateway itself
+    gateway_of_config/  how a Caddy module finds the gateway of its config
     command_line/       how modules register their schild commands
     host_commands/      socket and lock file for commands on the host
+    proxy_command/      `schild proxy`
 
   feature/
     hot_path/           the way of a request; others require it
       doc.go
-      request_facts.go  finished_request.go  answer.go     the contract
+      request_facts.go  finished_request.go  answer.go  inspection.go     the contract
       caddymodule/      handler, directive schild, wrapper around Caddy's listeners
-      for_caddy_config/ no backend without schild, the wrapper in every server
       impl/
+        for_caddy_config.go  no backend without schild, the wrapper in every server
         request_path/   the order of the checks as code one can read
         attribution/    address, proxies, website
         admission/      connections, requests, bodies under load, waiting page
@@ -74,14 +78,14 @@ gateway/internal/
     metrics/
     waf/
       called_from_hot_path.go  what the hot path calls of waf with every request
-      for_cluster/      what waf shares in the group
-      caddymodule/  impl/  config/  for_dashboard_api/
+      impl/for_cluster.go      what waf shares in the group
+      caddymodule/  impl/  config/  ruleset/
     behaviour/  accesslock/  crawlers/  humancheck/  geo/  allowlist/
     monitoring/  bots/  cluster/  dashboard/  dynamic_routes/  export/ …
-  lib/                  Loop, Listen and StopServer, ratelog
+  lib/                  background_loops, own_listener (Listen and StopServer), ratelog, …
 ```
 
-`caddy_config` is a new name. The other names in `core/` exist today.
+`caddy_config`, `caddyfile_settings`, `gateway_settings`, `gateway_of_config` and `proxy_command` are new names. The other names in `core/` existed before this RFC.
 
 ### 3.2 What lies in the core
 
@@ -109,7 +113,7 @@ Only modules that are new or whose cut changes. The other features stay as they 
 | `storage` | `schild.db`: open, transaction, upgrade, clean-up, space on the disk | decided |
 | `jobs` | exactly one run per period, also in a group | decided |
 | `metrics` | how the counters leave the gateway | decided |
-| `preflight` | has commands only (`schild preflight`); each check lies with its owner in `feature/<name>/for_preflight` | decided |
+| `preflight` | has commands only (`schild preflight`); each check lies with its owner in `feature/<name>/impl/for_preflight.go` | decided |
 | `events` | queue, writing, incidents; builds the event of a request from the finished request | decided |
 | `audit_log` | the entry stands in the same transaction as the change; not required | decided |
 | `waf` | rules, transaction, bounded slots, evaluation, exceptions; hits per rule and the time of an inspection | decided |
@@ -367,10 +371,10 @@ status.example {
 
 - **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
 - **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/impl/reload_socket`.
-- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/for_caddy_config`.
+- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/impl/for_caddy_config.go`.
   - Caddy has no metric for it. The hot path counts itself, because it holds every request until its stream ends: open streams per website, how many of them on a replaced config, and streams a reload ended.
   - A stop of the process does not wait for this delay and cuts the streams.
-- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/for_caddy_config`, and a value of the operator wins.
+- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/impl/for_caddy_config.go`, and a value of the operator wins.
 
 ### 3.10 Where today's folders of the core go
 
@@ -448,7 +452,7 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
   - The join writes nothing when name, address and key are the same. With a changed name or address it writes a new member entry, and with another secret it moves the whole directory; after a config that is refused later, that stays.
   - Reading the identity creates `cluster.db` and runs its schema today. The function for "before `Build`, reading only" has to open it for reading.
 - **A locked website at a reload.** *Decided on 2026-12-23:* two parts with one task each, in place of `LocksWebsites`.
-  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/for_caddy_config`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
+  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/impl/for_caddy_config.go`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
   - Holding still is an interface on the running service. Between the two calls every change of a lock waits until the reload is through. It is not refused, and requests are checked as before.
 
     ```go
@@ -466,8 +470,8 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
   - Considered and dropped: one hook that checks and holds, `HoldForReload(running, next) (release func(), err error)`. It was the one check that did not lie on a factory.
   - Checked in the code: every lock is in `schild.db` before it is in force, the maintenance mode and a lock received from the group too. It is one row, `access_protections_v1`. Two things to mind: loading it today rewrites old maintenance entries, which a reader has to do in memory; and the row also holds the session key and the password hashes, more than the check needs.
   - Today's comparison needs more than the JSON, because it matches websites by their hosts over several blocks. With "a website is its name" that goes (3.13, question 10).
-- **Addresses blocked for one website.** Of the four routes of the integration API, `GET /blocks`, `POST /blocks` and `DELETE /blocks/{id}` belong to `blocked_addresses`, and `POST /blocks/{incident}/release` to `behaviour`; each module brings its own through `for_integration_api`, and URLs and format stay. The list holds no automatic blocks today, although `integration.openapi.yaml` promises them: an older gap, and the day it closes one place has to know both modules. The blocks themselves (an address or a network, set by the owner of the website over the integration API) lie in `behaviour` and do not use its engine. *Decided on 2026-12-23:* a small module `blocked_addresses` with a stage of its own, next to `allowlist`, which stays as it is. Blocks of clients stay in `behaviour`, and so does `ReleaseIncident`. That an own address is never blocked stands in the order of the hot path: it asks `allowlist` first and `blocked_addresses` only otherwise. Considered and dropped: `accesslock` (it never blocks single clients), and one module for both lists.
-- **The measurement of the server** (decided on 2026-12-23) stays in `monitoring`, as `monitoring/impl/host_sampler`. Only one link turns: `monitoring` defines a small interface for name, kernel and architecture, and `servercheck/for_monitoring` fulfils it.
+- **Addresses blocked for one website.** Of the four routes of the integration API, `GET /blocks`, `POST /blocks` and `DELETE /blocks/{id}` belong to `blocked_addresses`, and `POST /blocks/{incident}/release` to `behaviour`; each module brings its own through `impl/for_integration_api.go`, and URLs and format stay. The list holds no automatic blocks today, although `integration.openapi.yaml` promises them: an older gap, and the day it closes one place has to know both modules. The blocks themselves (an address or a network, set by the owner of the website over the integration API) lie in `behaviour` and do not use its engine. *Decided on 2026-12-23:* a small module `blocked_addresses` with a stage of its own, next to `allowlist`, which stays as it is. Blocks of clients stay in `behaviour`, and so does `ReleaseIncident`. That an own address is never blocked stands in the order of the hot path: it asks `allowlist` first and `blocked_addresses` only otherwise. Considered and dropped: `accesslock` (it never blocks single clients), and one module for both lists.
+- **The measurement of the server** (decided on 2026-12-23) stays in `monitoring`, as `monitoring/impl/host_sampler`. Only one link turns: `monitoring` defines a small interface for name, kernel and architecture, and `servercheck/impl/for_monitoring.go` fulfils it.
 
 ### 3.12 Order of the work (proposed)
 
@@ -477,7 +481,7 @@ The order is free; this one keeps every step small. Each step is a commit or a f
 2. `storage`, `jobs`, `metrics` as modules; the core opens no database.
 3. `events` and `audit_log`.
 4. `hot_path`: first the module with today's gate inside, then one stage after the other behind the `CalledFromHotPath` of its feature, the WAF last. Then `reqInfo` splits.
-5. The hooks for Caddy's config and the folders `for_caddy_config`.
+5. The hooks for Caddy's config and the files `impl/for_caddy_config.go`.
 6. Websites from site blocks; dynamic routes as a table.
 7. `cluster`: `for_cluster`, then its rest out of the core.
 8. `preflight`; `core/stats` dissolves.
@@ -1047,7 +1051,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `gateway/ARCHITECTURE.md` describes the core as mechanism only, the kinds of features, the four steps, the slots, how a module finds others, and what each test enforces. What described the wiring root and the components of the core is gone.
   - `gateway/CODING_GUIDELINES.md` has new hints: how an interface is named, helpers are methods, a file `impl/for_<host>.go` is there exactly when a guard names the host, a new interface gets a row in the overview. `feature/export` stays the model, with its new files `for_events.go` and `for_monitoring.go`.
   - `gateway/AGENTS.md`, `gateway/README.md` and `DEVELOPMENT.md` name the features, libraries and files of today. `DEVELOPMENT.md` marks the rewritten documents as open for human review.
-  - Left as they are: the sections above this list. The tree in 3.1, the table in 3.3 and the examples in 3.4 and 3.6 still show folders `for_<host>/` and old names.
+  - Left as they are: the sections above this list, but for paths. The examples in 3.4 and 3.6 still show old names.
   - The whole suite ran at the end, see the state of the tests. `pnpm check` and the build of the website did not run. No human has read the rewritten parts of the documents yet.
 - [x] One overview of what a module can do beyond `Build`, in `gateway/ARCHITECTURE.md` and on the website under `/developers`: every optional interface of a factory and of a service (`ChangesCaddyConfig`, `AddsSiteBlocks`, `LoadsStoredState`, `HasOwnListener`, …), also those a host module defines for its guests (`ProvidesAgentEndpoints`, `ProvidesDashboardEndpoints`, `HasSharedTables`, `HasPreflightChecks`, `HasGroupJobs`, `HasMetrics`, …), who defines it (the core or which host), when it is called, and one module that has it. A test keeps the overview complete
   - `gateway/ARCHITECTURE.md`, section 4: six tables, by who asks (the core, the hot path, `cluster`, the APIs, other features) and at the end what a module offers to those who look for it. Each row names the interface, the factory or the service, what it is for and when it is called, and a module that has it. `CalledFromHotPath` is one row.
@@ -1094,7 +1098,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - New packages below `impl`: `accesslock/impl/served_routes` finds the routes, certificates and settings that serve a website. `hot_path/impl/no_backend_without_schild` refuses a backend without `schild`. `hot_path/impl/hardened_servers` puts the wrapper and the routes of schild into every server and checks that they are still there. The open streams, the grace period and the warning about trusted proxies are in `hot_path/impl/for_caddy_config.go`.
   - Deviation: `for_storage` became no file `impl/for_storage.go`, but a package `impl/<name>_tables` that holds only the description of the tables. `storage/store` imports the tables of every feature, also of one that a build leaves out, and `impl` imports `storage/store` for its queries, so a file in `impl` would be an import cycle. The store therefore imports a package below the `impl` of five features. `definesTables` in `arch_test.go` allows exactly this path. The notes above that name a folder `for_storage` or `for_caddy_config` stand as they were built.
   - The shape test refuses every folder `for_<host>` of a feature, without an exception.
-  - Left for a later step: the package tree in section 3.1 still shows `for_caddy_config/` and `for_cluster/` as folders. `TestMonitorPerWebsite` in `monitoring/impl` fails now and then at its count of visitors (3 of 1500 runs). This step did not change that package.
+  - Left for a later step: `TestMonitorPerWebsite` in `monitoring/impl` fails now and then at its count of visitors (3 of 1500 runs). This step did not change that package.
   - The shape test compares the files with the guards: `impl/for_<host>.go` is there exactly when a guard of `<Name>Service` or `<Name>ServiceFactory` names an interface of that host. The three APIs keep the names `for_dashboard_api.go`, `for_agent_api.go` and `for_integration_api.go`. An interface of the core counts only when it is about the config of Caddy (`for_caddy_config.go`); `ProvidesHostCommands` keeps `impl/host_commands.go`.
   - So some methods moved out of the file of their service: `dynamic_routes` has `for_cluster.go` and `for_caddy_config.go`, `humancheck` has `for_jobs.go`, `storage` has `for_hot_path.go`, `export` has `for_events.go` and `for_monitoring.go`. The two files `waf/impl/rule_exceptions/for_cluster*.go` are `exceptions_of_group*.go`, because `for_` belongs to `impl` alone.
   - `called_from_hot_path.go` is there exactly when the hot path looks for the feature. The exception is `metrics`: the hot path takes its counters once, in `Connect`.

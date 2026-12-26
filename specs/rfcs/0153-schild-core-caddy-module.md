@@ -29,7 +29,7 @@ The goal: build the standalone binary in the FrankenPHP style (`caddycmd.Main()`
   - **We want to make the core as small as possible, and move things out into separate modules with clear boundaries to reduce cognitive load when working on a feature. Goal is that functionality can stay bounded within a single module.**
   
   - **Small interfaces between the parts.** A feature offers its stage, its routes for each management interface, its shared state and its commands through small interfaces, and imports at most the contract of another feature. Most of these exist already (`verdict.Stage`, `verdict.Observer`, the lifecycle interfaces of `internal/core/lifecycle.go`, `ruleset.Repository`).
-  - **Files named after what they plug into** (the folders `for_dashboard_api`, `for_integration_api`, `for_agent_api` and `for_storage` of a feature), for files that this RFC adds or moves.
+  - **Files named after what they plug into** (the files `impl/for_dashboard_api.go`, `impl/for_integration_api.go` and `impl/for_agent_api.go` of a feature), for files that this RFC adds or moves.
   - **Each part registers its own subcommands.** `cmd/schild/main.go` is `caddycmd.Main()` and an import list.
 - **Details:**
   - **Memory-limit bootstrap.** `cmd/schild` sets `GOMEMLIMIT` before `caddycmd.Main()`, so Caddy's own limit (90 % of memory) does not override the headroom of `ADR-0003`. The `schild` app applies the limit again in `Provision` for `xcaddy` builds.
@@ -133,7 +133,7 @@ gateway/
       dynamic_routes/  impl/ caddymodule/
       cluster/         impl/ caddymodule/
     lib/                         libraries without state: blockpage, buildinfo, clientip, decide, pagekit, passhash, pathtpl, redact, useragent
-    host/                        other processes: schild-agent, server check CLI, firewall runner, logcheck, failopen (`schild front`)
+    host/                        other processes: firewall runner, logcheck, failopen (`schild front`); schild-agent and the server check CLI lie in feature/servercheck/
 ```
 
   - **RFC-0174 changes what lies in `core/`.** It keeps the module system, the Caddy app, the way of a config and the entry for commands there. The pipeline (`gate/`, `limits/`, `memlimit/`), the store, the logs, the jobs, the metrics and the checks before a start become modules, and `stats/` goes to the modules that count.
@@ -143,13 +143,13 @@ gateway/
     doc.go                 what the feature is
     impl/
       access_lock_service.go         sets and ends a lock and the maintenance mode, and what it shares with the group
-      access_login.go, access_page.go   the login and the pages
+      access_login.go, access_page/     the login and the pages
       access_lock_state.go           how it answers a request in place of the website, and what outlives a reload
       persistent_access_lock_state.go   what lies in schild.db
       host_commands.go               what `schild lock` does in the running gateway
       command_lock.go                the command `schild lock` itself
-    for_dashboard_api/endpoints.go     its endpoints in the dashboard API
-    for_integration_api/endpoints.go   its endpoints in the integration API
+      for_dashboard_api.go           its endpoints in the dashboard API
+      for_integration_api.go         its endpoints in the integration API
     caddymodule/           registers it with Caddy, imports impl
     ```
 
@@ -196,7 +196,7 @@ gateway/
     // feature/integrationapi: the contract
     type ProvidesIntegrationEndpoints interface{ IntegrationEndpoints() []Endpoint }
 
-    // feature/accesslock/impl: the contribution, made in for_integration_api/endpoints.go
+    // feature/accesslock/impl: the contribution, made in for_integration_api.go
     var _ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
 
     // feature/integrationapi/impl: collects before it opens its port
@@ -461,7 +461,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 
 - [x] The contracts between the core and its modules (`core/modules` for what the core asks any module, `feature/<name>` for what one feature fulfils), `caddyplugin/standard`, and a setting whose module is missing is refused by name (AC-10)
 - [x] `integrationapi`: `schild.integrationapi`, with its listener and its routes of the agent API; import rules in `arch_test.go`
-- [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). The others lie next to what they are about, and `cmd/schild/commands.go` lists them: `preflight` and `ingress` in `core/start_checks`, `status` and `health` in `core/status_command`, `audit` below `core/auditlog`, `front` and `logcheck` below `host/`
+- [x] Each module brings its commands (`impl/command_*.go`, registered in `caddymodule`). The others lie next to what they are about, and `cmd/schild/commands.go` lists them: `preflight` in `feature/preflight`, `ingress` in `core/caddy_config/ingress_command`, `status` and `health` in `feature/status_command`, `audit` in `feature/audit_log`, `front` and `logcheck` below `host/`
 - [x] `schild init` is `feature/setup_wizard`, a feature of commands only. Only the `schild` binary has it: the steps it prints are about `schild.service`
 - [x] `geo` brings its lines of `schild preflight` (`modules.HasPreflightLines`)
 - [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/for_now.go`), with each feature that becomes a module
