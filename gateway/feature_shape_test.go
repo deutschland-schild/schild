@@ -58,12 +58,8 @@ var commandsOnly = []string{
 // the list still lacks.
 func TestFeatureShape(t *testing.T) {
 	source := parseGateway(t)
-	folders, err := filepath.Glob("internal/feature/*")
-	if err != nil || len(folders) == 0 {
-		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
-	}
 	var names []string
-	for _, folder := range folders {
+	for _, folder := range featureFolders(t) {
 		name := filepath.Base(folder)
 		names = append(names, name)
 		t.Run(name, func(t *testing.T) {

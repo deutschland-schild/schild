@@ -221,15 +221,32 @@ func TestNamedPackagesExist(t *testing.T) {
 	}
 	// The other way round: no folder of internal/feature is without a rule by
 	// accident.
-	folders, err := filepath.Glob("internal/feature/*")
-	if err != nil || len(folders) == 0 {
-		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
-	}
-	for _, dir := range folders {
+	for _, dir := range featureFolders(t) {
 		if !slices.Contains(slices.Concat(featurePackages, managementPackages, hotPathPackages, notYetModules), filepath.ToSlash(dir)) {
 			t.Errorf("%s is in none of the lists of this file", dir)
 		}
 	}
+}
+
+// featureFolders are the folders of internal/feature, one per feature. A folder whose name starts
+// with a dot or an underscore is none: Go builds no package from it, and tools leave such folders
+// in a checkout.
+func featureFolders(t *testing.T) []string {
+	t.Helper()
+	all, err := filepath.Glob("internal/feature/*")
+	if err != nil {
+		t.Fatalf("internal/feature: %v", err)
+	}
+	var folders []string
+	for _, folder := range all {
+		if name := filepath.Base(folder); !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_") {
+			folders = append(folders, folder)
+		}
+	}
+	if len(folders) == 0 {
+		t.Fatal("internal/feature: no folders")
+	}
+	return folders
 }
 
 func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, file *ast.File)) {

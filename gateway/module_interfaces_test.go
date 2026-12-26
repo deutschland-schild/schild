@@ -22,10 +22,7 @@ var overviewRow = regexp.MustCompile("^\\| `([^`]+)` \\| (factory|service) \\| (
 // of a service or a factory names, with the one of the two that has it and a feature that does. The
 // website reads the same tables (site/modules/module-interfaces/parse.ts).
 func TestOverviewOfModuleInterfaces(t *testing.T) {
-	folders, err := filepath.Glob("internal/feature/*")
-	if err != nil || len(folders) == 0 {
-		t.Fatalf("internal/feature: %v, %d folders", err, len(folders))
-	}
+	folders := featureFolders(t)
 	source := parseGateway(t)
 	features := map[string][]string{} // that have it, by the interface and who carries it
 	for _, folder := range folders {
