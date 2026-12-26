@@ -13,8 +13,8 @@
 // What a feature shares it says itself, and this module asks it: ProvidesSharedValues,
 // ProvidesSharedTables, ProvidesGroupExchanges, SharedBlocks, SharedCounts and the like. Most
 // of it lies in internal/for_cluster.go of the feature. ForgetsErasedClients is told when another
-// gateway erased a client. SharesForAbsentModules names what a build lacks and its group has,
-// and ProvidesLocalRulesText what the group compares and never shares.
+// gateway erased a client. ProvidesLocalRulesText names what the group compares and never
+// shares.
 //
 // The node starts with the first config and ends with the last one. Others find it with
 // Cluster. Identity says who this gateway is in its group, and is empty for one that runs
@@ -54,6 +54,9 @@
 //
 //   - A key of schild.db that nobody names is shared as it is, so a value of a later build is
 //     not lost on the way (shared_generic.go).
+//   - A gateway shares what the modules of its build share. It keeps the records of everything
+//     else and hands them on, so the group loses nothing. When a module comes back, its tables
+//     and values first become what these records say (shared_modules.go).
 //   - The gateways of a group can run different builds for a while. So a name, a hash or a
 //     message of the mesh changes only together with contracts/cluster.md.
 package cluster

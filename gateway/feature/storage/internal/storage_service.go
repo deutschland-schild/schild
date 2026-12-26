@@ -91,11 +91,10 @@ func (s *StorageService) Stop() {
 }
 
 var (
-	_ modules.SchildService          = (*StorageService)(nil)
-	_ modules.ConnectsToOthers       = (*StorageService)(nil)
-	_ storage.Storage                = (*StorageService)(nil)
-	_ hot_path.RulesSwitch           = (*StorageService)(nil)
-	_ cluster.ProvidesSharedValues   = (*StorageService)(nil)
-	_ cluster.ProvidesSharedTables   = (*StorageService)(nil)
-	_ cluster.SharesForAbsentModules = (*StorageService)(nil)
+	_ modules.SchildService        = (*StorageService)(nil)
+	_ modules.ConnectsToOthers     = (*StorageService)(nil)
+	_ storage.Storage              = (*StorageService)(nil)
+	_ hot_path.RulesSwitch         = (*StorageService)(nil)
+	_ cluster.ProvidesSharedValues = (*StorageService)(nil)
+	_ cluster.ProvidesSharedTables = (*StorageService)(nil)
 )

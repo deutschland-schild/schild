@@ -55,15 +55,6 @@ func TestGatewayWithoutWAF(t *testing.T) {
 	if _, err := apptest.CreateRuleException(t.Context(), h.Gateway, shopReq("ARGS:message", "932235")); err == nil {
 		t.Error("an exception for a rule that does not run")
 	}
-	// The group shares what its dashboards switch.
-	for state, want := range map[string]int{"detect": http.StatusServiceUnavailable, "off": http.StatusOK} {
-		if err := apptest.TakeRulesOfGroup(t.Context(), h.Gateway, `{"crs":{"state":"`+state+`"}}`); err != nil {
-			t.Fatal(err)
-		}
-		if got := status(); got != want {
-			t.Errorf("crs %s without the module: %d, want %d", state, got, want)
-		}
-	}
 }
 
 // TestWAFReportsWhatRuns: the metric says that the CRS runs from the start, and

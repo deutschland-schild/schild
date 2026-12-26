@@ -1,13 +1,10 @@
 package internal
 
 import (
-	"context"
-
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf"
 )
 
 // SharedValues are how long people keep data, each field as one entry, and the key behind the
@@ -17,35 +14,13 @@ func (s *StorageService) SharedValues() []cluster.SharedValue {
 	return []cluster.SharedValue{{Key: retention.StoreKey, Depth: 1, Take: s.takeRetentionOfGroup}, {Key: store.AgentPseudonymKey, Whole: true}}
 }
 
-// SharedTables are the tokens of the agents. They lie in the storage with their queries.
+// SharedTables are the shared ones among the tables of the storage. Every build has them, also
+// one without the modules that work with them. A module that holds one in memory names it too,
+// to be told of new rows.
 func (*StorageService) SharedTables() []cluster.SharedTable {
-	return []cluster.SharedTable{{Class: contract.ClassLogins, Name: "agent_tokens"}}
-}
-
-// ValuesOfAbsentModules are those of schild.waf. A build without it has no other module that
-// could, and the storage has the values in schild.db.
-func (s *StorageState) ValuesOfAbsentModules() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeRulesSwitchOfGroup}, {Key: waf.RuleOwnersKey, Depth: 1},
-		{Key: waf.RuleExceptionsKey, NameItem: waf.NameExceptionGrant}}
-}
-
-// TablesOfAbsentModules are the tables of schild.db that a group has in common.
-func (*StorageState) TablesOfAbsentModules() []cluster.SharedTable {
 	return []cluster.SharedTable{
 		{Class: contract.ClassAccess, Name: "allowlist"},
 		{Class: contract.ClassAccess, Name: "ip_exceptions"},
-		{Class: contract.ClassAccess, Name: "rule_decisions"},
-		{Class: contract.ClassLogins, Name: "users"},
-		{Class: contract.ClassLogins, Name: "sessions"},
+		{Class: contract.ClassLogins, Name: "agent_tokens"},
 	}
-}
-
-// takeRulesSwitchOfGroup: when the group switches a rule repository on, the hot path refuses
-// the requests, because nothing in this build inspects them (RulesOff).
-func (s *StorageState) takeRulesSwitchOfGroup(ctx context.Context, old, shared []byte) error {
-	if err := s.database.Swap(ctx, waf.RuntimeConfigKey, old, shared); err != nil {
-		return err
-	}
-	s.rulesSwitchedOn.Store(len(waf.SwitchedOn(shared)) > 0)
-	return nil
 }

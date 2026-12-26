@@ -206,7 +206,7 @@ func (s *ClusterState) SharedThingIDs() map[string][]string {
 	return out
 }
 
-// SharesStoreKey reports whether a build that names no thing of its own takes a
+// SharesStoreKey reports whether a build that shares no thing of its own takes a
 // key the group holds for one of the store.
 func (s *ClusterState) SharesStoreKey(id string) bool {
 	bare := &ClusterState{node: s.node, core: s.core, store: s.store}
@@ -390,7 +390,6 @@ func (s *ClusterState) ShareObject(key string, depth int) {
 	s.sharedMu.Lock()
 	defer s.sharedMu.Unlock()
 	t := s.kvThing(key, objectCodec{depth: depth}, nil)
-	s.genericThings(context.Background(), false) // the names are listed
 	s.shared = append(s.shared, t)
 	s.sharedNamed[t.key()] = true
 	delete(s.sharedGeneric, key)

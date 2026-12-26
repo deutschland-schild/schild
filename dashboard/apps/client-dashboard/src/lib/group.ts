@@ -176,6 +176,14 @@ export function configHint(s: GroupStatus): string | null {
   return `Die Konfiguration von ${list(names)} weicht von diesem Server ab. Verteile die Konfiguration und rules.d auf alle Server gleich.`
 }
 
+/** The modules a server of the same version lacks, one sentence per server; null when every server has the same. */
+export function modulesHint(s: GroupStatus): string | null {
+  const lacking = gateways(s).filter(m => m.modules_missing?.length)
+  if (!lacking.length) return null
+  const each = lacking.map(m => `Auf ${m.name} ${m.modules_missing!.length === 1 ? 'fehlt das Modul' : 'fehlen die Module'} ${list(m.modules_missing!)}.`)
+  return `${each.join(' ')} Was ein Modul macht und mit dem Cluster teilt, gilt nur auf Servern, die es haben. Nimm auf allen Servern denselben Build.`
+}
+
 /** What the column "Konfiguration" says for this server itself: the others are compared with it. */
 export const CONFIG_SELF = 'Referenz'
 

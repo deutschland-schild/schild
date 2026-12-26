@@ -51,6 +51,10 @@ import (
 //     nothing changed here that has not left yet, and nothing another node
 //     changed waits to be put in. Otherwise the node says no point, and
 //     nobody compares.
+//   - what the group holds in these classes for modules that this build
+//     lacks: every live record of it (shared_modules.go). A node that has
+//     the module holds the same in its value, so nodes with different
+//     modules have the same hash.
 //   - blocks: the block records of the group this node holds that are not
 //     lifted and have not ended, as incident number. A node's own
 //     allowlist from its configuration may keep it from running a block the group
@@ -273,6 +277,10 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 	s.sharedMu.Lock()
 	things := append(append([]sharedThing{}, s.shared...), s.genericThings(ctx, node.Synced())...)
 	for _, t := range things {
+		if _, waits := s.sharedReturning[t.key()]; waits {
+			unsettled[t.class] = true
+			continue
+		}
 		blob, err := t.read(ctx)
 		if err != nil {
 			unsettled[t.class] = true
@@ -287,8 +295,8 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 			unsettled[t.class] = true
 		}
 		for k, v := range entries {
-			if len(k) > contract.MaxEntryKey || len(v) > contract.MaxData/4*3-2048 {
-				continue // too large to share: it holds on this node only
+			if tooLarge(k, v) {
+				continue // it holds on this node only
 			}
 			if !t.marked(k, marks[k], v) {
 				unsettled[t.class] = true // changed here, not handed over yet
@@ -305,6 +313,7 @@ func (s *ClusterState) computeStateLook(ctx context.Context, now time.Time) (loo
 			}
 		}
 	}
+	s.keptEntries(lines, unsettled)
 	if s.sharedRepair != nil {
 		for class := range s.sharedRepair {
 			unsettled[class] = true

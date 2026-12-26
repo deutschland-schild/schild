@@ -201,42 +201,28 @@ func (s *ClusterState) genericThing(id string) sharedThing {
 	})
 }
 
-// genericSeed sets up the two notes of the keys shared without registration
-// on their first call: the things this build names, and the keys this node
+// genericSeed sets up the keys shared without registration: those this node
 // shared before, as far as the mark says.
 func (s *ClusterState) genericSeed() {
-	// Named in a build without the server check too: it is no key of the store
-	// there, and taken for one it would be removed for the whole group.
-	s.sharedNamed = map[string]bool{contract.ClassSettings + "/" + acceptedID: true}
-	for _, t := range s.shared {
-		s.sharedNamed[t.key()] = true
-	}
 	s.sharedGeneric = map[string]bool{}
-	raw := s.node.Mark(markGenericThings)
-	if raw == "" {
-		return
-	}
-	var ids []string
-	if json.Unmarshal([]byte(raw), &ids) != nil {
-		return
-	}
-	for _, id := range ids {
-		// Not a thing this build names or has retired. A gateway
+	for _, id := range s.genericNoted() {
+		// Not a thing this build names or has retired, and none of a module
+		// it lacks. A gateway
 		// that ran an earlier build noted a thing it did not know
 		// (rule_exceptions_v3, while other gateways already ran
 		// this build) as a key of the store. Kept, the thing
 		// would be shared twice, once without its codec.
-		if !retiredSettings[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] {
+		if !retiredSettings[id] && !s.sharedNamed[contract.ClassSettings+"/"+id] && !s.keptSetting(id) {
 			s.sharedGeneric[id] = true
 		}
 	}
 }
 
 // addGenericKey notes one key of the store as shared without registration,
-// unless it is named, retired or per node. A key that cannot be shared is
+// unless it is named, retired, per node or of a module this build lacks. A key that cannot be shared is
 // named with its reason, at most once per round.
 func (s *ClusterState) addGenericKey(id string) {
-	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || retiredSettings[id] {
+	if s.sharedGeneric[id] || s.sharedNamed[contract.ClassSettings+"/"+id] || retiredSettings[id] || s.keptSetting(id) {
 		return
 	}
 	if !contract.SettingKey(id) {
@@ -281,7 +267,8 @@ func (s *ClusterState) addGenericFromGroup(synced bool) {
 		return
 	}
 	for _, rec := range recs {
-		if thing, ok := contract.ThingOf(rec.Class, rec.ID); ok {
+		thing, ok := contract.ThingOf(rec.Class, rec.ID)
+		if v, err := contract.DecodeValue(rec); ok && err == nil && s.takesThing(rec.Class, thing, v.K) {
 			s.addGenericKey(thing)
 		}
 	}
@@ -308,7 +295,7 @@ func (s *ClusterState) genericIDs(before int) []string {
 // node shared before (a key removed here is removed for the group). Called
 // with sharedMu held.
 func (s *ClusterState) genericThings(ctx context.Context, synced bool) []sharedThing {
-	if s.sharedNamed == nil {
+	if s.sharedGeneric == nil {
 		s.genericSeed()
 	}
 	before := len(s.sharedGeneric)

@@ -147,6 +147,14 @@ const barClass = { success: 'bg-status-success', warning: 'bg-status-warning', d
             {{ self ? CONFIG_SELF : CONFIG_STATE[m.config ?? 'unknown'] }}
           </dd>
         </div>
+        <div v-if="m.modules_missing?.length" data-testid="group-node-modules">
+          <dt class="text-muted-foreground" title="Module, die ein anderer Server mit derselben Version hat">
+            Fehlende Module
+          </dt>
+          <dd class="font-medium">
+            {{ m.modules_missing.join(', ') }}
+          </dd>
+        </div>
         <div v-if="findingsCount !== undefined" data-testid="group-node-findings">
           <dt class="text-muted-foreground">
             Server-Check

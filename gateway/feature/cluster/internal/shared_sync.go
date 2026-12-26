@@ -62,6 +62,9 @@ func (s *ClusterState) syncShared(ctx context.Context) {
 	repair := s.sharedRepair
 	s.sharedRepair = nil
 	for _, t := range s.shared {
+		if s.returns(ctx, t, synced) {
+			continue
+		}
 		if repair[t.class] {
 			s.repairThing(ctx, t)
 		}
@@ -81,6 +84,10 @@ func (s *ClusterState) syncShared(ctx context.Context) {
 			_ = node.SetMark(markInStep, "1")
 		}
 		s.sharedApplied.Store(true)
+		if !s.sharedNotesDone {
+			s.sharedNotesDone = true
+			s.saveSharedNotes()
+		}
 	}
 }
 
@@ -572,7 +579,7 @@ func (s *ClusterState) publishLocalSets(t sharedThing, name string, local map[st
 			s.sharedDue.Store(true) // the rest with the next look
 			break
 		}
-		if len(k) > contract.MaxEntryKey || len(v) > contract.MaxData/4*3-2048 {
+		if tooLarge(k, v) {
 			ratelog.Warn(s.core.Log, "cluster: an entry is too large to share, it holds on this node only", "thing", t.key(), "bytes", len(v))
 			s.setMark(t, k, v)
 			changed = true

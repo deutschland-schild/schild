@@ -253,7 +253,7 @@ func New(t testing.TB, o Options) *Harness {
 		if o.CoreOnly {
 			loaded = needed()
 		}
-		delete(loaded, o.Without)
+		leaveOut(t, loaded, o.Without)
 		var forConfig core.LoadedModules
 		opts := h.CoreOptions(core.LoadedModules{})
 		opts.Log, opts.BotsNow = log, botsNow(o)
@@ -623,4 +623,13 @@ func shippedRangesAt() time.Time {
 		return time.Now()
 	}
 	return t
+}
+
+// leaveOut takes a module out of the build. A wrong id would test the whole build.
+func leaveOut(t testing.TB, loaded map[string]modules.SchildServiceFactory, id string) {
+	t.Helper()
+	if _, known := loaded[id]; id != "" && !known {
+		t.Fatalf("Without: this build has no module %q", id)
+	}
+	delete(loaded, id)
 }

@@ -105,8 +105,12 @@ func (s *ClusterState) sharedThings() []sharedThing {
 	for _, v := range s.sharedValues() {
 		things = append(things, s.valueThing(v))
 	}
+	named := map[string]bool{}
 	for _, t := range s.sharedTables() {
-		things = append(things, s.tableThing(t))
+		if !named[t.Name] {
+			named[t.Name] = true
+			things = append(things, s.tableThing(t))
+		}
 	}
 	place := func(t sharedThing) int {
 		if i := slices.Index(firstSync.first, t.key()); i >= 0 {
@@ -118,37 +122,21 @@ func (s *ClusterState) sharedThings() []sharedThing {
 	return things
 }
 
-// sharedValues are what the modules that run now share, by the id of the module, and then
-// what those would share that this build lacks.
+// sharedValues are what the modules that run now share, by the id of the module.
 func (s *ClusterState) sharedValues() []group.SharedValue {
 	var out []group.SharedValue
-	connected := s.connected.Load()
-	for _, m := range connected.sharedValues {
+	for _, m := range s.connected.Load().sharedValues {
 		out = append(out, m.SharedValues()...)
-	}
-	for _, m := range connected.absent {
-		for _, v := range m.ValuesOfAbsentModules() {
-			if !slices.ContainsFunc(out, func(of group.SharedValue) bool { return of.Key == v.Key }) {
-				out = append(out, v)
-			}
-		}
 	}
 	return out
 }
 
-// sharedTables are as sharedValues.
+// sharedTables are as sharedValues. A table can come twice: the storage shares those of its
+// own, and a module that holds one in memory names it with its Taken.
 func (s *ClusterState) sharedTables() []group.SharedTable {
 	var out []group.SharedTable
-	connected := s.connected.Load()
-	for _, m := range connected.sharedTables {
+	for _, m := range s.connected.Load().sharedTables {
 		out = append(out, m.SharedTables()...)
-	}
-	for _, m := range connected.absent {
-		for _, t := range m.TablesOfAbsentModules() {
-			if !slices.ContainsFunc(out, func(of group.SharedTable) bool { return of.Name == t.Name }) {
-				out = append(out, t)
-			}
-		}
 	}
 	return out
 }
@@ -297,8 +285,10 @@ func (s *ClusterState) startSharedState(ctx context.Context) {
 	}
 	s.node.On(contract.ClassErasure, func(rec *contract.Record) { s.takeErasure(context.Background(), rec) })
 	s.node.On(contract.ClassRoutes, s.takeGroupRoute)
-	// Before the mesh runs: see migrateMarks.
+	// Before the mesh runs: see lookAtModules and migrateMarks.
 	s.sharedMu.Lock()
+	s.lookAtModules()
+	s.lookAtRecords()
 	for _, t := range append(append([]sharedThing{}, s.shared...), s.genericThings(ctx, false)...) {
 		var local map[string][]byte
 		if blob, err := t.read(ctx); err == nil {

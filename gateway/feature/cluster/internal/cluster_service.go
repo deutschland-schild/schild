@@ -38,7 +38,6 @@ type connectedModules struct {
 	exchanges    []group.GroupExchange
 	sharedValues []group.ProvidesSharedValues
 	sharedTables []group.ProvidesSharedTables
-	absent       []group.SharesForAbsentModules
 	localRules   group.ProvidesLocalRulesText
 	followedKeys []group.FollowedKey
 	forgets      []group.ForgetsErasedClients
@@ -88,7 +87,6 @@ func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
 	c.exchanges, errs[4] = exchangesOf(builtModules.FindAll[group.ProvidesGroupExchanges]())
 	c.sharedValues = builtModules.FindAll[group.ProvidesSharedValues]()
 	c.sharedTables = builtModules.FindAll[group.ProvidesSharedTables]()
-	c.absent = builtModules.FindAll[group.SharesForAbsentModules]()
 	c.forgets = builtModules.FindAll[group.ForgetsErasedClients]()
 	for _, module := range builtModules.FindAll[group.ProvidesFollowedKeys]() {
 		c.followedKeys = append(c.followedKeys, module.FollowedKeys()...)

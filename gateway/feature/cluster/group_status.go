@@ -51,6 +51,10 @@ type GroupMember struct {
 	// logins) whether what is in force on the member is what is in force
 	// on this node: same | differs | unknown.
 	SharedState map[string]string `json:"shared_state,omitempty"`
+	// ModulesMissing: gateways only: the modules this member lacks and another
+	// gateway of the same version has. Never across versions: an update is
+	// under way then.
+	ModulesMissing []string `json:"modules_missing,omitempty"`
 }
 
 // GroupVitals is how a gateway said it is doing: whether it takes traffic

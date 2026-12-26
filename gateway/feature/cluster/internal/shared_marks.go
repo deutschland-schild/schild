@@ -38,11 +38,14 @@ func (s *ClusterState) noteShared(rec *contract.Record) {
 		p.v = val
 	}
 	s.sharedMu.Lock()
+	defer s.sharedMu.Unlock()
+	if !s.takesThing(rec.Class, thing, v.K) {
+		return // of a module this build lacks: the record is kept, and nothing waits for it
+	}
 	if s.sharedPending[rec.Class+"/"+thing] == nil {
 		s.sharedPending[rec.Class+"/"+thing] = map[string]pendingEntry{}
 	}
 	s.sharedPending[rec.Class+"/"+thing][v.K] = p
-	s.sharedMu.Unlock()
 }
 
 // marks returns what this node last brought in step with the group of a

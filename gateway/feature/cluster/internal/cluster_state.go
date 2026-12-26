@@ -135,6 +135,16 @@ type ClusterState struct {
 	// (marksOf).
 	sharedBase   map[string]map[string]string
 	sharedCaught map[string]bool
+	// What the modules of the build have to do with it (shared_modules.go). sharedNotes: how
+	// this node stands to each thing it shares or shared, nil before it was in step once;
+	// sharedReturning: things that came back with their module and are not shared yet;
+	// sharedKept: classes with records of things that no module of this build shares;
+	// sharedForeign: settings of modules this node never had.
+	sharedNotes, sharedReturning map[string]string
+	sharedKept, sharedForeign    map[string]bool
+	sharedNotesDone              bool
+	sharedReturnedAt             time.Time
+	sharedReturnFailed           time.Time
 }
 
 func newClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {

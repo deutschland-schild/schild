@@ -53,28 +53,6 @@ func StoredRuntimeConfig(ctx context.Context, rows StoredRows) (stored json.RawM
 	return overlay.Rules, len(overlay.Rules) > 0, nil
 }
 
-// SwitchedOn names the rule repositories that stored changes switch on, for a gateway
-// without the module. What cannot be read counts as on: no request may pass uninspected
-// because of it.
-func SwitchedOn(stored json.RawMessage) []rules.Repository {
-	if len(stored) == 0 {
-		return nil
-	}
-	var repositories map[string]struct {
-		State rules.State `json:"state"`
-	}
-	if err := json.Unmarshal(stored, &repositories); err != nil {
-		return rules.Repositories()
-	}
-	var on []rules.Repository
-	for _, id := range rules.Repositories() {
-		if state := repositories[id.String()].State; !state.IsZero() && state != rules.StateOff {
-			on = append(on, id)
-		}
-	}
-	return on
-}
-
 // CRSInForce is the state of the OWASP CRS and its settings. Without the module (r is nil)
 // it is off, with the values it would have.
 func CRSInForce(r Rules) (state rules.State, s ruleset.CRSSettings) {

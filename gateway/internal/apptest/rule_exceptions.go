@@ -13,7 +13,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
@@ -31,13 +30,6 @@ const (
 	WebsiteAllowlistKey = allowlisttest.WebsiteAllowlistKey
 	WebsiteBlocksKey    = blocked_addressestest.BlockedAddressesStoreKey
 )
-
-// TakeRulesOfGroup is what the group does with changed settings of the rules, in a build
-// without the module schild.waf.
-func TakeRulesOfGroup(ctx context.Context, gw *core.Gateway, value string) error {
-	old, _ := DatabaseOf(gw).Get(ctx, RulesKey) // nil without one
-	return ModuleOf[cluster.SharesForAbsentModules](gw).ValuesOfAbsentModules()[0].Take(ctx, old, []byte(value))
-}
 
 // RuleExceptionsOf are those of the module schild.waf; without it there are none.
 func RuleExceptionsOf(gw *core.Gateway) ruleset.RuleExceptions {

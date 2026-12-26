@@ -56,6 +56,9 @@ type nodeVersions struct {
 	// and for the vector ("v"); a class without a point is not compared
 	// (fingerprint.go). Absent from a node of an older build.
 	StateAt map[string]string `json:"state_at,omitempty"`
+	// Modules: the modules of its build (status_modules.go). Absent from a node of an older
+	// build, and from a word that would be too long with them.
+	Modules []string `json:"modules,omitempty"`
 }
 
 type toldVersions struct {
@@ -148,12 +151,13 @@ func (s *ClusterState) startGroupVersions(ctx context.Context) {
 	s.groupVersions.told = map[string]toldVersions{}
 	s.node.OnTell(tellConfig, func(from string, body []byte) {
 		var v nodeVersions
-		if len(body) > 2048 || json.Unmarshal(body, &v) != nil || !hexText(v.Config, 64) || len(v.Version) > maxVersionText {
+		if len(body) > maxConfigWord || json.Unmarshal(body, &v) != nil || !hexText(v.Config, 64) || len(v.Version) > maxVersionText {
 			return
 		}
 		v.Vitals = cleanVitals(v.Vitals, time.Now())
 		v.State = cleanState(v.State)
 		v.StateAt = cleanStatePoints(v.StateAt)
+		v.Modules = cleanModules(v.Modules)
 		// Compared now, at the moment the word describes.
 		defer s.noteMemberState(context.Background(), from, v.State, v.StateAt)
 		s.groupVersions.mu.Lock()
@@ -203,7 +207,7 @@ func (s *ClusterState) tellVersions(ctx context.Context) {
 	if !s.running.Load() || node.Removed() {
 		return
 	}
-	body, err := json.Marshal(s.ownVersions())
+	body, err := configWord(s.ownVersions())
 	if err != nil {
 		return
 	}
@@ -242,7 +246,8 @@ func hexText(s string, n int) bool {
 
 func (s *ClusterState) ownVersions() nodeVersions {
 	now := time.Now()
-	v := nodeVersions{Version: buildinfo.String(), Config: s.ownConfigVersion(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano)}
+	v := nodeVersions{Version: buildinfo.String(), Config: s.ownConfigVersion(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano),
+		Modules: s.modulesOfBuild()}
 	s.stateWatch.mu.Lock()
 	if own := s.stateWatch.own; own != nil {
 		v.State = make(map[string]string, len(own.hashes))
@@ -339,6 +344,7 @@ func (s *ClusterState) Status() group.GroupStatus {
 // whose configuration differs from that of this node.
 func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told map[string]toldVersions, now time.Time) (members []group.GroupMember, others, reached int, differing []string) {
 	gateways, removed := []group.GroupMember{}, []group.GroupMember{}
+	modules := map[string][]string{}
 	for _, m := range st.Members {
 		row := group.GroupMember{ID: m.ID, Name: m.Member.Name, Role: m.Member.Role, Address: m.Member.Address,
 			LastOut: stampPtr(m.OutOK), LastIn: stampPtr(m.InOK)}
@@ -349,6 +355,7 @@ func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told m
 			continue
 		case m.Self:
 			row.State, row.Version, row.Config, row.Vitals = "self", own.Version, "same", own.Vitals
+			modules[m.ID] = own.Modules
 			gateways = append(gateways, row)
 			continue
 		}
@@ -366,11 +373,15 @@ func (s *ClusterState) groupMemberRows(st *mesh.Status, own nodeVersions, told m
 		if s.fillMemberTold(&row, m.ID, own, told, now) {
 			differing = append(differing, row.Name)
 		}
+		if v := told[m.ID]; now.Sub(v.at) < configFresh {
+			modules[m.ID] = v.Modules
+		}
 		if row.State == "ok" {
 			reached++
 		}
 		gateways = append(gateways, row)
 	}
+	fillMissingModules(gateways, modules)
 	members = append(gateways, removed...)
 	if len(members) > group.MaxGroupMembers {
 		members = members[:group.MaxGroupMembers]
@@ -481,7 +492,7 @@ func (s *ClusterState) Erased(ctx context.Context, ip netip.Addr, keepIncidents 
 
 // Reasons are the baseline reasons of the overview that come from
 // the group: a gateway this node does not reach, a configuration that
-// differs, a clock that is off. Hints for the operator; nothing is decided
+// differs, modules that differ, a clock that is off. Hints for the operator; nothing is decided
 // by them.
 func (s *ClusterState) Reasons() []string {
 	if !s.running.Load() {
@@ -503,6 +514,9 @@ func (s *ClusterState) Reasons() []string {
 	}
 	if st.Config != nil && len(st.Config.Differing) > 0 {
 		out = append(out, "cluster_config_drift")
+	}
+	if slices.ContainsFunc(st.Members, func(m group.GroupMember) bool { return len(m.ModulesMissing) > 0 }) {
+		out = append(out, "cluster_modules_differ")
 	}
 	for _, m := range st.Members {
 		if m.ClockSkewMS != nil && (*m.ClockSkewMS >= clockSkewHint.Milliseconds() || *m.ClockSkewMS <= -clockSkewHint.Milliseconds()) {
