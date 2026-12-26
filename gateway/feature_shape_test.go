@@ -40,6 +40,52 @@ var exportsMoreThanNeeded = []string{
 	"feature/servercheck/host_setup",
 }
 
+// stillNamedImpl are the features whose code lies in a folder impl and not in internal, each with
+// the reason. Go refuses an import of internal from outside the feature, in a test as well: so a
+// feature is renamed when nothing outside imports its code any more.
+//
+// TEMPORARY: a feature leaves the list when its folder is renamed (RFC-0153, "Modules of third
+// parties"). TestCodeOfAFeatureIsInternal fails for one that is renamed and still listed, and for
+// an impl that is not listed, so the list only shrinks.
+var stillNamedImpl = map[string]string{
+	"accesslock":        "renamed next, when tests outside use a test package of the feature",
+	"agentapi":          "renamed next, when tests outside use a test package of the feature",
+	"allowlist":         "renamed next, when tests outside use a test package of the feature",
+	"audit_log":         "storage/store imports audit_log_tables, until the tables lie with their owners (RFC-0174)",
+	"behaviour":         "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",
+	"blocked_addresses": "renamed next, when tests outside use a test package of the feature",
+	"bots":              "renamed next, when tests outside use a test package of the feature",
+	"certificates":      "renamed next, when tests outside use a test package of the feature",
+	"cluster":           "renamed next, when tests outside use a test package of the feature",
+	"crawlers":          "renamed next, when tests outside use a test package of the feature",
+	"dashboard":         "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
+	"dynamic_routes":    "renamed next, when tests outside use a test package of the feature",
+	"events":            "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
+	"export":            "renamed next, when tests outside use a test package of the feature",
+	"geo":               "renamed next, when tests outside use a test package of the feature",
+	"hot_path":          "renamed next, when tests outside use a test package of the feature",
+	"humancheck":        "renamed next, when tests outside use a test package of the feature",
+	"integrationapi":    "renamed next, when tests outside use a test package of the feature",
+	"jobs":              "renamed next, when tests outside use a test package of the feature",
+	"metrics":           "renamed next, when tests outside use a test package of the feature",
+	"monitoring":        "renamed next, when tests outside use a test package of the feature",
+	"preflight":         "cmd/schild makes the checks of preflight before Caddy starts",
+	"released_clients":  "renamed next, when tests outside use a test package of the feature",
+	"servercheck":       "renamed next, when tests outside use a test package of the feature",
+	"setup_wizard":      "renamed next, when tests outside use a test package of the feature",
+	"status_command":    "renamed next, when tests outside use a test package of the feature",
+	"storage":           "renamed next, when tests outside use a test package of the feature",
+	"waf":               "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
+}
+
+// codeFolder is the folder below feature/<name> that holds its code.
+func codeFolder(feature string) string {
+	if stillNamedImpl[feature] != "" {
+		return "impl"
+	}
+	return "internal"
+}
+
 // otherCaddyModules are types a feature registers besides its factory, because Caddy
 // itself loads them.
 var otherCaddyModules = map[string]string{
@@ -81,6 +127,34 @@ func TestFeatureShape(t *testing.T) {
 	for _, name := range notYetInShape {
 		if !slices.Contains(names, name) {
 			t.Errorf("notYetInShape names %s, and there is no such feature", name)
+		}
+	}
+}
+
+// TestCodeOfAFeatureIsInternal: the code of a feature lies in internal, or in impl while the
+// feature is on the list stillNamedImpl, and never in both.
+func TestCodeOfAFeatureIsInternal(t *testing.T) {
+	var names []string
+	for _, folder := range featureFolders(t) {
+		name := filepath.Base(folder)
+		names = append(names, name)
+		if slices.Contains(notYetModules, "feature/"+name) {
+			continue
+		}
+		want, other := codeFolder(name), "impl"
+		if want == "impl" {
+			other = "internal"
+		}
+		if files, _ := filepath.Glob(filepath.Join(folder, want, "*.go")); len(files) == 0 {
+			t.Errorf("%s: there is no code in %s: is stillNamedImpl right?", folder, want)
+		}
+		if _, err := os.Stat(filepath.Join(folder, other)); err == nil {
+			t.Errorf("%s has a folder %s, and its code belongs into %s (CODING_GUIDELINES.md, section 8)", folder, other, want)
+		}
+	}
+	for name := range stillNamedImpl {
+		if !slices.Contains(names, name) {
+			t.Errorf("stillNamedImpl names %s, and there is no such feature", name)
 		}
 	}
 }
@@ -468,7 +542,7 @@ func (s *gatewaySource) code(folder string, deep bool) []*sourceFile {
 func (s *gatewaySource) featureProblems(name string) []string {
 	folder := "feature/" + name
 	var problems []string
-	for _, part := range []string{folder, folder + "/impl", folder + "/caddymodule"} {
+	for _, part := range []string{folder, folder + "/" + codeFolder(name), folder + "/caddymodule"} {
 		if len(s.code(part, false)) == 0 {
 			problems = append(problems, "there is no package "+part)
 		}
@@ -523,13 +597,13 @@ func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
 	if len(commented(folder+"/caddymodule")) == 0 {
 		problems = append(problems, "no package comment in "+folder+"/caddymodule")
 	}
-	if len(commented(folder+"/impl")) > 0 {
-		problems = append(problems, "impl has a package comment, it belongs into the doc.go of the feature")
+	if code := codeFolder(name); len(commented(folder+"/"+code)) > 0 {
+		problems = append(problems, code+" has a package comment, it belongs into the doc.go of the feature")
 	}
 	return problems
 }
 
-// fileOfHost is the name of a host in impl/for_<host>.go where the folder of the host has another
+// fileOfHost is the name of a host in internal/for_<host>.go where the folder of the host has another
 // name. Any other feature is its own host.
 var fileOfHost = map[string]string{
 	"agentapi":       "agent_api",
@@ -538,15 +612,16 @@ var fileOfHost = map[string]string{
 }
 
 // aboutCaddyConfig are the interfaces of core/modules about the config of Caddy, which is
-// a host of its own (impl/for_caddy_config.go). The others there are the life of a module, or one
+// a host of its own (internal/for_caddy_config.go). The others there are the life of a module, or one
 // question to it, and have no file.
 var aboutCaddyConfig = []string{"ChangesCaddyConfig", "ChecksCaddyConfig", "ChecksUnknownSites", "LoadsSiteBlocks", "ProvidesSiteBlocks"}
 
 // hostFileProblems: the guards of the service and of the factory are the list of what a module
-// does for others, and what it does for one host lies in one file, impl/for_<host>.go. So the file
+// does for others, and what it does for one host lies in one file, internal/for_<host>.go. So the file
 // is there exactly when a guard names an interface of that host. for_ is the name of a file only,
 // never of a folder (RFC-0174, 3.5).
 func (s *gatewaySource) hostFileProblems(name, folder string) []string {
+	code := codeFolder(name)
 	var problems []string
 	guarded := map[string]string{} // by host, an interface of it
 	for _, guard := range s.guardsOfModule(folder) {
@@ -560,14 +635,14 @@ func (s *gatewaySource) hostFileProblems(name, folder string) []string {
 			continue
 		}
 		if slices.ContainsFunc(strings.Split(file.folder, "/"), func(part string) bool { return strings.HasPrefix(part, "for_") }) {
-			problems = append(problems, fmt.Sprintf("%s: for_ is the name of a file, never of a folder: put it into impl/for_<host>.go", file.path))
+			problems = append(problems, fmt.Sprintf("%s: for_ is the name of a file, never of a folder: put it into %s/for_<host>.go", file.path, code))
 		}
 		host, ok := strings.CutPrefix(strings.TrimSuffix(filepath.Base(file.path), ".go"), "for_")
 		if !ok || file.isTest {
 			continue
 		}
-		if file.folder != folder+"/impl" {
-			problems = append(problems, fmt.Sprintf("%s: a file for_<host>.go lies in impl, and a package below it is named after what it holds", file.path))
+		if file.folder != folder+"/"+code {
+			problems = append(problems, fmt.Sprintf("%s: a file for_<host>.go lies in %s, and a package below it is named after what it holds", file.path, code))
 			continue
 		}
 		files[host] = true
@@ -577,13 +652,13 @@ func (s *gatewaySource) hostFileProblems(name, folder string) []string {
 	}
 	for _, host := range slices.Sorted(maps.Keys(guarded)) {
 		if !files[host] {
-			problems = append(problems, fmt.Sprintf("a guard names %s, and there is no impl/for_%s.go", guarded[host], host))
+			problems = append(problems, fmt.Sprintf("a guard names %s, and there is no %s/for_%s.go", guarded[host], code, host))
 		}
 	}
 	return problems
 }
 
-// hostOf is the <host> of impl/for_<host>.go for a guard of the feature name, "" for an interface
+// hostOf is the <host> of internal/for_<host>.go for a guard of the feature name, "" for an interface
 // that needs no such file: one of the feature itself, and most of the core.
 func hostOf(name string, guard moduleGuard) string {
 	if guard.folder == "core/modules" && slices.Contains(aboutCaddyConfig, guard.name) {
@@ -611,7 +686,7 @@ func (g moduleGuard) String() string { return filepath.Base(g.folder) + "." + g.
 // the gateway. Those of Caddy, and those of the types behind a service, are left out.
 func (s *gatewaySource) guardsOfModule(folder string) []moduleGuard {
 	var guards []moduleGuard
-	for _, file := range slices.Concat(s.code(folder+"/impl", false), s.code(folder+"/caddymodule", false)) {
+	for _, file := range slices.Concat(s.code(folder+"/"+codeFolder(filepath.Base(folder)), false), s.code(folder+"/caddymodule", false)) {
 		imported := file.importedFolders()
 		for _, decl := range file.syntax.Decls {
 			for _, spec := range guardsOf(decl) {
@@ -701,9 +776,10 @@ func (s *gatewaySource) registersCommand(folder string) (found bool) {
 }
 
 func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string {
+	code := codeFolder(name)
 	var registered []string
 	var id, factoryGuard bool
-	built := map[string]bool{} // what Build calls of impl
+	built := map[string]bool{} // what Build calls of code
 	for _, file := range s.code(folder+"/caddymodule", false) {
 		ast.Inspect(file.syntax, func(node ast.Node) bool {
 			switch node := node.(type) {
@@ -720,7 +796,7 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 			case *ast.FuncDecl:
 				if node.Name.Name == "Build" && node.Recv != nil {
 					ast.Inspect(node, func(inner ast.Node) bool {
-						if selector, ok := inner.(*ast.SelectorExpr); ok && typeName(selector.X) == "impl" {
+						if selector, ok := inner.(*ast.SelectorExpr); ok && typeName(selector.X) == code {
 							built[selector.Sel.Name] = true
 						}
 						return true
@@ -743,7 +819,7 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 	}
 	service := prefix + "Service"
 	if !built["New"+service] {
-		problems = append(problems, "Build does not call impl.New"+service)
+		problems = append(problems, "Build does not call "+code+".New"+service)
 	}
 	for _, file := range s.code(folder+"/caddymodule", false) {
 		factoryGuard = factoryGuard || file.hasGuard("SchildServiceFactory", registered[0])
@@ -752,13 +828,13 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 		problems = append(problems, fmt.Sprintf("no guard: var _ modules.SchildServiceFactory = (*%s)(nil)", registered[0]))
 	}
 	var hasType, hasConstructor, serviceGuard bool
-	for _, file := range s.code(folder+"/impl", false) {
+	for _, file := range s.code(folder+"/"+code, false) {
 		hasType = hasType || file.declares(service)
 		hasConstructor = hasConstructor || file.declares("New"+service)
 		serviceGuard = serviceGuard || file.hasGuard("SchildService", service)
 	}
 	if !hasType || !hasConstructor {
-		problems = append(problems, fmt.Sprintf("impl has no type %s with a New%s", service, service))
+		problems = append(problems, fmt.Sprintf("%s has no type %s with a New%s", code, service, service))
 	} else if !serviceGuard {
 		problems = append(problems, fmt.Sprintf("no guard: var _ modules.SchildService = (*%s)(nil)", service))
 	}

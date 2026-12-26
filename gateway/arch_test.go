@@ -80,7 +80,7 @@ var (
 	// notHotPath lie below one of the hotPathPackages and do more than answer
 	// requests: the rule repositories load and store their rules in the background,
 	// their exchange with the group runs there too, and the blocks of clients and
-	// the exceptions from rules are stored there. An impl also answers requests, in
+	// the exceptions from rules are stored there. The code of a feature also answers requests, in
 	// called_from_hot_path.go: that it asks no database there, only a review sees.
 	notHotPath = []string{
 		"feature/behaviour/impl",
@@ -97,7 +97,7 @@ var (
 		"feature/integrationapi",
 	}
 	// contractPackages are what a feature lets the others know of it. The feature
-	// itself lies in impl below them. What only features need of each other lies
+	// itself lies in internal below them. What only features need of each other lies
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
 		"feature/accesslock",
@@ -284,12 +284,12 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 }
 
 // definesTables reports whether an import is one of table definitions. A feature defines its
-// tables in impl/<name>_tables, and the store makes the tables of all features, also of those
+// tables in internal/<name>_tables (codeFolder), and the store makes the tables of all features, also of those
 // that a build leaves out: schild.db has one version. The package holds data and imports no
-// store, which impl does: so the store can read it.
+// store, which the rest of the code does: so the store can read it.
 func definesTables(importer, target string) bool {
 	feature := featureOf(target)
-	return target == "feature/"+feature+"/impl/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
+	return target == "feature/"+feature+"/"+codeFolder(feature)+"/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
 }
 
 // legacyManagementFeatureImports freezes pre-existing files during the
@@ -350,7 +350,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			}
 
 			// Rule 3: the hot path imports neither the SQLite store, nor the stored events, nor a management API.
-			// What a feature does with every request lies in its impl: that it asks no database there,
+			// What a feature does with every request lies in its own code: that it asks no database there,
 			// only a review sees (notHotPath).
 			_, toManagement := oneOf(managementPackages, target)
 			_, onHotPath := oneOf(hotPathPackages, pkgRel)
@@ -465,12 +465,12 @@ func TestHotPathImportsContractsOnly(t *testing.T) {
 
 // TestCalledFromHotPathIsTheOnlyWay: what runs with every request stands in one interface of the
 // top package of a feature, in called_from_hot_path.go, so a search for the name shows all of it.
-// The code lies in impl, and no folder is made for the hot path (RFC-0174, AC-2).
+// The code lies in internal, and no folder is made for the hot path (RFC-0174, AC-2).
 func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
 	interfaces := 0
 	for _, file := range parseGateway(t).files {
 		if filepath.Base(file.folder) == "for_hot_path" {
-			t.Errorf("%s: no folder has the name for_hot_path: put the code into impl of the feature (CODING_GUIDELINES.md, section 8)", file.folder)
+			t.Errorf("%s: no folder has the name for_hot_path: put the code into internal of the feature (CODING_GUIDELINES.md, section 8)", file.folder)
 		}
 		ast.Inspect(file.syntax, func(node ast.Node) bool {
 			spec, ok := node.(*ast.TypeSpec)
@@ -491,7 +491,7 @@ func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
 
 // TestClusterNamesNoFeature: the group knows the mesh and its members, and nothing of what
 // travels between them (RFC-0174, 3.3). What a feature shares it brings itself, in its
-// impl/for_cluster.go. So a build can leave the feature out, and a new one needs no change in cluster.
+// internal/for_cluster.go. So a build can leave the feature out, and a new one needs no change in cluster.
 //
 // The storage is no such feature: every build has it, it shares nothing itself, and the group
 // reads and writes the shared rows in it. Nor is the hot path: the group
@@ -500,7 +500,7 @@ func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
 //
 // TEMPORARY: the group hands on the events and the entries of the audit log itself, because its
 // heads say how far a member is with them. That leaves when each exchange lies in
-// impl/for_cluster.go of its feature.
+// internal/for_cluster.go of its feature.
 func TestClusterNamesNoFeature(t *testing.T) {
 	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log", "events"}
 	walkNonTestGoFiles(t, "feature/cluster", func(path, _ string, file *ast.File) {
@@ -510,7 +510,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 				continue
 			}
 			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); !slices.Contains(notShared, feature) {
-				t.Errorf("%s: imports %s; let %s bring it in feature/%s/impl/for_cluster.go", path, target, feature, feature)
+				t.Errorf("%s: imports %s; let %s bring it in feature/%s/%s/for_cluster.go", path, target, feature, feature, codeFolder(feature))
 			}
 		}
 	})
@@ -518,7 +518,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 
 // TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
 // know of the server (monitoring.ProvidesOperatingSystemSource), and servercheck answers in
-// impl/for_monitoring.go (RFC-0174, 3.11).
+// internal/for_monitoring.go (RFC-0174, 3.11).
 func TestMonitoringNamesNoServerCheck(t *testing.T) {
 	walkNonTestGoFiles(t, "feature/monitoring", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
