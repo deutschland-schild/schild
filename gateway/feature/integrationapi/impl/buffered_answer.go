@@ -8,7 +8,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
 // bufferedAnswer keeps an answer until its size is known.

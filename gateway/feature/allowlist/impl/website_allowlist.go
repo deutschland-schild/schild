@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

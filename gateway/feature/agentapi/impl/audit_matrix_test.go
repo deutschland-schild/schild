@@ -22,8 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // The audit log as the agent API writes and serves it (FEAT-16,

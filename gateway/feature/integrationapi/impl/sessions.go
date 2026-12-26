@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 )
 
 // sessionRequest is the body of openSession.

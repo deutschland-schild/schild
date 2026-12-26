@@ -16,10 +16,10 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 )
 
 const noDashboard = "schild.dashboard"

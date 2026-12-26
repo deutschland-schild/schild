@@ -13,9 +13,9 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // TestPortalCLI: a portal key is created, narrowed, revoked and removed on

@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
 // operation is a route and what it needs to know about its caller.

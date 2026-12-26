@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
 // BlockEntry is one active block in the Integration API.

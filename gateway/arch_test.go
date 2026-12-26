@@ -93,7 +93,7 @@ var (
 	managementPackages = []string{
 		"feature/agentapi",
 		"feature/dashboard",
-		"internal/feature/integrationapi",
+		"feature/integrationapi",
 	}
 	// contractPackages are what a feature lets the others know of it. The feature
 	// itself lies in impl below them. What only features need of each other lies
@@ -117,8 +117,8 @@ var (
 		"feature/hot_path",
 		"feature/hot_path/hard_limits",
 		"feature/humancheck",
-		"internal/feature/integrationapi",
-		"internal/feature/integrationapi/portal_api_keys",
+		"feature/integrationapi",
+		"feature/integrationapi/portal_api_keys",
 		"internal/feature/jobs",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
@@ -153,7 +153,7 @@ var (
 		"feature/geo",
 		"feature/hot_path",
 		"feature/humancheck",
-		"internal/feature/integrationapi",
+		"feature/integrationapi",
 		"internal/feature/jobs",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",

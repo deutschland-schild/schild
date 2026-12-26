@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
 // BlockedAddressesState holds the blocks in force (FEAT-04 §7, ADR-0009). It outlives a

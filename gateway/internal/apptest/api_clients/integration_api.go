@@ -15,9 +15,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
+	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 // Portal is a client of the integration API in a test.

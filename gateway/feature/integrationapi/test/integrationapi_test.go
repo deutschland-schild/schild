@@ -21,10 +21,10 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
-	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )
 
 var problemInstance = regexp.MustCompile(`"instance":"[^"]*",?`)
