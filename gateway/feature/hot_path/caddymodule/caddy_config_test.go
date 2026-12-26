@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/hardened_servers"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
@@ -106,7 +106,7 @@ func TestValidateWithTheWrapper(t *testing.T) {
 		t.Fatalf("%d servers: %v", len(m.Apps.HTTP.Servers), m.Apps.HTTP.Servers)
 	}
 	for name, s := range m.Apps.HTTP.Servers {
-		if w := wrappersOf(t, s); w[0] != hot_path.ConnectionLimitsWrapper {
+		if w := wrappersOf(t, s); w[0] != hardened_servers.ConnectionLimitsWrapper {
 			t.Fatalf("%s: %v", name, w)
 		}
 	}

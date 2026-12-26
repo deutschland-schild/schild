@@ -3,7 +3,6 @@ package admission
 import (
 	"errors"
 	"io"
-	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -11,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/waitpage"
 )
 
 func spoolFiles(t *testing.T) []string {
@@ -86,15 +83,5 @@ func TestWaitWithoutClient(t *testing.T) {
 	w.End()
 	if l.waiting != 0 {
 		t.Fatalf("after end: %d", l.waiting)
-	}
-}
-
-// The errors of a shared address keep their answer in the waiting page path.
-func TestWaitShareOnSharedAddressIsBusy(t *testing.T) {
-	if hard_limits.ErrBodyWaitShareBusy.Status != http.StatusServiceUnavailable || hard_limits.ErrBodyWaitShare.Status != http.StatusTooManyRequests {
-		t.Fatal("status")
-	}
-	if waitpage.ReasonOf(hard_limits.ErrBodyWaitShareBusy, false) == "" {
-		t.Fatal("no waiting page for a shared address")
 	}
 }

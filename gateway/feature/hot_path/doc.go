@@ -34,8 +34,8 @@
 //		reverse_proxy app:8080
 //	}
 //
-// ConnectionLimitsWrapper, RequestSeenRoute and HideServerHeadersRoute are what schild puts
-// into every server of a config itself.
+// RequestSeenRoute and HideServerHeadersRoute are the routes that schild puts into every server
+// of a config itself.
 //
 // The module has rules for that config (internal/for_caddy_config.go). It refuses one with a site
 // that reaches a backend without schild, unless its site block says `schild off`

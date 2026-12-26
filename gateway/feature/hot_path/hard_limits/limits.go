@@ -61,23 +61,9 @@ var (
 	errTooManyHeaders  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_headers"}
 	errHeadersTooLarge = &LimitError{Status: http.StatusBadRequest, Code: "headers_too_large"}
 	errTooManyCookies  = &LimitError{Status: http.StatusBadRequest, Code: "too_many_cookies"}
-	// Body limits (ADR-0003, contracts/body-limits.md). They act in every mode and
-	// write no incident. ErrBodyShare is a client over its share, ErrBodyShareBusy
-	// the same on a shared address, which never gets a 429 (FEAT-05).
-	ErrBodyShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeClientShare}
-	ErrBodyShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeClientShare}
-	ErrBodyBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeBusy}
-	// ErrBodyWaitShare: a client or network holds its share of memory in bodies
-	// waiting for the backend (ADR-0003), ErrBodyWaitShareBusy the same on a shared
-	// address.
-	ErrBodyWaitShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeWaitingShare}
-	ErrBodyWaitShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeWaitingShare}
-	// ErrRequestShare: a client or network holds its share of the requests
-	// waiting for the backend (ADR-0003), ErrRequestShareBusy the same on a shared
-	// address, ErrRequestBusy the whole gateway. No incident, in every mode.
-	ErrRequestShare     = &LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeRequestShare}
-	ErrRequestShareBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestShare}
-	ErrRequestBusy      = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestBusy}
+	// ErrBodyBusy: the gateway takes no more bodies at the moment (ADR-0003,
+	// contracts/body-limits.md). It acts in every mode and writes no incident.
+	ErrBodyBusy = &LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeBusy}
 	// ErrClientGone: the client left, or stalled until a read timeout of the
 	// server, while its body was read (ADR-0003). The status is what the request is
 	// recorded with; a client that only stalled gets to read it.

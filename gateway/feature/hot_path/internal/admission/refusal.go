@@ -19,6 +19,25 @@ const (
 	drainBytes = 64 << 10
 )
 
+// The refusals of what the gateway takes on at once (ADR-0003, contracts/body-limits.md), next to
+// hard_limits.ErrBodyBusy. They act in every mode and write no incident.
+var (
+	// errBodyShare is a client over its share, ErrBodyShareBusy the same on a shared
+	// address, which never gets a 429 (FEAT-05).
+	errBodyShare     = &hard_limits.LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeClientShare}
+	ErrBodyShareBusy = &hard_limits.LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeClientShare}
+	// errBodyWaitShare: a client or network holds its share of memory in bodies
+	// waiting for the backend, ErrBodyWaitShareBusy the same on a shared address.
+	errBodyWaitShare     = &hard_limits.LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeWaitingShare}
+	ErrBodyWaitShareBusy = &hard_limits.LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeWaitingShare}
+	// errRequestShare: a client or network holds its share of the requests waiting for
+	// the backend, ErrRequestShareBusy the same on a shared address, ErrRequestBusy the
+	// whole gateway.
+	errRequestShare     = &hard_limits.LimitError{Status: http.StatusTooManyRequests, Code: bodylimit.CodeRequestShare}
+	ErrRequestShareBusy = &hard_limits.LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestShare}
+	ErrRequestBusy      = &hard_limits.LimitError{Status: http.StatusServiceUnavailable, Code: bodylimit.CodeRequestBusy}
+)
+
 // RefusalOf is the limit of a refused admission.
 func RefusalOf(status int, code string) *hard_limits.LimitError {
 	limited := status == http.StatusTooManyRequests
@@ -30,13 +49,13 @@ func RefusalOf(status int, code string) *hard_limits.LimitError {
 	}
 	switch code {
 	case bodylimit.CodeClientShare:
-		return pick(hard_limits.ErrBodyShare, hard_limits.ErrBodyShareBusy)
+		return pick(errBodyShare, ErrBodyShareBusy)
 	case bodylimit.CodeWaitingShare:
-		return pick(hard_limits.ErrBodyWaitShare, hard_limits.ErrBodyWaitShareBusy)
+		return pick(errBodyWaitShare, ErrBodyWaitShareBusy)
 	case bodylimit.CodeRequestShare:
-		return pick(hard_limits.ErrRequestShare, hard_limits.ErrRequestShareBusy)
+		return pick(errRequestShare, ErrRequestShareBusy)
 	case bodylimit.CodeRequestBusy:
-		return hard_limits.ErrRequestBusy
+		return ErrRequestBusy
 	}
 	return hard_limits.ErrBodyBusy
 }
@@ -47,9 +66,9 @@ func AbortReason(limit *hard_limits.LimitError) string {
 	switch limit {
 	case hard_limits.ErrBodyTooLarge, hard_limits.ErrRawTooLarge:
 		return bodylimit.AbortTooLarge
-	case hard_limits.ErrBodyShare, hard_limits.ErrBodyShareBusy:
+	case errBodyShare, ErrBodyShareBusy:
 		return bodylimit.AbortShare
-	case hard_limits.ErrBodyWaitShare, hard_limits.ErrBodyWaitShareBusy:
+	case errBodyWaitShare, ErrBodyWaitShareBusy:
 		return bodylimit.AbortWaiting
 	case hard_limits.ErrBodyBusy:
 		return bodylimit.AbortBusy

@@ -6,6 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/waitingpage"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission"
 )
 
 // ReasonOf is the fail-closed reason of a refused request that may
@@ -18,8 +19,8 @@ func ReasonOf(limit *hard_limits.LimitError, notReady bool) string {
 		return waitingpage.ReasonWAFBusy
 	case limit == hard_limits.ErrTimeout && !notReady:
 		return waitingpage.ReasonWAFTimeout
-	case limit == hard_limits.ErrBodyBusy, limit == hard_limits.ErrBodyShareBusy, limit == hard_limits.ErrBodyWaitShareBusy,
-		limit == hard_limits.ErrRequestBusy, limit == hard_limits.ErrRequestShareBusy:
+	case limit == hard_limits.ErrBodyBusy, limit == admission.ErrBodyShareBusy, limit == admission.ErrBodyWaitShareBusy,
+		limit == admission.ErrRequestBusy, limit == admission.ErrRequestShareBusy:
 		return waitingpage.ReasonBodyBusy
 	}
 	return ""

@@ -1,13 +1,8 @@
 package hot_path
 
-// The Caddy modules of the hot path that schild puts into every server of a config. An
-// operator never writes them.
-const (
-	// ConnectionLimitsWrapper is the listener wrapper with the limits of connections.
-	ConnectionLimitsWrapper = "schild_conns"
-	// RequestSeenHandler is the handler of the first route of every server.
-	RequestSeenHandler = "schild_request_seen"
-)
+// RequestSeenHandler is the Caddy module that handles the first route of every server of a
+// config. An operator never writes it.
+const RequestSeenHandler = "schild_request_seen"
 
 // The routes that schild itself puts in front of a server (internal/hardened_servers). Each matches
 // every request and lets it pass, so they are no site of the operator.

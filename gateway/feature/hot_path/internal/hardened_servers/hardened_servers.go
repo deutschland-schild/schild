@@ -18,6 +18,10 @@ import (
 // redirectServer is the start of the name of a server that writeOutRedirects adds.
 const redirectServer = "schild_redirects"
 
+// ConnectionLimitsWrapper is the Caddy module that wraps the listener of every server, with the
+// limits of connections. An operator never writes it.
+const ConnectionLimitsWrapper = "schild_conns"
+
 // HardenServers puts the limits of connections around every server of config and refuses
 // QUIC 0-RTT there. With hideServerHeaders no answer has the headers Server and Via.
 func HardenServers(config map[string]any, hideServerHeaders bool) {
@@ -89,7 +93,7 @@ type listenerWrapper struct {
 // address of a connection for a proxy's exactly when the server reads the proxy protocol.
 func limitsConnections(wrappers []listenerWrapper) bool {
 	proxied := slices.ContainsFunc(wrappers, func(w listenerWrapper) bool { return w.Wrapper == "proxy_protocol" })
-	return len(wrappers) > 0 && wrappers[0] == listenerWrapper{Wrapper: hot_path.ConnectionLimitsWrapper, Proxied: proxied}
+	return len(wrappers) > 0 && wrappers[0] == listenerWrapper{Wrapper: ConnectionLimitsWrapper, Proxied: proxied}
 }
 
 // frontRoutes are the routes every server begins with after HardenServers.
@@ -118,7 +122,7 @@ func limitConns(server map[string]any) {
 			hasTLS = true
 		}
 	}
-	mine := map[string]any{"wrapper": hot_path.ConnectionLimitsWrapper}
+	mine := map[string]any{"wrapper": ConnectionLimitsWrapper}
 	if proxied {
 		mine["proxied"] = true
 	}

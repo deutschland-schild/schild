@@ -15,6 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/hardened_servers"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/reload_socket"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
@@ -43,7 +44,7 @@ var afterActive func()
 
 // CaddyModule gives the wrapper a name below caddy.listeners, where Caddy looks for it.
 func (ConnWrapper) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "caddy.listeners." + hot_path.ConnectionLimitsWrapper, New: func() caddy.Module { return new(ConnWrapper) }}
+	return caddy.ModuleInfo{ID: "caddy.listeners." + hardened_servers.ConnectionLimitsWrapper, New: func() caddy.Module { return new(ConnWrapper) }}
 }
 
 // Provision hooks the state of connections into the server: only the server knows
