@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -109,7 +109,7 @@ func TestARequestForAValueWithAnExceptionAddsItsRules(t *testing.T) {
 	// builds and holds.
 	var many []string
 	for id := 911100; id < 945000 && len(many) < 2*contractapi.MaxExceptionRules; id += 10 {
-		if !slices.Contains(z.Rules, strconv.Itoa(id)) && h.Module[*impl.WAFService]().HasRule(rules.RepoCRS, strconv.Itoa(id)) {
+		if !slices.Contains(z.Rules, strconv.Itoa(id)) && h.Module[*internal.WAFService]().HasRule(rules.RepoCRS, strconv.Itoa(id)) {
 			many = append(many, strconv.Itoa(id))
 		}
 	}

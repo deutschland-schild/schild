@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/feature/waf/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -20,7 +20,7 @@ import (
 func TestRulesOutliveAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	gateway := h.Gateway.Identity
-	module := h.Module[*impl.WAFService]()
+	module := h.Module[*internal.WAFService]()
 	var loops []string
 	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start
 	inst := module.Engine.Current()
@@ -31,7 +31,7 @@ func TestRulesOutliveAReload(t *testing.T) {
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}
-		now := h.Module[*impl.WAFService]()
+		now := h.Module[*internal.WAFService]()
 		if now == module {
 			t.Fatal("the reload kept the module of the config before")
 		}

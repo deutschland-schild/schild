@@ -15,19 +15,19 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/config"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/waf_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/waf_tables"
 )
 
 func init() {
 	caddy.RegisterModule(new(WAFServiceFactory))
-	command_line.Register(impl.RulesCommand)
+	command_line.Register(internal.RulesCommand)
 	table_definitions.Register(waf_tables.Tables())
 }
 
-// wafStates has the rules of each running gateway. impl.WAFState says why they outlive
+// wafStates has the rules of each running gateway. internal.WAFState says why they outlive
 // a reload.
-var wafStates = state_pool.New[*impl.WAFState]()
+var wafStates = state_pool.New[*internal.WAFState]()
 
 // WAFServiceFactory is the Caddy module schild.waf. Caddy makes one for every config and
 // fills in its settings, and Build makes the WAFService that runs.
@@ -50,7 +50,7 @@ func (m *WAFServiceFactory) Provision(caddy.Context) error {
 func (m *WAFServiceFactory) Validate() error { return m.Check() }
 
 func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewWAFService(m.WAFConfig, wafStates.Take(c, func() *impl.WAFState { return impl.NewWAFState(c) })), nil
+	return internal.NewWAFService(m.WAFConfig, wafStates.Take(c, func() *internal.WAFState { return internal.NewWAFState(c) })), nil
 }
 
 // EvalTimeout is for a command that has no gateway to ask.
@@ -60,10 +60,10 @@ func (m *WAFServiceFactory) EvalTimeout() time.Duration {
 
 // CheckCaddyConfig refuses states of the rule repositories that no website can have.
 func (*WAFServiceFactory) CheckCaddyConfig(_, _ []byte, of modules.CaddyConfigFor) ([]string, error) {
-	return nil, impl.CheckCaddyConfig(of)
+	return nil, internal.CheckCaddyConfig(of)
 }
 
-func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
+func (*WAFServiceFactory) PreflightChecks() preflight.Checks { return internal.PreflightChecks() }
 
 var (
 	_ modules.SchildServiceFactory      = (*WAFServiceFactory)(nil)

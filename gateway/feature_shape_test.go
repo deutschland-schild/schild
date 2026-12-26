@@ -49,7 +49,6 @@ var exportsMoreThanNeeded = []string{
 // an impl that is not listed, so the list only shrinks.
 var stillNamedImpl = map[string]string{
 	"preflight": "cmd/schild makes the checks of preflight before Caddy starts",
-	"waf":       "renamed next: the storage no longer imports its tables",
 }
 
 // codeFolder is the folder below feature/<name> that holds its code.

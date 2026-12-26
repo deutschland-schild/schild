@@ -7,16 +7,16 @@ package waftest
 import (
 	"log/slog"
 
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 )
 
 // WAFService is the service of the module.
-type WAFService = impl.WAFService
+type WAFService = internal.WAFService
 
 // HubOfGroup is what a group needs of the source of the hub rules.
-type HubOfGroup = impl.HubOfGroup
+type HubOfGroup = internal.HubOfGroup
 
 // NewHubExchange hands the hub rules to the group.
-func NewHubExchange(log *slog.Logger) *impl.HubExchange {
-	return impl.NewHubExchange(log)
+func NewHubExchange(log *slog.Logger) *internal.HubExchange {
+	return internal.NewHubExchange(log)
 }

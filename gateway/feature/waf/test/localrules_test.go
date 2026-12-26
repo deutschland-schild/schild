@@ -18,8 +18,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -132,7 +132,7 @@ func TestReloadMovesWhatDependsOnTheSet(t *testing.T) {
 	if apptest.ConfigHashOf(r.h.Gateway) == before {
 		t.Fatal("the config version stayed")
 	}
-	if !r.h.Module[*impl.WAFService]().HasRule(rules.RepoLocal, "1000001") {
+	if !r.h.Module[*internal.WAFService]().HasRule(rules.RepoLocal, "1000001") {
 		t.Fatal("the rule list does not know the new rule")
 	}
 	// A start with these rules has the same version.
@@ -232,11 +232,11 @@ func TestReloadUnchangedBuildsNothing(t *testing.T) {
 	if resp := r.reload(); !resp.OK {
 		t.Fatalf("%+v", resp)
 	}
-	before := r.h.Module[*impl.WAFService]().Engine.Current()
+	before := r.h.Module[*internal.WAFService]().Engine.Current()
 	if resp := r.reload(); !resp.OK || !resp.Unchanged || resp.RulesLoaded != 1 {
 		t.Fatalf("%+v", resp)
 	}
-	if r.h.Module[*impl.WAFService]().Engine.Current() != before {
+	if r.h.Module[*internal.WAFService]().Engine.Current() != before {
 		t.Fatal("an unchanged set was built again")
 	}
 }
@@ -302,7 +302,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	go func() { done <- r.reload() }()
 	// A swap of another source while the build runs bumps the generation.
 	for i := 0; i < 2; i++ {
-		if _, err := r.h.Module[*impl.WAFService]().Composer.SetExceptions(""); err != nil {
+		if _, err := r.h.Module[*internal.WAFService]().Composer.SetExceptions(""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -312,7 +312,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	if got := r.status("/stop-here"); got != http.StatusForbidden {
 		t.Fatalf("the reload was lost: %d", got)
 	}
-	if !strings.Contains(r.h.Module[*impl.WAFService]().LocalRulesText(), "1000001") {
+	if !strings.Contains(r.h.Module[*internal.WAFService]().LocalRulesText(), "1000001") {
 		t.Fatal("no local rules")
 	}
 }

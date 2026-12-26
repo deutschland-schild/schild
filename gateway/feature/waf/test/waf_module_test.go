@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -68,7 +68,7 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 	if got := h.Visit("GET", script, "203.0.113.5", "", "").StatusCode; got != http.StatusForbidden {
 		t.Fatalf("an attack: %d", got)
 	}
-	w := h.Module[*impl.WAFService]()
+	w := h.Module[*internal.WAFService]()
 	h.WaitFor("the hit in the rule list", func() bool {
 		h.Flush()
 		d, err := w.Rule(rules.RepoCRS, "941100")
@@ -95,7 +95,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 	if err := change.Apply(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	crs, err := h.Module[*impl.WAFService]().Repository(rules.RepoCRS)
+	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
 	if err != nil || crs.State != rules.StateBlock || crs.StateSource != author.Config {
 		t.Errorf("%+v %v, want the state of the new config", crs, err)
 	}
@@ -113,7 +113,7 @@ func TestInvalidStoredRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := apptest.New(t, apptest.Options{Dir: h.Dir})
-	if s := again.Module[*impl.WAFService]().State(rules.RepoCRS); s != rules.StateBlock || !apptest.SettingsDropped(again.Gateway) {
+	if s := again.Module[*internal.WAFService]().State(rules.RepoCRS); s != rules.StateBlock || !apptest.SettingsDropped(again.Gateway) {
 		t.Errorf("state %q, dropped %v", s, apptest.SettingsDropped(again.Gateway))
 	}
 	notes := func() []string {
@@ -122,7 +122,7 @@ func TestInvalidStoredRules(t *testing.T) {
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := again.Module[*impl.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+	if _, err := again.Module[*internal.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); apptest.SettingsDropped(again.Gateway) || len(n) != 0 {
@@ -139,13 +139,13 @@ func TestRulesOfTheOverlay(t *testing.T) {
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)
 	}
-	restart := func(want rules.State) *impl.WAFService {
+	restart := func(want rules.State) *internal.WAFService {
 		t.Helper()
 		if err := h.Stop(); err != nil {
 			t.Fatal(err)
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
-		w := h.Module[*impl.WAFService]()
+		w := h.Module[*internal.WAFService]()
 		if s := w.State(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Module[storage.Storage]().Retention().EventsDays != 9 {
 			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Module[storage.Storage]().Retention())
 		}

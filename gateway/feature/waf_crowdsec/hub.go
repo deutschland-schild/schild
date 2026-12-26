@@ -36,7 +36,7 @@ const maxListItems = 16
 var imageSnapshot []byte
 
 // Builder puts hub rules into the running WAF (the composer of
-// feature/waf/impl/registry).
+// feature/waf/internal/registry).
 type Builder interface {
 	SetHub(hub []waf.HubRule)
 	HubLoaded() int
@@ -64,7 +64,7 @@ type Options struct {
 	Log      *slog.Logger
 	Now      func() time.Time
 	// Decisions are the decisions of people and agents on single rules
-	// (feature/waf/impl/registry); nil: none.
+	// (feature/waf/internal/registry); nil: none.
 	Decisions Decisions
 	// Image is the snapshot of the image (nil: the embedded one).
 	Image []byte

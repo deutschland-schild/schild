@@ -2,4 +2,4 @@
 #MISE description="Coraza accepts every valid SecLang vector"
 set -euo pipefail
 
-go test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./feature/waf/impl/engine
+go test -count=1 -run 'TestCoraza|TestCRSLoadsAndScores|TestArgumentsLimit' -v ./feature/waf/internal/engine

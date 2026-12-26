@@ -146,7 +146,7 @@ const components = [
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',
     description: 'The gate runs the firewall inspection with a time budget. Rule matches inform the decision. If inspection fails, the gate returns HTTP 503.',
-    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/impl/request_inspection/inspector'), 'Rule handling': code('feature/waf/impl/request_inspection/rule_effects') },
+    links: { 'Rules & exceptions': feature('waf-and-rules'), 'Evaluation': code('feature/waf/internal/request_inspection/inspector'), 'Rule handling': code('feature/waf/internal/request_inspection/rule_effects') },
   },
 ] as const
 

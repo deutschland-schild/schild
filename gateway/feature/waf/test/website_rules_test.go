@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 )
@@ -138,11 +138,11 @@ func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
 	if code, _ := apptest.GetHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 200 {
 		t.Errorf("a.example: %d, want the request passed", code)
 	}
-	if s := h.Module[*impl.WAFService]().OwnStates("a.example").InForce(rules.RepoCRS, h.Module[*impl.WAFService]().State(rules.RepoCRS)); s != rules.StateOff {
+	if s := h.Module[*internal.WAFService]().OwnStates("a.example").InForce(rules.RepoCRS, h.Module[*internal.WAFService]().State(rules.RepoCRS)); s != rules.StateOff {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.
-	crs, err := h.Module[*impl.WAFService]().Repository(rules.RepoCRS)
+	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
 	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != rules.StateBlock || crs.Websites[0].Effect != rules.EffectOff {
 		t.Errorf("websites of crs: %+v %v, want a.example with state block and effect off", crs.Websites, err)
 	}

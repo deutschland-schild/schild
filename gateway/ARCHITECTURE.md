@@ -498,7 +498,7 @@ processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` whil
 | What a feature can do with a request | [feature/hot_path/answer.go](feature/hot_path/answer.go), [inspection.go](feature/hot_path/inspection.go), [finished_request.go](feature/hot_path/finished_request.go) |
 | What becomes of a finished request | [feature/monitoring/internal/for_hot_path.go](feature/monitoring/internal/for_hot_path.go), [feature/events/internal/for_hot_path.go](feature/events/internal/for_hot_path.go) |
 | How many requests and bodies at once | [feature/hot_path/internal/admission/admission.go](feature/hot_path/internal/admission/admission.go) |
-| What the rules do with a request | [feature/waf/impl/request_inspection/inspector.go](feature/waf/impl/request_inspection/inspector.go) |
+| What the rules do with a request | [feature/waf/internal/request_inspection/inspector.go](feature/waf/internal/request_inspection/inspector.go) |
 | What the gate asks its modules | [feature/hot_path/internal/request_path/model.go](feature/hot_path/internal/request_path/model.go) (`Modules`) |
 | The core | [internal/core/doc.go](internal/core/doc.go) |
 | The steps of a module | [core/modules/module.go](core/modules/module.go), [slots.go](core/modules/slots.go), [find.go](core/modules/find.go) |
@@ -506,6 +506,6 @@ processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` whil
 | Caddy handler and directive | [feature/hot_path/caddymodule/handler.go](feature/hot_path/caddymodule/handler.go) |
 | Config of Caddy for one application | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |
-| WAF engine and rule sets | [feature/waf/impl/engine/instance.go](feature/waf/impl/engine/instance.go) |
+| WAF engine and rule sets | [feature/waf/internal/engine/instance.go](feature/waf/internal/engine/instance.go) |
 | One feature, start to finish | [feature/export/doc.go](feature/export/doc.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [feature_shape_test.go](feature_shape_test.go), [module_interfaces_test.go](module_interfaces_test.go), [quality_test.go](quality_test.go) |
