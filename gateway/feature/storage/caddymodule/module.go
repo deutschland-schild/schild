@@ -11,14 +11,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(StorageServiceFactory))
 }
 
-var storageStates = state_pool.New[*impl.StorageState]()
+var storageStates = state_pool.New[*internal.StorageState]()
 
 // StorageServiceFactory is the Caddy module schild.storage. Caddy makes one for every
 // config and fills in its settings, and Build makes the StorageService that runs.
@@ -57,15 +57,15 @@ func (m *StorageServiceFactory) StartOnlyChanges(running modules.SchildServiceFa
 
 // Build opens schild.db for the first config of a gateway, and upgrades it.
 func (m *StorageServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := storageStates.TakeOrLoad(c, func() (*impl.StorageState, error) { return impl.OpenStorageState(c) })
+	state, err := storageStates.TakeOrLoad(c, func() (*internal.StorageState, error) { return internal.OpenStorageState(c) })
 	if err != nil {
 		return nil, err
 	}
-	return impl.NewStorageService(m.StorageConfig, state), nil
+	return internal.NewStorageService(m.StorageConfig, state), nil
 }
 
 // PreflightChecks are those of `schild preflight`.
-func (*StorageServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
+func (*StorageServiceFactory) PreflightChecks() preflight.Checks { return internal.PreflightChecks() }
 
 var (
 	_ modules.SchildServiceFactory      = (*StorageServiceFactory)(nil)

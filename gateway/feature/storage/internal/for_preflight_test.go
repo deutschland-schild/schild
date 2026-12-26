@@ -1,4 +1,4 @@
-package impl_test
+package internal_test
 
 import (
 	"errors"
@@ -12,7 +12,7 @@ import (
 	preflight "github.com/deutschland-schild/schild/gateway/feature/preflight/impl"
 	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule" // it brings the check
 	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 )
 
@@ -24,10 +24,10 @@ func TestPreflightStorageBudget(t *testing.T) {
 	if err := preflight.PreflightCommand.Run([]string{"-config", good, "-data", data}); err != nil {
 		t.Fatalf("default budget refused: %v", err)
 	}
-	prev := *impl.BudgetCheck
-	t.Cleanup(func() { *impl.BudgetCheck = prev })
+	prev := *internal.BudgetCheck
+	t.Cleanup(func() { *internal.BudgetCheck = prev })
 	var gotWebsites int
-	*impl.BudgetCheck = func(tempSpace int64, _ int, bounds monitoring.StorageBounds, dir string, websites int) (diskbudget.Figures, error) {
+	*internal.BudgetCheck = func(tempSpace int64, _ int, bounds monitoring.StorageBounds, dir string, websites int) (diskbudget.Figures, error) {
 		gotWebsites = websites
 		// The audit's example: max_size_mb 100000 on a 20 GB disk.
 		in := diskbudget.Input(tempSpace, 100000, bounds, websites)

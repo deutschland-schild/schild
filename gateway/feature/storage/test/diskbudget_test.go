@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -17,7 +17,7 @@ func TestStorageBudgetChecked(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
 	deadline := time.Now().Add(5 * time.Second)
-	kept := h.Module[*impl.StorageService]()
+	kept := h.Module[*internal.StorageService]()
 	for kept.DiskBudget() == nil && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}

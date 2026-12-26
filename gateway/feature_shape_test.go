@@ -58,7 +58,6 @@ var stillNamedImpl = map[string]string{
 	"preflight":      "cmd/schild makes the checks of preflight before Caddy starts",
 	"setup_wizard":   "renamed next, when tests outside use a test package of the feature",
 	"status_command": "renamed next, when tests outside use a test package of the feature",
-	"storage":        "renamed next, when tests outside use a test package of the feature",
 	"waf":            "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
 }
 

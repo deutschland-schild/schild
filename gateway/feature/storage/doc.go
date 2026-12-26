@@ -20,7 +20,7 @@
 //     changed settings of the retention still apply, and whether the disk has room for all
 //     the gateway may store.
 //   - store is the open file: transactions, values under a key, the upgrade, the clean-up.
-//     A feature describes its tables in impl/<name>_tables (table_definitions), and
+//     A feature describes its tables in internal/<name>_tables (table_definitions), and
 //     store makes, cleans and shares them. Tables that more than one module works with
 //     lie in store with their queries.
 //   - retention has the settings that people change.
@@ -46,7 +46,7 @@
 //     profile, of schild.behaviour and of schild.waf. One that changes nothing
 //     has none.
 //   - A group shares the values and tables of schild.db also with a gateway whose build lacks
-//     the module they belong to (impl/for_cluster.go).
+//     the module they belong to (internal/for_cluster.go).
 //   - diskbudget adds up all bounded files of the gateway and compares them with the
 //     space on the disk. The monitoring shows the result as a hint.
 //   - A config that is refused never comes to Stop. The StatePool closes the database then.

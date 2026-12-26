@@ -5,8 +5,8 @@
 package storagetest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 )
 
 // StorageService is the service of the module.
-type StorageService = impl.StorageService
+type StorageService = internal.StorageService
