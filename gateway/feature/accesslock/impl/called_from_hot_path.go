@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/access_page"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // AnswerLockedWebsite answers a request to a locked website (FEAT-09): the login form at

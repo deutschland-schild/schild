@@ -15,8 +15,8 @@ The request path is one chain, top-down, and imports only point down:
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
 | Contracts between modules | `core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `ProvidesSiteBlocks`, …). It is the list of what the core asks any module |
-| Request gate | `internal/feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
-| Rest of the hot path | `internal/feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
+| Request gate | `feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
+| Rest of the hot path | `feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
 | Core | `internal/core/*` | Changing how a gateway runs, whatever its modules do: the steps of a module, reloads, the config of Caddy. `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
 | What decides about a request | `internal/feature/*` | Adding or changing one protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | What others are built on | `internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
@@ -47,8 +47,8 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection | `internal/feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `internal/feature/hot_path/impl/request_path`; brings its own endpoints |
-| New hot-path helper (attribution, limit, page) | `internal/feature/hot_path/impl/<name>`; without state and of use to others too `internal/lib/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
+| New protection | `internal/feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `feature/hot_path/impl/request_path`; brings its own endpoints |
+| New hot-path helper (attribution, limit, page) | `feature/hot_path/impl/<name>`; without state and of use to others too `internal/lib/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to, `impl/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `impl` of that API | OpenAPI contract first, then handler |
 | New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
 | New check before a start | `impl/for_preflight.go` of the module it belongs to (`preflight.ProvidesPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
@@ -113,7 +113,7 @@ mise run //gateway:test                     # vet (dev and release tags) + full 
 Use `mise run //gateway:test:unit` while editing and `mise run //gateway:test` before a commit:
 the tests of `internal/core/test` and `internal/feature/<name>/test` start real gateways and
 measure time windows, so `//gateway:test` runs them in separate processes ([mise/lib/go-test.sh](mise/lib/go-test.sh)). `mise run //gateway:bench` runs the
-overhead benchmarks (`internal/feature/hot_path/impl/request_path`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
+overhead benchmarks (`feature/hot_path/impl/request_path`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

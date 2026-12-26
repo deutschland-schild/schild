@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )

@@ -5,8 +5,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 

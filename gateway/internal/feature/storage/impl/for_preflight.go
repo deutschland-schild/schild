@@ -6,9 +6,9 @@ import (
 	"io"
 
 	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"

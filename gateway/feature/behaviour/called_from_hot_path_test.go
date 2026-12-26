@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // The hot path calls the WatchedRequest without a look whether there is one.

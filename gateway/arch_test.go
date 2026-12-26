@@ -23,8 +23,8 @@ const (
 // gone passes and checks nothing.
 var (
 	contractsPackage    = "core/modules"
-	requestPathPackage  = "internal/feature/hot_path/impl/request_path"
-	hotPathPackage      = "internal/feature/hot_path"
+	requestPathPackage  = "feature/hot_path/impl/request_path"
+	hotPathPackage      = "feature/hot_path"
 	corePackage         = "internal/core"
 	storePackage        = "internal/feature/storage/store"
 	storedEventsPackage = "feature/events/stored_events"
@@ -45,7 +45,7 @@ var (
 		"feature/events",
 		"feature/export",
 		"feature/geo",
-		"internal/feature/hot_path",
+		"feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/jobs",
 		"internal/feature/metrics",
@@ -69,7 +69,7 @@ var (
 		"internal/lib/decide",
 		"internal/host/failopen",
 		"feature/geo",
-		"internal/feature/hot_path",
+		"feature/hot_path",
 		"internal/feature/humancheck/impl/interstitial_page",
 		"internal/feature/metrics",
 		"internal/feature/monitoring",
@@ -114,8 +114,8 @@ var (
 		"feature/events",
 		"feature/events/stored_events",
 		"feature/geo",
-		"internal/feature/hot_path",
-		"internal/feature/hot_path/hard_limits",
+		"feature/hot_path",
+		"feature/hot_path/hard_limits",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/integrationapi/portal_api_keys",
@@ -151,7 +151,7 @@ var (
 		"feature/events",
 		"feature/export",
 		"feature/geo",
-		"internal/feature/hot_path",
+		"feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
 		"internal/feature/jobs",
@@ -436,7 +436,7 @@ var factsOfRequests = []string{
 // stands in its CalledFromHotPath.
 func TestHotPathImportsContractsOnly(t *testing.T) {
 	imported := map[string]bool{}
-	for _, file := range parseGateway(t).code("internal/feature/hot_path", true) {
+	for _, file := range parseGateway(t).code("feature/hot_path", true) {
 		for _, spec := range file.syntax.Imports {
 			target := strings.TrimPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
 			feature := featureOf(target)

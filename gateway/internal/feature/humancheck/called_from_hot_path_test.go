@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // In a build without the module every request goes on, and nobody is named as the reason.

@@ -21,8 +21,8 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 )
 

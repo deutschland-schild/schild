@@ -8,9 +8,9 @@ import (
 
 	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 )
 
 const (

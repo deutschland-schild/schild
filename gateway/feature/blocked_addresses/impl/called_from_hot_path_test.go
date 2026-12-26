@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 func TestAnswerBlockedAddress(t *testing.T) {

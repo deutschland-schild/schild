@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 // ingressOf is the config of a Caddyfile, for a gateway that runs alone or in a group.

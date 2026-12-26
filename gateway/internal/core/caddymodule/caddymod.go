@@ -5,7 +5,7 @@
 // pinned version.
 //
 // The handler, the directive and the wrapper around the connections are modules
-// of the hot path (internal/feature/hot_path/caddymodule), which also puts the wrapper into
+// of the hot path (feature/hot_path/caddymodule), which also puts the wrapper into
 // every server.
 //
 // Standard Caddy modules are compiled in as in the stock `caddy` binary

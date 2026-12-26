@@ -19,11 +19,11 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	hot_path_impl "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
-	hot_path_impl "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 )
 
 // LoadedBuild is a gateway that runs, with one website that answers "app ok".

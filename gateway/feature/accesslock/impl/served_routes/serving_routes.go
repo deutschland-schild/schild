@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // routesServing returns everything in an adapted config that can decide a

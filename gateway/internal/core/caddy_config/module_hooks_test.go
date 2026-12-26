@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
-	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 // changing and checking are modules with one hook each.

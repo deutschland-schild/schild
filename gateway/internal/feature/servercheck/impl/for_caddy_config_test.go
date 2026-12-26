@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 )
 
 const wantRollWarning = "log_roll_disabled: output file /var/log/caddy/access.log uses roll_disabled; the embedded Caddy does not reopen it, so the logrotate rule needs copytruncate (schild check: logs.logrotate_config)"

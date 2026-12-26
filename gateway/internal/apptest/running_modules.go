@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/impl/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/released_clients"

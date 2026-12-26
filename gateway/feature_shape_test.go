@@ -32,8 +32,8 @@ var notYetInShape = []string{
 // TEMPORARY: a package leaves the list when those names are private. The test fails for
 // one that has none left and is still listed, so the list only shrinks.
 var exportsMoreThanNeeded = []string{
-	"internal/feature/hot_path/impl/admission/memlimit",
-	"internal/feature/hot_path/impl/request_path",
+	"feature/hot_path/impl/admission/memlimit",
+	"feature/hot_path/impl/request_path",
 	"internal/feature/servercheck/host_agent",
 	"internal/feature/servercheck/host_check",
 	"internal/feature/servercheck/host_cli",
@@ -659,7 +659,7 @@ func (s *gatewaySource) calledFromHotPathProblems(name, folder string) []string 
 // hotPathFinds reports whether the hot path looks for the module of another feature. It does so
 // with a type of the top package of that feature, or with its value for "not there".
 func (s *gatewaySource) hotPathFinds(folder string) (found bool) {
-	const hotPath = "internal/feature/hot_path"
+	const hotPath = "feature/hot_path"
 	if folder == hotPath {
 		return false
 	}

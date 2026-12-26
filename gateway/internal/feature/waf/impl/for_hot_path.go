@@ -1,6 +1,6 @@
 package impl
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+import "github.com/deutschland-schild/schild/gateway/feature/hot_path"
 
 func (s *WAFState) FinishedStage() hot_path.FinishedStage { return s }
 

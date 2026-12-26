@@ -3,7 +3,7 @@ package crawlers
 import (
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // CalledFromHotPath is what runs with every request.

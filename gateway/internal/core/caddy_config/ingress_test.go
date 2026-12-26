@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 func adapt(t *testing.T, caddyfile string) []byte {

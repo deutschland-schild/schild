@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 )
 
 // manyArgs is a GET query like the re-measurement's (n short arguments of

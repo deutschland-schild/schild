@@ -16,8 +16,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/feature/events/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 )
 
 // This build has the hot path, which every one needs, and the event log, and nobody has the

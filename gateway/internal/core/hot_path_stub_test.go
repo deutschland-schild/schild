@@ -2,7 +2,7 @@ package core
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 // hotPathStub stands for the hot path in tests that send no request. It is a hot_path.HotPath, because
