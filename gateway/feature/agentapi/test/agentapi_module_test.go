@@ -17,7 +17,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/firewall"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"

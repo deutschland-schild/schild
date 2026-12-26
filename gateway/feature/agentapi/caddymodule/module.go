@@ -12,17 +12,17 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/config"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(AgentAPIServiceFactory))
-	command_line.Register(impl.TokenCommand)
+	command_line.Register(internal.TokenCommand)
 }
 
 // agentAPIStates holds the state of each running gateway. It outlives a reload
-// (impl.AgentAPIState says why).
-var agentAPIStates = state_pool.New[*impl.AgentAPIState]()
+// (internal.AgentAPIState says why).
+var agentAPIStates = state_pool.New[*internal.AgentAPIState]()
 
 // AgentAPIServiceFactory is the Caddy module schild.agentapi. Caddy makes one for
 // every config and fills in its settings, and Build makes the AgentAPIService that runs.
@@ -50,7 +50,7 @@ func (m *AgentAPIServiceFactory) OwnListener() modules.OwnListener {
 }
 
 func (m *AgentAPIServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewAgentAPIService(m.AgentAPIConfig, c, agentAPIStates.Take(c, impl.NewAgentAPIState)), nil
+	return internal.NewAgentAPIService(m.AgentAPIConfig, c, agentAPIStates.Take(c, internal.NewAgentAPIState)), nil
 }
 
 var (

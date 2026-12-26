@@ -3,13 +3,13 @@
 package agentapitest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/internal"
 )
 
 // AgentConfigVersion is the hash of the settings and the local rules, as the agent API reports it.
 func AgentConfigVersion(settings []byte, localRules string) string {
-	return impl.ConfigVersion(settings, localRules)
+	return internal.ConfigVersion(settings, localRules)
 }
 
 // TokenCommand is `schild token`.
-var TokenCommand = impl.TokenCommand
+var TokenCommand = internal.TokenCommand

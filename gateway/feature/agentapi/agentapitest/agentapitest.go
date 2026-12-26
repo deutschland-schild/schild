@@ -5,16 +5,16 @@ package agentapitest
 import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/config"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/internal"
 )
 
 // AgentAPIService is the service of the module.
-type AgentAPIService = impl.AgentAPIService
+type AgentAPIService = internal.AgentAPIService
 
 // NewAgentAPIService counts on in state.
 func NewAgentAPIService(settings config.AgentAPIConfig, core modules.SchildCore, state *AgentAPIState) *AgentAPIService {
-	return impl.NewAgentAPIService(settings, core, state)
+	return internal.NewAgentAPIService(settings, core, state)
 }
 
 // AgentAPIState is what the agent API keeps over a reload.
-type AgentAPIState = impl.AgentAPIState
+type AgentAPIState = internal.AgentAPIState
