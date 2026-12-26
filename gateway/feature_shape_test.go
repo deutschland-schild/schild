@@ -32,8 +32,8 @@ var notYetInShape = []string{
 // TEMPORARY: a package leaves the list when those names are private. The test fails for
 // one that has none left and is still listed, so the list only shrinks.
 var exportsMoreThanNeeded = []string{
-	"feature/hot_path/impl/admission/memlimit",
-	"feature/hot_path/impl/request_path",
+	"feature/hot_path/internal/admission/memlimit",
+	"feature/hot_path/internal/request_path",
 	"feature/servercheck/host_agent",
 	"feature/servercheck/host_check",
 	"feature/servercheck/host_cli",
@@ -52,7 +52,6 @@ var stillNamedImpl = map[string]string{
 	"behaviour": "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",
 	"dashboard": "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
 	"events":    "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
-	"hot_path":  "renamed next, when tests outside use a test package of the feature",
 	"preflight": "cmd/schild makes the checks of preflight before Caddy starts",
 	"waf":       "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
 }

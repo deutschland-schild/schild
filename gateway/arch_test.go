@@ -24,7 +24,7 @@ var codeFolders = []string{"core", "feature", "internal"}
 // gone passes and checks nothing.
 var (
 	contractsPackage    = "core/modules"
-	requestPathPackage  = "feature/hot_path/impl/request_path"
+	requestPathPackage  = "feature/hot_path/internal/request_path"
 	hotPathPackage      = "feature/hot_path"
 	corePackage         = "internal/core"
 	storePackage        = "feature/storage/store"

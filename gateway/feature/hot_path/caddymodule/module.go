@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
@@ -21,7 +21,7 @@ func init() {
 	caddy.RegisterModule(new(HotPathServiceFactory))
 }
 
-var hotPathStates = state_pool.New[*impl.HotPathState]()
+var hotPathStates = state_pool.New[*internal.HotPathState]()
 
 // HotPathServiceFactory is the Caddy module schild.hot_path. Caddy makes one for every
 // config and fills in its settings, and Build makes the HotPathService that runs.
@@ -61,30 +61,30 @@ func (m *HotPathServiceFactory) BodyLimit() int64 { return m.RequestBodyLimitByt
 
 // Build takes over the gate and the open connections of the config before.
 func (m *HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	resolver, err := impl.NewResolver(c)
+	resolver, err := internal.NewResolver(c)
 	if err != nil {
 		return nil, err
 	}
 	if c.OwnSites && !c.NoListeners {
 		resolver = clientip.NewOfServer(clientOfCaddy(c.Log))
 	}
-	state := hotPathStates.Take(c, func() *impl.HotPathState { return impl.NewHotPathState(c, m.HotPathConfig, resolver) })
-	return impl.NewHotPathService(m.HotPathConfig, state, resolver), nil
+	state := hotPathStates.Take(c, func() *internal.HotPathState { return internal.NewHotPathState(c, m.HotPathConfig, resolver) })
+	return internal.NewHotPathService(m.HotPathConfig, state, resolver), nil
 }
 
 func (m *HotPathServiceFactory) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
-	impl.ChangeCaddyConfig(next, m.HotPathConfig)
+	internal.ChangeCaddyConfig(next, m.HotPathConfig)
 	return nil
 }
 
 func (m *HotPathServiceFactory) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
-	return impl.CheckCaddyConfig(next, running, m.HotPathConfig)
+	return internal.CheckCaddyConfig(next, running, m.HotPathConfig)
 }
 
 // serviceOf is the hot path of the gateway g, nil when its start failed. Ask it after
 // g.Started only.
-func serviceOf(g *gateway_of_config.Gateway) *impl.HotPathService {
-	service, _ := g.HotPath.(*impl.HotPathService)
+func serviceOf(g *gateway_of_config.Gateway) *internal.HotPathService {
+	service, _ := g.HotPath.(*internal.HotPathService)
 	return service
 }
 

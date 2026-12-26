@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
@@ -52,7 +52,7 @@ func TestListenerWaitsForTheStart(t *testing.T) {
 		t.Fatalf("accepted before the start: %v, %v", a.c, a.err)
 	case <-time.After(50 * time.Millisecond):
 	}
-	gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Connections: connlimit.New(connlimit.Options{})}, nil)
+	gw.HotPath = internal.NewHotPathService(config.HotPathConfig{}, &internal.HotPathState{Connections: connlimit.New(connlimit.Options{})}, nil)
 	close(gw.Started)
 	a := <-got
 	if a.err != nil {

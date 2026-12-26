@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/no_backend_without_schild"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/no_backend_without_schild"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"

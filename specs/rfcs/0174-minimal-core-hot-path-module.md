@@ -199,7 +199,7 @@ The hot path has no such file: it calls `CalledFromHotPath` (section 3.6).
 
 The hot path owns the order of the checks. It stands as code in one place, `impl/request_path`. What a check does belongs to its feature.
 
-- **No `for_hot_path` folder** (decided on 2026-12-24). The hot path knows every feature it asks by name, so it needs no contract of its own for them. It calls the feature through its API, as every module calls another one: `hot_path/impl` imports the top package of the feature and finds it in `Connect`.
+- **No `for_hot_path` folder** (decided on 2026-12-24). The hot path knows every feature it asks by name, so it needs no contract of its own for them. It calls the feature through its API, as every module calls another one: `hot_path/internal` imports the top package of the feature and finds it in `Connect`.
 - **`CalledFromHotPath`.** The API of a feature for the hot path is one interface. It has this name in every feature and lies in `called_from_hot_path.go` in the top package of the feature, with the value for "not there" next to it. It is the list of the methods that run with requests, and a search for the name shows them for the whole project. The service implements it, and the code lies in `impl`.
 
   ```go
@@ -212,7 +212,7 @@ The hot path owns the order of the checks. It stands as code in one place, `impl
   // NoWAF inspects nothing. It stands for the module in a build without it.
   var NoWAF CalledFromHotPath = noWAF{}
 
-  // feature/hot_path/impl: finds it in Connect
+  // feature/hot_path/internal: finds it in Connect
   waf, err := modules.FindOrAbsent(others, waf.NoWAF)
   ```
 
@@ -226,7 +226,7 @@ The hot path owns the order of the checks. It stands as code in one place, `impl
   | `Finished` | learns at the end what became of the request | `monitoring`, `behaviour`, `events`, the counters |
 
 - A stage returns one of three results: nothing, "answered", or "would have blocked" with a reason and a source. The third is the same for every stage: the WAF in observe mode, a rate limit that is only observed. These types lie in the top package of `hot_path`.
-- **The imports have no cycle.** `hot_path/impl` imports the top package of a feature. The feature imports the top package of `hot_path` for `RequestFacts` and the results. The top package of `hot_path` imports a feature only for a type that stands in `RequestFacts` (`geo.GeoInfo`), and such a feature needs nothing of the hot path.
+- **The imports have no cycle.** `hot_path/internal` imports the top package of a feature. The feature imports the top package of `hot_path` for `RequestFacts` and the results. The top package of `hot_path` imports a feature only for a type that stands in `RequestFacts` (`geo.GeoInfo`), and such a feature needs nothing of the hot path.
 - Only the listeners at the end are a list without an order. The hot path cannot name them, so it defines their interface itself, and a listener registers.
 - **One rule shows what runs with every request:** during a request the hot path calls a feature through its `CalledFromHotPath` only, and imports of a feature only the top package. An import test checks the second part.
 - **What passes between stages.** No free bag travels on the request. Three ways are enough:
@@ -370,11 +370,11 @@ status.example {
   | Findings about the host | their owners, through `preflight` |
 
 - **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
-- **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/impl/reload_socket`.
-- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/impl/for_caddy_config.go`.
+- **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/internal/reload_socket`.
+- **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/internal/for_caddy_config.go`.
   - Caddy has no metric for it. The hot path counts itself, because it holds every request until its stream ends: open streams per website, how many of them on a replaced config, and streams a reload ended.
   - A stop of the process does not wait for this delay and cuts the streams.
-- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/impl/for_caddy_config.go`, and a value of the operator wins.
+- **A stop always ends.** Schild sets `grace_period` to 30 seconds, in a group as today and outside one too (decided on 2026-12-23). Without it Caddy waits without limit for running requests, and a WebSocket over HTTP/2 or HTTP/3 counts as one. Proposed: the rule lies in `hot_path/internal/for_caddy_config.go`, and a value of the operator wins.
 
 ### 3.10 Where today's folders of the core go
 
@@ -1095,7 +1095,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The exchange of the metric buckets is the package `monitoring/internal/metrics_exchange`.
   - The tests of `servercheck` for the group and the monitoring use stored reports in place of a fake in memory, and carry the tag `!release` now.
   - No service exists while a config is changed or checked. So `impl/for_caddy_config.go` holds functions (`ChangeCaddyConfig`, `CheckCaddyConfig`, `CheckUnknownSites`), and the factory calls them in one line each. The one of `cluster` passes its `Membership`. No rule and no error text changed.
-  - New packages below `impl`: `accesslock/internal/served_routes` finds the routes, certificates and settings that serve a website. `hot_path/impl/no_backend_without_schild` refuses a backend without `schild`. `hot_path/impl/hardened_servers` puts the wrapper and the routes of schild into every server and checks that they are still there. The open streams, the grace period and the warning about trusted proxies are in `hot_path/impl/for_caddy_config.go`.
+  - New packages below `impl`: `accesslock/internal/served_routes` finds the routes, certificates and settings that serve a website. `hot_path/internal/no_backend_without_schild` refuses a backend without `schild`. `hot_path/internal/hardened_servers` puts the wrapper and the routes of schild into every server and checks that they are still there. The open streams, the grace period and the warning about trusted proxies are in `hot_path/internal/for_caddy_config.go`.
   - Deviation: `for_storage` became no file `impl/for_storage.go`, but a package `impl/<name>_tables` that holds only the description of the tables. `storage/store` imports the tables of every feature, also of one that a build leaves out, and `impl` imports `storage/store` for its queries, so a file in `impl` would be an import cycle. The store therefore imports a package below the `impl` of five features. `definesTables` in `arch_test.go` allows exactly this path. The notes above that name a folder `for_storage` or `for_caddy_config` stand as they were built.
   - The shape test refuses every folder `for_<host>` of a feature, without an exception.
   - Left for a later step: `TestMonitorPerWebsite` in `monitoring/internal` fails now and then at its count of visitors (3 of 1500 runs). This step did not change that package.

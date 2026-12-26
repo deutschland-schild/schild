@@ -12,8 +12,8 @@ import (
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
@@ -58,7 +58,7 @@ func TestRequestWaitsForTheStart(t *testing.T) {
 	want := new(request_path.Gate)
 	go func() {
 		time.Sleep(20 * time.Millisecond)
-		gw.HotPath = impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: want}, nil)
+		gw.HotPath = internal.NewHotPathService(config.HotPathConfig{}, &internal.HotPathState{Gate: want}, nil)
 		close(gw.Started)
 	}()
 	if got := gateOf(t.Context(), gw); got != want {

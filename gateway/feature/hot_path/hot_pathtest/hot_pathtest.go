@@ -4,23 +4,23 @@ package hot_pathtest
 
 import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/no_backend_without_schild"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/no_backend_without_schild"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 
 // HotPathService is the service of the module.
-type HotPathService = impl.HotPathService
+type HotPathService = internal.HotPathService
 
 // NewHotPathService works with the gate of state.
 func NewHotPathService(settings config.HotPathConfig, state *HotPathState, resolver *clientip.Resolver) *HotPathService {
-	return impl.NewHotPathService(settings, state, resolver)
+	return internal.NewHotPathService(settings, state, resolver)
 }
 
 // HotPathState is the gate and the open connections, and outlives a reload.
-type HotPathState = impl.HotPathState
+type HotPathState = internal.HotPathState
 
 // Gate takes the requests of the websites.
 type Gate = request_path.Gate

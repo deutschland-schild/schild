@@ -23,7 +23,7 @@ import (
 // such a pause: here every connection pauses there for 150 ms.
 func TestReloadWaitsForSlowServerGoroutine(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("the socket of an address is kept on Linux only (impl/reload_socket)")
+		t.Skip("the socket of an address is kept on Linux only (internal/reload_socket)")
 	}
 	afterActive = func() { time.Sleep(150 * time.Millisecond) }
 	t.Cleanup(func() { afterActive = nil })

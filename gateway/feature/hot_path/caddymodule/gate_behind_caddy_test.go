@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_counters"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/request_counters"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )

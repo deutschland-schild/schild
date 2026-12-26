@@ -33,19 +33,19 @@ var corePackagesStillOpen = map[string]string{
 // importsNoThirdPartyCouldMake are the imports of a feature that a module of a third party could
 // not make, as "importer -> imported". TEMPORARY: each line says how it goes, and none is added.
 var importsNoThirdPartyCouldMake = map[string]string{
-	"feature/accesslock/internal/served_routes -> internal/core/caddy_config/site_routes":       "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
-	"feature/hot_path/impl/no_backend_without_schild -> internal/core/caddy_config/site_routes": "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
-	"feature/cluster/caddymodule -> internal/core/gateway_of_config":                            "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
-	"feature/hot_path/caddymodule -> internal/core/gateway_of_config":                           "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
-	"feature/servercheck/host_cli -> internal/core/gateway_settings":                            "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
-	"feature/setup_wizard/internal -> internal/core/gateway_settings":                           "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
-	"feature/behaviour/impl -> internal/host/nftfw":                                             "open: the firewall runner is no contract",
-	"feature/storage/store -> feature/audit_log/impl/audit_log_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/behaviour/impl/behaviour_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/dashboard/impl/dashboard_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/events/impl/events_tables":                                "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/waf/impl/waf_tables":                                      "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/waf/impl/registry -> feature/waf_crowdsec":                                         "when the crowdsec rules are a module",
+	"feature/accesslock/internal/served_routes -> internal/core/caddy_config/site_routes":           "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
+	"feature/hot_path/internal/no_backend_without_schild -> internal/core/caddy_config/site_routes": "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
+	"feature/cluster/caddymodule -> internal/core/gateway_of_config":                                "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
+	"feature/hot_path/caddymodule -> internal/core/gateway_of_config":                               "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
+	"feature/servercheck/host_cli -> internal/core/gateway_settings":                                "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
+	"feature/setup_wizard/internal -> internal/core/gateway_settings":                               "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
+	"feature/behaviour/impl -> internal/host/nftfw":                                                 "open: the firewall runner is no contract",
+	"feature/storage/store -> feature/audit_log/impl/audit_log_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/storage/store -> feature/behaviour/impl/behaviour_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/storage/store -> feature/dashboard/impl/dashboard_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/storage/store -> feature/events/impl/events_tables":                                    "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/storage/store -> feature/waf/impl/waf_tables":                                          "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/waf/impl/registry -> feature/waf_crowdsec":                                             "when the crowdsec rules are a module",
 }
 
 // librariesOfFeatures are the packages of internal/lib that features import. OPEN: the library

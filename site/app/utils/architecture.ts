@@ -112,9 +112,9 @@ export const areas = [
 ]
 const code = (file: string) => sourceUrl('gateway/' + file + '.go')
 const gate = {
-  ...gateway, name: 'Gate', area: 'feature/hot_path/impl/request_path',
+  ...gateway, name: 'Gate', area: 'feature/hot_path/internal/request_path',
   description: 'Caddy hands each request to the gate. The gate checks access, evaluates rules and decides whether to stop the request or pass it on. Select a module to see how it connects to the gate.',
-  links: { 'Gate stages': code('feature/hot_path/impl/request_path/doc'), ...gateway.links },
+  links: { 'Gate stages': code('feature/hot_path/internal/request_path/doc'), ...gateway.links },
 }
 const components = [
   gate,
@@ -126,12 +126,12 @@ const components = [
   {
     name: 'Browser', icon: 'visitor', area: 'Gate ↔ Browser check',
     description: 'When a policy requires verification, the gate can return a browser challenge before the request reaches the application.',
-    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
+    links: { 'Browser verification': feature('browser-check'), 'Challenge format': contract('human-check'), 'Gate integration': code('feature/hot_path/internal/request_path/gate') },
   },
   {
     name: 'Rate limits', sync: 'Counters', icon: 'dashboard', area: 'Gate ↔ Rate limits',
     description: 'The gate checks request rates and behaviour scenarios against local counters. A scenario such as waf_repeat blocks a client that keeps tripping WAF rules. Cluster peers share counter updates in the background so a limit can account for traffic across gateways.',
-    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/impl/request_path/gate') },
+    links: { 'Rate limits': feature('behaviour-and-rate-limits'), 'Resource limits': feature('hard-limits-and-waiting-page'), 'Gate integration': code('feature/hot_path/internal/request_path/gate') },
   },
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',

@@ -14,8 +14,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/reload_socket"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/connlimit"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/reload_socket"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
