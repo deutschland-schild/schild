@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/webui"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/internal/webui"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 

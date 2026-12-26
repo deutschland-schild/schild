@@ -91,7 +91,7 @@ export const packageNotes: Record<string, string> = {
   'feature/dashboard/internal/dashboard_access': 'Holds the setup code and the password reset of the dashboard.',
   'feature/dashboard/internal/dashboard_tables': 'Describes the tables of the accounts and sessions for the storage.',
   'feature/dashboard/internal/stored_accounts': 'Reads and writes the accounts and sessions of the dashboard in the database.',
-  'feature/dashboard/webui': 'Serves the dashboard embedded in the gateway binary.',
+  'feature/dashboard/internal/webui': 'Serves the dashboard embedded in the gateway binary.',
   'feature/dashboard/dashboardtest': 'Offers the tests of others what they need of the dashboard.',
   'feature/dynamic_routes': 'Defines what others can ask the websites added at run time.',
   'feature/dynamic_routes/caddymodule': 'Registers the websites added at run time as a Caddy module.',

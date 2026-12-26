@@ -54,7 +54,7 @@ ARG NODE_IMAGE=node:26.13.0-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6
 ARG RUN_IMAGE=gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 
 # The gateway dashboard (dashboard/apps/client-dashboard). Built here, so the
-# image never depends on what lies in gateway/feature/dashboard/webui/dist on the build
+# image never depends on what lies in gateway/feature/dashboard/internal/webui/dist on the build
 # machine (the .dockerignore keeps that directory out). The output is the same
 # for every platform, so the stage runs on the build platform.
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS ui
@@ -94,9 +94,9 @@ COPY gateway/ gateway/
 RUN go work init ./contract ./gateway
 # The dashboard from the ui stage. Without it schild would serve a placeholder
 # page, so a missing index.html stops the build.
-COPY --from=ui /ui/apps/client-dashboard/dist/ gateway/feature/dashboard/webui/dist/
-RUN test -s gateway/feature/dashboard/webui/dist/index.html \
- || { echo "dashboard build missing: gateway/feature/dashboard/webui/dist/index.html" >&2; exit 1; }
+COPY --from=ui /ui/apps/client-dashboard/dist/ gateway/feature/dashboard/internal/webui/dist/
+RUN test -s gateway/feature/dashboard/internal/webui/dist/index.html \
+ || { echo "dashboard build missing: gateway/feature/dashboard/internal/webui/dist/index.html" >&2; exit 1; }
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     cd gateway && go build -tags "${TAGS}" \
       -ldflags "-s -w -X github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo.Version=${VERSION}" \

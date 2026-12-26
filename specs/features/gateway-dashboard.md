@@ -11,7 +11,7 @@ summary: Serves an embedded German Vue 3 SPA on its own local/TLS-1.3 listener w
 
 ## 1. Purpose & Scope
 
-Gives operators a calm, zero-setup German web interface (`du`-form) compiled straight into the `schild` binary (`//go:embed` in `gateway/feature/dashboard/webui`) for inspecting traffic, triaging incidents, managing rules/exceptions/blocks/access/crawlers/human-check, viewing cluster servers, and handling GDPR data requests.
+Gives operators a calm, zero-setup German web interface (`du`-form) compiled straight into the `schild` binary (`//go:embed` in `gateway/feature/dashboard/internal/webui`) for inspecting traffic, triaging incidents, managing rules/exceptions/blocks/access/crawlers/human-check, viewing cluster servers, and handling GDPR data requests.
 
 ## 2. Behavior & Rules
 

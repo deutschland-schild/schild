@@ -128,7 +128,6 @@ var testPackages = []string{
 // good, or when it is moved to where Go refuses the import.
 var publicPackagesStillOpen = map[string]string{
 	"feature/audit_log/outbox":               "commands on the host write their audit entries with it",
-	"feature/dashboard/webui":                "the built pages of the dashboard. Nothing but dashboard needs them",
 	"feature/events/stored_events":           "what an EventLog takes and the APIs answer with",
 	"feature/hot_path/hard_limits":           "the fixed limits of a request, which waf reads too",
 	"feature/integrationapi/portal_api_keys": "the format of the keys",

@@ -294,9 +294,9 @@ The rule is **fail-open only when schild refuses the connection** (process down)
 
 Nothing else needs to change: schild stores nothing the application depends on. Tested: `TestFailOpenOnlyOnRefused`.
 
-## Dashboard (feature/dashboard, feature/dashboard/webui)
+## Dashboard (feature/dashboard, feature/dashboard/internal/webui)
 
-- API exactly as `contracts/api/client-dashboard.openapi.yaml` under `/api/v0`, UI from `feature/dashboard/webui/dist` (`mise run //dashboard:build` for local builds, the Node stage of the Dockerfile for the image) with an embedded placeholder when it is not built. SPA fallback for unknown non-API paths; the UI uses `#/` routes.
+- API exactly as `contracts/api/client-dashboard.openapi.yaml` under `/api/v0`, UI from `feature/dashboard/internal/webui/dist` (`mise run //dashboard:build` for local builds, the Node stage of the Dockerfile for the image) with an embedded placeholder when it is not built. SPA fallback for unknown non-API paths; the UI uses `#/` routes.
 - Process model (documented fallback): the dashboard runs **in the same process** on its own listener, bound to `127.0.0.1:8788` by default. Specific non-loopback binds require TLS 1.3 via `dashboard.tls` (`cert_file`, `key_file`, ADR-0007); wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. A separate least-privilege process would need its own IPC for live state (rules, SSE) and is left for a later version.
 - No password again: every change needs session and CSRF only (FEAT-12).
 - Auth: first password needs the one-time setup code printed to the log at start (after `schild dashboard reset-password`: the code that command printed, never logged), from everywhere, also through an SSH tunnel (FEAT-01); argon2id (m=19 MiB, t=2, p=1); session cookie `schild_session` HttpOnly, SameSite=Strict, Secure over HTTPS (also behind a proxy that sets `X-Forwarded-Proto: https`), not Secure on loopback or when the browser itself loaded the page over plain HTTP; requests under a host name that is neither `localhost`, an IP address, the listen host nor in `dashboard.allowed_hosts` get 403 (DNS rebinding, FEAT-12); `X-CSRF-Token` on every change plus an Origin check; 5 failed logins per address and 15 minutes.
