@@ -4,6 +4,8 @@
 //
 // It holds data and no functions, and imports nothing: store reads the descriptions of all
 // features, and every feature imports store for its queries.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package table_definitions
 
 // TablesOfFeature are the tables of one feature.

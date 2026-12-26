@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the dashboard: the JSON of the Caddy
 // module schild.dashboard, its defaults and its checks. It imports nothing of the
 // dashboard.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

@@ -9,6 +9,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The module registers its endpoints with the dashboard API, which knows nothing of routes:
 //
 //	PUT /api/v0/routes/shop

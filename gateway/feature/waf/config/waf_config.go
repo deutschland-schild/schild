@@ -6,6 +6,8 @@
 //
 // WAFConfig.With puts both together. The package imports nothing of the feature, so the
 // module and the service can both use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

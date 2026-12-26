@@ -10,6 +10,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - ReleasedClients answers for a request, a block or a firewall whether a client is
 //     released. The answer comes from memory.
 //   - EditsReleasedClients is for those who change the exceptions in schild.db.

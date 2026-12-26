@@ -2,6 +2,8 @@
 // how they are registered, read their flags and name who ran them. A
 // feature brings its own commands (impl/command_*.go) and registers them in its package
 // caddymodule.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package command_line
 
 import (

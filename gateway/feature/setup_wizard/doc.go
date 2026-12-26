@@ -10,6 +10,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // It is the command `schild init` only. A running gateway has no part of it. The command says
 // at its end what is left to do by hand.
 //

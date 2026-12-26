@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the group of gateways: the JSON of the
 // Caddy module schild.cluster, its defaults and its checks. It imports nothing of the
 // group, so the module, the service and the commands can all use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

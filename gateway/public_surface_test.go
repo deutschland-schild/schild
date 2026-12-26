@@ -2,6 +2,7 @@ package gateway_test
 
 import (
 	"go/ast"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,6 +71,121 @@ var librariesOfFeatures = []string{
 	"internal/lib/tlslisten",
 	"internal/lib/uaclass",
 	"internal/lib/useragent",
+}
+
+// publicConfigPackages hold the settings of a module, for who writes them into a config.
+var publicConfigPackages = []string{
+	"feature/agentapi/config",
+	"feature/allowlist/config",
+	"feature/audit_log/config",
+	"feature/behaviour/config",
+	"feature/bots/config",
+	"feature/cluster/config",
+	"feature/dashboard/config",
+	"feature/export/config",
+	"feature/geo/config",
+	"feature/hot_path/config",
+	"feature/integrationapi/config",
+	"feature/metrics/config",
+	"feature/monitoring/config",
+	"feature/servercheck/config",
+	"feature/storage/config",
+	"feature/waf/config",
+}
+
+// publicStoragePackages are what a feature needs to keep rows of its own in schild.db.
+var publicStoragePackages = []string{
+	"feature/storage/retention",
+	"feature/storage/store",
+	"feature/storage/table_definitions",
+}
+
+// testPackages are what the features offer the tests of others (TestTestPackagesAreForTests).
+var testPackages = []string{
+	"feature/audit_log/audittest",
+}
+
+// publicPackagesStillOpen are packages anybody can import today, and nobody has decided whether
+// that stays. OPEN: each line says what the package is. It leaves this list when it is public for
+// good, or when it is moved to where Go refuses the import.
+var publicPackagesStillOpen = map[string]string{
+	"feature/audit_log/outbox":               "commands on the host write their audit entries with it",
+	"feature/dashboard/webui":                "the built pages of the dashboard. Nothing but dashboard needs them",
+	"feature/events/stored_events":           "what an EventLog takes and the APIs answer with",
+	"feature/hot_path/hard_limits":           "the fixed limits of a request, which waf reads too",
+	"feature/integrationapi/portal_api_keys": "the format of the keys",
+	"feature/monitoring/reqring":             "one request as the ring stores it, which other features read",
+	"feature/servercheck/host_agent":         "schild-agent links it, and no gateway",
+	"feature/servercheck/host_check":         "schild-agent links it too",
+	"feature/servercheck/host_cli":           "the commands of the server check, which schild-agent links too",
+	"feature/servercheck/host_setup":         "the systemd units of the server check, which schild-agent links too",
+	"feature/storage/diskbudget":             "what the parts of the storage may take of the disk. The other packages below storage may be public, this one nobody has decided on",
+	"feature/waf/ruleset":                    "the rule repositories with their states and updates, which the APIs show",
+	"feature/waf_crowdsec":                   "it is no module yet, and comes with the crowdsec rules as one",
+}
+
+// unstableAPI is the sentence every public contract has in its package comment.
+const unstableAPI = "The API of this package is unstable: it can change in any release (RFC-0153)."
+
+// publicContracts are the packages that a module of a third party is written against.
+func publicContracts() []string {
+	return slices.Concat(publicCorePackages, modulePackages, publicConfigPackages, publicStoragePackages)
+}
+
+// TestPublicPackagesAreAFixedList: what lies below core or feature and in no folder internal can be
+// imported by anybody. So that nothing gets there by accident, each such package is on one of the
+// lists: a contract, the caddymodule of a module, a test package, or still open. A program (package
+// main) cannot be imported.
+func TestPublicPackagesAreAFixedList(t *testing.T) {
+	listed := map[string]bool{} // and whether there is such a package
+	for _, pkg := range slices.Concat(publicContracts(), testPackages, slices.Collect(maps.Keys(publicPackagesStillOpen))) {
+		if _, twice := listed[pkg]; twice {
+			t.Errorf("%s is on two lists of the public packages", pkg)
+		}
+		listed[pkg] = false
+	}
+	for _, module := range modulePackages {
+		listed[module+"/caddymodule"] = false
+	}
+	for _, root := range []string{"core", "feature"} {
+		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
+			if file.Name.Name == "main" || isNotPublic(pkgRel) {
+				return
+			}
+			if _, ok := listed[pkgRel]; !ok {
+				t.Errorf("%s: anybody can import %s, and it is on no list of the public packages: put it into internal, or ask the maintainer", path, pkgRel)
+			}
+			listed[pkgRel] = true
+		})
+	}
+	for pkg, exists := range listed {
+		if !exists {
+			t.Errorf("%s is on a list of the public packages, and there is no such package", pkg)
+		}
+	}
+}
+
+// isNotPublic reports whether Go refuses an import of pkg from outside, or will when the feature
+// has left stillNamedImpl.
+func isNotPublic(pkg string) bool {
+	if slices.Contains(strings.Split(pkg, "/"), "internal") {
+		return true
+	}
+	feature := featureOf(pkg)
+	return stillNamedImpl[feature] != "" && strings.HasPrefix(pkg+"/", "feature/"+feature+"/impl/")
+}
+
+// TestPublicContractsSayHowStableTheyAre: whoever writes a module against a contract reads in its
+// package comment that it can change.
+func TestPublicContractsSayHowStableTheyAre(t *testing.T) {
+	source := parseGateway(t)
+	for _, pkg := range publicContracts() {
+		if !slices.ContainsFunc(source.code(pkg, false), func(file *sourceFile) bool {
+			return file.syntax.Doc != nil && strings.Contains(strings.Join(strings.Fields(file.syntax.Doc.Text()), " "), unstableAPI)
+		}) {
+			t.Errorf("the package comment of %s has to say: %s", pkg, unstableAPI)
+		}
+	}
 }
 
 // TestFeaturesUseOnlyWhatAThirdPartyCould: a feature imports, of this module, its own packages,

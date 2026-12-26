@@ -14,6 +14,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // None. The module only looks at the config of Caddy: it refuses acme_server and warns about
 // the token. A build without it does neither.
 //

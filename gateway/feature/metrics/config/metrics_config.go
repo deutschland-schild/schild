@@ -1,5 +1,7 @@
 // Package config is what an operator can set for the metrics: the JSON of the Caddy module
 // schild.metrics, its default and its checks.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

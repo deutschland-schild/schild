@@ -9,6 +9,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // It is two commands only. A running gateway has no part of it:
 //
 //   - `schild status`: profile, backend, allowlist, and whether each listener answers

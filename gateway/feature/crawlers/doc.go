@@ -14,6 +14,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The hot path has each request answered (CalledFromHotPath): the policy of the website refuses
 // the bot that the request names, or lets it pass.
 //

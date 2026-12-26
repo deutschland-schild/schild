@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the server check: the JSON of the Caddy
 // module schild.servercheck, its defaults and its checks. It imports nothing of the server
 // check, so the module, the service and the command `schild check` can all use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

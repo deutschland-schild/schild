@@ -22,6 +22,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The hot path asks at three moments of a request: before the WAF, when the WAF let it pass,
 // and when it is over (CalledFromHotPath). Others can use:
 //

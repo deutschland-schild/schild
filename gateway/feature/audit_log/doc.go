@@ -9,6 +9,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - AuditLog: a module finds it in Connect. In a build without this module it is NoAuditLog,
 //     and a change is made without an entry, still in one transaction.
 //   - Origin: who answers a call puts into the context where the call comes from (WithOrigin).

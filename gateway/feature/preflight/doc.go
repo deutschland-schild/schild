@@ -10,6 +10,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - `schild preflight`: prints what it finds. Exit 1 when schild would refuse to start
 //   - ProvidesPreflightChecks: a module says with it what it checks (in its impl/for_preflight.go)
 //   - DroppedSettings: settings of the dashboard that a start would not apply, also for

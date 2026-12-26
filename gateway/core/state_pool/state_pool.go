@@ -9,6 +9,8 @@
 //	                                                      the state is closed
 //
 // A module only takes. The core gives the state back when the config ends or is refused.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package state_pool
 
 import (

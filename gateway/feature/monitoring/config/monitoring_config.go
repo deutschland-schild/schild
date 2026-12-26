@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the monitoring: the JSON of the Caddy
 // module schild.monitoring, its defaults and its checks. It imports nothing of the
 // monitoring.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

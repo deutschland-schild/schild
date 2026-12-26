@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the agent API: the JSON of the Caddy
 // module schild.agentapi, its defaults and its checks. It imports nothing of the agent
 // API, so the module and the service can both use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

@@ -19,6 +19,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // Allowlist says whether an address is an own one. Others ask it, e.g. so that no own
 // address gets into the firewall of the host. The hot path asks for the client of every
 // request (CalledFromHotPath).

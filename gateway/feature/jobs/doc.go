@@ -6,6 +6,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // Nobody calls this module. A module with such work implements ProvidesGroupJobs, and never asks
 // whether there is a group:
 //

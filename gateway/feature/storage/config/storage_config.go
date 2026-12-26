@@ -1,5 +1,7 @@
 // Package config is what an operator can set for the storage: the settings of the Caddy module
 // schild.storage, their defaults and their checks.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import "github.com/deutschland-schild/schild/gateway/feature/storage/retention"

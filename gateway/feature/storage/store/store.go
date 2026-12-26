@@ -3,6 +3,8 @@
 // location (E7), incidents, the allowlist, dashboard users and sessions,
 // settings and hourly summaries without IPs. Nothing in here ever leaves the
 // server.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package store
 
 import (

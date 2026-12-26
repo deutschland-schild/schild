@@ -12,6 +12,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // A portal has a key (`schild portal add`) and opens a short session with it for one website.
 // The API has a listener of its own (ADR-0009, contracts/api/integration.openapi.yaml). No
 // endpoint of the dashboard or the agent API is served on it, and a token of one is never

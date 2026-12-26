@@ -15,6 +15,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The hot path asks about each request that does not come from an own address
 // (CalledFromHotPath). A blocked client gets the block page, without a number of an incident.
 //

@@ -1,5 +1,7 @@
 // Package config is what an operator can set for the way of a request: the JSON of the Caddy
 // module schild.hot_path, its defaults and its checks. It imports nothing of the feature.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

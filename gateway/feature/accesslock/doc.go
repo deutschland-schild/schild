@@ -15,6 +15,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // AccessLocks reads and changes both, for the APIs:
 //
 //	PUT /api/v0/websites/{website}/access

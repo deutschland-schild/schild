@@ -1,6 +1,8 @@
 // Package config is what an operator can set for the integration API: the JSON of the
 // Caddy module schild.integrationapi, its defaults and its checks. It imports nothing of
 // the integration API, so the module and the service can both use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

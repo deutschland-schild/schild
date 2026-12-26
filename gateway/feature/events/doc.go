@@ -9,6 +9,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - EventLog: a module finds it in Connect, emits events and has incidents stored. In a build
 //     without this module it is NoEventLog, and nothing is written down.
 //   - EventLogObserver: a module that wants every event registers in Connect

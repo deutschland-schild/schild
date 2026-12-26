@@ -1,5 +1,7 @@
 // Package config is what an operator can set for the audit log: the settings of the Caddy module
 // schild.audit_log, their defaults and their checks.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (

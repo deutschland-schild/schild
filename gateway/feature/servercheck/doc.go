@@ -13,6 +13,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - CheckedHosts: the servers, their findings and their agents. The endpoints of the
 //     dashboard show them
 //   - Servers: the Server card on the overview of the dashboard

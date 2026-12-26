@@ -1,5 +1,7 @@
 // Package config is what an operator can set for the bot catalogue: the JSON of the Caddy
 // module schild.bots, its defaults and its checks. It imports nothing of the feature.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 // BotsConfig says how a bot that names itself is verified (MVP-22, D35). It only watches:

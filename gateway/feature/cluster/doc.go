@@ -8,6 +8,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // What a feature shares it says itself, and this module asks it: ProvidesSharedValues,
 // ProvidesSharedTables, ProvidesGroupExchanges, SharedBlocks, SharedCounts and the like. Most
 // of it lies in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another

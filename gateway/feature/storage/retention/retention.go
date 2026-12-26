@@ -9,6 +9,8 @@
 //
 // How the rows are found and deleted is in package store. The request ring and the
 // numbers of the monitoring are files of their own and look after themselves.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package retention
 
 import (

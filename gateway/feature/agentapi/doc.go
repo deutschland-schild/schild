@@ -14,6 +14,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // Programs call /agent/v0 with a bearer token (`schild token add`). The API describes itself at
 // /agent/v0/openapi.json (contracts/api/gateway-agent.openapi.yaml).
 //

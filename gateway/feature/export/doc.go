@@ -12,6 +12,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // Nobody asks this module. It is told of each event (events.EventLogObserver) and of each
 // request (monitoring.RequestObserver).
 //

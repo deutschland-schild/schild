@@ -14,6 +14,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - BotMatcher: the gate asks it for each request. No answer waits for the network
 //   - BotDirectory: what the pages and the monitoring show of the catalogue, of the
 //     verification and of the robots.txt of a website

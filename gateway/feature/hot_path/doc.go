@@ -12,6 +12,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // HotPath is what the app module schild asks of the module. A build without it is refused.
 //
 // A feature that has a say in a request has the interface CalledFromHotPath in its top package,

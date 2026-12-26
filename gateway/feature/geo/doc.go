@@ -15,6 +15,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - Geo: the APIs ask it for an address they show, and the hot path for the client of every
 //     request (CalledFromHotPath)
 //   - ProvidesDatabaseSource: the dashboard shows the database in use and its last download

@@ -13,6 +13,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The hot path has every request inspected (CalledFromHotPath): the module runs it through the
 // rules and hands on which ones matched and what each repository does about it. The rules
 // themselves never block. The decision is the hot path's, as is the answer when a request

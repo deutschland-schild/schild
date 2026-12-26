@@ -29,4 +29,6 @@
 //
 // SchildCore goes to every Build. ConnectsToOthers finds the other modules with FindAll,
 // FindRequired and FindOrAbsent of BuiltModules.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package modules

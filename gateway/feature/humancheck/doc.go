@@ -18,6 +18,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // The hot path asks at two moments of a request: whether it brings the solution of a task
 // (AnswerEndpoint), and later whether the visitor has to solve one (Answer): CalledFromHotPath.
 //

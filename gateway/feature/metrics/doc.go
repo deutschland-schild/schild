@@ -5,6 +5,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 // ProvidesMetrics is the module. Who counts something finds it in Connect, keeps the Metrics and
 // increments its counter there. NoMetrics stands in when the build has no such module:
 // its counters work, and nobody reads them.

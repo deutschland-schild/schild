@@ -19,6 +19,8 @@
 //
 // # API
 //
+// The API of this package is unstable: it can change in any release (RFC-0153).
+//
 //   - ProvidesDashboardEndpoints: other modules add their endpoints with it. The dashboard
 //     calls them after it checked the session
 //   - Pages: answers that the agent API and the integration API give too, also while the

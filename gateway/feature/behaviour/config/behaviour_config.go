@@ -2,6 +2,8 @@
 // schild.behaviour (BehaviourConfig), what people change while the gateway runs
 // (BehaviourRuntimeConfig), and how both together give the settings in force. It imports
 // nothing of the feature, so the module, the service and the engine can all use it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package config
 
 import (
