@@ -49,7 +49,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.agentapi`: `gateway/feature/agentapi/` (endpoints of other modules in `endpoint.go`, code in `impl/`, registration in `caddymodule/`), `gateway/feature/agentapi/internal/agent_status.go` (the config version it names: a hash of the settings of the gateway and its modules and of `rules.d`, as loaded; comments and the websites are not in it), `gateway/feature/agentapi/internal/command_token.go`, `gateway/feature/{crawlers,integrationapi}/impl/for_agent_api.go` (the endpoints for crawlers and portal keys)
+- **Implementation:** the module `schild.agentapi`: `gateway/feature/agentapi/` (endpoints of other modules in `endpoint.go`, code in `internal/`, registration in `caddymodule/`), `gateway/feature/agentapi/internal/agent_status.go` (the config version it names: a hash of the settings of the gateway and its modules and of `rules.d`, as loaded; comments and the websites are not in it), `gateway/feature/agentapi/internal/command_token.go`, `gateway/feature/{crawlers,integrationapi}/internal/for_agent_api.go` (the endpoints for crawlers and portal keys)
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
 - **Tests:** `gateway/feature/agentapi/internal/*_test.go`, `gateway/feature/agentapi/test/agentapi_module_test.go`, `gateway/feature/agentapi/test/agentswitch_test.go`, `contract/agentapi/*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

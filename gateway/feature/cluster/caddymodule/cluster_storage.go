@@ -40,7 +40,7 @@ func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
 // group is the group of the running gateway, nil before its start. Caddy
 // writes the local CA and the keys of session tickets while it provisions a
 // config; the group gets them with the rest of the storage when this node
-// enters it (groupFiles.seed in impl).
+// enters it (groupFiles.seed in internal).
 func (s *ClusterStorage) group() gateway_of_config.SharedFiles {
 	if s.gateway == nil {
 		return nil

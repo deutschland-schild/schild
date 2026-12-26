@@ -35,7 +35,7 @@
 //     What it compares with the config that runs lies in RunningConfig.
 //   - The rules of the core are few: the admin API, the root of the certificate storage, the
 //     addresses. Every other rule belongs to a module and lies in its
-//     impl/for_caddy_config.go.
+//     internal/for_caddy_config.go.
 //   - The report of a Caddyfile (Ingress.Check) lists the sites as the operator wrote them,
 //     so it is read before a module changes the config (site_routes).
 //   - The commands of the host that work next to the gateway read their settings here too

@@ -22,7 +22,7 @@ The features:
 
 | Kind | Folders |
 | --- | --- |
-| The way of a request | `hot_path`: the pipeline (`impl/request_path`), who sent a request and for which website (`impl/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`impl/admission`), and several checks of one request (`impl/recheck`) |
+| The way of a request | `hot_path`: the pipeline (`internal/request_path`), who sent a request and for which website (`internal/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`internal/admission`), and several checks of one request (`internal/recheck`) |
 | What decides about a request | `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`, `waf` |
 | What others are built on | `storage` (`schild.db`; `store`: SQLite, `retention`: what deletes old data, `diskbudget`: the space on the disk), `events` (writes what happened), `audit_log` (who changed what), `metrics` (the counters for Prometheus), `jobs` (what is done once per period, in a group by one gateway for all), `cluster` (this gateway as a node of its group) |
 | APIs on listeners of their own | `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
@@ -68,7 +68,7 @@ Inside `Gate.Serve` the request moves through these stages:
    outcome (observe, challenge, block) and stop policies write the block page.
 6. **handover** — the body hand-over and forwarding to `next`.
 
-What a feature does in these stages lies in its `impl`. The gate calls it through the one
+What a feature does in these stages lies in its `internal`. The gate calls it through the one
 interface `CalledFromHotPath` in the top package of the feature
 (`called_from_hot_path.go`), and the hot path imports nothing else of it. A search for the name
 shows everything that runs with a request. `events` has one too: it draws the number of an
@@ -80,7 +80,7 @@ and still run inside the request, so what they write goes through a queue. Each 
 `FinishedRequest`. Only the gate fills it: a stage returns its result, and the gate enters it.
 Whether an event is written the gate decides as well (`Logged`). What the gate needs on the
 way and nobody else may see lies in the private `requestState`. A request that is checked more
-than once is one `FinishedRequest` all the same (`impl/recheck`).
+than once is one `FinishedRequest` all the same (`internal/recheck`).
 
 Every stage reads compiled state from atomic pointers. A rule swap builds a
 new immutable instance in the background and swaps it atomically; a request
@@ -94,7 +94,7 @@ lists them all, and the `schild` binary imports it.
 **Factory and service.** A module has two objects, because a config can still be refused after
 its services were built. The factory (`<Name>ServiceFactory` in `caddymodule`) is the Caddy
 module with the settings, and is there before the gateway of a config is. Its `Build` makes the
-service (`<Name>Service` in `impl`), which does the work for one config.
+service (`<Name>Service` in `internal`), which does the work for one config.
 
 **Four steps until a module works.** The core takes each step with every module before it begins
 the next. An error in one of the first three refuses the whole config: a start ends with it, and
@@ -136,8 +136,10 @@ have.
 - `builtModules.FindAll` finds every module that does something, such as those with endpoints.
 
 **Every module has the same parts.** The folder is its contract, or only a package comment when
-it has none, `impl/` holds the code, and `caddymodule/` registers it. A module with settings has
-`config/` as well. What a module does for one host lies in one file, `impl/for_<host>.go`:
+it has none, `internal/` holds the code, and `caddymodule/` registers it. A module with settings has
+`config/` as well, and `<name>test/` when the tests of others need something of its code. Go keeps
+`internal/` closed for everybody else; six features still have `impl/` in its place
+(`stillNamedImpl` in `feature_shape_test.go`). What a module does for one host lies in one file, `internal/for_<host>.go`:
 `for_dashboard_api.go`, `for_cluster.go`, `for_preflight.go`. An interface that only one feature
 asks lies in the folder of that feature, also when the hot path asks it.
 
@@ -190,7 +192,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
   checks, so a check sees the config as it will run, and `schild.hot_path` refuses it when a site
   lost the handler `schild`. The core sets the admin API last. Both hooks are on the factory,
   because no service exists while a config is checked. The rules themselves lie in
-  `impl/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
+  `internal/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
   `cluster` shares the certificates, `accesslock` keeps the routes of a locked website, and `waf`
   refuses two different `rules` of one website. `servercheck` warns about log files that Caddy
   does not rotate, and `certificates` refuses `acme_server` and warns about a DNS token. A Caddy
@@ -213,7 +215,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
   its `Connect`. The gateway joins its group when `cluster` makes its state, in the `Build` of the
   first config. The node opens in `Load`, where a port that is taken refuses the config, and takes
   part from `Start` on. A reload changes nothing of it.
-- *What a module shares with the group* it says itself, in its `impl/for_cluster.go`. `cluster`
+- *What a module shares with the group* it says itself, in its `internal/for_cluster.go`. `cluster`
   names no feature but the storage, the events, the audit log and the hot path.
 - *What a build lacks and its group has.* A gateway shares the settings and tables of a module it
   was built without all the same. The storage names them (`cluster.SharesForAbsentModules`),
@@ -408,7 +410,7 @@ without a prefix.
   the two features whose type stands in `RequestFacts`, `geo` and `allowlist`.
 - **`CalledFromHotPath` is the only way** (`TestCalledFromHotPathIsTheOnlyWay`): the interface lies
   in `called_from_hot_path.go` in the top package of a feature. No rule about imports keeps the code behind it from the database, because it lies
-  in `impl`: that is for the review.
+  in `internal`: that is for the review.
 - **No stage is missing by accident**: `caddyplugin/standard` tests that the connected hot path
   has every module it asks, and `caddyplugin/without_crawlers` that a build without one
   module passes that stage alone.
@@ -425,7 +427,7 @@ without a prefix.
 [CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8, from the source:
 
 - **Every feature has the same shape** (`TestFeatureShape`): its folders, its names, one package
-  comment, and nothing exported that nobody else uses. A file `impl/for_<host>.go` is there exactly
+  comment, and nothing exported that nobody else uses. A file `internal/for_<host>.go` is there exactly
   when a guard names an interface of that host, and `for_` is never the name of a folder.
   `called_from_hot_path.go` is there exactly when the hot path asks the feature.
 - **The core imports no feature** (`TestCoreImportsNoFeature`), without an exception. The rule
@@ -440,6 +442,17 @@ without a prefix.
   last in their file (`TestInterfaceGuardsAreLast`), and no package is named after a pattern
   (`TestNoPackageNamedAfterAPattern`).
 - **The website has a line for every package** (`TestPackageNotesAreComplete`).
+
+[public_surface_test.go](public_surface_test.go) keeps a module of a third party possible (RFC-0153):
+
+- **The public packages are a fixed list** (`TestPublicPackagesAreAFixedList`): what lies below
+  `core/` or `feature/` and in no `internal`. `publicPackagesStillOpen` has those that nobody has
+  decided on. The comment of each public contract says that its API is unstable
+  (`TestPublicContractsSayHowStableTheyAre`).
+- **Our features use only what a third party could** (`TestFeaturesUseOnlyWhatAThirdPartyCould`),
+  but for what the lists there name.
+- **Test packages are for tests** (`TestTestPackagesAreForTests` in `arch_test.go`), and the code of a
+  feature lies in `internal` (`TestCodeOfAFeatureIsInternal` in `feature_shape_test.go`).
 
 [module_interfaces_test.go](module_interfaces_test.go) compares the overview of section 4 with the
 guards in the code (`TestOverviewOfModuleInterfaces`).

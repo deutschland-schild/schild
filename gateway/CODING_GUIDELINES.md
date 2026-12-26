@@ -1,12 +1,13 @@
 # Gateway Coding Guidelines
 
-Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go), and parts of sections 6 to 9 by [feature_shape_test.go](feature_shape_test.go), during `go test ./...` / `mise run //gateway:test`.
+Practical rules for keeping `gateway/` readable, predictable, and maintainable for both human developers and AI agents. The structural rules in sections 1 to 3, except the one on names, are enforced automatically by [arch_test.go](arch_test.go), parts of sections 6 to 9 by [feature_shape_test.go](feature_shape_test.go), and what others can import by [public_surface_test.go](public_surface_test.go), during `go test ./...` / `mise run //gateway:test`.
 
 ## 1. Package boundaries
 
 - **Hot path vs. management:** Keep what runs with a request (`feature/hot_path`, and `CalledFromHotPath` of the features) strictly separate from management APIs (`feature/dashboard`, `feature/agentapi`, `feature/integrationapi`).
 - **No cross-feature imports:** `feature/<A>` must never import the code of `feature/<B>` or `internal/core`. The contract of another feature is fine: `export` imports `feature/monitoring` for the requests, never `monitoring/internal`. So a build can leave a feature out.
-- **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `impl/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature.
+- **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `internal/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature. Go refuses an import of `internal` from outside the feature, in a test as well. A few features still have `impl/` in its place: `stillNamedImpl` in [feature_shape_test.go](feature_shape_test.go) names them, each with the reason, and nothing is added there.
+- **What anybody can import is a fixed list:** every package below `core/` and `feature/` that lies in no folder `internal` is on a list in [public_surface_test.go](public_surface_test.go). A new one goes into `internal`, or the maintainer decides that it is public.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
 - **The core is mechanism only:** `internal/core` imports no feature, and asks a module only what any module could answer (section 8, "What to check", point 3).
@@ -17,7 +18,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 - **A module runs its own background work:** It holds its loops in a `background_loops.BackgroundLoops` of its own, begins them in `Start` and ends them in `Stop`. It opens and closes its listener with `own_listener.Listen` and `own_listener.StopServer`. No goroutine without one of them.
 - **The core has one loop:** It reports suppressed log lines, and `Gateway.Loops` ([gateway.go](internal/core/gateway.go)) starts it. Every other loop belongs to a module, which starts it in `Start` and ends it in `Stop`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.
-- **Return endpoints, don't import management servers:** A feature that offers management endpoints returns `[]Endpoint` from `DashboardEndpoints()`, `IntegrationEndpoints()` or `AgentEndpoints()`. The list is made in `impl/for_<host>.go`, such as `for_dashboard_api.go`.
+- **Return endpoints, don't import management servers:** A feature that offers management endpoints returns `[]Endpoint` from `DashboardEndpoints()`, `IntegrationEndpoints()` or `AgentEndpoints()`. The list is made in `internal/for_<host>.go`, such as `for_dashboard_api.go`.
 
 ## 3. Hot-path discipline
 
@@ -50,10 +51,10 @@ What we leave out:
 - **Layers above:** A comment does not say who calls the method. It says what the method means and what a caller has to keep to. The layers below may be named, and so may the contracts the code uses.
 - **Comments that assume the reader knows Caddy:** Say what Caddy does at that point.
 
-**A feature has one package comment**, in the `doc.go` at its top. `impl` has no `doc.go`: two texts about one feature say the same twice. The parts always come in this order:
+**A feature has one package comment**, in the `doc.go` at its top. `internal` has no `doc.go`: two texts about one feature say the same twice. The parts always come in this order:
 
 1. **Problem:** the first sentence says what the feature does. Then: which problem it solves, and what a user of it gets, with an example where a word is not clear.
-2. **API:** what the feature offers, and to whom: endpoints, commands, the interface other modules ask. Say who calls whom while the gateway runs.
+2. **API:** what the feature offers, and to whom: endpoints, commands, the interface other modules ask. Say who calls whom while the gateway runs. It begins with the sentence that says how stable the API is, the same in every public contract, `config` and `core/*` included: "The API of this package is unstable: it can change in any release (RFC-0153)." `TestPublicContractsSayHowStableTheyAre` looks for it.
 3. **Implementation idea:** how it works inside, in a few sentences or a small picture in ASCII when data passes through several steps.
 4. **Implementation details:** only what is not obvious from the code, such as what happens when a step fails. Leave the part out when there is nothing.
 
@@ -98,7 +99,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 ## 6. Names
 
 - **Name the thing, not its technical role:** A type is named after what it is in the domain. `Service`, `Manager`, `Entry`, `Data`, `Info`, `Answer` or `Verdict` alone say nothing. Existing ones change step by step.
-- **Explicit names, more than Go code usually has:** `impl.NewExportService`, not `impl.New`; `ExportService`, built by the `ExportServiceFactory`, not `Exporter`. A name says what the thing is where it is used, without a look at the package or the declaration. Where the package says it already, the function does not repeat it: `export_record.NewFromEvent`.
+- **Explicit names, more than Go code usually has:** `internal.NewExportService`, not `internal.New`; `ExportService`, built by the `ExportServiceFactory`, not `Exporter`. A name says what the thing is where it is used, without a look at the package or the declaration. Where the package says it already, the function does not repeat it: `export_record.NewFromEvent`.
 - **Look at other projects first:** Before you propose a name, look up what established open source projects call the same thing, in Go above all, and say which. A name readers know from there needs no explanation.
 - **What looks after many things is not named like one of them:** `accesslock.AccessLock` reads like a single lock, but the type stores, lifts and enforces all of them.
 - **One word, one meaning:** Before you use a word, look at what it means elsewhere in the code. The German [glossary](../docs/brand/01-marke.md#glossar) names the terms users see.
@@ -108,7 +109,7 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **A folder or type is not called after a pattern:** `export_record`, not `dto`.
 - **An interface says what the module does for the one who asks:** `Provides<Thing>` with the method `<Thing>()` when it hands something over, such as `ProvidesSharedValues` with `SharedValues()`. `<Verb>s<Thing>` with the method `<Verb><Thing>` when it is called at a moment, such as `ChangesCaddyConfig` with `ChangeCaddyConfig`. The service reads like a list of sentences then. No `Has...` for something it hands over.
 - **What others look for has no prefix:** the API of a module is named after the thing, `storage.Storage`, `cluster.Cluster`, `bots.Bots`. A large contract about something that is shared is named after that, `cluster.SharedBlocks`, not after the sharing.
-- **Files are named after the type in them:** `export_service.go`, `export_service_test.go`. A file in `core/modules` is named after its subject, such as `site_blocks.go`. What a module does for another one lies in `impl/for_<host>.go` (section 8).
+- **Files are named after the type in them:** `export_service.go`, `export_service_test.go`. A file in `core/modules` is named after its subject, such as `site_blocks.go`. What a module does for another one lies in `internal/for_<host>.go` (section 8).
 
 ## 7. Shape of the code
 
@@ -116,9 +117,9 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 - **A helper is a method of the type it works on:** `ing.Validate()`, not `ValidateIngress(ing)`, also where it is not exported. So it is found there. Four things stay functions: a constructor, a function that takes a struct of options, a helper on an interface (it stands right below the interface), and a comparison of two values of the same rank, such as `CheckUpstreamReload(running, next)`. What several packages need word for word becomes one function in `internal/lib`.
 - **Fields in groups:** `// dependencies` is what the factory gets, `// instantiated` what it makes, `// state` what changes afterwards.
 - **One file until it hurts:** A type and the functions that build it stay in one file. Another file needs a second main type, not only a second task.
-- **Several implementations of one interface get a package:** `impl/sink` holds the interface `ExportSink` and one file for each kind, `nats_sink.go` and `otlp_sink.go`.
-- **A part of `impl` gets its own package when it can stand alone:** it does not know the rest, and the rest needs only a few of its functions. `geo/internal/database_record` says what an entry of a database means, and knows nothing of files or downloads. Size alone is no reason: a part that would need its neighbours on both sides stays where it is.
-- **What two packages share belongs to neither:** A type that both sides use gets a package below them. `impl` and `sink` both import `export_record`, and it imports neither, so there is no circle.
+- **Several implementations of one interface get a package:** `internal/sink` holds the interface `ExportSink` and one file for each kind, `nats_sink.go` and `otlp_sink.go`.
+- **A part of `internal` gets its own package when it can stand alone:** it does not know the rest, and the rest needs only a few of its functions. `geo/internal/database_record` says what an entry of a database means, and knows nothing of files or downloads. Size alone is no reason: a part that would need its neighbours on both sides stays where it is.
+- **What two packages share belongs to neither:** A type that both sides use gets a package below them. `internal` and `sink` both import `export_record`, and it imports neither, so there is no circle.
 - **Private by default:** A type, function, method, field or constant is exported only when another package needs it, or an encoder such as JSON.
 - **Deep modules** (Ousterhout, *A Philosophy of Software Design*): a small interface with a lot behind it. A module makes sense on its own, and calls rarely cross its boundary.
 - **Shorter argument lists are a good sign.** A refactoring that adds arguments, or worse a boolean, probably cuts at the wrong place.
@@ -146,10 +147,10 @@ A doc comment stays when it adds a fact: `nil without one`, the unit, or the API
 feature/export/
   doc.go                     problem, API, implementation idea, details (section 5)
   caddymodule/
-    module.go                ExportServiceFactory: Caddy makes it, Build calls impl.NewExportService
+    module.go                ExportServiceFactory: Caddy makes it, Build calls internal.NewExportService
   config/
     export_config.go         ExportConfig: the settings, SetDefaults and Check
-  impl/
+  internal/
     export_service.go        ExportService: Connect, Start, Stop, and the guards
     for_events.go            what it does with each event
     for_monitoring.go        what it does with each request
@@ -163,33 +164,34 @@ A feature that others ask, or that the hot path asks, has more parts:
 feature/blocked_addresses/
   blocked_addresses.go       BlockedAddresses: the interface of the feature, and its types
   called_from_hot_path.go    CalledFromHotPath: what runs with every request, and NoBlockedAddresses
-  impl/
+  internal/
     called_from_hot_path.go  the code behind it
     for_integration_api.go   the endpoints it adds to the integration API
     for_cluster.go           what it shares with the group
 ```
 
-- **The top level is the API of the feature:** interfaces and types others may use. `impl` fulfils them and is private: only `caddymodule` and tests import it.
-- **`impl/for_<host>.go` is what a feature does for another module, the host:** `for_dashboard_api.go`, `for_integration_api.go`, `for_agent_api.go`, `for_cluster.go`. The name says the direction. The host defines the interface, and the service fulfils it in this file. The file holds the method of the interface and what is there for it alone. It translates between the two: for an API it reads the request, calls the service and writes the answer. It decides nothing about the domain.
+- **The top level is the API of the feature:** interfaces and types others may use. `internal` fulfils them and is private: only `caddymodule`, the tests of the feature and its test package import it.
+- **`<name>test/` is what the tests of others need of a feature,** such as `geo/geotest` (`audittest` for `audit_log`): only what they use, an alias for a type and a short function for a function. The names say what they are without the package they come from: `hot_pathtest.NewGate`, not `New`. A test that can use the contract does that. Only tests, `internal/apptest`, `internal/tools` and other such packages import it (`TestTestPackagesAreForTests`). A file has the build tag `!release`, unless a file without the tag needs its names: `go vet -tags release` checks those too, so the others lie in `not_in_release.go`. What makes an import cycle for tests lies in a package below, as `waf/waftest/enginetest`.
+- **`internal/for_<host>.go` is what a feature does for another module, the host:** `for_dashboard_api.go`, `for_integration_api.go`, `for_agent_api.go`, `for_cluster.go`. The name says the direction. The host defines the interface, and the service fulfils it in this file. The file holds the method of the interface and what is there for it alone. It translates between the two: for an API it reads the request, calls the service and writes the answer. It decides nothing about the domain.
 - **The file is there exactly when a guard names an interface of that host,** also when it holds one short method, as `export/internal/for_events.go`. So the folder shows with whom a feature has to do. What only the core asks, such as `Load` or `EndCalls`, stays in the file of the service, but for the config of Caddy.
-- **`for_` is the name of a file only, never of a folder:** a large part that stands for itself becomes a package below `impl` that is named after what it holds, such as `accesslock/internal/served_routes`. It gets values and no service. The method of the interface stays in `impl/for_<host>.go` and calls it.
-- **`CalledFromHotPath` is what a feature does with every request:** one interface, which has this name in every feature and lies in `called_from_hot_path.go` at the top level, with the value for "not there" next to it (`geo.NoGeo`). It is the list of the methods that run with requests, so none of them waits for the database or the network, and a review reads it for that. The service or its state fulfils it, and the code lies in `impl/called_from_hot_path.go`. A large part that needs values only is a package below `impl`, named after what it holds, such as `humancheck/internal/interstitial_page`. The hot path knows the feature by name and finds it in its `Connect`. That can come before the `Connect` of the feature, so a method asks for what the feature finds there with every request. The verbs are `Lookup` for a fact about the request, `Answer` for a feature that can answer it itself, and `Inspect` for its body. Where two features would have the same methods, the name also says what is answered (`AnswerCrawler`): `builtModules.FindOrAbsent` tells modules apart by their methods and refuses two that fit. The hot path imports nothing else of the feature (`TestHotPathImportsContractsOnly`), and the file is there exactly when it asks the feature. `feature/blocked_addresses` is the smallest example.
-- **`impl/for_hot_path.go` is what a feature does with a finished request:** the service returns a `hot_path.FinishedStage`, and the hot path tells it what became of every request. The listeners have no order among them. They run after the answer and still inside the request, so whatever writes goes through a queue. A listener reads the `FinishedRequest` and never changes it. When the hot path itself has to ask such a feature something, the feature has a `CalledFromHotPath` too, with its value for "not there" next to it: `events` draws the number of an incident this way (`events.NoEvents`).
-- **`impl/for_caddy_config.go` holds the rules of a feature for the config of Caddy:** what it sets in it, and what it refuses. The rules are functions, and the factory calls them in one line each, in `ChangeCaddyConfig` and `CheckCaddyConfig`, because no service exists while a config is checked. What a rule needs besides the JSON the core gives it with `modules.CaddyConfigFor`. A rule that refuses several things joins them with `errors.Join`: the report of the Caddyfile gets a line for each. It does not import Caddy: it works on the JSON.
-- **`impl/<name>_tables` is what a feature adds to the module `storage`:** its tables, as a `table_definitions.TablesOfFeature`. That says how the tables are made, which rows end at some time, which are about a client and go when everything about an IP address is deleted, and which a group shares. It is data and no code. The storage opens the database and the transaction, and does these four things without knowing what the rows mean. It is a package and no file `for_storage.go`, because the store imports the tables of every feature, and `impl` imports the store for its queries.
-- **`impl/for_cluster.go` is what a feature shares with the other gateways of its group:** the values and tables (`cluster.SharedValue`, `cluster.SharedTable`), and what the module asks and tells itself on another gateway (`cluster.GroupExchange`). It says how the feature moves received data into its own structure. The group calls it and does not know what is in it.
-- **`impl/for_preflight.go` is what a feature checks before a start:** its function `PreflightChecks` returns a `preflight.Checks`. No service exists then, so the factory hands them out (`preflight.ProvidesPreflightChecks`), and each check reads the settings of its module from the path of the config. `schild preflight` and `schild run` ask every module of the build.
-- **`impl/for_monitoring.go` is what a feature tells the monitoring:** `servercheck` reads the operating system of the server from its report, as a `monitoring.OperatingSystemSource`. The monitoring defines the interface and imports nothing of the feature.
-- **`impl/for_jobs.go` is the work that is done once per period:** a list of `jobs.GroupJob`. In a group one gateway does it for all, and the feature does not know which.
-- **What belongs to the feature itself has no `for_`:** `config`, `impl`, and parts such as `impl/sink`.
-- **A part that a program outside the gateway links gets a package of its own next to `impl`,** such as `servercheck/host_check`. It imports neither Caddy nor the core nor `impl`. `cmd/schild-agent/main_test.go` names each package the agent may link.
+- **`for_` is the name of a file only, never of a folder:** a large part that stands for itself becomes a package below `internal` that is named after what it holds, such as `accesslock/internal/served_routes`. It gets values and no service. The method of the interface stays in `internal/for_<host>.go` and calls it.
+- **`CalledFromHotPath` is what a feature does with every request:** one interface, which has this name in every feature and lies in `called_from_hot_path.go` at the top level, with the value for "not there" next to it (`geo.NoGeo`). It is the list of the methods that run with requests, so none of them waits for the database or the network, and a review reads it for that. The service or its state fulfils it, and the code lies in `internal/called_from_hot_path.go`. A large part that needs values only is a package below `internal`, named after what it holds, such as `humancheck/internal/interstitial_page`. The hot path knows the feature by name and finds it in its `Connect`. That can come before the `Connect` of the feature, so a method asks for what the feature finds there with every request. The verbs are `Lookup` for a fact about the request, `Answer` for a feature that can answer it itself, and `Inspect` for its body. Where two features would have the same methods, the name also says what is answered (`AnswerCrawler`): `builtModules.FindOrAbsent` tells modules apart by their methods and refuses two that fit. The hot path imports nothing else of the feature (`TestHotPathImportsContractsOnly`), and the file is there exactly when it asks the feature. `feature/blocked_addresses` is the smallest example.
+- **`internal/for_hot_path.go` is what a feature does with a finished request:** the service returns a `hot_path.FinishedStage`, and the hot path tells it what became of every request. The listeners have no order among them. They run after the answer and still inside the request, so whatever writes goes through a queue. A listener reads the `FinishedRequest` and never changes it. When the hot path itself has to ask such a feature something, the feature has a `CalledFromHotPath` too, with its value for "not there" next to it: `events` draws the number of an incident this way (`events.NoEvents`).
+- **`internal/for_caddy_config.go` holds the rules of a feature for the config of Caddy:** what it sets in it, and what it refuses. The rules are functions, and the factory calls them in one line each, in `ChangeCaddyConfig` and `CheckCaddyConfig`, because no service exists while a config is checked. What a rule needs besides the JSON the core gives it with `modules.CaddyConfigFor`. A rule that refuses several things joins them with `errors.Join`: the report of the Caddyfile gets a line for each. It does not import Caddy: it works on the JSON.
+- **`impl/<name>_tables` is what a feature adds to the module `storage`:** its tables, as a `table_definitions.TablesOfFeature`. That says how the tables are made, which rows end at some time, which are about a client and go when everything about an IP address is deleted, and which a group shares. It is data and no code. The storage opens the database and the transaction, and does these four things without knowing what the rows mean. It is a package and no file `for_storage.go`, because the store imports the tables of every feature, and the rest of the code imports the store for its queries. That import is also why these features still have `impl` and not `internal`.
+- **`internal/for_cluster.go` is what a feature shares with the other gateways of its group:** the values and tables (`cluster.SharedValue`, `cluster.SharedTable`), and what the module asks and tells itself on another gateway (`cluster.GroupExchange`). It says how the feature moves received data into its own structure. The group calls it and does not know what is in it.
+- **`internal/for_preflight.go` is what a feature checks before a start:** its function `PreflightChecks` returns a `preflight.Checks`. No service exists then, so the factory hands them out (`preflight.ProvidesPreflightChecks`), and each check reads the settings of its module from the path of the config. `schild preflight` and `schild run` ask every module of the build.
+- **`internal/for_monitoring.go` is what a feature tells the monitoring:** `servercheck` reads the operating system of the server from its report, as a `monitoring.OperatingSystemSource`. The monitoring defines the interface and imports nothing of the feature.
+- **`internal/for_jobs.go` is the work that is done once per period:** a list of `jobs.GroupJob`. In a group one gateway does it for all, and the feature does not know which.
+- **What belongs to the feature itself has no `for_`:** `config`, `internal`, and parts such as `internal/sink`.
+- **A part that a program outside the gateway links gets a package of its own next to `internal`,** such as `servercheck/host_check`. It imports neither Caddy nor the core nor `internal`. `cmd/schild-agent/main_test.go` names each package the agent may link.
 - **A new interface gets a row in the overview** of [ARCHITECTURE.md](ARCHITECTURE.md#4-what-a-module-can-do-beyond-build): who has it and when it is called. The website shows the same tables. Look there first, the question may be answered already. `TestOverviewOfModuleInterfaces` fails without the row.
-- **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `impl` (`caddymodule` has its own), the files `for_<host>.go` against the guards, and `called_from_hot_path.go` against what the hot path asks.
+- **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `internal` (`caddymodule` has its own), the files `for_<host>.go` against the guards, and `called_from_hot_path.go` against what the hot path asks.
 
 A module returns its endpoints, and the API collects them from all modules when it opens its listener. So the API knows no single module, no module has to register or unregister anything, and a build without the API needs no special case:
 
 ```go
-// impl/for_dashboard_api.go
+// internal/for_dashboard_api.go
 func (s *DynamicRoutesService) DashboardEndpoints() []dashboard.Endpoint {
 	return []dashboard.Endpoint{
 		{Method: "GET", Path: "/routes", Operation: "listRoutes", Handler: s.listRoutes},
@@ -210,24 +212,24 @@ The core takes each of the steps 2 to 5 with every module before it begins the n
 
 **Every module of the build runs.** `apps.schild.modules` holds settings and nothing else: a module that is not in it runs with its defaults, as if `{}` stood there. So nobody switches a protection off by leaving a line out. A module that can be off has a setting of its own for it, such as `enabled` of `agentapi`. Who builds Caddy without a module gets a gateway without that feature. The core does not check for this case: it does not look into `schild.db` for what a missing module would have done.
 
-**Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `impl` and `sink` all use it; it imports none of them. A Caddyfile sets them in the global option `schild`, by the names of the JSON tags, so a tag is a name an operator types. What the dashboard changes while the gateway runs is a type of its own, `...RuntimeConfig`, and lies in `schild.db`. A feature without settings, such as `crawlers`, has no `config/`.
+**Settings:** `config/` holds them as a struct with JSON tags, and the factory embeds it. It is a package of its own because `caddymodule`, `internal` and `sink` all use it; it imports none of them. A Caddyfile sets them in the global option `schild`, by the names of the JSON tags, so a tag is a name an operator types. What the dashboard changes while the gateway runs is a type of its own, `...RuntimeConfig`, and lies in `schild.db`. A feature without settings, such as `crawlers`, has no `config/`.
 
 What a reload must not lose goes into a `StatePool` (section 9).
 
 **Tests of a feature in a whole gateway** lie in `test/` of the feature, as package `test`, and not in `internal/core/test`. They start one with `apptest.New`. What tests of several features need lies below `internal/apptest`: `group_of_gateways` starts a group, `reload_bench` a gateway whose Caddyfile the test writes, `api_clients` calls the three APIs. `internal/core/test` has the tests of the core itself, such as the slots, a reload and the end of a gateway.
 
-A feature brings its own commands: `impl/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `impl/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`, `feature/preflight` and `feature/status_command`: it has no service and stands in the list `commandsOnly` of the shape test. `cmd/schild` imports its `caddymodule`, because only the `schild` binary has these commands. A command about a part of the core or of the host, such as `schild ingress validate`, lies next to that part, below `internal/core` or `internal/host`, and `cmd/schild` lists it.
+A feature brings its own commands: `internal/command_<name>.go` holds `<Name>Command`, a `command_line.Command`, and the `init` of `caddymodule` registers it with `command_line.Register`. What a command does in the running gateway lies in `internal/host_commands.go` instead. `feature/allowlist` is an example. A feature can consist of commands only, such as `feature/setup_wizard`, `feature/preflight` and `feature/status_command`: it has no service and stands in the list `commandsOnly` of the shape test. `cmd/schild` imports its `caddymodule`, because only the `schild` binary has these commands. A command about a part of the core or of the host, such as `schild ingress validate`, lies next to that part, below `internal/core` or `internal/host`, and `cmd/schild` lists it.
 
-**Tables of a feature:** The queries lie with the feature that owns the rows, and run on `Querier(ctx)` of the store: that is the transaction of the context (`InTx`), or the database without one. Where only the feature reads the table, they are methods of a type in a package below `impl`, such as `dashboard/impl/stored_accounts`. `feature/events/stored_events` lies at the top level, because other features read events too. The table is described in the package `impl/<name>_tables` of the feature, and the list `tablesOfFeatures` in `storage/store` names it. The file has one version for all features: the tables of the first release are its baseline, and every later change is a migration in `storage/store/migrate.go`.
+**Tables of a feature:** The queries lie with the feature that owns the rows, and run on `Querier(ctx)` of the store: that is the transaction of the context (`InTx`), or the database without one. Where only the feature reads the table, they are methods of a type in a package below `internal`, such as `dashboard/impl/stored_accounts`. `feature/events/stored_events` lies at the top level, because other features read events too. The table is described in the package `impl/<name>_tables` of the feature, and the list `tablesOfFeatures` in `storage/store` names it. The file has one version for all features: the tables of the first release are its baseline, and every later change is a migration in `storage/store/migrate.go`.
 
 **Entries of the audit log:** A service that changes something on behalf of a person finds the log in `Connect`, `builtModules.FindOrAbsent(audit_log.NoAuditLog(database))`, and makes the change inside `Tx` or `Change`, so that change and entry are one transaction. In a build without `schild.audit_log` the change is made without an entry, still in one transaction, and nobody asks for nil. A command that changes `schild.db` itself, because the gateway may be stopped, opens it with `outbox.Open` of `feature/audit_log/outbox`.
 
 What to check, in this order:
 
-1. The folders and the files `impl/for_<host>.go`, as a move of its own that changes nothing else.
-2. `<Name>ServiceFactory` builds a `<Name>Service` through `impl.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
+1. The folders and the files `internal/for_<host>.go`, as a move of its own that changes nothing else.
+2. `<Name>ServiceFactory` builds a `<Name>Service` through `internal.New<Name>Service`. The factory passes single dependencies on, not the whole `SchildCore`, as long as they are few.
 3. **The core imports no feature.** It asks only what any module could answer, through an interface of `core/modules` such as `ProvidesSiteBlocks` or `ProvidesOwnListener`, and it does not know who answers. What a feature needs in the config of Caddy it sets itself (`ChangesCaddyConfig`), and what it cannot allow there it refuses itself (`ChecksCaddyConfig`). What only one feature can do lies in that feature, with everything it needs: the core does not call it by name. `TestCoreImportsNoFeature` has no exceptions. A build that cannot work without a feature is refused by the app module `schild` in `caddyplugin`, not by the core. The hot path knows the features it asks by name, in the order of the checks, and calls each through its `CalledFromHotPath`. A field of `RequestFacts` or `FinishedRequest` that one feature fills begins with the name of that feature, such as `WAFScore` (`TestFieldsNameTheirFeature`).
-   Features may ask each other. The interface lies at the top level of the one that offers it, such as `bots.Bots` or `geo.ProvidesDatabaseSource`, never in `core/modules` (`TestCoreHoldsOnlyItsOwnContracts`), and the others never import its `impl`.
+   Features may ask each other. The interface lies at the top level of the one that offers it, such as `bots.Bots` or `geo.ProvidesDatabaseSource`, never in `core/modules` (`TestCoreHoldsOnlyItsOwnContracts`), and the others never import its `internal`.
 4. Explicit names for types, fields, helpers and locals (section 6). `ctx`, `err`, `cfg`, `log` and one-letter receivers stay.
 5. Order in the files, groups of fields, guards last, nothing exported without need (section 7).
 6. Comments (section 5): the package comment of the feature first.
@@ -243,14 +245,14 @@ A reload builds the services of the new config while those of the old one still 
 **How a module does it**, all in `caddymodule/module.go`:
 
 ```go
-var geoStates = state_pool.New[*impl.GeoState]()
+var geoStates = state_pool.New[*internal.GeoState]()
 
 type GeoServiceFactory struct {
 	config.GeoConfig // the settings
 }
 
 func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewGeoService(m.GeoConfig, geoStates.Take(c, impl.NewGeoState), c.Log), nil
+	return internal.NewGeoService(m.GeoConfig, geoStates.Take(c, internal.NewGeoState), c.Log), nil
 }
 ```
 

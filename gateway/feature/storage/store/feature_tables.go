@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/waf_tables"
 )
 
-// tablesOfFeatures are the tables that a feature owns. Its package internal/<name>_tables
+// tablesOfFeatures are the tables that a feature owns. Its package impl/<name>_tables
 // describes them, and its queries lie with it. The list names every feature, also one that a build
 // leaves out: schild.db has one version, and it is the same file in every build.
 var tablesOfFeatures = []table_definitions.TablesOfFeature{

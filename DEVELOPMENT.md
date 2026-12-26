@@ -20,22 +20,22 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 Most bug fixes and feature changes need no Docker testlab:
 
 ```sh
-mise run //gateway:test:unit      # fast Go unit tests across gateway/internal/... and the architecture tests of gateway/, without whole gateways (< 15 s)
+mise run //gateway:test:unit      # fast Go unit tests across the packages of the gateway and the architecture tests of gateway/, without whole gateways (< 15 s)
 cd gateway && go test .           # architecture, shape & quality guardrails (quality budgets: 0/0/0)
 mise run //contract:test:vectors  # verify 2,520+ Go <-> Python contract vectors
 mise run //dashboard:check        # dashboard typecheck, lint, unit tests, build
 mise run check:specs              # validate specs/ frontmatter & structure
 ```
 
-### Navigating `gateway/internal/`
+### Navigating `gateway/`
 
-`gateway/internal/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
+`gateway/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. `core/` and `feature/` hold what a module of a third party can import; the code of a feature lies in its `internal/` (a few still have `impl/`), and what tests of others need of it in `<name>test/`. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
 | Contracts between modules | `gateway/core/modules` | What the core and the modules know of each other |
 | Request gate | `gateway/feature/hot_path/internal/request_path` | Checks each HTTP request in a fixed order |
-| Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
+| Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `gateway_of_config`, `host_commands`; the public part is `gateway/core/*` with `command_line`, `modules`, `state_pool`. It imports no feature |
 | What decides about a request | `gateway/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |
 | What others are built on | `gateway/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
 | Knowledge and reports | `gateway/feature/*` | `bots`, `certificates`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `export`, `released_clients`, `dynamic_routes` |
