@@ -53,9 +53,9 @@ func Reported(err error) error { return ReportedError{err} }
 
 func (e ReportedError) Unwrap() error { return e.error }
 
-// HostAccount is the host account that runs the command, as the command sees
+// hostAccount is the host account that runs the command, as the command sees
 // it: the account behind sudo first. A hint for the audit log, not a proof.
-func HostAccount(getenv func(string) string, current func() string) string {
+func hostAccount(getenv func(string) string, current func() string) string {
 	for _, k := range []string{"SUDO_USER", "USER", "LOGNAME"} {
 		if v := getenv(k); v != "" {
 			return v
@@ -85,8 +85,8 @@ func ParseInterleaved(fs *flag.FlagSet, args []string) []string {
 	}
 }
 
-// Account is the HostAccount of this process.
-func Account() string { return HostAccount(os.Getenv, currentUser) }
+// Account is the hostAccount of this process.
+func Account() string { return hostAccount(os.Getenv, currentUser) }
 
 func currentUser() string {
 	if u, err := user.Current(); err == nil {

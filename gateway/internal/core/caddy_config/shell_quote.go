@@ -1,4 +1,4 @@
-package command_line
+package caddy_config
 
 import (
 	"regexp"

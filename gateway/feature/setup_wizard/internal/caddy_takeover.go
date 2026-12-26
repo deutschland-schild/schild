@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
@@ -228,7 +227,7 @@ func takeOverCaddy(w io.Writer, o caddyTakeover) error {
 		fmt.Fprintf(w, "and give the log files back: sudo chown -R caddy %s\n", d)
 	}
 	if own != "" && storage == own {
-		fmt.Fprintf(w, "and the certificates: sudo chown -R caddy:caddy %s\n", command_line.ShellQuote(storage))
+		fmt.Fprintf(w, "and the certificates: sudo chown -R caddy:caddy %s\n", caddy_config.ShellQuote(storage))
 	}
 	return nil
 }
@@ -249,7 +248,7 @@ func printCertificates(w io.Writer, storage, what, own string) {
 		}
 	default:
 		fmt.Fprintf(w, "  Caddy's storage: %s (%s)\n", storage, what)
-		fmt.Fprintf(w, "  schild uses it as well: nothing is issued again. schild runs as the user schild, so hand it over: sudo chown -R schild:schild %s\n", command_line.ShellQuote(storage))
+		fmt.Fprintf(w, "  schild uses it as well: nothing is issued again. schild runs as the user schild, so hand it over: sudo chown -R schild:schild %s\n", caddy_config.ShellQuote(storage))
 		fmt.Fprintf(w, "  and let schild.service write there: add a drop-in (sudo systemctl edit schild) with the two lines [Service] and ReadWritePaths=%s\n", storage)
 	}
 }
@@ -288,8 +287,8 @@ func logDirs(adapted []byte) []string {
 // copy instead of nesting it.
 func copyStorageCommands(from, target string) []string {
 	return []string{
-		"sudo mkdir -p " + command_line.ShellQuote(target),
-		"sudo cp -a " + command_line.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + command_line.ShellQuote(target) + "/",
-		"sudo chown -R schild:schild " + command_line.ShellQuote(target),
+		"sudo mkdir -p " + caddy_config.ShellQuote(target),
+		"sudo cp -a " + caddy_config.ShellQuote(strings.TrimRight(from, "/")+"/.") + " " + caddy_config.ShellQuote(target) + "/",
+		"sudo chown -R schild:schild " + caddy_config.ShellQuote(target),
 	}
 }

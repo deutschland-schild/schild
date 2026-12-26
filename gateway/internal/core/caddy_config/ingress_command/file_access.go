@@ -11,7 +11,6 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
@@ -77,7 +76,7 @@ func (c *fileAccessCheck) logFileWritable(f string) bool {
 		c.problems = append(c.problems, p)
 		back := ""
 		if !c.unit().None {
-			back = fmt.Sprintf(" (the way back: sudo chown -R caddy %s)", command_line.ShellQuote(dir))
+			back = fmt.Sprintf(" (the way back: sudo chown -R caddy %s)", caddy_config.ShellQuote(dir))
 		}
 		fmt.Fprintf(c.w, "  REFUSE    %s; give the directory to the user schild runs as: %s%s\n", p, ownerCommand(dir), back)
 		return false

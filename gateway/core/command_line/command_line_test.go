@@ -29,7 +29,7 @@ func TestHostUser(t *testing.T) {
 		{map[string]string{"USER": "Not Valid"}, "Not Valid"},
 		{map[string]string{}, "root"},
 	} {
-		got := HostAccount(env(c.env), cur)
+		got := hostAccount(env(c.env), cur)
 		if got != c.account {
 			t.Errorf("%v: account %q, want %q", c.env, got, c.account)
 		}

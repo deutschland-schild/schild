@@ -9,7 +9,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/deutschland-schild/schild/gateway/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 // storedCertificates counts the certificates in a Caddy storage root;
@@ -209,7 +209,7 @@ func ownerCommand(dir string) string {
 	uid := os.Getuid()
 	_, statErr := os.Stat(dir)
 	missing := errors.Is(statErr, os.ErrNotExist)
-	q := command_line.ShellQuote(dir)
+	q := caddy_config.ShellQuote(dir)
 	if uid != 0 && readUnitSandbox().None {
 		cmd := fmt.Sprintf("chown -R %d:%d %s", uid, os.Getgid(), q)
 		if missing {
