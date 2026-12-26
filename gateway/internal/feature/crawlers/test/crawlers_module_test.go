@@ -15,10 +15,10 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )

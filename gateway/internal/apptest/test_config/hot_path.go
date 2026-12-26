@@ -1,7 +1,7 @@
 package test_config
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 )
 

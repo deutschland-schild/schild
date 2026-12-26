@@ -111,7 +111,7 @@ At the end comes `Stop`.
 
 **The order of start and stop.** Every service names a `StartSlot` and a `StopSlot`, and the core
 orders the modules by them alone. A service without one is refused after `Build`. The slots stand
-in their order in [slots.go](internal/core/modules/slots.go):
+in their order in [slots.go](core/modules/slots.go):
 
 | | Order |
 | --- | --- |
@@ -447,7 +447,7 @@ guards in the code (`TestOverviewOfModuleInterfaces`).
 [quality_test.go](quality_test.go) computes a scorecard (largest files,
 cyclomatic complexity, internal fan-out) and ratchets it:
 
-- **`TestCodeQualityRatchet`** — strict limits for `internal/core/modules`
+- **`TestCodeQualityRatchet`** — strict limits for `core/modules`
   (complexity ≤ 15, function length ≤ 80 lines) and global budgets locked at
   `0 / 0 / 0`: 0 files over 700 lines, 0 functions over 150 lines and 0
   functions with cyclomatic complexity above 25. Never raise them.
@@ -480,8 +480,8 @@ processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` whil
 | What the rules do with a request | [internal/feature/waf/impl/request_inspection/inspector.go](internal/feature/waf/impl/request_inspection/inspector.go) |
 | What the gate asks its modules | [internal/feature/hot_path/impl/request_path/model.go](internal/feature/hot_path/impl/request_path/model.go) (`Modules`) |
 | The core | [internal/core/doc.go](internal/core/doc.go) |
-| The steps of a module | [internal/core/modules/module.go](internal/core/modules/module.go), [slots.go](internal/core/modules/slots.go), [find.go](internal/core/modules/find.go) |
-| What the core asks a module | [internal/core/modules/doc.go](internal/core/modules/doc.go) |
+| The steps of a module | [core/modules/module.go](core/modules/module.go), [slots.go](core/modules/slots.go), [find.go](core/modules/find.go) |
+| What the core asks a module | [core/modules/doc.go](core/modules/doc.go) |
 | Caddy handler and directive | [internal/feature/hot_path/caddymodule/handler.go](internal/feature/hot_path/caddymodule/handler.go) |
 | Config of Caddy for one application | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |

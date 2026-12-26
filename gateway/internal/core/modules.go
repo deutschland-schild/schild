@@ -9,9 +9,9 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // LoadedModules are the modules Caddy loaded for one config.

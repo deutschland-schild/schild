@@ -1,6 +1,6 @@
 package hot_path
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/modules"
+import "github.com/deutschland-schild/schild/gateway/core/modules"
 
 // UsesTempSpace says how much of the disk under the data directory the bodies of requests may
 // take while they are read. Find it with NoTempSpace for a build without the module.

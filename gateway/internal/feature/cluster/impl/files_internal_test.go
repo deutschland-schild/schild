@@ -12,7 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // A directory record of another node (here an ACME account) replaces the

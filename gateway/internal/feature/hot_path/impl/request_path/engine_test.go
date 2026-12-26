@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"

@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 

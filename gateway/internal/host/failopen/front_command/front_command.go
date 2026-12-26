@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/process_log"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"

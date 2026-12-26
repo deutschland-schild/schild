@@ -9,8 +9,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Every listener schild opens for itself has an address of its own (ADR-0007): session

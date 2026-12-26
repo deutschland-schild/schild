@@ -5,7 +5,7 @@ package core
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // The tests that run whole gateways lie in packages of their own, core/test and

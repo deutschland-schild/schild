@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // changeByModules lets every module change its part of next. The order is always the same,

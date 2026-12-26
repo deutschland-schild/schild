@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 func get(t *testing.T, url string) (status int, body string) {

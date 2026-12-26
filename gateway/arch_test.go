@@ -22,7 +22,7 @@ const (
 // TestNamedPackagesExist notices when one moves: a rule about a folder that is
 // gone passes and checks nothing.
 var (
-	contractsPackage    = "internal/core/modules"
+	contractsPackage    = "core/modules"
 	requestPathPackage  = "internal/feature/hot_path/impl/request_path"
 	hotPathPackage      = "internal/feature/hot_path"
 	corePackage         = "internal/core"

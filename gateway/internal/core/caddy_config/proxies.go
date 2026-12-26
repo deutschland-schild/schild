@@ -7,7 +7,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // proxiesInFront reads trusted_proxies and client_ip_headers of the servers in the Caddy config

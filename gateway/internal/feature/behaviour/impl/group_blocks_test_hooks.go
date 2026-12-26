@@ -4,7 +4,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // For the tests of a gateway and of a group, which lie in other packages. The

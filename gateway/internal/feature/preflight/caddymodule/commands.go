@@ -3,7 +3,7 @@
 package caddymodule
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight/impl"
 )
 

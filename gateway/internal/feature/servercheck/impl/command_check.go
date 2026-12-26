@@ -3,8 +3,8 @@ package impl
 import (
 	"os"
 
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_setup"

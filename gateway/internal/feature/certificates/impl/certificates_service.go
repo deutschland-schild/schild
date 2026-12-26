@@ -1,6 +1,6 @@
 package impl
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/modules"
+import "github.com/deutschland-schild/schild/gateway/core/modules"
 
 // CertificatesService does nothing: the module works before a service exists
 // (CheckCaddyConfig).

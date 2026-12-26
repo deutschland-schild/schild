@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // refusesChangedSettings is a module whose settings were changed since the check of the config.

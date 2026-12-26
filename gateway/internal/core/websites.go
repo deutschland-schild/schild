@@ -4,8 +4,8 @@ import (
 	"slices"
 
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // Websites are those of the config that runs (FEAT-04).

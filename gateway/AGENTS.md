@@ -14,7 +14,7 @@ The request path is one chain, top-down, and imports only point down:
 
 | Layer | Package | You touch it when… |
 | --- | --- | --- |
-| Contracts between modules | `internal/core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `ProvidesSiteBlocks`, …). It is the list of what the core asks any module |
+| Contracts between modules | `core/modules` | Defining what the core and the modules know of each other (`SchildCore`, `ConnectsToOthers`, `ProvidesSiteBlocks`, …). It is the list of what the core asks any module |
 | Request gate | `internal/feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Rest of the hot path | `internal/feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
 | Core | `internal/core/*` | Changing how a gateway runs, whatever its modules do: the steps of a module, reloads, the config of Caddy. `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
@@ -57,7 +57,7 @@ Decision table — pick the row before creating a file:
 | New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
 | New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `internal/feature/storage/store` |
 | Rules source or effect | `internal/feature/waf/impl/registry` (+ `internal/feature/waf_crowdsec` for crowdsec) | `contract/rules` |
-| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `internal/core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
+| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
 | What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
 Of another feature only the contract may be imported, its top package, and never its `impl` or
@@ -66,7 +66,7 @@ management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]Endpoint`, never
 by importing the `impl` of `dashboard` or `agentapi`. If you need something from another
-feature, put it into the contract of that feature. `internal/core/modules` holds only what the core
+feature, put it into the contract of that feature. `core/modules` holds only what the core
 asks any module.
 
 ## 3. Hot-path invariants
@@ -145,7 +145,7 @@ every `go test .`. Current hard limits:
 | File size | 0 files over 700 LOC |
 | Function length | 0 functions over 150 LOC |
 | Cyclomatic complexity | 0 functions over CC 25 |
-| `internal/core/modules` strict | complexity ≤ 15, function length ≤ 80 |
+| `core/modules` strict | complexity ≤ 15, function length ≤ 80 |
 
 Do not raise a budget. Refactor instead: split files by responsibility, extract
 small helpers, move pure logic into a `_test.go`-friendly package. See the full

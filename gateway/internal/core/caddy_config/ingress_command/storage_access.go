@@ -9,7 +9,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 )
 
 // storedCertificates counts the certificates in a Caddy storage root;

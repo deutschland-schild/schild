@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 type plainModule struct{}

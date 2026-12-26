@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // runningCaddyfile lets a module see and replace the site blocks it added to the Caddyfile

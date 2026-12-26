@@ -11,8 +11,8 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
 )
 
 // unitLogPaths are the directories the shipped schild.service lets schild

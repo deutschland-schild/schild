@@ -3,7 +3,7 @@
 // websites of its Caddyfile. The access lock compares that before and after a reload.
 package served_routes
 
-import "github.com/deutschland-schild/schild/gateway/internal/core/modules"
+import "github.com/deutschland-schild/schild/gateway/core/modules"
 
 // ServedConfig is a config of Caddy, with the name of the website in every handler schild,
 // and the websites that were read from its Caddyfile.

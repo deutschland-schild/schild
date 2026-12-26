@@ -4,7 +4,7 @@ package test_config
 import (
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // Load takes a service from Build through Connect and Load, as the core does, with others as

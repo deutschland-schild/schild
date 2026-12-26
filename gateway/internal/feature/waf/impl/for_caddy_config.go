@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // CheckCaddyConfig refuses `schild { rules ... }` that belongs to no website, and two of one

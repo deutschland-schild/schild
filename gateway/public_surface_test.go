@@ -15,9 +15,9 @@ import (
 
 // publicCorePackages are what a module needs of the core. They are to leave internal/.
 var publicCorePackages = []string{
-	"internal/core/command_line",
-	"internal/core/modules",
-	"internal/core/state_pool",
+	"core/command_line",
+	"core/modules",
+	"core/state_pool",
 }
 
 // corePackagesStillOpen are packages of the core that features import and that are not decided.

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // CheckCaddyfile adapts and checks the Caddyfile at caddyfile with the site blocks the modules

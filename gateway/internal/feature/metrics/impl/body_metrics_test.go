@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 )

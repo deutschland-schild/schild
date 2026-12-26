@@ -33,7 +33,7 @@ mise run check:specs              # validate specs/ frontmatter & structure
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |
-| Contracts between modules | `gateway/internal/core/modules` | What the core and the modules know of each other |
+| Contracts between modules | `gateway/core/modules` | What the core and the modules know of each other |
 | Request gate | `gateway/internal/feature/hot_path/impl/request_path` | Checks each HTTP request in a fixed order |
 | Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
 | What decides about a request | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |

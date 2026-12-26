@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 type testState struct{ closed int }

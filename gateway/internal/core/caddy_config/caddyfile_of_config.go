@@ -6,7 +6,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // Caddyfile is the Caddyfile a Caddy config was made from, part of the JSON

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/firewall"
-	"github.com/deutschland-schild/schild/gateway/internal/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/internal/host/nftfw"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )

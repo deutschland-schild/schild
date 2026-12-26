@@ -142,7 +142,7 @@ func TestStateLiesInAStatePool(t *testing.T) {
 		ast.Inspect(file.syntax, func(node ast.Node) bool {
 			switch node := node.(type) {
 			case *ast.SelectorExpr:
-				if name := selectorText(node); (name == "caddy.NewUsagePool" || name == "caddy.UsagePool") && file.folder != "internal/core/state_pool" && file.folder != "caddyplugin" {
+				if name := selectorText(node); (name == "caddy.NewUsagePool" || name == "caddy.UsagePool") && file.folder != "core/state_pool" && file.folder != "caddyplugin" {
 					t.Errorf("%s: take a state_pool.StatePool instead of %s %s", file.position(node), name, rule)
 				}
 			case *ast.CallExpr:
@@ -163,7 +163,7 @@ func TestStateLiesInAStatePool(t *testing.T) {
 	}
 }
 
-// askedOfAnyModule are the interfaces of internal/core/modules, each with why it is no
+// askedOfAnyModule are the interfaces of core/modules, each with why it is no
 // matter of a single feature. An interface that only one feature can fulfil lies in
 // feature/<name>, also when the core or the gate asks it.
 var askedOfAnyModule = map[string]string{
@@ -191,11 +191,11 @@ var askedOfAnyModule = map[string]string{
 	"ComesIntoForce":            "behaviour and monitoring",
 }
 
-// TestCoreHoldsOnlyItsOwnContracts: internal/core/modules has what the core asks any
+// TestCoreHoldsOnlyItsOwnContracts: core/modules has what the core asks any
 // module, or gives them. A type that only features use, or an interface that only one
 // feature can fulfil, lies in feature/<name> of the one that offers it.
 func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
-	const contracts = "internal/core/modules"
+	const contracts = "core/modules"
 	source := parseGateway(t)
 	uses := map[string][]string{} // of each type, the other ones it is made of
 	named := map[string]bool{}    // by a feature
@@ -278,7 +278,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 }
 
 // TestCoreImportsNoFeature: the core asks modules only what any module could answer
-// (internal/core/modules). What only one feature can do, that feature does itself.
+// (core/modules). What only one feature can do, that feature does itself.
 func TestCoreImportsNoFeature(t *testing.T) {
 	seen := false
 	for _, file := range parseGateway(t).files {
@@ -306,7 +306,7 @@ var lookups = []string{"FindRequired", "FindOrAbsent", "FindAll"}
 // the other Caddy modules of a config, once for each config.
 func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 	for _, file := range parseGateway(t).files {
-		if file.isTest || file.path == "internal/core/modules/find.go" || file.path == "internal/core/modules.go" || file.path == "caddyplugin/state.go" {
+		if file.isTest || file.path == "core/modules/find.go" || file.path == "internal/core/modules.go" || file.path == "caddyplugin/state.go" {
 			continue
 		}
 		for _, declaration := range file.syntax.Decls {
@@ -325,7 +325,7 @@ func TestModulesAreLookedUpOnlyAtTheStart(t *testing.T) {
 	}
 }
 
-// contractsNamedIn are the names of internal/core/modules in file.
+// contractsNamedIn are the names of core/modules in file.
 func contractsNamedIn(file *sourceFile) (names []string) {
 	ast.Inspect(file.syntax, func(node ast.Node) bool {
 		if selector, ok := node.(*ast.SelectorExpr); ok {
@@ -537,7 +537,7 @@ var fileOfHost = map[string]string{
 	"integrationapi": "integration_api",
 }
 
-// aboutCaddyConfig are the interfaces of internal/core/modules about the config of Caddy, which is
+// aboutCaddyConfig are the interfaces of core/modules about the config of Caddy, which is
 // a host of its own (impl/for_caddy_config.go). The others there are the life of a module, or one
 // question to it, and have no file.
 var aboutCaddyConfig = []string{"ChangesCaddyConfig", "ChecksCaddyConfig", "ChecksUnknownSites", "LoadsSiteBlocks", "ProvidesSiteBlocks"}
@@ -586,7 +586,7 @@ func (s *gatewaySource) hostFileProblems(name, folder string) []string {
 // hostOf is the <host> of impl/for_<host>.go for a guard of the feature name, "" for an interface
 // that needs no such file: one of the feature itself, and most of the core.
 func hostOf(name string, guard moduleGuard) string {
-	if guard.folder == "internal/core/modules" && slices.Contains(aboutCaddyConfig, guard.name) {
+	if guard.folder == "core/modules" && slices.Contains(aboutCaddyConfig, guard.name) {
 		return "caddy_config"
 	}
 	host := featureOf(guard.folder)

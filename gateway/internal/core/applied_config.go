@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 )
 
 // recordWait is the time the note about a config has after a reload that took long.

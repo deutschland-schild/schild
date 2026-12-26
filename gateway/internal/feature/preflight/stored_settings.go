@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
 // DroppedSettings says, without a running gateway, what a start with the config at
