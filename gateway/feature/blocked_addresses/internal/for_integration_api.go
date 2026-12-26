@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
@@ -86,10 +85,10 @@ func (s *BlockedAddressesService) createBlock(w http.ResponseWriter, r *http.Req
 		return
 	}
 	ctx := integrationapi.WithReason(r.Context(), req.Reason)
-	blk, err := s.Block(ctx, blocked_addresses.BlockedAddress{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
+	blk, err := s.Block(ctx, BlockedAddress{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Reason: req.Reason,
 		TokenID: c.KeyID, TokenLabel: c.KeyLabel, Actor: c.Actor}, time.Duration(req.DurationS)*time.Second)
 	if err != nil {
-		if errors.Is(err, blocked_addresses.ErrTooManyBlocks) {
+		if errors.Is(err, errTooManyBlocks) {
 			integrationapi.Problem(w, http.StatusConflict, contract.CodeBlockCap, "This website already holds the maximum of 50 manual blocks.")
 			return
 		}
@@ -125,7 +124,7 @@ func (s *BlockedAddressesService) removeBlock(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func blockEntryOf(c integrationapi.Call, b blocked_addresses.BlockedAddress) BlockEntry {
+func blockEntryOf(c integrationapi.Call, b BlockedAddress) BlockEntry {
 	ipStr := b.IP
 	cidrOut := ""
 	if ipStr == "" && b.CIDR != "" {

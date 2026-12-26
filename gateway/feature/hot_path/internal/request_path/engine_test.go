@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
-	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
@@ -169,7 +168,7 @@ func useBehaviourWithBots(g *Gate, e *behaviourtest.BehaviourEngine, catalogue b
 }
 
 // blockForWebsite puts the module schild.blocked_addresses with these blocks on g.
-func blockForWebsite(g *Gate, blocks ...blocked_addresses_contract.BlockedAddress) {
+func blockForWebsite(g *Gate, blocks ...blocked_addressestest.BlockedAddress) {
 	state := blocked_addressestest.NewBlockedAddressesState()
 	state.PutInForce(blocks)
 	alsoUse(g, Modules{BlockedAddresses: state})

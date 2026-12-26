@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -35,13 +35,13 @@ func BenchmarkGateBehaviour(b *testing.B) {
 		name, method, path, body string
 		set                      behaviourconfig.BehaviourConfig
 		blocked                  bool
-		site                     []blocked_addresses.BlockedAddress
+		site                     []blocked_addressestest.BlockedAddress
 		status                   int
 	}{
 		{name: "passes", method: "GET", path: "/blog/hello-world/?page=2", set: set, status: 200},
 		{name: "login", method: "POST", path: "/wp-login.php", body: "log=admin&pwd=x", set: set, status: 200},
 		{name: "blocked", method: "GET", path: "/", set: set, blocked: true, status: 403},
-		{name: "website_block", method: "GET", path: "/", set: set, site: []blocked_addresses.BlockedAddress{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
+		{name: "website_block", method: "GET", path: "/", set: set, site: []blocked_addressestest.BlockedAddress{{ID: "wb-1", Website: "shop.example", IP: ip}}, status: 403},
 		{name: "rate_limited", method: "GET", path: "/", set: limited, status: 429},
 	} {
 		b.Run(bm.name, func(b *testing.B) {

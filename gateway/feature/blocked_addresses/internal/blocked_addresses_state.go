@@ -20,12 +20,12 @@ type BlockedAddressesState struct {
 }
 
 type blocksInForce struct {
-	stored    []blocked_addresses.BlockedAddress
+	stored    []BlockedAddress
 	byWebsite map[string][]*compiledBlock
 }
 
 type compiledBlock struct {
-	blocked_addresses.BlockedAddress
+	BlockedAddress
 	prefix  netip.Prefix
 	sources []decisions.Source // built once, not for every request it refuses
 }
@@ -41,7 +41,7 @@ func NewBlockedAddressesState() *BlockedAddressesState {
 func (*BlockedAddressesState) Destruct() error { return nil }
 
 // PutInForce replaces all blocks. Invalid entries are skipped.
-func (l *BlockedAddressesState) PutInForce(blocks []blocked_addresses.BlockedAddress) {
+func (l *BlockedAddressesState) PutInForce(blocks []BlockedAddress) {
 	byWebsite := map[string][]*compiledBlock{}
 	for _, b := range blocks {
 		if b.Website == "" {

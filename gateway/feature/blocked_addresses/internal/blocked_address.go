@@ -1,4 +1,4 @@
-package blocked_addresses
+package internal
 
 import (
 	"time"

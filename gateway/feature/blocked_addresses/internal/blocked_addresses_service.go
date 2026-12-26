@@ -30,7 +30,7 @@ type BlockedAddressesService struct {
 	audit audit_log.AuditLog // of Connect
 }
 
-// StoreKey is the row of schild.db, a list of blocked_addresses.BlockedAddress.
+// StoreKey is the row of schild.db, a list of BlockedAddress.
 const StoreKey = "website_blocks_v1"
 
 func NewBlockedAddressesService(core modules.SchildCore, state *BlockedAddressesState) *BlockedAddressesService {
@@ -68,9 +68,10 @@ func (*BlockedAddressesService) Start() {}
 
 func (*BlockedAddressesService) Stop() {}
 
-func (s *BlockedAddressesService) BlockedFor(ctx context.Context, website string) []blocked_addresses.BlockedAddress {
+// BlockedFor are the blocks of a website that are not over.
+func (s *BlockedAddressesService) BlockedFor(ctx context.Context, website string) []BlockedAddress {
 	now := time.Now().UTC()
-	var out []blocked_addresses.BlockedAddress
+	var out []BlockedAddress
 	for _, b := range s.inForce.Load().stored {
 		if b.Website == website && !b.Expired(now) {
 			out = append(out, b)
@@ -79,15 +80,20 @@ func (s *BlockedAddressesService) BlockedFor(ctx context.Context, website string
 	return out
 }
 
-func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses.BlockedAddress, d time.Duration) (blocked_addresses.BlockedAddress, error) {
+// errTooManyBlocks refuses a further block for a website.
+var errTooManyBlocks = errors.New("website holds the maximum number of manual blocks")
+
+// Block stores b for d from now on, and returns it with its id and its times. errTooManyBlocks:
+// the website has the most it may have.
+func (s *BlockedAddressesService) Block(ctx context.Context, b BlockedAddress, d time.Duration) (BlockedAddress, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	list, err := storedBlocks(ctx, s.store)
 	if err != nil {
-		return blocked_addresses.BlockedAddress{}, err
+		return BlockedAddress{}, err
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	kept := make([]blocked_addresses.BlockedAddress, 0, len(list)+1)
+	kept := make([]BlockedAddress, 0, len(list)+1)
 	count := 0
 	for _, x := range list {
 		if x.Expired(now) {
@@ -99,7 +105,7 @@ func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses
 		}
 	}
 	if count >= contract.MaxBlocksPerWebsite {
-		return blocked_addresses.BlockedAddress{}, blocked_addresses.ErrTooManyBlocks
+		return BlockedAddress{}, errTooManyBlocks
 	}
 	b.ID, b.SetBy, b.Since, b.Until = "wb_"+msg.NewID()[:12], author.Integration, now, now.Add(d)
 	kept = append(kept, b)
@@ -110,11 +116,12 @@ func (s *BlockedAddressesService) Block(ctx context.Context, b blocked_addresses
 		"effect":     "website_block",
 	}))
 	if err != nil {
-		return blocked_addresses.BlockedAddress{}, err
+		return BlockedAddress{}, err
 	}
 	return b, nil
 }
 
+// Unblock removes a block that a portal set, and leaves any other.
 func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id string) (contract.Removal, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
@@ -123,7 +130,7 @@ func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id strin
 		return contract.NotFound, err
 	}
 	now := time.Now().UTC()
-	i := slices.IndexFunc(list, func(b blocked_addresses.BlockedAddress) bool {
+	i := slices.IndexFunc(list, func(b BlockedAddress) bool {
 		return b.ID == id && b.Website == website && !b.Expired(now)
 	})
 	if i < 0 {
@@ -139,7 +146,7 @@ func (s *BlockedAddressesService) Unblock(ctx context.Context, website, id strin
 
 // storeAndPutInForce stores list with its audit entry first.
 // Called with changeLock held.
-func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []blocked_addresses.BlockedAddress, entry func(audit_log.Origin) []audit_log.AuditEntry) error {
+func (s *BlockedAddressesService) storeAndPutInForce(ctx context.Context, list []BlockedAddress, entry func(audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err
@@ -160,7 +167,7 @@ func (s *BlockedAddressesService) putStoredInForce(ctx context.Context) {
 	s.PutInForce(list)
 }
 
-func clientOf(b blocked_addresses.BlockedAddress) string {
+func clientOf(b BlockedAddress) string {
 	if b.IP != "" {
 		return b.IP
 	}
@@ -169,7 +176,7 @@ func clientOf(b blocked_addresses.BlockedAddress) string {
 
 // storedBlocks reads the list a change starts from: another node of the
 // group may have changed it.
-func storedBlocks(ctx context.Context, st *store.Store) ([]blocked_addresses.BlockedAddress, error) {
+func storedBlocks(ctx context.Context, st *store.Store) ([]BlockedAddress, error) {
 	raw, err := st.Get(ctx, StoreKey)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		// Not an empty list: the next change would store it over the real one.
@@ -178,7 +185,7 @@ func storedBlocks(ctx context.Context, st *store.Store) ([]blocked_addresses.Blo
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	var list []blocked_addresses.BlockedAddress
+	var list []BlockedAddress
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, err
 	}
@@ -189,7 +196,6 @@ var (
 	_ modules.SchildService                       = (*BlockedAddressesService)(nil)
 	_ modules.ConnectsToOthers                    = (*BlockedAddressesService)(nil)
 	_ modules.LoadsStoredState                    = (*BlockedAddressesService)(nil)
-	_ blocked_addresses.BlockedAddresses          = (*BlockedAddressesService)(nil)
 	_ blocked_addresses.CalledFromHotPath         = (*BlockedAddressesService)(nil)
 	_ cluster.ProvidesSharedValues                = (*BlockedAddressesService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*BlockedAddressesService)(nil)

@@ -9,14 +9,13 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
 func TestAnswerBlockedAddress(t *testing.T) {
 	blocked := netip.MustParseAddr("203.0.113.7")
 	state := NewBlockedAddressesState()
-	state.PutInForce([]blocked_addresses.BlockedAddress{{ID: "wb-1", Website: "shop.example", IP: blocked.String()}})
+	state.PutInForce([]BlockedAddress{{ID: "wb-1", Website: "shop.example", IP: blocked.String()}})
 	r := httptest.NewRequest("GET", "/", nil)
 	facts := hot_path.RequestFacts{Website: "shop.example", Client: blocked, Start: time.Now()}
 

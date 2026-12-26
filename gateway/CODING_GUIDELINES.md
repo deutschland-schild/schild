@@ -163,9 +163,9 @@ A feature that others ask, or that the hot path asks, has more parts:
 
 ```
 feature/blocked_addresses/
-  blocked_addresses.go       BlockedAddresses: the interface of the feature, and its types
   called_from_hot_path.go    CalledFromHotPath: what runs with every request, and NoBlockedAddresses
   internal/
+    blocked_address.go       BlockedAddress: what is blocked for a website
     called_from_hot_path.go  the code behind it
     for_integration_api.go   the endpoints it adds to the integration API
     for_cluster.go           what it shares with the group

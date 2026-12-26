@@ -5,13 +5,12 @@ package apptest
 import (
 	"context"
 	"encoding/json"
-	"github.com/deutschland-schild/schild/contract/integration"
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
-	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
@@ -51,8 +50,8 @@ func RemoveRuleException(ctx context.Context, gw *core.Gateway, key string, rule
 }
 
 // AddWebsiteBlock is createBlock of the integration API.
-func AddWebsiteBlock(ctx context.Context, gw *core.Gateway, website, ip, reason string, d time.Duration) (blocked_addresses_contract.BlockedAddress, error) {
-	return BlockedAddressesOf(gw).Block(ctx, blocked_addresses_contract.BlockedAddress{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
+func AddWebsiteBlock(ctx context.Context, gw *core.Gateway, website, ip, reason string, d time.Duration) (blocked_addressestest.BlockedAddress, error) {
+	return BlockedAddressesOf(gw).Block(ctx, blocked_addressestest.BlockedAddress{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
 }
 
 // RemoveWebsiteBlock is deleteBlock of the integration API.

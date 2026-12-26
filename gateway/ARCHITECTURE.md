@@ -360,7 +360,6 @@ without a prefix.
 | `allowlist.EditsAllowlist` | service | The own addresses, for those who change them together with something else. The dashboard asks, others only read | `allowlist` |
 | `allowlist.CountsConfigEntries` | factory | How many own addresses the config has. `schild status` asks, before any `Build` | `allowlist` |
 | `released_clients.EditsReleasedClients` | service | Whom the operator let in again. The dashboard changes them, `waf`, `behaviour` and the agent API read | `released_clients` |
-| `blocked_addresses.BlockedAddresses` | service | The blocks for one website. Its own endpoints of the integration API ask | `blocked_addresses` |
 | `servercheck.Servers` | service | The summary of the servers. The overview of the dashboard asks | `servercheck` |
 | `agentapi.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agentapi` |
 | `dashboard.Pages` | service | Answers of the dashboard that the agent API and the integration API give too | `dashboard` |
