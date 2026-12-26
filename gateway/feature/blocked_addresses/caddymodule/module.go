@@ -9,14 +9,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(BlockedAddressesServiceFactory))
 }
 
-var blockedAddressesStates = state_pool.New[*impl.BlockedAddressesState]()
+var blockedAddressesStates = state_pool.New[*internal.BlockedAddressesState]()
 
 // BlockedAddressesServiceFactory is the Caddy module schild.blocked_addresses. Caddy makes an
 // empty one for every config, and Build makes the BlockedAddressesService that runs.
@@ -28,7 +28,7 @@ func (*BlockedAddressesServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*BlockedAddressesServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewBlockedAddressesService(c, blockedAddressesStates.Take(c, impl.NewBlockedAddressesState)), nil
+	return internal.NewBlockedAddressesService(c, blockedAddressesStates.Take(c, internal.NewBlockedAddressesState)), nil
 }
 
 var _ modules.SchildServiceFactory = (*BlockedAddressesServiceFactory)(nil)

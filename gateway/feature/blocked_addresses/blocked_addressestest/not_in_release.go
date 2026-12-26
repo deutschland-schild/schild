@@ -3,14 +3,14 @@
 package blocked_addressestest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/internal"
 )
 
 // BlockedAddressesService is the service of the module.
-type BlockedAddressesService = impl.BlockedAddressesService
+type BlockedAddressesService = internal.BlockedAddressesService
 
 // BlockedAddressEntry is one block as the integration API answers.
-type BlockedAddressEntry = impl.BlockEntry
+type BlockedAddressEntry = internal.BlockEntry
 
 // BlockedAddressesStoreKey is the row of schild.db with the blocks.
-const BlockedAddressesStoreKey = impl.StoreKey
+const BlockedAddressesStoreKey = internal.StoreKey

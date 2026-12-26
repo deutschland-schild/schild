@@ -61,7 +61,7 @@ export const packageNotes: Record<string, string> = {
   'feature/behaviour/behaviourtest': 'Offers the tests of others what they need of the behaviour rules and the blocks.',
   'feature/blocked_addresses': 'Defines how the blocks for one website are set and lifted, and what the hot path asks about them.',
   'feature/blocked_addresses/caddymodule': 'Registers the blocks for one website as a Caddy module.',
-  'feature/blocked_addresses/impl': 'Stores the blocks for one website, and holds those in force.',
+  'feature/blocked_addresses/internal': 'Stores the blocks for one website, and holds those in force.',
   'feature/blocked_addresses/blocked_addressestest': 'Offers the tests of others what they need of the blocks for one website.',
   'feature/bots': 'Says what the bot catalogue does. It has no contract.',
   'feature/bots/caddymodule': 'Registers the bot catalogue as a Caddy module.',

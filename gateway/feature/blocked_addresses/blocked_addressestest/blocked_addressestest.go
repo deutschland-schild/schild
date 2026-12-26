@@ -3,10 +3,10 @@
 package blocked_addressestest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/internal"
 )
 
 // NewBlockedAddressesState has no block yet.
-func NewBlockedAddressesState() *impl.BlockedAddressesState {
-	return impl.NewBlockedAddressesState()
+func NewBlockedAddressesState() *internal.BlockedAddressesState {
+	return internal.NewBlockedAddressesState()
 }
