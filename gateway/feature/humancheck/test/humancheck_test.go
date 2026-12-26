@@ -17,7 +17,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"

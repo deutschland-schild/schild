@@ -8,14 +8,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(HumanCheckServiceFactory))
 }
 
-var humanCheckStates = state_pool.New[*impl.HumanCheckState]()
+var humanCheckStates = state_pool.New[*internal.HumanCheckState]()
 
 // HumanCheckServiceFactory is the Caddy module schild.humancheck. Caddy makes an empty one
 // for every config, and Build makes the HumanCheckService that runs.
@@ -27,7 +27,7 @@ func (*HumanCheckServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*HumanCheckServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewHumanCheckService(c, humanCheckStates.Take(c, impl.NewHumanCheckState)), nil
+	return internal.NewHumanCheckService(c, humanCheckStates.Take(c, internal.NewHumanCheckState)), nil
 }
 
 var _ modules.SchildServiceFactory = (*HumanCheckServiceFactory)(nil)

@@ -41,4 +41,4 @@ When a website faces automated scraping or HTTP floods, operators need a lightwe
 
 ## Notes
 
-- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The test is `gateway/feature/hot_path/impl/request_path/humancheck_test.go`, the page is in `gateway/feature/humancheck/impl/interstitial_page`.
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The test is `gateway/feature/hot_path/impl/request_path/humancheck_test.go`, the page is in `gateway/feature/humancheck/internal/interstitial_page`.

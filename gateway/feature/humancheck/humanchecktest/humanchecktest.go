@@ -6,29 +6,29 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/internal"
 )
 
 // HumanCheckService is the service of the module.
-type HumanCheckService = impl.HumanCheckService
+type HumanCheckService = internal.HumanCheckService
 
 // NewHumanCheckService answers from state.
 func NewHumanCheckService(core modules.SchildCore, state *HumanCheckState) *HumanCheckService {
-	return impl.NewHumanCheckService(core, state)
+	return internal.NewHumanCheckService(core, state)
 }
 
 // HumanCheckState holds the policies and keys in force, and outlives a reload.
-type HumanCheckState = impl.HumanCheckState
+type HumanCheckState = internal.HumanCheckState
 
 // NewHumanCheckState has keys of its own and no policy yet.
 func NewHumanCheckState() *HumanCheckState {
-	return impl.NewHumanCheckState()
+	return internal.NewHumanCheckState()
 }
 
 // PersistentHumanCheckState is what schild.db holds: the keys and the policies by website id.
-type PersistentHumanCheckState = impl.PersistentHumanCheckState
+type PersistentHumanCheckState = internal.PersistentHumanCheckState
 
 // NewPersistentHumanCheckState has new keys and no policy.
 func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
-	return impl.NewPersistentHumanCheckState(now)
+	return internal.NewPersistentHumanCheckState(now)
 }

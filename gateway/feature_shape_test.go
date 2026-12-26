@@ -58,7 +58,6 @@ var stillNamedImpl = map[string]string{
 	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
 	"export":         "renamed next, when tests outside use a test package of the feature",
 	"hot_path":       "renamed next, when tests outside use a test package of the feature",
-	"humancheck":     "renamed next, when tests outside use a test package of the feature",
 	"integrationapi": "renamed next, when tests outside use a test package of the feature",
 	"jobs":           "renamed next, when tests outside use a test package of the feature",
 	"metrics":        "renamed next, when tests outside use a test package of the feature",

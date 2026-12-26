@@ -71,7 +71,7 @@ var (
 		"internal/host/failopen",
 		"feature/geo",
 		"feature/hot_path",
-		"feature/humancheck/impl/interstitial_page",
+		"feature/humancheck/internal/interstitial_page",
 		"feature/metrics",
 		"feature/monitoring",
 		"internal/lib/pagekit",
