@@ -30,8 +30,8 @@ var forbidden = []string{
 // is named in full: a new package stays forbidden.
 var allowed = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings",
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent",
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_agent",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check",
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_cli",
 }
 

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
 func (m *HostInventory) summaryOf(ctx context.Context, id, hostname, role string, a *storedAgent) (servercheck.Host, error) {

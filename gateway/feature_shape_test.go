@@ -34,10 +34,9 @@ var notYetInShape = []string{
 var exportsMoreThanNeeded = []string{
 	"feature/hot_path/internal/admission/memlimit",
 	"feature/hot_path/internal/request_path",
-	"feature/servercheck/host_agent",
-	"feature/servercheck/host_check",
-	"feature/servercheck/host_cli",
-	"feature/servercheck/host_setup",
+	"feature/servercheck/internal/host_agent",
+	"feature/servercheck/internal/host_check",
+	"feature/servercheck/internal/host_setup",
 }
 
 // stillNamedImpl are the features whose code lies in a folder impl and not in internal, each with

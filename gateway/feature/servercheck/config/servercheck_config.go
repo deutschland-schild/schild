@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 

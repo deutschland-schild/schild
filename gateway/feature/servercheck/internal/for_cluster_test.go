@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
 // The ids of two other gateways in their group.

@@ -3,8 +3,8 @@
 // `schild-agent` binary on app VMs (check, enrol, init, run, once, status).
 //
 // It must not import the proxy (Caddy, Coraza, the WAF, the dashboard):
-// schild-agent links only this package, feature/servercheck/host_check,
-// feature/servercheck/host_agent and the contract module. cmd/schild-agent's test
+// schild-agent links only this package, feature/servercheck/internal/host_check,
+// feature/servercheck/internal/host_agent and the contract module. cmd/schild-agent's test
 // fails when a proxy package shows up in its dependencies.
 package host_cli
 
@@ -22,8 +22,8 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_agent"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -31,11 +31,11 @@ import (
 // Exit codes of `schild check` and `schild-agent check` (documented in
 // gateway/README.md).
 const (
-	ExitCheckOK      = 0 // report written (or printed); findings do not change this
-	ExitCheckError   = 1 // could not write the report, bad config
-	ExitCheckUsage   = 2 // bad flags
-	ExitCheckFailOn  = 3 // --fail-on: an open finding at or above the given severity
-	ExitCheckInvalid = 4 // the report failed the contract (a bug in a check); nothing written
+	exitCheckOK      = 0 // report written (or printed); findings do not change this
+	exitCheckError   = 1 // could not write the report, bad config
+	exitCheckUsage   = 2 // bad flags
+	exitCheckFailOn  = 3 // --fail-on: an open finding at or above the given severity
+	exitCheckInvalid = 4 // the report failed the contract (a bug in a check); nothing written
 )
 
 type multiFlag []string
@@ -83,15 +83,15 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	fs.Var(&certs, "cert", "certificate file glob of the sites (repeatable; default: Let's Encrypt and Caddy stores)")
 	fs.SetOutput(os.Stderr)
 	if err := fs.Parse(args); err != nil {
-		return ExitCheckUsage
+		return exitCheckUsage
 	}
 	if *privileges {
 		host_check.PrintPrivileges(os.Stdout)
-		return ExitCheckOK
+		return exitCheckOK
 	}
 	if *failOn != "" && host_check.SeverityRank(*failOn) < 1 {
 		fmt.Fprintln(os.Stderr, prog+": --fail-on low|medium|high|critical")
-		return ExitCheckUsage
+		return exitCheckUsage
 	}
 	// First of all, before anything can fail: a request file left behind
 	// would make schild-check.path start this unit again and again.
@@ -112,7 +112,7 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 		set, err := settings(path)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, prog+":", err)
-			return ExitCheckError
+			return exitCheckError
 		}
 		caddy = set.Caddyfile
 		if set.ReportDir != "" {
@@ -141,7 +141,7 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 	b, err := host_check.Marshal(r)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, prog+":", err)
-		return ExitCheckInvalid
+		return exitCheckInvalid
 	}
 	if *asJSON {
 		_, _ = os.Stdout.Write(append(b, '\n'))
@@ -149,17 +149,17 @@ func Check(prog string, args []string, settings func(path string) (GatewaySettin
 		p, err := host_check.WriteReport(reportDir, r, b, keepN)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, prog+":", err)
-			return ExitCheckError
+			return exitCheckError
 		}
 		c := host_check.Count(r)
 		fmt.Fprintf(os.Stderr, prog+": %s (critical %d, high %d, medium %d, low %d, not readable %d)\n", p, c.Critical, c.High, c.Medium, c.Low, c.Unreadable)
 	}
 	if *failOn != "" {
 		if m := host_check.MaxSeverity(r); m != "" && host_check.SeverityRank(m) >= host_check.SeverityRank(*failOn) {
-			return ExitCheckFailOn
+			return exitCheckFailOn
 		}
 	}
-	return ExitCheckOK
+	return exitCheckOK
 }
 
 // Agent runs one agent subcommand of `schild-agent`: enrol, init, run,

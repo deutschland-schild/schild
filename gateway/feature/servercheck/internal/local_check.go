@@ -11,7 +11,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
 // ImportLocalReports imports new reports of `schild check` from the report directory

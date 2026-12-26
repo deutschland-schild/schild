@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
 // HostInventory is what this gateway knows of servers: their agents, their reports and the

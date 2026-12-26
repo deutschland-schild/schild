@@ -18,8 +18,8 @@ func TestCheckRemovesTriggerBeforeConfigError(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("{\n\tschild {\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}, CaddyfileOfConfig); code != ExitCheckError {
-		t.Fatalf("exit %d, want %d", code, ExitCheckError)
+	if code := Check("schild check", []string{"-config", cfg, "-trigger-file", trigger}, CaddyfileOfConfig); code != exitCheckError {
+		t.Fatalf("exit %d, want %d", code, exitCheckError)
 	}
 	if _, err := os.Stat(trigger); !os.IsNotExist(err) {
 		t.Errorf("request file still there: %v", err)

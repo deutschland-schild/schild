@@ -7,8 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -19,8 +17,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -60,14 +56,7 @@ func TestServerSection(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	// Local report written by `schild check` into the read-only directory.
-	lr := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: now}, host_check.Options{Role: hc.RoleGateway})
-	lb, err := host_check.Marshal(lr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := host_check.WriteReport(reports, lr, lb, 30); err != nil {
-		t.Fatal(err)
-	}
+	serverchecktest.WriteLocalReport(t, reports, "debian12", now, nil)
 	if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +86,7 @@ func TestServerSection(t *testing.T) {
 	srv.StartTLS()
 	defer srv.Close()
 	agDir := filepath.Join(t.TempDir(), "agent")
-	st, err := host_agent.Enrol(ctx, host_agent.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
+	st, err := serverchecktest.Enrol(ctx, serverchecktest.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +103,7 @@ func TestServerSection(t *testing.T) {
 	if ag.Status != "enrolled" {
 		t.Fatal(ag.Status)
 	}
-	a, err := host_agent.New(agDir, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Env = &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/rocky9", Time: now}
+	a := serverchecktest.AgentOf(t, agDir, "rocky9", now)
 	rep, err := a.Check(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -191,17 +176,7 @@ func TestAcceptedFindings(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	write := func(at time.Time, change func(*hc.Report)) {
 		t.Helper()
-		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: at}, host_check.Options{Role: hc.RoleGateway})
-		if change != nil {
-			change(r)
-		}
-		b, err := host_check.Marshal(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := host_check.WriteReport(reports, r, b, 30); err != nil {
-			t.Fatal(err)
-		}
+		serverchecktest.WriteLocalReport(t, reports, "debian12", at, change)
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}

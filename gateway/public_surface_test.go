@@ -132,10 +132,7 @@ var publicPackagesStillOpen = map[string]string{
 	"feature/hot_path/hard_limits":           "the fixed limits of a request, which waf reads too",
 	"feature/integrationapi/portal_api_keys": "the format of the keys",
 	"feature/monitoring/reqring":             "one request as the ring stores it, which other features read",
-	"feature/servercheck/host_agent":         "schild-agent links it, and no gateway",
-	"feature/servercheck/host_check":         "schild-agent links it too",
 	"feature/servercheck/host_cli":           "the commands of the server check, which schild-agent links too",
-	"feature/servercheck/host_setup":         "the systemd units of the server check, which schild-agent links too",
 	"feature/waf/ruleset":                    "the rule repositories with their states and updates, which the APIs show",
 	"feature/waf_crowdsec":                   "it is no module yet, and comes with the crowdsec rules as one",
 }

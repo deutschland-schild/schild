@@ -32,8 +32,6 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -721,14 +719,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("acceptHostFinding", func(t *testing.T) {
-		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, host_check.Options{Role: hc.RoleGateway})
-		b, err := host_check.Marshal(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := host_check.WriteReport(reports, r, b, 30); err != nil {
-			t.Fatal(err)
-		}
+		serverchecktest.WriteLocalReport(t, reports, "debian12", time.Now().UTC().Add(-time.Hour), nil)
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -788,7 +779,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		srv.TLS = lsrv.TLSConfig
 		srv.StartTLS()
 		defer srv.Close()
-		st, err := host_agent.Enrol(ctx, host_agent.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
+		st, err := serverchecktest.Enrol(ctx, serverchecktest.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
 			Pin: en.GatewayPin, Code: en.Code, Hostname: "app-1.example"})
 		if err != nil {
 			t.Fatal(err)

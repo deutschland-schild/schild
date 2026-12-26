@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_cli"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_setup"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_setup"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )

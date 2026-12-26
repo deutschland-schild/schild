@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
 // Accepted findings (FEAT-16). An admin marks an open finding of a host as

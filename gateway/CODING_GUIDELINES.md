@@ -184,7 +184,7 @@ feature/blocked_addresses/
 - **`internal/for_monitoring.go` is what a feature tells the monitoring:** `servercheck` reads the operating system of the server from its report, as a `monitoring.OperatingSystemSource`. The monitoring defines the interface and imports nothing of the feature.
 - **`internal/for_jobs.go` is the work that is done once per period:** a list of `jobs.GroupJob`. In a group one gateway does it for all, and the feature does not know which.
 - **What belongs to the feature itself has no `for_`:** `config`, `internal`, and parts such as `internal/sink`.
-- **A part that a program outside the gateway links gets a package of its own next to `internal`,** such as `servercheck/host_check`. It imports neither Caddy nor the core nor `internal`. `cmd/schild-agent/main_test.go` names each package the agent may link.
+- **A part that a program outside the gateway links gets a package of its own next to `internal`,** such as `servercheck/host_cli`. It imports neither Caddy nor the core, and of `internal` only packages of the same kind, such as `internal/host_check`. `cmd/schild-agent/main_test.go` names each package the agent may link.
 - **A new interface gets a row in the overview** of [ARCHITECTURE.md](ARCHITECTURE.md#4-what-a-module-can-do-beyond-build): who has it and when it is called. The website shows the same tables. Look there first, the question may be answered already. `TestOverviewOfModuleInterfaces` fails without the row.
 - **`feature_shape_test.go` checks it:** one package comment in the top `doc.go`, none in `internal` (`caddymodule` has its own), the files `for_<host>.go` against the guards, and `called_from_hot_path.go` against what the hot path asks.
 
