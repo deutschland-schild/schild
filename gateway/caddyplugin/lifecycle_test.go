@@ -592,11 +592,13 @@ func dashboardStatus(t *testing.T, addr string) int {
 	t.Helper()
 	c, err := net.DialTimeout("tcp", addr, 500*time.Millisecond)
 	if err != nil {
+		t.Logf("dashboard: %v", err)
 		return 0
 	}
 	_ = c.Close()
 	resp, err := http.Get("http://" + addr + "/healthz")
 	if err != nil {
+		t.Logf("dashboard: %v", err)
 		return 0
 	}
 	defer resp.Body.Close()

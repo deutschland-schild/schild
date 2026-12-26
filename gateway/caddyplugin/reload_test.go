@@ -46,8 +46,8 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 		if err == nil {
 			t.Errorf("load with %s succeeded", what)
 		}
-		if stopped(s1) || dashboardStatus(t, site.dash) != http.StatusOK {
-			t.Fatalf("failed reload (%s) degraded the previous session", what)
+		if code := dashboardStatus(t, site.dash); stopped(s1) || code != http.StatusOK {
+			t.Fatalf("failed reload (%s) degraded the previous session: stopped %v, dashboard answers %d", what, stopped(s1), code)
 		}
 		if n, _ := states.References(key); n != 1 {
 			t.Fatalf("pool references after the failed reload (%s): %d", what, n)
