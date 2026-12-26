@@ -13,7 +13,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )

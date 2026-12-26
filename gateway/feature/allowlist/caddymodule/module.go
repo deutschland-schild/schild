@@ -10,16 +10,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 func init() {
 	caddy.RegisterModule(new(AllowlistServiceFactory))
-	command_line.Register(impl.AllowCommand)
+	command_line.Register(internal.AllowCommand)
 }
 
-var allowlistStates = state_pool.New[*impl.AllowlistState]()
+var allowlistStates = state_pool.New[*internal.AllowlistState]()
 
 // AllowlistServiceFactory is the Caddy module schild.allowlist. Caddy makes one for
 // every config and fills in its settings, and Build makes the AllowlistService that runs.
@@ -37,7 +37,7 @@ func (*AllowlistServiceFactory) CaddyModule() caddy.ModuleInfo {
 func (m *AllowlistServiceFactory) Validate() error { return m.Check() }
 
 func (m *AllowlistServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewAllowlistService(m.AllowlistConfig, c, allowlistStates.Take(c, impl.NewAllowlistState)), nil
+	return internal.NewAllowlistService(m.AllowlistConfig, c, allowlistStates.Take(c, internal.NewAllowlistState)), nil
 }
 
 func (*AllowlistServiceFactory) CountConfigEntries(configPath string) (int, error) {

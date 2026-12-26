@@ -41,7 +41,7 @@ export const packageNotes: Record<string, string> = {
   'feature/allowlist': 'Defines what others can ask the own addresses, and checks a requested entry.',
   'feature/allowlist/caddymodule': 'Registers the allowlist as a Caddy module.',
   'feature/allowlist/config': 'Holds the own addresses the operator writes into the config, with their checks.',
-  'feature/allowlist/impl': 'Checks whether a visitor address matches an allowlist entry.',
+  'feature/allowlist/internal': 'Checks whether a visitor address matches an allowlist entry.',
   'feature/allowlist/allowlisttest': 'Offers the tests of others what they need of the own addresses.',
   'feature/audit_log': 'Records administrative actions so operators can review changes.',
   'feature/audit_log/audittest': 'Checks audit entries from the perspective of a reader.',

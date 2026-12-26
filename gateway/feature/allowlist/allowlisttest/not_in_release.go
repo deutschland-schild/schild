@@ -3,23 +3,23 @@
 package allowlisttest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/internal"
 )
 
 // AllowlistPage is the list as the dashboard API answers.
-type AllowlistPage = impl.AllowlistPage
+type AllowlistPage = internal.AllowlistPage
 
 // AllowlistEntry is one entry as the dashboard API answers.
-type AllowlistEntry = impl.AllowlistEntry
+type AllowlistEntry = internal.AllowlistEntry
 
 // MyIP is what the dashboard API answers about the address of the caller.
-type MyIP = impl.MyIP
+type MyIP = internal.MyIP
 
 // PortalAllowlistEntry is one entry of a website as the integration API answers.
-type PortalAllowlistEntry = impl.PortalAllowlistEntry
+type PortalAllowlistEntry = internal.PortalAllowlistEntry
 
 // WebsiteAllowlistKey is the row of schild.db with the own addresses of the websites.
-const WebsiteAllowlistKey = impl.WebsiteAllowlistKey
+const WebsiteAllowlistKey = internal.WebsiteAllowlistKey
 
 // AllowCommand is `schild allow`.
-var AllowCommand = impl.AllowCommand
+var AllowCommand = internal.AllowCommand

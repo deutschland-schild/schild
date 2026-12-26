@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl_test
+package internal_test
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
@@ -21,7 +21,7 @@ func TestAllowRmHonoursConfig(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	cfg := h.CaddyfilePath()
 	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
-	if err := impl.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-config", cfg, "-data", data}); err != nil {
+	if err := internal.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 	list := func() []store.AllowEntry {
@@ -45,7 +45,7 @@ func TestAllowRmHonoursConfig(t *testing.T) {
 	if id == "" {
 		t.Fatal("entry not stored")
 	}
-	if err := impl.AllowCommand.Run([]string{"rm", id, "-config", cfg, "-data", data}); err != nil {
+	if err := internal.AllowCommand.Run([]string{"rm", id, "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range list() {
@@ -57,14 +57,14 @@ func TestAllowRmHonoursConfig(t *testing.T) {
 
 func TestSSHClientIP(t *testing.T) {
 	env := map[string]string{"SSH_CONNECTION": "203.0.113.7 51234 192.0.2.1 22"}
-	if ip, err := impl.SSHClientIP(func(k string) string { return env[k] }); err != nil || ip != "203.0.113.7" {
+	if ip, err := internal.SSHClientIP(func(k string) string { return env[k] }); err != nil || ip != "203.0.113.7" {
 		t.Fatalf("%q %v", ip, err)
 	}
 	env = map[string]string{"SSH_CLIENT": "2001:db8::7 51234 22"}
-	if ip, err := impl.SSHClientIP(func(k string) string { return env[k] }); err != nil || ip != "2001:db8::7" {
+	if ip, err := internal.SSHClientIP(func(k string) string { return env[k] }); err != nil || ip != "2001:db8::7" {
 		t.Fatalf("%q %v", ip, err)
 	}
-	if _, err := impl.SSHClientIP(func(string) string { return "" }); err == nil {
+	if _, err := internal.SSHClientIP(func(string) string { return "" }); err == nil {
 		t.Fatal("no session accepted")
 	}
 }
@@ -89,7 +89,7 @@ func TestAuditAllowCommand(t *testing.T) {
 				}
 			}
 			e := test_commands.NewAuditEntry(t, data, "allowlist.add", "cli:allow", func() {
-				if err := impl.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office", "-config", cfg, "-data", data}); err != nil {
+				if err := internal.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office", "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
@@ -99,17 +99,17 @@ func TestAuditAllowCommand(t *testing.T) {
 				t.Fatalf("allow: %s", e.Raw)
 			}
 			test_commands.NoAuditEntry(t, data, "allow list", func() {
-				if err := impl.AllowCommand.Run([]string{"list", "-config", cfg, "-data", data}); err != nil {
+				if err := internal.AllowCommand.Run([]string{"list", "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
 			test_commands.NoAuditEntry(t, data, "allow rm of an unknown id", func() {
-				if err := impl.AllowCommand.Run([]string{"rm", "al_nope", "-config", cfg, "-data", data}); err == nil {
+				if err := internal.AllowCommand.Run([]string{"rm", "al_nope", "-config", cfg, "-data", data}); err == nil {
 					t.Fatal("unknown id removed")
 				}
 			})
 			e = test_commands.NewAuditEntry(t, data, "allowlist.remove", "cli:allow rm", func() {
-				if err := impl.AllowCommand.Run([]string{"rm", allowID, "-config", cfg, "-data", data}); err != nil {
+				if err := internal.AllowCommand.Run([]string{"rm", allowID, "-config", cfg, "-data", data}); err != nil {
 					t.Fatal(err)
 				}
 			})
