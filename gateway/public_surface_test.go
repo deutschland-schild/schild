@@ -15,12 +15,18 @@ import (
 
 // publicCorePackages are what a module needs of the core. They are to leave internal/.
 var publicCorePackages = []string{
-	"internal/core/caddy_config",
-	"internal/core/caddymodule",
 	"internal/core/command_line",
-	"internal/core/host_commands",
 	"internal/core/modules",
 	"internal/core/state_pool",
+}
+
+// corePackagesStillOpen are packages of the core that features import and that are not decided.
+// OPEN: each line says what the question is. A package leaves this list when it is public, when
+// a part of it is, or when no feature imports it any more.
+var corePackagesStillOpen = map[string]string{
+	"internal/core/caddy_config":  "the whole way of a config is no contract. Features use LoadSettings and ModuleSettings in commands that run next to the gateway; LoadSettings returns gateway_settings, which stays internal",
+	"internal/core/caddymodule":   "it embeds Caddy. Only commands of the schild binary ask it for the modules of a build",
+	"internal/core/host_commands": "the way of a command into the running gateway. It names the operations of four features and the payload of accesslock, which a third party could not add to",
 }
 
 // importsNoThirdPartyCouldMake are the imports of a feature that a module of a third party could
@@ -83,7 +89,7 @@ func TestFeaturesUseOnlyWhatAThirdPartyCould(t *testing.T) {
 			case !ours, !strings.HasPrefix(target, "internal/"):
 			case target == own, strings.HasPrefix(target, own+"/"):
 			case slices.Contains(contractPackages, target), slices.Contains(publicCorePackages, target):
-			case slices.Contains(librariesOfFeatures, target):
+			case slices.Contains(librariesOfFeatures, target), corePackagesStillOpen[target] != "":
 				used[target] = true
 			default:
 				pair := pkgRel + " -> " + target
@@ -97,6 +103,11 @@ func TestFeaturesUseOnlyWhatAThirdPartyCould(t *testing.T) {
 	for pair, how := range importsNoThirdPartyCouldMake {
 		if !used[pair] {
 			t.Errorf("%s is gone (it was to go: %s): take it out of importsNoThirdPartyCouldMake", pair, how)
+		}
+	}
+	for pkg := range corePackagesStillOpen {
+		if !used[pkg] {
+			t.Errorf("no feature imports %s any more: take it out of corePackagesStillOpen", pkg)
 		}
 	}
 	for _, library := range librariesOfFeatures {
