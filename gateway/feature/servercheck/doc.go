@@ -15,8 +15,7 @@
 //
 // The API of this package is unstable: it can change in any release (RFC-0153).
 //
-//   - CheckedHosts: the servers, their findings and their agents. The endpoints of the
-//     dashboard show them
+//   - its own endpoints of the dashboard show the servers, their findings and their agents
 //   - Servers: the Server card on the overview of the dashboard
 //   - the monitoring shows the system of this server that its report names
 //   - in a group the gateways get the reports of each other, and share the accepted findings
@@ -31,7 +30,7 @@
 //	schild check --> report directory --> ImportLocalReports ----+
 //	(a process of its own on the host)                           |
 //	                                                             v
-//	schild-agent --> agent listener --> verifyAndStoreReport --> HostInventory --> CheckedHosts
+//	schild-agent --> agent listener --> verifyAndStoreReport --> HostInventory --> dashboard
 //	(app server)     (TLS, limits)                               ^ (schild.db)
 //	                                                             |
 //	other gateway --> UpsertPeerReport --------------------------+

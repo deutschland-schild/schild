@@ -12,8 +12,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 )
 
 var agentIDClean = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -166,17 +166,19 @@ func (m *HostInventory) agentTrust(ctx context.Context) (*keys.TrustStore, map[s
 	return ts, revoked, nil
 }
 
-// ConfirmAgent enrols a pending agent after the admin compared fingerprints.
-func (m *HostInventory) ConfirmAgent(ctx context.Context, id, fingerprint, label string) (*servercheck.Agent, error) {
+// ConfirmAgent enrols a pending agent after the admin compared fingerprints. Its
+// reports count from then on. label "" keeps the one of the enrolment. It returns ErrNotFound,
+// ErrAgentChanged or ErrFingerprintMismatch.
+func (m *HostInventory) ConfirmAgent(ctx context.Context, id, fingerprint, label string) (*checked_hosts.Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {
 		return nil, err
 	}
 	if a.Status != "pending" {
-		return nil, servercheck.ErrAgentChanged
+		return nil, checked_hosts.ErrAgentChanged
 	}
 	if !strings.EqualFold(strings.TrimSpace(fingerprint), a.Fingerprint) {
-		return nil, servercheck.ErrFingerprintMismatch
+		return nil, checked_hosts.ErrFingerprintMismatch
 	}
 	if label == "" {
 		label = a.Label
@@ -186,24 +188,25 @@ func (m *HostInventory) ConfirmAgent(ctx context.Context, id, fingerprint, label
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, servercheck.ErrAgentChanged
+		return nil, checked_hosts.ErrAgentChanged
 	}
 	m.log.Info("agent confirmed", "agent", id, "keyid", a.KeyID)
 	return m.agentByID(ctx, id)
 }
 
 // RevokeAgent puts an agent's key on the revocation list (also rejects a pending
-// one). Agents from the config are revoked there.
-func (m *HostInventory) RevokeAgent(ctx context.Context, id, note string) (*servercheck.Agent, error) {
+// one). Agents from the config are revoked there. It returns ErrNotFound, ErrAgentChanged or
+// ErrAgentOfConfig.
+func (m *HostInventory) RevokeAgent(ctx context.Context, id, note string) (*checked_hosts.Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {
 		return nil, err
 	}
 	if a.Source == "config" {
-		return nil, servercheck.ErrAgentOfConfig
+		return nil, checked_hosts.ErrAgentOfConfig
 	}
 	if a.Status == "revoked" {
-		return nil, servercheck.ErrAgentChanged
+		return nil, checked_hosts.ErrAgentChanged
 	}
 	if _, err := m.db.ExecContext(ctx, "UPDATE host_agents SET status = 'revoked', revoked_ms = ?, note = ? WHERE id = ?", toMillis(m.now()), note, id); err != nil {
 		return nil, err

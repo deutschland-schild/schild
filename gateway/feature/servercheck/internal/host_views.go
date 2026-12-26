@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
-func (m *HostInventory) summaryOf(ctx context.Context, id, hostname, role string, a *storedAgent) (servercheck.Host, error) {
-	h := servercheck.Host{ID: id, Hostname: hostname, Role: role}
+func (m *HostInventory) summaryOf(ctx context.Context, id, hostname, role string, a *storedAgent) (checked_hosts.Host, error) {
+	h := checked_hosts.Host{ID: id, Hostname: hostname, Role: role}
 	iv := m.agentInterval()
 	if role == "gateway" {
 		iv = 24 * time.Hour // the systemd timer of schild check
@@ -50,7 +51,7 @@ func (m *HostInventory) summaryOf(ctx context.Context, id, hostname, role string
 				} `json:"run"`
 			}
 			if json.Unmarshal(body, &r) == nil {
-				h.System = &servercheck.HostSystem{Name: r.Host.OS.Name, EOL: r.Host.OS.EOL, DurationMS: r.Run.DurationMS}
+				h.System = &checked_hosts.HostSystem{Name: r.Host.OS.Name, EOL: r.Host.OS.EOL, DurationMS: r.Run.DurationMS}
 				if role == "gateway" && r.Host.Hostname != "" {
 					h.Hostname = r.Host.Hostname
 				}
@@ -98,18 +99,18 @@ func (m *HostInventory) localHostname() string {
 
 // Hosts returns this gateway first, then the other gateways of the group, then the
 // agents, each by hostname. Pending agents are no hosts yet.
-func (m *HostInventory) Hosts(ctx context.Context) ([]servercheck.Host, error) {
+func (m *HostInventory) Hosts(ctx context.Context) ([]checked_hosts.Host, error) {
 	m.importLocalReportsIfStale(ctx)
 	local, err := m.summaryOf(ctx, localHostID, m.localHostname(), "gateway", nil)
 	if err != nil {
 		return nil, err
 	}
-	out := []servercheck.Host{local}
+	out := []checked_hosts.Host{local}
 	ps, err := m.storedPeers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var peerSummaries []servercheck.Host
+	var peerSummaries []checked_hosts.Host
 	for _, p := range ps {
 		s, err := m.summaryOf(ctx, p.NodeID, p.Hostname, "gateway", nil)
 		if err != nil {
@@ -123,7 +124,7 @@ func (m *HostInventory) Hosts(ctx context.Context) ([]servercheck.Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	var rest []servercheck.Host
+	var rest []checked_hosts.Host
 	for _, a := range as {
 		if a.Status == "pending" {
 			continue
@@ -138,8 +139,9 @@ func (m *HostInventory) Hosts(ctx context.Context) ([]servercheck.Host, error) {
 	return append(out, rest...), nil
 }
 
-// Host returns one host with its newest report and history.
-func (m *HostInventory) Host(ctx context.Context, id string) (*servercheck.HostDetail, error) {
+// Host returns one host with its newest report and history, and ErrNotFound for an id that is
+// not among Hosts.
+func (m *HostInventory) Host(ctx context.Context, id string) (*checked_hosts.HostDetail, error) {
 	hs, err := m.Hosts(ctx)
 	if err != nil {
 		return nil, err
@@ -148,7 +150,7 @@ func (m *HostInventory) Host(ctx context.Context, id string) (*servercheck.HostD
 		if h.ID != id {
 			continue
 		}
-		d := &servercheck.HostDetail{Host: h}
+		d := &checked_hosts.HostDetail{Host: h}
 		body, err := m.newestReport(ctx, id)
 		if err != nil {
 			return nil, err
@@ -159,7 +161,7 @@ func (m *HostInventory) Host(ctx context.Context, id string) (*servercheck.HostD
 			return nil, err
 		}
 		for i, r := range hist {
-			ref := servercheck.HostReport{ReportID: r.ReportID, StartedAt: r.Started, ReceivedAt: r.Received, Counts: r.Counts}
+			ref := checked_hosts.HostReport{ReportID: r.ReportID, StartedAt: r.Started, ReceivedAt: r.Received, Counts: r.Counts}
 			if i == 0 {
 				ref.Counts = h.Counts // the newest report, as the host shows it (FEAT-16)
 			}
@@ -178,7 +180,7 @@ func (m *HostInventory) Host(ctx context.Context, id string) (*servercheck.HostD
 		}
 		return d, nil
 	}
-	return nil, servercheck.ErrNotFound
+	return nil, checked_hosts.ErrNotFound
 }
 
 func (m *HostInventory) hostExists(ctx context.Context, hostID string) error {
@@ -191,14 +193,14 @@ func (m *HostInventory) hostExists(ctx context.Context, hostID string) error {
 			return nil
 		}
 	}
-	return servercheck.ErrNotFound
+	return checked_hosts.ErrNotFound
 }
 
 // annotationsOf gives the gateway's own text for every finding of an agent report
 // (host_check.Catalogue) and whether its fix command is one this gateway's checks produce
 // (host_check.KnownFix). Title, explanation and fix command inside the report are the
 // agent's free text.
-func annotationsOf(body []byte) []servercheck.FindingAnnotation {
+func annotationsOf(body []byte) []checked_hosts.FindingAnnotation {
 	var r struct {
 		Findings []struct {
 			ID         string  `json:"id"`
@@ -206,12 +208,12 @@ func annotationsOf(body []byte) []servercheck.FindingAnnotation {
 			FixCommand *string `json:"fix_command"`
 		} `json:"findings"`
 	}
-	out := []servercheck.FindingAnnotation{}
+	out := []checked_hosts.FindingAnnotation{}
 	if json.Unmarshal(body, &r) != nil {
 		return out
 	}
 	for _, f := range r.Findings {
-		a := servercheck.FindingAnnotation{ID: f.ID, Subject: f.Subject}
+		a := checked_hosts.FindingAnnotation{ID: f.ID, Subject: f.Subject}
 		if e, ok := host_check.Catalogue[f.ID]; ok {
 			a.Title, a.Explanation = e.Title, e.Explanation
 		}
@@ -260,8 +262,8 @@ func (m *HostInventory) overviewSummary(ctx context.Context) (s *servercheck.Ser
 	return s, reported, nil
 }
 
-func (m *HostInventory) agentView(ctx context.Context, a *storedAgent) (servercheck.Agent, error) {
-	v := servercheck.Agent{ID: a.ID, Hostname: a.Hostname, Label: a.Label, KeyID: a.KeyID, Fingerprint: a.Fingerprint, Status: a.Status, Source: a.Source,
+func (m *HostInventory) agentView(ctx context.Context, a *storedAgent) (checked_hosts.Agent, error) {
+	v := checked_hosts.Agent{ID: a.ID, Hostname: a.Hostname, Label: a.Label, KeyID: a.KeyID, Fingerprint: a.Fingerprint, Status: a.Status, Source: a.Source,
 		CreatedAt: a.Created, ConfirmedAt: a.Confirmed, RevokedAt: a.Revoked}
 	if a.Status != "pending" {
 		s, err := m.summaryOf(ctx, a.ID, a.Hostname, "agent", a)
@@ -273,12 +275,13 @@ func (m *HostInventory) agentView(ctx context.Context, a *storedAgent) (serverch
 	return v, nil
 }
 
-func (m *HostInventory) Agents(ctx context.Context, status string) ([]servercheck.Agent, error) {
+// Agents returns those with status, or all for "".
+func (m *HostInventory) Agents(ctx context.Context, status string) ([]checked_hosts.Agent, error) {
 	as, err := m.storedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []servercheck.Agent
+	var out []checked_hosts.Agent
 	for _, a := range as {
 		if status != "" && a.Status != status {
 			continue
@@ -292,7 +295,7 @@ func (m *HostInventory) Agents(ctx context.Context, status string) ([]serverchec
 	return out, nil
 }
 
-func (m *HostInventory) agentByID(ctx context.Context, id string) (*servercheck.Agent, error) {
+func (m *HostInventory) agentByID(ctx context.Context, id string) (*checked_hosts.Agent, error) {
 	a, err := m.storedAgentBy(ctx, "id", id)
 	if err != nil {
 		return nil, err

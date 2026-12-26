@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 )
 
@@ -114,23 +115,25 @@ func countWithoutAccepted(body []byte, rows []storedAcceptance) (servercheck.Sev
 }
 
 // acceptedFindings returns the accepted findings of a host, newest first, each with whether it is in force for the newest report.
-func (m *HostInventory) acceptedFindings(ctx context.Context, hostID string, body []byte) ([]servercheck.AcceptedFinding, error) {
+func (m *HostInventory) acceptedFindings(ctx context.Context, hostID string, body []byte) ([]checked_hosts.AcceptedFinding, error) {
 	rows, err := m.storedAcceptances(ctx, hostID)
 	if err != nil {
 		return nil, err
 	}
 	_, active := countWithoutAccepted(body, rows)
-	var out []servercheck.AcceptedFinding
+	var out []checked_hosts.AcceptedFinding
 	for _, r := range rows {
-		out = append(out, servercheck.AcceptedFinding{ID: r.key.id, Subject: r.key.subject, Severity: r.severity, Note: r.note,
+		out = append(out, checked_hosts.AcceptedFinding{ID: r.key.id, Subject: r.key.subject, Severity: r.severity, Note: r.note,
 			AcceptedAt: fromMillis(r.acceptedMS), Active: active[r.key]})
 	}
 	return out, nil
 }
 
 // AcceptFinding marks an open finding of the newest report of a host as
-// accepted. The severity comes from the report, never from the caller.
-func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, note string) (*servercheck.HostDetail, error) {
+// accepted. The severity comes from the report, never from the caller. subject is "" for a
+// finding without one. It returns ErrNotFound without such a host or finding, and
+// ErrTooManyAccepted.
+func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, note string) (*checked_hosts.HostDetail, error) {
 	if err := m.hostExists(ctx, hostID); err != nil {
 		return nil, err
 	}
@@ -145,7 +148,7 @@ func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, 
 		}
 	}
 	if severity == "" {
-		return nil, servercheck.ErrNotFound
+		return nil, checked_hosts.ErrNotFound
 	}
 	tx, err := m.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -160,7 +163,7 @@ func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, 
 		return nil, err
 	}
 	if have == 0 && n >= maxAcceptedPerHost {
-		return nil, servercheck.ErrTooManyAccepted
+		return nil, checked_hosts.ErrTooManyAccepted
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO host_accepted(host_id, finding_id, subject, severity, note, accepted_ms) VALUES(?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id, finding_id, subject) DO UPDATE SET severity = excluded.severity, note = excluded.note, accepted_ms = excluded.accepted_ms`,
@@ -173,7 +176,8 @@ func (m *HostInventory) AcceptFinding(ctx context.Context, hostID, id, subject, 
 	return m.Host(ctx, hostID)
 }
 
-func (m *HostInventory) ReopenFinding(ctx context.Context, hostID, id, subject string) (*servercheck.HostDetail, error) {
+// ReopenFinding takes an acceptance back. It returns ErrNotFound without one.
+func (m *HostInventory) ReopenFinding(ctx context.Context, hostID, id, subject string) (*checked_hosts.HostDetail, error) {
 	if err := m.hostExists(ctx, hostID); err != nil {
 		return nil, err
 	}
@@ -182,7 +186,7 @@ func (m *HostInventory) ReopenFinding(ctx context.Context, hostID, id, subject s
 		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, servercheck.ErrNotFound
+		return nil, checked_hosts.ErrNotFound
 	}
 	return m.Host(ctx, hostID)
 }

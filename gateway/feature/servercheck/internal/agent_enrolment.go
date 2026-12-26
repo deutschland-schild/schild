@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -30,10 +30,11 @@ var dnsNameRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?
 
 // NewEnrolment stores a new one-time code (only its hash) and returns the command for the
 // app VM. requestHost is the dashboard's Host header, used for the gateway URL unless
-// SCHILD_AGENT_URL is set.
-func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinutes int, requestHost string) (*servercheck.Enrolment, error) {
+// SCHILD_AGENT_URL is set. The code cannot be read again. ttlMinutes 0 takes the time of the
+// settings. Without agents in the settings it returns ErrAgentsDisabled.
+func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinutes int, requestHost string) (*checked_hosts.Enrolment, error) {
 	if !m.agentsEnabled() {
-		return nil, servercheck.ErrAgentsDisabled
+		return nil, checked_hosts.ErrAgentsDisabled
 	}
 	if ttlMinutes <= 0 {
 		ttlMinutes = m.settings.Agents.EnrolmentCodeMinutes
@@ -51,7 +52,7 @@ func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, err
 	}
 	u := m.agentURL(requestHost)
-	return &servercheck.Enrolment{Code: code, Label: label, ExpiresAt: exp, GatewayURL: u, GatewayName: m.nodeName, GatewayPin: m.certificatePin,
+	return &checked_hosts.Enrolment{Code: code, Label: label, ExpiresAt: exp, GatewayURL: u, GatewayName: m.nodeName, GatewayPin: m.certificatePin,
 		Command: "sudo schild-agent enrol --gateway " + u + " --gateway-name " + m.nodeName + " --pin " + m.certificatePin + " --code " + code}, nil
 }
 

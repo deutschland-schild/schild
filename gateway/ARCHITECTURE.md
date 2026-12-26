@@ -365,7 +365,6 @@ without a prefix.
 | `accesslock.AccessLocks` | service | The access locks and maintenance modes. Its own endpoints and commands ask | `accesslock` |
 | `blocked_addresses.BlockedAddresses` | service | The blocks for one website. Its own endpoints of the integration API ask | `blocked_addresses` |
 | `servercheck.Servers` | service | The summary of the servers. The overview of the dashboard asks | `servercheck` |
-| `servercheck.CheckedHosts` | service | The servers with their reports and agents. Its own endpoints of the dashboard ask | `servercheck` |
 | `agentapi.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agentapi` |
 | `dashboard.Pages` | service | Answers of the dashboard that the agent API and the integration API give too | `dashboard` |
 | `dashboard.ReadsListener` | factory | Where the dashboard listens. `schild status` asks, before any `Build` | `dashboard` |

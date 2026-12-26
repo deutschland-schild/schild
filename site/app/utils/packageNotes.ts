@@ -172,6 +172,7 @@ export const packageNotes: Record<string, string> = {
   'feature/servercheck': 'Defines what others can ask the server check.',
   'feature/servercheck/caddymodule': 'Registers the server check as a Caddy module.',
   'feature/servercheck/config': 'Holds the settings of the server check with their defaults and checks.',
+  'feature/servercheck/internal/checked_hosts': 'Describes the checked servers with their reports, findings and agents.',
   'feature/servercheck/internal/host_agent': 'Runs the host agent that reports server checks to the gateway.',
   'feature/servercheck/internal/host_check': 'Inspects server settings and software without changing them.',
   'feature/servercheck/host_cli': 'Parses command-line options for server checks.',

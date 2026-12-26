@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 )
 
 // The types of the client dashboard API v0.3 (contracts/api/client-dashboard.openapi.yaml,
@@ -128,7 +129,7 @@ type Enrolment struct {
 	Command     string  `json:"command"`
 }
 
-func hostSummaryOf(h servercheck.Host) HostSummary {
+func hostSummaryOf(h checked_hosts.Host) HostSummary {
 	interval := int(h.Interval / time.Minute)
 	view := HostSummary{ID: h.ID, Hostname: h.Hostname, Role: h.Role, Status: h.Status, Silent: h.Silent,
 		LastReportAt: formatTimeOrNil(h.LastReportAt), ReceivedAt: formatTimeOrNil(h.ReceivedAt), IntervalMinutes: &interval,
@@ -142,7 +143,7 @@ func hostSummaryOf(h servercheck.Host) HostSummary {
 	return view
 }
 
-func hostDetailOf(d *servercheck.HostDetail) HostDetail {
+func hostDetailOf(d *checked_hosts.HostDetail) HostDetail {
 	view := HostDetail{Host: hostSummaryOf(d.Host), Report: d.Report, History: []HostReportRef{}, Accepted: []AcceptedFinding{}}
 	for _, r := range d.History {
 		view.History = append(view.History, HostReportRef{ReportID: r.ReportID, StartedAt: formatTime(r.StartedAt), ReceivedAt: formatTime(r.ReceivedAt), Counts: r.Counts})
@@ -161,13 +162,13 @@ func hostDetailOf(d *servercheck.HostDetail) HostDetail {
 	return view
 }
 
-func agentOf(a servercheck.Agent) Agent {
+func agentOf(a checked_hosts.Agent) Agent {
 	return Agent{ID: a.ID, Hostname: a.Hostname, Label: textOrNil(a.Label), KeyID: a.KeyID, Fingerprint: a.Fingerprint, Status: a.Status, Source: a.Source,
 		CreatedAt: formatTime(a.CreatedAt), ConfirmedAt: formatTimeOrNil(a.ConfirmedAt), RevokedAt: formatTimeOrNil(a.RevokedAt),
 		LastReportAt: formatTimeOrNil(a.LastReportAt), Silent: a.Silent}
 }
 
-func enrolmentOf(e *servercheck.Enrolment) Enrolment {
+func enrolmentOf(e *checked_hosts.Enrolment) Enrolment {
 	return Enrolment{Code: e.Code, ExpiresAt: formatTime(e.ExpiresAt), Label: textOrNil(e.Label), GatewayURL: e.GatewayURL,
 		GatewayName: e.GatewayName, GatewayPin: e.GatewayPin, Command: e.Command}
 }

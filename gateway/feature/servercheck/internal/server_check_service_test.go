@@ -18,8 +18,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
@@ -146,8 +146,8 @@ func TestLocalCheckOutlivesAReload(t *testing.T) {
 	if _, err := old.RequestLocalCheck(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := next.RequestLocalCheck(t.Context()); err != servercheck.ErrCheckRunning {
-		t.Fatalf("a second check: %v, want %v", err, servercheck.ErrCheckRunning)
+	if _, err := next.RequestLocalCheck(t.Context()); err != checked_hosts.ErrCheckRunning {
+		t.Fatalf("a second check: %v, want %v", err, checked_hosts.ErrCheckRunning)
 	}
 }
 

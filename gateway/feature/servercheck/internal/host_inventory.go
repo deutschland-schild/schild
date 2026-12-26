@@ -112,7 +112,8 @@ func (m *HostInventory) now() time.Time {
 	return time.Now().UTC()
 }
 
-// Available is false after a failure at the start (ServerCheckService.Load).
+// Available is false after a failure at the start (ServerCheckService.Load). Then
+// no other method may be called.
 func (m *HostInventory) Available() bool { return !m.failed }
 
 // agentsEnabled reports whether the agent listener runs.

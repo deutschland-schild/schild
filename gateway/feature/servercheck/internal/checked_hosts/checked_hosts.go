@@ -1,46 +1,12 @@
-package servercheck
+package checked_hosts
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"time"
-)
 
-// CheckedHosts are the servers of the operator, with their reports, findings and agents.
-// Nothing of it leaves the gateway, except to the other gateways of the group.
-type CheckedHosts interface {
-	// Available is false after a failure at the start. Then no other method may be called.
-	Available() bool
-	// Hosts returns this gateway first, then the other gateways of the group, then the
-	// agents. Pending agents are no hosts yet.
-	Hosts(ctx context.Context) ([]Host, error)
-	// Host returns ErrNotFound for an id that is not among Hosts.
-	Host(ctx context.Context, id string) (*HostDetail, error)
-	// AcceptFinding marks an open finding of the newest report as accepted. subject is ""
-	// for a finding without one. It returns ErrNotFound without such a host or finding, and
-	// ErrTooManyAccepted.
-	AcceptFinding(ctx context.Context, hostID, findingID, subject, note string) (*HostDetail, error)
-	// ReopenFinding takes an acceptance back. It returns ErrNotFound without one.
-	ReopenFinding(ctx context.Context, hostID, findingID, subject string) (*HostDetail, error)
-	// RequestLocalCheck returns before the check has run. Its report is among those of this
-	// gateway later. It returns ErrCheckRunning or ErrCheckUnavailable when none starts.
-	RequestLocalCheck(ctx context.Context) (*LocalCheck, error)
-	// Agents returns those with status, or all for "".
-	Agents(ctx context.Context, status string) ([]Agent, error)
-	// NewEnrolment makes a one-time code for a new agent. The code cannot be read again.
-	// ttlMinutes 0 takes the time of the settings. The agent finds the gateway under
-	// requestHost, unless the settings name another address. Without agents in the settings
-	// it returns ErrAgentsDisabled.
-	NewEnrolment(ctx context.Context, label string, ttlMinutes int, requestHost string) (*Enrolment, error)
-	// ConfirmAgent enrols a pending agent, whose reports count from then on. label "" keeps
-	// the one of the enrolment. It returns ErrNotFound, ErrAgentChanged or
-	// ErrFingerprintMismatch.
-	ConfirmAgent(ctx context.Context, id, fingerprint, label string) (*Agent, error)
-	// RevokeAgent ends the trust in an agent for good, also in a pending one. It returns
-	// ErrNotFound, ErrAgentChanged or ErrAgentOfConfig.
-	RevokeAgent(ctx context.Context, id, note string) (*Agent, error)
-}
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+)
 
 var (
 	// ErrNotFound: there is no such host, finding or agent.
@@ -69,7 +35,7 @@ type Host struct {
 	LastReportAt, ReceivedAt time.Time
 	Interval                 time.Duration
 	// Counts are the open findings of the newest report, without the Accepted ones.
-	Counts               SeverityCounts
+	Counts               servercheck.SeverityCounts
 	Accepted, Unreadable int64
 	// System is nil without a report.
 	System *HostSystem
@@ -98,7 +64,7 @@ type HostDetail struct {
 type HostReport struct {
 	ReportID              string
 	StartedAt, ReceivedAt time.Time
-	Counts                SeverityCounts
+	Counts                servercheck.SeverityCounts
 }
 
 // RejectedReport is the newest delivery of an agent that was refused.

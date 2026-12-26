@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -114,7 +115,7 @@ func (m *HostInventory) storedAgents(ctx context.Context) ([]*storedAgent, error
 func (m *HostInventory) storedAgentBy(ctx context.Context, where string, arg any) (*storedAgent, error) {
 	a, err := scanAgent(m.db.QueryRowContext(ctx, "SELECT "+agentColumns+" FROM host_agents WHERE "+where+" = ?", arg))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, servercheck.ErrNotFound
+		return nil, checked_hosts.ErrNotFound
 	}
 	return a, err
 }
@@ -165,9 +166,9 @@ func (m *HostInventory) dropOldReports(ctx context.Context, hostID string, keep 
 	return err
 }
 
-func (m *HostInventory) lastRejected(ctx context.Context, hostID string) (*servercheck.RejectedReport, error) {
+func (m *HostInventory) lastRejected(ctx context.Context, hostID string) (*checked_hosts.RejectedReport, error) {
 	var at int64
-	var r servercheck.RejectedReport
+	var r checked_hosts.RejectedReport
 	err := m.db.QueryRowContext(ctx, "SELECT at_ms, code, detail FROM host_rejects WHERE host_id = ?", hostID).Scan(&at, &r.Code, &r.Detail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

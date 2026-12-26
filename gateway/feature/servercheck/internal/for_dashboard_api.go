@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
 )
 
 // enrolmentRequest is the body of createEnrolment.
@@ -167,7 +167,7 @@ func (s *ServerCheckService) getHost(w http.ResponseWriter, r *http.Request, _ d
 		return
 	}
 	d, err := s.Host(r.Context(), id)
-	if errors.Is(err, servercheck.ErrNotFound) {
+	if errors.Is(err, checked_hosts.ErrNotFound) {
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Server gibt es nicht.", nil)
 		return
 	}
@@ -220,9 +220,9 @@ func (s *ServerCheckService) acceptHostFinding(w http.ResponseWriter, r *http.Re
 	}
 	d, err := s.AcceptFinding(r.Context(), hostID, id, subject, note)
 	switch {
-	case errors.Is(err, servercheck.ErrNotFound):
+	case errors.Is(err, checked_hosts.ErrNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Befund gibt es im neuesten Bericht nicht mehr. Lade die Seite neu.", nil)
-	case errors.Is(err, servercheck.ErrTooManyAccepted):
+	case errors.Is(err, checked_hosts.ErrTooManyAccepted):
 		writeHostProblem(w, http.StatusConflict, "conflict", "Zu viele akzeptierte Befunde",
 			"Für diesen Server sind schon 200 Befunde akzeptiert. Öffne erst welche wieder, die es nicht mehr braucht.", nil)
 	case err != nil:
@@ -262,7 +262,7 @@ func (s *ServerCheckService) reopenHostFinding(w http.ResponseWriter, r *http.Re
 	}
 	d, err := s.ReopenFinding(r.Context(), hostID, id, subject)
 	switch {
-	case errors.Is(err, servercheck.ErrNotFound):
+	case errors.Is(err, checked_hosts.ErrNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Dieser Befund ist nicht als akzeptiert markiert.", nil)
 	case err != nil:
 		dashboard.Internal(w, s.core.Log, err)
@@ -279,10 +279,10 @@ func (s *ServerCheckService) runLocalCheck(w http.ResponseWriter, r *http.Reques
 	}
 	run, err := s.RequestLocalCheck(r.Context())
 	switch {
-	case errors.Is(err, servercheck.ErrCheckRunning):
+	case errors.Is(err, checked_hosts.ErrCheckRunning):
 		writeHostProblem(w, http.StatusConflict, "check_running", "Prüfung läuft bereits",
 			"Eine Prüfung ist schon angefordert oder läuft. Das Ergebnis erscheint hier, sobald sie fertig ist.", nil)
-	case errors.Is(err, servercheck.ErrCheckUnavailable):
+	case errors.Is(err, checked_hosts.ErrCheckUnavailable):
 		writeHostProblem(w, http.StatusServiceUnavailable, "check_unavailable", "Prüfung von hier aus nicht möglich",
 			"Der Server-Check läuft außerhalb des Containers über den systemd-Timer (einmal am Tag). Sofort prüfen kannst du auf dem Server mit: sudo systemctl start schild-check.service. Ist er dort noch nicht eingerichtet: sudo schild check install", nil)
 	case err != nil:
@@ -338,7 +338,7 @@ func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	enrolment, err := s.NewEnrolment(r.Context(), in.Label, in.TTLMinutes, r.Host)
-	if errors.Is(err, servercheck.ErrAgentsDisabled) {
+	if errors.Is(err, checked_hosts.ErrAgentsDisabled) {
 		writeHostProblem(w, http.StatusConflict, "conflict", "Agents sind nicht eingeschaltet",
 			"Setz zuerst im Caddyfile unter schild, servercheck, agents den Schalter enabled auf on und führ schild reload aus.", nil)
 		return
@@ -361,16 +361,16 @@ func (s *ServerCheckService) createEnrolment(w http.ResponseWriter, r *http.Requ
 
 func (s *ServerCheckService) writeAgentError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, servercheck.ErrNotFound):
+	case errors.Is(err, checked_hosts.ErrNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Agent gibt es nicht.", nil)
-	case errors.Is(err, servercheck.ErrFingerprintMismatch):
+	case errors.Is(err, checked_hosts.ErrFingerprintMismatch):
 		writeHostProblem(w, http.StatusConflict, "fingerprint_mismatch", "Fingerabdruck stimmt nicht",
 			"Der Fingerabdruck passt nicht zum Schlüssel dieses Agents. Vergleich ihn noch einmal mit der Ausgabe von schild-agent enrol.",
 			[]dashboard.FieldError{{Pointer: "/fingerprint", Detail: "stimmt nicht"}})
-	case errors.Is(err, servercheck.ErrAgentOfConfig):
+	case errors.Is(err, checked_hosts.ErrAgentOfConfig):
 		writeHostProblem(w, http.StatusConflict, "config_agent", "Agent steht in der Konfiguration",
 			"Dieser Agent steht im Caddyfile unter schild, servercheck, agents. Widerruf ihn dort mit revoked on.", nil)
-	case errors.Is(err, servercheck.ErrAgentChanged):
+	case errors.Is(err, checked_hosts.ErrAgentChanged):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Der Agent ist nicht mehr in dem Zustand, den du gesehen hast. Lade die Liste neu.", nil)
 	default:
 		dashboard.Internal(w, s.core.Log, err)
