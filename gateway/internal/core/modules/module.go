@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
 // SchildServiceFactory builds the service of one feature. It is the Caddy module
@@ -77,8 +75,14 @@ type SchildCore struct {
 	// Websites are those of the config that runs. While a config is built they are still
 	// those of the config before.
 	Websites func() *WebsitesOfConfig
-	// Settings are those of the gateway itself. They hold until it ends.
-	Settings gateway_settings.GatewaySettings
+	// NodeName is the name of this gateway in the dashboard and the logs. In a group a member
+	// can have a name of its own there.
+	NodeName string
+	// Profile is production or test, for display. What it means for blocking says GatewayMode.
+	Profile string
+	// GatewayMode is whether the gateway blocks: config.ModeAutoblock, or config.ModeObserve
+	// with the profile test. Like NodeName and Profile it holds until the gateway ends.
+	GatewayMode string
 	// DataDir is where the gateway keeps its databases, also when the environment says so.
 	DataDir string
 	// Caddyfile is the Caddyfile this gateway runs.

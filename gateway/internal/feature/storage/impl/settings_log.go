@@ -27,7 +27,7 @@ func (s *StorageState) RecordSettings(ctx context.Context) {
 func (s *StorageService) recordSettings(ctx context.Context, at time.Time) {
 	s.settingsLogLock.Lock()
 	defer s.settingsLogLock.Unlock()
-	mode, sum := s.core.Settings.Mode(), s.sumOfSettings()
+	mode, sum := s.core.GatewayMode, s.sumOfSettings()
 	last, err := s.database.LastConfigChange(ctx)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return
@@ -50,7 +50,7 @@ func (s *StorageService) sumOfSettings() string {
 		Mode      string                     `json:"mode"`
 		Behaviour *behaviour.SettingsInForce `json:"behaviour"` // null without the module
 		Retention retention.RetentionInForce `json:"retention"`
-	}{Mode: s.core.Settings.Mode(), Retention: s.Retention()}
+	}{Mode: s.core.GatewayMode, Retention: s.Retention()}
 	if s.behaviour != nil {
 		in := s.behaviour.Settings()
 		settings.Behaviour = &in

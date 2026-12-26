@@ -13,7 +13,6 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
@@ -25,7 +24,7 @@ import (
 func gatewayWith(t *testing.T) modules.SchildCore {
 	t.Helper()
 	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Started: time.Now(),
-		Settings: gateway_settings.GatewaySettings{NodeName: "schild"}}
+		NodeName: "schild"}
 }
 
 // settingsWithSecret are the settings of a node, with a secret file of its own.

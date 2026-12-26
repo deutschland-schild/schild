@@ -18,7 +18,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
@@ -63,7 +62,7 @@ func newCore(t *testing.T) (testCore, config.ServerCheckConfig) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return testCore{Store: st, SchildCore: modules.SchildCore{DataDir: dir, Log: testLog(), Settings: gateway_settings.GatewaySettings{NodeName: "gw-1"}}}, settings
+	return testCore{Store: st, SchildCore: modules.SchildCore{DataDir: dir, Log: testLog(), NodeName: "gw-1"}}, settings
 }
 
 // TestStopLetsAReportEnd: Stop frees the port at once, ends the loop, and a

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	audit_log_config "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
@@ -28,7 +27,7 @@ func openTestStore(t *testing.T) *store.Store {
 }
 
 func newTestState() *AuditLogState {
-	return NewAuditLogState(audit_log_config.AuditLogConfig{}, modules.SchildCore{Log: slog.New(slog.DiscardHandler), Settings: gateway_settings.GatewaySettings{NodeName: "gw-1"}})
+	return NewAuditLogState(audit_log_config.AuditLogConfig{}, modules.SchildCore{Log: slog.New(slog.DiscardHandler), NodeName: "gw-1"})
 }
 
 // serviceOf is the audit log of one config on state, loaded and not started.

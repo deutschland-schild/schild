@@ -151,7 +151,7 @@ func (s *DashboardService) Overview(ctx context.Context) Overview {
 	case len(codes) > 0:
 		baseline.State = "degraded"
 	}
-	overview := Overview{GeneratedAt: timeText(now), Profile: s.core.Settings.Profile, Baseline: baseline,
+	overview := Overview{GeneratedAt: timeText(now), Profile: s.core.Profile, Baseline: baseline,
 		Version: buildinfo.String()}
 	counts := s.hotPath.RequestCounts(now)
 	overview.Counters24h = overviewCounters{Requests: counts.Requests, Evaluated: counts.Inspected, Blocked: counts.Blocked, WouldBlock: counts.WouldBlock, Incidents: counts.Incidents}

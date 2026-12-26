@@ -71,7 +71,7 @@ func (s *AgentAPIService) getStatus(w http.ResponseWriter, r *http.Request) {
 	if s.pages != nil {
 		overview = s.pages.OverviewPage(r.Context())
 	}
-	writeJSON(w, agentStatus{NodeName: s.core.Settings.NodeName, Overview: overview, Settings: s.settings(r.Context()),
+	writeJSON(w, agentStatus{NodeName: s.core.NodeName, Overview: overview, Settings: s.settings(r.Context()),
 		Token: contractapi.TokenInfo{ID: token.ID, Scope: token.Scope, Label: token.Label, ExpiresAt: formatTime(token.Expires)}})
 }
 
@@ -81,7 +81,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	slots := s.inspections.EvaluationSlots()
 	allowed, _ := s.store.ListAllow(ctx)
 	return agentSettings{
-		Profile: s.core.Settings.Profile, ConfigSHA256: s.configVersion(),
+		Profile: s.core.Profile, ConfigSHA256: s.configVersion(),
 		Retention: retentionSettings{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsState != rules.StateOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 			EvalTimeoutMS: int(slots.Timeout / time.Millisecond), MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},

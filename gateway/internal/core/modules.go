@@ -75,7 +75,8 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 		NoListeners:  gw.opts.NoListeners,
 		CaddyStorage: gw.caddyStorage, EndProcess: gw.Drain,
 		AtConfigEnd: set.atConfigEnd,
-		Settings:    gw.opts.Settings, OwnSites: gw.opts.Caddyfile == nil, CaddyfilePath: caddyfilePath, Proxies: set.proxies,
+		NodeName:    gw.opts.Settings.NodeName, Profile: gw.opts.Settings.Profile, GatewayMode: gw.opts.Settings.Mode(),
+		OwnSites: gw.opts.Caddyfile == nil, CaddyfilePath: caddyfilePath, Proxies: set.proxies,
 		SettingsJSON: func() []byte { return gw.settingsOf(gw.modules.Load()).JSON() },
 	}
 }

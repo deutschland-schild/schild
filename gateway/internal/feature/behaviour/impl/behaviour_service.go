@@ -87,7 +87,7 @@ func (m *BehaviourService) engineConfig() behaviour_engine.Config {
 	for _, l := range m.runtime.change.RateLimits {
 		dash[l.ID] = true
 	}
-	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.core.Settings.Mode() == contractconfig.ModeObserve, InstalledAt: m.installedAt}
+	return behaviour_engine.Config{Behaviour: *m.settings.Load(), Dashboard: dash, GatewayObserve: m.core.GatewayMode == contractconfig.ModeObserve, InstalledAt: m.installedAt}
 }
 
 func (m *BehaviourService) Connect(builtModules modules.BuiltModules) (err error) {
