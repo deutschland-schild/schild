@@ -5,9 +5,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	_ "github.com/deutschland-schild/schild/gateway/feature/preflight/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/setup_wizard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/ingress_command"
 	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/status_command/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/host/failopen/front_command"
 	"github.com/deutschland-schild/schild/gateway/internal/host/logcheck"

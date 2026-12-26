@@ -265,7 +265,7 @@ func TestInitCaddyRefuses(t *testing.T) {
 // TestCaddyQuickstart keeps deploy/quickstart/caddy/Caddyfile loadable around the Caddyfile of
 // an operator, and its compose file on the storage of `schild init --caddyfile`.
 func TestCaddyQuickstart(t *testing.T) {
-	b, err := os.ReadFile("../../../../deploy/quickstart/caddy/Caddyfile")
+	b, err := os.ReadFile("../../../deploy/quickstart/caddy/Caddyfile")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestCaddyQuickstart(t *testing.T) {
 	if len(ing.Check.Sites) != 1 {
 		t.Fatalf("quickstart check: %+v", ing.Check)
 	}
-	c, err := os.ReadFile("../../../../deploy/quickstart/caddy/compose.yaml")
+	c, err := os.ReadFile("../../../deploy/quickstart/caddy/compose.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@ package caddymodule
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/setup_wizard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/setup_wizard/impl"
 )
 
 func init() {
