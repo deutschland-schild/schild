@@ -38,20 +38,20 @@ func ExitOn(err error) {
 	if err == nil {
 		return
 	}
-	if !errors.As(err, new(ReportedError)) {
+	if !errors.As(err, new(reportedError)) {
 		fmt.Fprintln(os.Stderr, "schild:", err)
 	}
 	os.Exit(1)
 }
 
-// ReportedError is an error the command printed already, so nobody prints it again: two
+// reportedError is an error the command printed already, so nobody prints it again: two
 // streams would mix the report.
-type ReportedError struct{ error }
+type reportedError struct{ error }
 
 // Reported marks err as printed.
-func Reported(err error) error { return ReportedError{err} }
+func Reported(err error) error { return reportedError{err} }
 
-func (e ReportedError) Unwrap() error { return e.error }
+func (e reportedError) Unwrap() error { return e.error }
 
 // hostAccount is the host account that runs the command, as the command sees
 // it: the account behind sudo first. A hint for the audit log, not a proof.

@@ -1,10 +1,10 @@
 package ingress_command
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -101,7 +101,7 @@ func TestIngressValidateStorageAccess(t *testing.T) {
 			}
 			defer os.Chmod(c.path, c.back)
 			out, err := run()
-			if err == nil || !errors.As(err, new(command_line.ReportedError)) {
+			if !isReported(err) {
 				t.Fatalf("accepted (%v):\n%s", err, out)
 			}
 			verb, consequence := "cannot write ", cannotWrite
@@ -176,7 +176,7 @@ func TestIngressValidateUnitSandbox(t *testing.T) {
 	shipped := []string{"/var/lib/schild", "/var/log/caddy"}
 
 	out, err := run(unitSandbox{Known: true, Strict: true, Paths: shipped})
-	if err == nil || !errors.As(err, new(command_line.ReportedError)) {
+	if !isReported(err) {
 		t.Fatalf("log file outside ReadWritePaths accepted:\n%s", out)
 	}
 	for _, want := range []string{"  REFUSE    log file " + logFile + ": schild.service may not write to " + logs, "sudo systemctl edit schild", "ReadWritePaths=" + logs, "result: REFUSE (file access); schild would not start\n"} {
@@ -275,7 +275,7 @@ func TestIngressValidateDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := run(container)
-	if err == nil || !errors.As(err, new(command_line.ReportedError)) {
+	if !isReported(err) {
 		t.Fatalf("read-only data directory accepted:\n%s", out)
 	}
 	for _, want := range []string{"  REFUSE    data directory " + data + ": this user cannot read and write it", numeric, "result: REFUSE (data directory); schild would not start\n"} {
@@ -429,4 +429,9 @@ func TestBelowResolvesLinks(t *testing.T) {
 			t.Errorf("below(%s, %s) = %v, want %v", c.path, c.dir, got, c.want)
 		}
 	}
+}
+
+// isReported: the command failed and printed why, so nobody prints it a second time.
+func isReported(err error) bool {
+	return err != nil && reflect.TypeOf(err) == reflect.TypeOf(command_line.Reported(err))
 }
