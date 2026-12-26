@@ -283,14 +283,11 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 	if inWindow.Load() {
 		t.Error("the block of the record started in the middle of the release: the release does not hold the lock of the blocks from its look to its end")
 	}
-	time.Sleep(1500 * time.Millisecond)
-	lifted := slices.Contains(recordIDs(t, b, contract.ClassLifts), x.String())
-	switch {
-	case res.BlocksEnded > 0 && (!lifted || !b.Blocked(ip).IsZero()):
-		t.Errorf("the release ended %d blocks on web-2; lift for the group: %v, block running now: %q. A block ended here without its lift", res.BlocksEnded, lifted, b.Blocked(ip))
-	case res.BlocksEnded == 0 && (!lifted || !b.Blocked(ip).IsZero()):
-		t.Errorf("the release ended no block on web-2; lift: %v, block running now: %q, want the block of before the release lifted when its record came", lifted, b.Blocked(ip))
-	}
+	// web-2 takes the record once the release is through. A block that ended here without its lift
+	// never gets one, so this waits in vain then.
+	b.H.WaitFor(fmt.Sprintf("the lift for the group of the block of before the release (it ended %d blocks), and no block on web-2", res.BlocksEnded), func() bool {
+		return slices.Contains(recordIDs(t, b, contract.ClassLifts), x.String()) && b.Blocked(ip).IsZero()
+	})
 }
 
 // manyAgentCalls are the module settings for a test that calls the agent API often.
