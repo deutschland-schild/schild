@@ -117,7 +117,9 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 ### Operation
 
-- `schild.db` goes to schema version 5 at the first start, with a backup.
+- `schild.db` goes to schema version 6 at the first start, with a backup. From this version on the tables of each module have a version of their own. A build without a module leaves its tables alone.
+- Cluster: the gateways may have different modules. A gateway keeps what the group shares for a module it lacks and hands it on. When the module comes back, it takes the state of the group first, so a deleted account does not return. The dashboard names a missing module when two gateways have the same version.
+- **Changed:** a build of your own without `schild.waf` in a cluster no longer refuses requests when the other gateways have rules switched on. It inspects nothing, and the dashboard names the missing module.
 - `schild ingress validate` warns about an empty or unreadable API token of a DNS provider, as `schild run` does. Before, it refused the Caddyfile. The warning also comes with `--adapt-only`.
 - The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).

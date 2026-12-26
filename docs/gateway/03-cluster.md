@@ -5,7 +5,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 
 # Mehrere Gateways als Cluster betreiben
 
-**Status:** Alpha · Stand 24.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
+**Status:** Alpha · Stand 26.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
 
 **Gemessen** am 21. und 22.11.2026 im Testlabor mit zwei bis sechzehn Gateways: unter Netzstörungen, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und beim schrittweisen Update Server für Server. Die zugehörigen Mess-Skripte liegen unter `tests/testlab/measure/`; die technische Spezifikation steht in `specs/features/cluster.md`.
 
@@ -281,6 +281,7 @@ In diesen Fällen zeigt das Dashboard jedes Servers einen Hinweis unter „Einst
 - Ein Server erreicht einen anderen nicht.
 - Eine Konfiguration oder ein Stand weicht ab.
 - Eine Uhr geht auseinander.
+- Einem Server fehlt ein Modul, das ein anderer Server mit derselben Version hat.
 
 Die Startseite zeigt dann „Grundschutz aktiv“ mit dem Zusatz „Eingeschränkt“.
 
@@ -295,6 +296,10 @@ Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er glei
 Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
 **Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health_listen`, `metrics.listen`, `bots.robots_upstream`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+
+**Unterschiedliche Module.** Das betrifft dich nur, wenn du Schild [selbst baust](02-betrieb.md) und Module weglässt. Jedes Gateway nennt den anderen die Module, mit denen es gebaut ist. Haben zwei Server dieselbe Version, aber nicht dieselben Module, nennt das Dashboard den Server und das fehlende Modul. Bei verschiedenen Versionen steht dort nichts, denn dann läuft gerade ein Update.
+
+Ein Server ohne ein Modul startet und arbeitet weiter. Was das Modul macht, macht er nicht: Ohne `waf` prüft er keine Anfrage mit Regeln, auch wenn die anderen Server es tun. Was der Cluster zu diesem Modul teilt, bewahrt er auf und gibt es an die anderen weiter. Hat der Server das Modul später wieder, übernimmt er zuerst den Stand des Clusters. Ein Konto, das du inzwischen gelöscht hast, kommt dadurch nicht zurück. Was er von seinem alten Stand aufgibt, steht im Log und bleibt in `cluster.db` liegen.
 
 **Uhren.** Jedes Gateway nennt den anderen alle fünf Sekunden seine Uhrzeit. Auf der Seite „Cluster“ steht bei jedem Server, wie weit seine Uhr von der Uhr dieses Servers abweicht. Ab fünf Sekunden Abstand nennt `schild cluster status` den Server. Stellt ein Server einen Eintrag wegen der Uhr zurück, schreibt er das in sein Log. Ab zehn Sekunden erscheint ein Hinweis. Einen Eintrag, dessen Uhrzeit mehr als 60 Sekunden voraus liegt, nimmt kein Server an.
 

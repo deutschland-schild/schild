@@ -31,3 +31,7 @@ Small and medium operators frequently deploy **two** gateways behind a cloud loa
 
 - **External Valkey / Redis control store:** Rejected because operators would have to deploy, secure, back up, and make highly available a second stateful system just to run two gateways.
 - **Embedded Raft consensus:** Rejected because Raft requires at least 3 nodes for fault tolerance and stalls writes during single-node maintenance in a 2-node setup.
+
+## Notes
+
+- **2026-12-26:** The gateways of a group may have different modules, during an update and otherwise ([RFC-0153](../rfcs/0153-schild-core-caddy-module.md), section 3). A gateway shares what the modules of its own build share, keeps the records of everything else unread and hands them on. So unknown *things* in the classes `settings`, `access` and `logins` are now kept too, not only unknown classes and versions. A module that comes back takes the group's state from these records before it shares anything. The decision above stands: no store, no quorum, and no gateway refuses to start or to talk because of the modules of another one.

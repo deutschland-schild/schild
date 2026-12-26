@@ -3,7 +3,7 @@ id: FEAT-15
 title: Storeless Peer-to-Peer Cluster (HA Group)
 domain: platform
 status: live
-updated: 2026-12-24
+updated: 2026-12-26
 summary: Replicates blocks, settings, exceptions, logins, certificates, routes, events, metrics, and server checks directly across 2–16 gateways over mutual TLS 1.3 with no external store or quorum.
 ---
 
@@ -21,6 +21,13 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 - **Record classes (version `1`, signed HLC):**
   - `members`, `incident_blocks`, `lifts`, `settings` (`retention_runtime_config_v1`, `behaviour_rate_limits_v1`, `behaviour_runtime_config_v1`, `waf_runtime_config_v1`, `rules_state_by_v1`, `crawler_policies_v1`, `access_protections_v1`, `human_check_v1`, `rule_exceptions_v3`, `agent_pseudonym_key_v1`, `website_allowlist_v1`, `website_blocks_v1`, `host_accepted`), `access` (`allowlist`, `ip_exceptions`, `rule_decisions`), `logins` (`users`, `sessions`, `agent_tokens`), `erasure`, `certificates` (`schild_cluster` Caddy ACME storage coordination), `jobs`, and `routes` (declarative Caddy routes).
   - Unknown future record versions/classes are kept unread and forwarded so rolling upgrades do not require lockstep releases.
+  - `access` and `logins` also take the tables of modules that the contract does not name.
+- **Different modules in one group (`contracts/cluster.md` section 5, "Modules"):**
+  - A gateway shares what the modules of its build share. It keeps the records of everything else and hands them on, but puts none of it in force. No module is mandatory for a group.
+  - A module that comes back takes what the group holds of it before anything of it is shared. An account or a decision that was deleted meanwhile does not come back, also after its tombstone is gone and when no other gateway can be reached.
+  - Same version and different modules: the dashboard names the gateway and the missing module (`cluster_modules_differ`). Different versions: an update is under way, and nothing is named.
+  - Without the module `waf` a gateway inspects nothing, also when the rest of the group has rules on. It does not refuse requests because of that; the hint is all.
+- **Order of the checks:**
   - Strict verification order: `version` → `group` → `schema` → `class` → `clock` (≤60 s ahead) → `removed` → `origin` → `data` (≤256 KiB) → `signature` → class schema.
 - **Full local data replication & 1-second gossip:** Events, incidents, request rings, metric buckets (`metrics-nodes/`), and gateway server-check reports replicate across nodes so any node's dashboard shows the entire cluster; rate-limit and scenario counters gossip every second.
 - **Graceful draining & readiness:** `schild cluster drain` flips readiness (`/readyz` and `health_listen`) to `503`, sets connection-close/GOAWAY headers, waits `cluster.drain.delay_s` (15 s) + `grace_s` (30 s), and exits cleanly. A fresh node stays `503` until its first cluster sync completes.
@@ -40,6 +47,8 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 - **AC-2:** Blocks, lifts, logins, exceptions, erasures, routes, and accepted server-check findings converge identically across all peers within ~1–2 s (`gateway/internal/core` cluster tests).
 - **AC-3:** A removed member's post-removal records are refused for good (`removed`) even if it still holds `cluster.secret_file`.
 - **AC-4:** Go (`contract/cluster`) and Python (`crosscheck.py`) agree on every `cluster-record` golden vector.
+- **AC-5:** Gateways with different modules come to rest: no difference is named and nothing is repaired because of the modules (`gateway/feature/cluster/test/modules_test.go`).
+- **AC-6:** A deleted account does not come back with the module `dashboard` (same file).
 
 ## 5. Known Gaps & Non-Goals
 
@@ -49,7 +58,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/feature/cluster/` (the module `schild.cluster`: its contract, also how a module says what it shares, `config/` with its settings, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `internal/` with what the group shares and, in `for_caddy_config.go`, what it changes and refuses in the config of Caddy, `internal/mesh/` with the node), `gateway/internal/core/run.go` and `gateway/internal/core/caddyfile.go` (the drain, and where the certificates lie), `gateway/feature/storage/internal/for_cluster.go` (what the group shares for a module that this build lacks), `gateway/feature/dynamic_routes/internal/group_routes.go` (the routes of the group), `gateway/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/feature/jobs/` (what one gateway does for the whole group, Caddy module `schild.jobs`), `gateway/feature/*/{internal,impl}/for_cluster.go` (what each feature shares, and what it asks the other gateways)
+- **Implementation:** `gateway/feature/cluster/` (the module `schild.cluster`: its contract, also how a module says what it shares, `config/` with its settings, `caddymodule/` with the certificate storage `caddy.storage.schild_cluster`, `internal/` with what the group shares and, in `for_caddy_config.go`, what it changes and refuses in the config of Caddy, `internal/mesh/` with the node), `gateway/internal/core/run.go` and `gateway/internal/core/caddyfile.go` (the drain, and where the certificates lie), `internal/shared_modules.go` (things whose module this build lacks, and modules that come back), `gateway/feature/storage/internal/for_cluster.go` (the shared tables of the storage), `gateway/feature/dynamic_routes/internal/group_routes.go` (the routes of the group), `gateway/feature/behaviour/impl/{group_blocks,counts}.go` and `impl/group_blocks/` (blocks and counts of the group), `gateway/feature/jobs/` (what one gateway does for the whole group, Caddy module `schild.jobs`), `gateway/feature/*/{internal,impl}/for_cluster.go` (what each feature shares, and what it asks the other gateways)
 - **Contracts:** `contract/cluster/`, `contracts/vectors/cluster-record/`
 - **Tests:** `gateway/feature/cluster/**/*_test.go`, `gateway/feature/dynamic_routes/test/` (the routes of a group), `gateway/caddyplugin/cluster_reload_test.go`, `tests/testlab/measure/cluster-cloud/`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0010`](../adr/0010-storeless-p2p-cluster.md)

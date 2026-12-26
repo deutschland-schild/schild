@@ -218,10 +218,11 @@ asks lies in the folder of that feature, also when the hot path asks it.
   part from `Start` on. A reload changes nothing of it.
 - *What a module shares with the group* it says itself, in its `internal/for_cluster.go`. `cluster`
   names no feature but the storage, the events, the audit log and the hot path.
-- *What a build lacks and its group has.* A gateway shares the settings and tables of a module it
-  was built without all the same. The storage names them (`cluster.SharesForAbsentModules`),
-  because they lie in `schild.db`. Without `schild.waf` it also answers whether the group switched
-  the rules off (`hot_path.RulesSwitch`): only then do requests pass that nobody inspects.
+- *What a build lacks and its group has.* A gateway keeps the records of a module it was built
+  without and hands them on, but puts none of them in force. When the module comes back, its values
+  and tables first become what these records say (`cluster/internal/shared_modules.go`). Without
+  `schild.waf` a gateway inspects nothing, also when the rest of the group does. The dashboard names
+  the missing module when two gateways have the same version.
 - *Leaving the traffic.* When the process is about to end, the core calls `modules.LeavesTraffic`
   before Caddy stops its apps, and the stop goes on when it returns. `cluster` answers the
   balancer with 503 from then on and serves on for `cluster.drain.delay_s`. A reload calls nobody.
@@ -293,7 +294,6 @@ column one module that has it.
 | --- | --- | --- | --- |
 | `cluster.ProvidesSharedValues` | service | Values that all gateways of the group share. From `Start` on, whenever the group syncs or compares | `crawlers` |
 | `cluster.ProvidesSharedTables` | service | The same for tables of `schild.db` | `allowlist` |
-| `cluster.SharesForAbsentModules` | service | Names what the modules share that this build lacks. Together with the two above | `storage` |
 | `cluster.ProvidesFollowedKeys` | service | Values that the group shares field by field. In `Connect` | `waf` |
 | `cluster.ProvidesGroupExchanges` | service | Calls between the instances of one module on two gateways. Taken in `Connect`, run from `Start` on | `servercheck` |
 | `cluster.ProvidesSharedRequests` | service | The single requests, which every gateway keeps for all. In `Connect` | `monitoring` |
