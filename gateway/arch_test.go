@@ -26,7 +26,7 @@ var (
 	requestPathPackage  = "feature/hot_path/impl/request_path"
 	hotPathPackage      = "feature/hot_path"
 	corePackage         = "internal/core"
-	storePackage        = "internal/feature/storage/store"
+	storePackage        = "feature/storage/store"
 	storedEventsPackage = "feature/events/stored_events"
 	auditLogPackage     = "feature/audit_log"
 
@@ -54,7 +54,7 @@ var (
 		"feature/servercheck",
 		"feature/setup_wizard",
 		"feature/status_command",
-		"internal/feature/storage",
+		"feature/storage",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs, and what lies
 	// below them neither.
@@ -126,10 +126,10 @@ var (
 		"feature/preflight",
 		"feature/released_clients",
 		"feature/servercheck",
-		"internal/feature/storage",
-		"internal/feature/storage/retention",
-		"internal/feature/storage/store",
-		"internal/feature/storage/table_definitions",
+		"feature/storage",
+		"feature/storage/retention",
+		"feature/storage/store",
+		"feature/storage/table_definitions",
 		"internal/feature/waf",
 		"internal/feature/waf/ruleset",
 	}
@@ -162,7 +162,7 @@ var (
 		"feature/servercheck",
 		"feature/setup_wizard",
 		"feature/status_command",
-		"internal/feature/storage",
+		"feature/storage",
 		"internal/feature/waf",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.

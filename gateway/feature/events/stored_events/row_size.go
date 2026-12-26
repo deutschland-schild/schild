@@ -2,7 +2,7 @@ package stored_events
 
 import (
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 

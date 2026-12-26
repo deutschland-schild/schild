@@ -15,11 +15,11 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // states holds the running gateway of each data directory. The key is the

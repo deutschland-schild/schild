@@ -29,11 +29,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // The rules of the blocks of a group that a review of the first build of

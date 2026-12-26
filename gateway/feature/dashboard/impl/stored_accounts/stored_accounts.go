@@ -9,7 +9,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // StoredAccounts reads and writes them. In a context of store.InTx every call is part of

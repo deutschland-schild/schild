@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // StoredBlocks reads and writes them.

@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // HumanCheckService is the browser check of one config: its answers to requests, and the

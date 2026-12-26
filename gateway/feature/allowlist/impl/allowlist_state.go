@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // AllowlistState is the list in force. It outlives a reload: the addresses of DynDNS

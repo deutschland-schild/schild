@@ -16,9 +16,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // A rule exception is known by its key, the hash of what it holds for, and

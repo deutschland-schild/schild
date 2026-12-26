@@ -25,12 +25,12 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 const visitor = "203.0.113.77"

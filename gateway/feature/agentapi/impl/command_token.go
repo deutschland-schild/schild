@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // TokenCommand is `schild token`.

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // LiftIncidents stores the incidents of lifted blocks as unblocked, and notes the lift of each

@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // isAlert mirrors events_tables.AlertCondition for the rows InsertEvents writes.

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 

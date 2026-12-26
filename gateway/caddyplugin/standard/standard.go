@@ -33,6 +33,6 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule"        // schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/feature/released_clients/caddymodule"  // schild.released_clients
 	_ "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule"       // schild.servercheck
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"  // schild.storage
+	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"           // schild.storage
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"      // schild.waf
 )

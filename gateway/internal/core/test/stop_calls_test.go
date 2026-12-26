@@ -21,9 +21,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	audit_impl "github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 

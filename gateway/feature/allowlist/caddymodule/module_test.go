@@ -14,8 +14,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // The configs of a gateway share one list as long as one of them is there, and

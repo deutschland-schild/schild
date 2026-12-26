@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // testCore is what a gateway gives the module, and the database of its storage.

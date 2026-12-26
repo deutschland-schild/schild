@@ -13,11 +13,11 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // A single gateway cannot write schild.db: the call is refused, and the

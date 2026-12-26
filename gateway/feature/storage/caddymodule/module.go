@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/config"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
 )
 
 func init() {

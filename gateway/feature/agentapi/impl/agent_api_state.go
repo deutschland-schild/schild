@@ -3,7 +3,7 @@ package impl
 import (
 	"sync"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // AgentAPIState is what a reload must not lose: the switch, what each token has

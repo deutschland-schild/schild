@@ -14,9 +14,9 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // AgentAPIOf is the agent API of a gateway without a harness.

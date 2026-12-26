@@ -15,8 +15,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // BlockedAddressesService are the blocks of one config: the changes, which it stores. The

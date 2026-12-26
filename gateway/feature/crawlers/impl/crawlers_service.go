@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // CrawlersService is the crawler control of one config:

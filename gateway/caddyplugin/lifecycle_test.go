@@ -22,10 +22,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // testSite is a gateway in the Caddy of an operator who wrote the sites himself, with its

@@ -19,9 +19,9 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // blockedFrom is the country of the last blocked request of a gateway.

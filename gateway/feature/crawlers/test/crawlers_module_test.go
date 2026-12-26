@@ -17,10 +17,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // TestReloadKeepsCrawlerPolicies (RFC-0153): a reload makes the module anew.

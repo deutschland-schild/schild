@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // dashboardSetupKey keeps the SHA-256 of a pending one-time setup code from

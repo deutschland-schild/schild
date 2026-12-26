@@ -22,11 +22,11 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // shortDir keeps the control socket path below the unix socket limit (104

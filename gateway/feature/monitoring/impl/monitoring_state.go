@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/metrics_exchange"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"

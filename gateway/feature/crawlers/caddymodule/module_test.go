@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	metrics_config "github.com/deutschland-schild/schild/gateway/feature/metrics/config"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // Two configs at the same time, as during a reload, share the policies and the

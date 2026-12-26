@@ -14,9 +14,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // TestRunWithListeners runs the real process layout: embedded Caddy on the

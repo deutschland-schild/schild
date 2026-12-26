@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 

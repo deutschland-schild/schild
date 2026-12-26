@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 )
 
 // TestStorageBudgetChecked: the running gateway checks the disk budget at

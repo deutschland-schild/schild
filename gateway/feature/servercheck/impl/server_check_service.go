@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"

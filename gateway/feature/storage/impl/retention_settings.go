@@ -3,7 +3,7 @@ package impl
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 )
 
 // Retention is storage.Storage.

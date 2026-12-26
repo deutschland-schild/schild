@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 )
 
 // settings is the answer of getSettings and updateSettings.

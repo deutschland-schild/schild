@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // The dashboard marks in its charts when the settings changed. The storage keeps the log of

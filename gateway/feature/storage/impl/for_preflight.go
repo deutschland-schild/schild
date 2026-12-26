@@ -9,11 +9,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
 // budgetCheck is replaced in tests.

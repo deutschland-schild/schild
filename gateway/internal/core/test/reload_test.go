@@ -13,9 +13,9 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {

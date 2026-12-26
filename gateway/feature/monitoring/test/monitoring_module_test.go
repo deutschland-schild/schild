@@ -11,10 +11,10 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	storage "github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // TestGatewayWithoutMonitoring: a build without the module serves and answers

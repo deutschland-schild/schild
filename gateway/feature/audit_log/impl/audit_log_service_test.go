@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	audit_log_config "github.com/deutschland-schild/schild/gateway/feature/audit_log/config"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 func openTestStore(t *testing.T) *store.Store {

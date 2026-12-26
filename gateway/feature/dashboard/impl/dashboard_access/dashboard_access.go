@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // Ways a dashboard access reset reached the store (events.AccessReset.Via).

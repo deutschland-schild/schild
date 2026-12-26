@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 func TestLookupKnowsTheOwnAddresses(t *testing.T) {

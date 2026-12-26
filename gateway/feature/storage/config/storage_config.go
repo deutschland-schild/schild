@@ -2,7 +2,7 @@
 // schild.storage, their defaults and their checks.
 package config
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
+import "github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 
 // StorageConfig is the block storage of the global option schild. Where the data lies is no
 // setting of the module: the data directory belongs to the whole gateway.

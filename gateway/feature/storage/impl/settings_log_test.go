@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/retention"
 )
 
 // A start and each change of a setting have one entry in the log of settings. A reload that

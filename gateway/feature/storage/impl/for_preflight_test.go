@@ -10,10 +10,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule" // it says what it may store
 	preflight "github.com/deutschland-schild/schild/gateway/feature/preflight/impl"
+	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule" // it brings the check
+	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule" // it brings the check
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 )
 
 // TestPreflightStorageBudget: schild preflight and schild run refuse a

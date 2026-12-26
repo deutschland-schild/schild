@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // StoreKey is the row of schild.db that holds the RetentionRuntimeConfig. The gateways

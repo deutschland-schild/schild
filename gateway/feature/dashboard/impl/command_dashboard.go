@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // DashboardCommand is `schild dashboard`.

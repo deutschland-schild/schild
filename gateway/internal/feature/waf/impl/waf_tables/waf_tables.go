@@ -3,7 +3,7 @@
 package waf_tables
 
 import (
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 // Tables are the tables for the storage. There is one for every rule repository. A rule is

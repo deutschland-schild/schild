@@ -12,7 +12,7 @@ import (
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/access_page"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
 )

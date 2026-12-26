@@ -31,7 +31,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 const exampleConfig = "../../../../../contracts/config/examples/schild.t0.yaml"

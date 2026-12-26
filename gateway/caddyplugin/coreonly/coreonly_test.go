@@ -22,8 +22,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 )
 
 // TestCoreWithWhatItNeedsAlone: the plugin without package standard brings no module. With

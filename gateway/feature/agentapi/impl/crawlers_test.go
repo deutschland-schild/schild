@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // FEAT-07: crawler control through the agent API.

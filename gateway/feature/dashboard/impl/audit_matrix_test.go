@@ -35,9 +35,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
 	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
+	storage "github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 
 // The audit log as the dashboard API writes and serves it (FEAT-16,

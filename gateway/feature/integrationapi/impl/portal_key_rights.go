@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 func (s *IntegrationAPIService) PortalKeys(ctx context.Context) ([]portal_api_keys.Key, error) {

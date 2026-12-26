@@ -10,10 +10,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
-	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/diskbudget"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 

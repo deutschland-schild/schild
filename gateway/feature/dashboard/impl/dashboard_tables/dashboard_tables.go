@@ -2,7 +2,7 @@
 // log in, and their sessions. The queries are in impl/stored_accounts.
 package dashboard_tables
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/storage/table_definitions"
+import "github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 
 // Tables are the tables for the storage.
 func Tables() table_definitions.TablesOfFeature {
