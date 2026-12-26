@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -34,7 +34,7 @@ func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 		case slices.Contains(shared, name) && listed:
 			t.Errorf("table %s is shared and listed as per node: decide", name)
 		case !slices.Contains(shared, name) && !listed:
-			t.Errorf("table %s is new to the group: share it (store.sharedTables and a thing in sharedThings of feature/cluster/impl/shared.go) or list it in perNodeTables (feature/cluster/impl/per_node.go) with the reason why it stays on one node", name)
+			t.Errorf("table %s is new to the group: share it (store.sharedTables and a thing in sharedThings of feature/cluster/internal/shared.go) or list it in perNodeTables (feature/cluster/internal/per_node.go) with the reason why it stays on one node", name)
 		}
 	}
 	for name, reason := range perNode {

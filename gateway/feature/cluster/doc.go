@@ -12,7 +12,7 @@
 //
 // What a feature shares it says itself, and this module asks it: ProvidesSharedValues,
 // ProvidesSharedTables, ProvidesGroupExchanges, SharedBlocks, SharedCounts and the like. Most
-// of it lies in impl/for_cluster.go of the feature. ForgetsErasedClients is told when another
+// of it lies in internal/for_cluster.go of the feature. ForgetsErasedClients is told when another
 // gateway erased a client. SharesForAbsentModules names what a build lacks and its group has,
 // and ProvidesLocalRulesText what the group compares and never shares.
 //
@@ -27,7 +27,7 @@
 // CalledFromHotPath whether the balancer may send requests: not to a gateway that is not in step
 // or that leaves.
 //
-// A group also changes the config of Caddy (impl/for_caddy_config.go): the certificates and the
+// A group also changes the config of Caddy (internal/for_caddy_config.go): the certificates and the
 // keys of TLS session tickets lie in the storage of the group, and a stop waits for running
 // requests for a limited time. It refuses a listener that takes a PROXY header from anybody.
 //

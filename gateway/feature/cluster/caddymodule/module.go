@@ -10,15 +10,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/config"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(ClusterServiceFactory))
-	command_line.Register(impl.ClusterCommand)
+	command_line.Register(internal.ClusterCommand)
 }
 
-var clusterStates = state_pool.New[*impl.ClusterState]()
+var clusterStates = state_pool.New[*internal.ClusterState]()
 
 // ClusterServiceFactory is the Caddy module schild.cluster. Caddy makes one for every
 // config and fills in its settings, and Build makes the ClusterService that runs.
@@ -66,21 +66,21 @@ func (m *ClusterServiceFactory) OwnListener() modules.OwnListener {
 }
 
 func (m *ClusterServiceFactory) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
-	return impl.ChangeCaddyConfig(next, m.Membership())
+	return internal.ChangeCaddyConfig(next, m.Membership())
 }
 
 func (m *ClusterServiceFactory) CheckCaddyConfig(next, _ []byte, _ modules.CaddyConfigFor) ([]string, error) {
-	return nil, impl.CheckCaddyConfig(next, m.Membership())
+	return nil, internal.CheckCaddyConfig(next, m.Membership())
 }
 
 // Build joins the group with the first config. Every other one gets the gateway as the
 // node it is already.
 func (m *ClusterServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state, err := clusterStates.TakeOrLoad(c, func() (*impl.ClusterState, error) { return impl.JoinGroup(c, m.ClusterConfig) })
+	state, err := clusterStates.TakeOrLoad(c, func() (*internal.ClusterState, error) { return internal.JoinGroup(c, m.ClusterConfig) })
 	if err != nil {
 		return nil, err
 	}
-	return impl.NewClusterService(m.Enabled, state), nil
+	return internal.NewClusterService(m.Enabled, state), nil
 }
 
 var (

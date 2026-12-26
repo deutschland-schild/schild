@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"

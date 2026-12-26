@@ -14,8 +14,8 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal/mesh"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"

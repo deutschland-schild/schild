@@ -52,7 +52,7 @@ Decision table — pick the row before creating a file:
 | New management endpoint | the module it belongs to, `impl/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `impl` of that API | OpenAPI contract first, then handler |
 | New check of the server | `feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
 | New check before a start | `impl/for_preflight.go` of the module it belongs to (`preflight.ProvidesPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
-| Something new the group shares | `impl/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
+| Something new the group shares | `impl/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `feature/cluster/internal` | `contract/cluster.md`, `Roster.Check` |
 | New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
 | New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
 | New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `feature/storage/store` |

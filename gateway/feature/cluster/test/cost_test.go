@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal/mesh"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"

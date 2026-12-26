@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"slices"

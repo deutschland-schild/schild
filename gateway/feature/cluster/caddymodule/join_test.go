@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
@@ -37,7 +37,7 @@ func settingsWithSecret(t *testing.T, listen string) string {
 	return fmt.Sprintf(`{"enabled": true, "name": "web-1", "listen": %q, "advertise": "127.0.0.1:8790", "secret_file": %q}`, listen, file)
 }
 
-func build(t *testing.T, core modules.SchildCore, raw string) (*impl.ClusterService, error) {
+func build(t *testing.T, core modules.SchildCore, raw string) (*internal.ClusterService, error) {
 	t.Helper()
 	m, err := load(t, raw)
 	if err != nil {
@@ -47,7 +47,7 @@ func build(t *testing.T, core modules.SchildCore, raw string) (*impl.ClusterServ
 	if err != nil {
 		return nil, err
 	}
-	return service.(*impl.ClusterService), nil
+	return service.(*internal.ClusterService), nil
 }
 
 // TestBuildJoinsOnce: the first config takes the gateway into its group. The config of a

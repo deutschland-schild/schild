@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"

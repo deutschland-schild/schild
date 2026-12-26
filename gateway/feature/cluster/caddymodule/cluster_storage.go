@@ -6,7 +6,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/certmagic"
 
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
@@ -27,7 +27,7 @@ func init() { caddy.RegisterModule(new(ClusterStorage)) }
 
 // CaddyModule gives the storage a name below caddy.storage, where Caddy looks for it.
 func (*ClusterStorage) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "caddy.storage." + impl.GroupStorage, New: func() caddy.Module { return new(ClusterStorage) }}
+	return caddy.ModuleInfo{ID: "caddy.storage." + internal.GroupStorage, New: func() caddy.Module { return new(ClusterStorage) }}
 }
 
 // Provision finds the gateway of the config. Its group is there after its start.
@@ -63,7 +63,7 @@ func (s *ClusterStorage) Store(ctx context.Context, key string, value []byte) er
 		return err
 	}
 	if g := s.group(); g != nil {
-		if impl.IsChallengeToken(key) {
+		if internal.IsChallengeToken(key) {
 			g.ChangedNow(ctx, key)
 		} else {
 			g.Changed(key)
@@ -104,7 +104,7 @@ func (s *ClusterStorage) Stat(ctx context.Context, key string) (certmagic.KeyInf
 // the gateway: without the group two nodes would order the same certificate.
 // No other lock waits, Caddy takes them while it provisions a config.
 func (s *ClusterStorage) Lock(ctx context.Context, name string) error {
-	if s.gateway != nil && impl.IsOrderLock(name) {
+	if s.gateway != nil && internal.IsOrderLock(name) {
 		select {
 		case <-s.gateway.Started:
 		case <-ctx.Done():

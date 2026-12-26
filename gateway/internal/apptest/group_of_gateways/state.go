@@ -63,7 +63,7 @@ func AgeHumanCheckKeys(ctx context.Context, gw *core.Gateway, at time.Time) erro
 func SetSharedSafety(d time.Duration) (undo func()) { return clustertest.SetSharedSafetyInterval(d) }
 
 // OrderLock reports whether a lock of the certificate storage waits for the
-// node to be in step (feature/cluster/impl/files.go).
+// node to be in step (feature/cluster/internal/files.go).
 var OrderLock = clustertest.IsCertificateOrderLock
 
 // StateOf is a gateway in its group, nodeOf its node: nil without a group.

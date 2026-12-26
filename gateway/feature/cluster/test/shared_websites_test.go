@@ -16,7 +16,7 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"

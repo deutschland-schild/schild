@@ -9,41 +9,41 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal/mesh"
 )
 
 // ClusterService is the service of the module.
-type ClusterService = impl.ClusterService
+type ClusterService = internal.ClusterService
 
 // ClusterState is the part of a gateway in its group, and outlives a reload.
-type ClusterState = impl.ClusterState
+type ClusterState = internal.ClusterState
 
 // ClusterStateWithoutNode says what a gateway with these modules would share, and is in no group.
 func ClusterStateWithoutNode(core modules.SchildCore, builtModules modules.BuiltModules) (*ClusterState, error) {
-	return impl.StateWithoutNode(core, builtModules)
+	return internal.StateWithoutNode(core, builtModules)
 }
 
 // NamedListCodec takes a list of named items apart and puts it together again.
 func NamedListCodec(name func(item []byte) (string, bool, error)) (split func([]byte) (map[string][]byte, error), join func([]byte, map[string][]byte, []string) ([]byte, error)) {
-	return impl.NamedCodec(name)
+	return internal.NamedCodec(name)
 }
 
 // IsCertificateOrderLock reports whether a lock of the certificate storage guards an order at the
 // certificate authority.
 func IsCertificateOrderLock(name string) bool {
-	return impl.IsOrderLock(name)
+	return internal.IsOrderLock(name)
 }
 
 // SetGroupHashKey makes every node started from now on hash under key, whatever its group.
 func SetGroupHashKey(key [16]byte) (undo func()) {
-	return impl.SetHashKey(key)
+	return internal.SetHashKey(key)
 }
 
 // SetSharedSafetyInterval sets after how long the group looks at the shared things although nothing
 // changed.
 func SetSharedSafetyInterval(interval time.Duration) (undo func()) {
-	return impl.SetSharedSafety(interval)
+	return internal.SetSharedSafety(interval)
 }
 
 // MeshNode is a gateway in its group.

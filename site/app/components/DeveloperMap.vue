@@ -64,7 +64,7 @@ function up() {
   layers.value.at(-1)!.open()
 }
 const packagePath = computed(() => scene.value === 'App presets' ? 'feature/behaviour/impl/behaviour_engine'
-  : scene.value === 'Cluster' ? 'feature/cluster/impl/mesh' : packageFor[part.value.name])
+  : scene.value === 'Cluster' ? 'feature/cluster/internal/mesh' : packageFor[part.value.name])
 function chooseRoute(index: number) {
   if (step.value >= 0) visit(scene.value, part.value.name)
   current.value.route = index
