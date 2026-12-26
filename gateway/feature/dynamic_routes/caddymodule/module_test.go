@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 // Two configs at the same time, as during a reload, have the same routes and the

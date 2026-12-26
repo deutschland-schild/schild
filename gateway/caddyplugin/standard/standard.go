@@ -21,7 +21,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/cluster/caddymodule"                   // schild.cluster
 	_ "github.com/deutschland-schild/schild/gateway/feature/crawlers/caddymodule"                  // schild.crawlers
 	_ "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule"                 // schild.dashboard
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule"   // schild.dynamic_routes
+	_ "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/caddymodule"            // schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/events/caddymodule"           // schild.events
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/export/caddymodule"           // schild.export
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/geo/caddymodule"              // schild.geo

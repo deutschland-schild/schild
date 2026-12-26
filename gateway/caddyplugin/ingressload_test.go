@@ -30,16 +30,16 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/behaviour/caddymodule" // the module schild.behaviour
 	_ "github.com/deutschland-schild/schild/gateway/feature/cluster/caddymodule"   // the module schild.cluster
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	_ "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule" // the module schild.dashboard
+	_ "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule"      // the module schild.dashboard
+	_ "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"       // the handler and the directive
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"        // the module schild.metrics
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"     // the module schild.monitoring
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"        // the module schild.storage
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"            // the module schild.waf
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"   // the handler and the directive
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"    // the module schild.metrics
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule" // the module schild.monitoring
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"    // the module schild.storage
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"        // the module schild.waf
 )
 
 // ingressSite is a gateway that runs from a Caddyfile, as

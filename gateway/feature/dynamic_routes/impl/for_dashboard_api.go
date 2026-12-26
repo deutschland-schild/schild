@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes"
+	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes"
 )
 
 // DashboardEndpoints are the operations on routes. The reads answer 503 when the gateway does not

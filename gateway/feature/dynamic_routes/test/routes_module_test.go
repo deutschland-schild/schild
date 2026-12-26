@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
+	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	dynamic_routes "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/impl"
 )
 
 // TestRouteCallOutlivesItsModule (RFC-0153): the load of a call ends the module
