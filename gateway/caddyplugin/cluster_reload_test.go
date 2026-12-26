@@ -22,11 +22,11 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

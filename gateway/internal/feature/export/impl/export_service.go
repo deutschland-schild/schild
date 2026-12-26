@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"

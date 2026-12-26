@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedValues are the changed settings. Each field and each rate limit is an entry of its

@@ -15,7 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
 )
 

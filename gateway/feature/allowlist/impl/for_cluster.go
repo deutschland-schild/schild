@@ -5,7 +5,7 @@ import (
 	"net/netip"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedValues are the addresses the websites set for themselves. Each entry is one of its

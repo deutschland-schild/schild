@@ -3,7 +3,7 @@ package impl
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // FollowedKeys is the switch: it holds for all gateways of the group.

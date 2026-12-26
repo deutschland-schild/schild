@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedTables are the accounts of the dashboard, which every gateway of a group has, and

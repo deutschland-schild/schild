@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedValues are the locks and the maintenance modes. Each website is an entry of its own,

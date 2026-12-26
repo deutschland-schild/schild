@@ -3,7 +3,7 @@ package impl
 import (
 	"net/http"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // The group of gateways in the dashboard (ADR-0010, contracts/

@@ -39,7 +39,7 @@ var (
 		"feature/blocked_addresses",
 		"feature/bots",
 		"feature/certificates",
-		"internal/feature/cluster",
+		"feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dynamic_routes",
 		"internal/feature/events",
@@ -107,7 +107,7 @@ var (
 		"feature/behaviour",
 		"feature/blocked_addresses",
 		"feature/bots",
-		"internal/feature/cluster",
+		"feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
@@ -144,7 +144,7 @@ var (
 		"feature/blocked_addresses",
 		"feature/bots",
 		"feature/certificates",
-		"internal/feature/cluster",
+		"feature/cluster",
 		"internal/feature/crawlers",
 		"internal/feature/dashboard",
 		"internal/feature/dynamic_routes",
@@ -494,7 +494,7 @@ func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
 // impl/for_cluster.go of its feature.
 func TestClusterNamesNoFeature(t *testing.T) {
 	notShared := []string{"", "cluster", "storage", "hot_path", "audit_log", "events"}
-	walkNonTestGoFiles(t, "internal/feature/cluster", func(path, _ string, file *ast.File) {
+	walkNonTestGoFiles(t, "feature/cluster", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
 			target, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {

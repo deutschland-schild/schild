@@ -2,7 +2,7 @@ package test_config
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // testGroup stands in for the module schild.cluster.

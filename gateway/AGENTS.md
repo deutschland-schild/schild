@@ -25,7 +25,7 @@ The request path is one chain, top-down, and imports only point down:
 | Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
 | Libraries | `internal/lib/*` | Adding a helper that knows neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `internal/feature/servercheck` |
-| Cluster | `internal/feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
+| Cluster | `feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
 
 One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), which
 has the one `request_path.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
@@ -52,7 +52,7 @@ Decision table — pick the row before creating a file:
 | New management endpoint | the module it belongs to, `impl/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `impl` of that API | OpenAPI contract first, then handler |
 | New check of the server | `internal/feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
 | New check before a start | `impl/for_preflight.go` of the module it belongs to (`preflight.ProvidesPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
-| Something new the group shares | `impl/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `internal/feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
+| Something new the group shares | `impl/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `feature/cluster/impl` | `contract/cluster.md`, `Roster.Check` |
 | New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
 | New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
 | New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `internal/feature/storage/store` |

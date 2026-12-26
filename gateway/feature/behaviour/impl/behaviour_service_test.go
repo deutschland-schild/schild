@@ -16,8 +16,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	group "github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 )
 

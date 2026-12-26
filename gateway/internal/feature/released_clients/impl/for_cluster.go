@@ -5,7 +5,7 @@ import (
 	"net/netip"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedTables are the exceptions. One is the same on every gateway by all it says.

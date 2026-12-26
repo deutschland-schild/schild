@@ -43,7 +43,7 @@ mise run check:specs              # validate specs/ frontmatter & structure
 | Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
 | Libraries | `gateway/internal/lib/*` | Know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` |
-| Cluster | `gateway/internal/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
+| Cluster | `gateway/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |
 
 Start with [gateway/AGENTS.md](gateway/AGENTS.md) (10-second module map & invariants), [gateway/ARCHITECTURE.md](gateway/ARCHITECTURE.md) (design rationale, and an overview of everything a module can do), and [gateway/CODING_GUIDELINES.md](gateway/CODING_GUIDELINES.md) (practical coding rules).
 

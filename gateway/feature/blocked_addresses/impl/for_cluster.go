@@ -3,7 +3,7 @@ package impl
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // SharedValues are the blocks, each an entry of its own, so two gateways that change

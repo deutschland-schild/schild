@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 

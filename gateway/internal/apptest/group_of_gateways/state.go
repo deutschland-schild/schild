@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"time"
 
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl/mesh"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
