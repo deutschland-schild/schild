@@ -5,15 +5,15 @@ package eventstest
 import (
 	"log/slog"
 
-	"github.com/deutschland-schild/schild/gateway/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // QueuedEventLog is the queue of the events and its writer.
-type QueuedEventLog = impl.Log
+type QueuedEventLog = internal.Log
 
 // NewQueuedEventLog takes the events of node; Run writes them. database and counters may be nil.
 func NewQueuedEventLog(database *store.Store, node string, counters *metrics.Metrics, log *slog.Logger) *QueuedEventLog {
-	return impl.NewLog(database, node, counters, log)
+	return internal.NewLog(database, node, counters, log)
 }

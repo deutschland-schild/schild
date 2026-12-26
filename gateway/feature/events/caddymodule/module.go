@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/events/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/events/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/events/internal/events_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
@@ -18,7 +18,7 @@ func init() {
 	table_definitions.Register(events_tables.Tables())
 }
 
-var eventsStates = state_pool.New[*impl.EventsState]()
+var eventsStates = state_pool.New[*internal.EventsState]()
 
 // EventsServiceFactory is the Caddy module schild.events. Caddy makes one for every config, and
 // Build makes the EventsService that runs. It has no settings.
@@ -31,8 +31,8 @@ func (*EventsServiceFactory) CaddyModule() caddy.ModuleInfo {
 
 // Build takes over the queue of the config before.
 func (*EventsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := eventsStates.Take(c, func() *impl.EventsState { return impl.NewEventsState(c) })
-	return impl.NewEventsService(state), nil
+	state := eventsStates.Take(c, func() *internal.EventsState { return internal.NewEventsState(c) })
+	return internal.NewEventsService(state), nil
 }
 
 var _ modules.SchildServiceFactory = (*EventsServiceFactory)(nil)
