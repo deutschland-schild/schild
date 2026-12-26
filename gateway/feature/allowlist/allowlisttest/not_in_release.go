@@ -18,6 +18,12 @@ type MyIP = internal.MyIP
 // PortalAllowlistEntry is one entry of a website as the integration API answers.
 type PortalAllowlistEntry = internal.PortalAllowlistEntry
 
+// RequestedAllowlistEntry is what `schild allow` asks for, not checked yet.
+type RequestedAllowlistEntry = internal.RequestedAllowlistEntry
+
+// WebsiteAllowlistEntry is an own IP of one website as stored.
+type WebsiteAllowlistEntry = internal.WebsiteAllowlistEntry
+
 // WebsiteAllowlistKey is the row of schild.db with the own addresses of the websites.
 const WebsiteAllowlistKey = internal.WebsiteAllowlistKey
 

@@ -5,7 +5,6 @@ package test
 import (
 	"context"
 	"fmt"
-	"github.com/deutschland-schild/schild/contract/integration"
 	"net/netip"
 	"sort"
 	"strings"
@@ -14,7 +13,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
-	allowlist_contract "github.com/deutschland-schild/schild/gateway/feature/allowlist"
+	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -215,7 +214,7 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	const allowKey = apptest.WebsiteAllowlistKey
 	allow := func(g *group_of_gateways.GroupNode, ip string) string {
 		t.Helper()
-		e, err := own(g).AddToWebsite(ctx, allowlist_contract.WebsiteAllowlistEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
+		e, err := own(g).AddToWebsite(ctx, allowlisttest.WebsiteAllowlistEntry{Website: website, IP: ip, Label: "office", TokenID: "pk_test", TokenLabel: "portal"})
 		if err != nil {
 			t.Fatal(err)
 		}

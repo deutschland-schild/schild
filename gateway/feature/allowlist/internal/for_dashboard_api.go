@@ -11,7 +11,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
@@ -114,7 +113,7 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 	}
 	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "never"))
 	level, _ := allow.ParseLevel(in.Level) // Validate names the field
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: level, TTL: ttl}.Validate(time.Now().UTC())
+	entry, errs := RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: level, TTL: ttl}.Validate(time.Now().UTC())
 	if errs == nil {
 		errs = map[string]string{}
 	}
@@ -138,7 +137,7 @@ func (s *AllowlistService) allowMyIP(w http.ResponseWriter, r *http.Request, c d
 		return
 	}
 	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "7d"))
-	entry, errs := allowlist.RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allow.NoBlock, TTL: ttl}.Validate(time.Now().UTC())
+	entry, errs := RequestedAllowlistEntry{IP: c.IP.String(), Label: in.Label, Level: allow.NoBlock, TTL: ttl}.Validate(time.Now().UTC())
 	if errs == nil {
 		errs = map[string]string{}
 	}
@@ -164,13 +163,13 @@ func (s *AllowlistService) storeForDashboard(w http.ResponseWriter, r *http.Requ
 		dashboard.Internal(w, s.core.Log, err)
 		return
 	}
-	dashboard.WriteJSON(w, http.StatusCreated, dashboardEntryOf(allowlist.EntryInForce{AllowEntry: *entry}))
+	dashboard.WriteJSON(w, http.StatusCreated, dashboardEntryOf(EntryInForce{AllowEntry: *entry}))
 }
 
 func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
 	err := s.RemoveEntry(r.Context(), r.PathValue("id"))
 	switch {
-	case errors.Is(err, allowlist.ErrEntryOfConfig):
+	case errors.Is(err, errEntryOfConfig):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.", nil)
 	case errors.Is(err, store.ErrNotFound):
 		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Eintrag gibt es nicht.", nil)
@@ -181,7 +180,7 @@ func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func dashboardEntryOf(e allowlist.EntryInForce) AllowlistEntry {
+func dashboardEntryOf(e EntryInForce) AllowlistEntry {
 	view := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
 		Expired: e.Expired, CreatedAt: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"), Source: e.Source}
 	for _, address := range e.Resolved {

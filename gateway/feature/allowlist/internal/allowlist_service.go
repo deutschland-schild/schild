@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -166,11 +167,15 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 // NewEntry checks an address another module wants to add, and returns the entry to
 // store. It stores nothing.
 func (s *AllowlistService) NewEntry(ip netip.Addr, label string, ttl allow.TTL, now time.Time) (*store.AllowEntry, bool) {
-	e, errs := allowlist.RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allow.NoBlock, TTL: ttl}.Validate(now)
+	e, errs := RequestedAllowlistEntry{IP: ip.String(), Label: label, Level: allow.NoBlock, TTL: ttl}.Validate(now)
 	return e, len(errs) == 0
 }
 
-// AddEntry writes the entry and its audit entry in one transaction.
+// errEntryOfConfig: the entry stands in the config, and only a change there removes it.
+var errEntryOfConfig = errors.New("the entry stands in the config")
+
+// AddEntry stores an entry that RequestedAllowlistEntry.Validate returned, gives it its id and puts
+// it in force. The entry and its audit entry are one transaction.
 func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
 	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		if err := s.store.AddAllow(ctx, e); err != nil {
@@ -190,9 +195,11 @@ func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) er
 	return nil
 }
 
+// RemoveEntry returns errEntryOfConfig for an entry of the config, and store.ErrNotFound when
+// there is none with this id.
 func (s *AllowlistService) RemoveEntry(ctx context.Context, id string) error {
 	if strings.HasPrefix(id, configEntryPrefix) {
-		return allowlist.ErrEntryOfConfig
+		return errEntryOfConfig
 	}
 	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		old, err := s.store.GetAllow(ctx, id)
@@ -243,8 +250,6 @@ var (
 	_ modules.ConnectsToOthers                    = (*AllowlistService)(nil)
 	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
 	_ allowlist.CalledFromHotPath                 = (*AllowlistService)(nil)
-	_ allowlist.OperatorEntries                   = (*AllowlistService)(nil)
-	_ allowlist.WebsiteEntries                    = (*AllowlistService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
 	_ cluster.ProvidesSharedValues                = (*AllowlistService)(nil)

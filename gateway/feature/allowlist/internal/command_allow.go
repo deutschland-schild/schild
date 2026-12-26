@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -83,7 +82,7 @@ func runAllowCommand(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, allowlist.RequestedAllowlistEntry{Label: *label, Level: spares, TTL: lasts})
+	return addToAllowlist(ctx, st, al, target, RequestedAllowlistEntry{Label: *label, Level: spares, TTL: lasts})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {
@@ -121,7 +120,7 @@ func removeFromAllowlist(ctx context.Context, st *store.Store, al audit_log.Reco
 	})
 }
 
-func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsChanges, target string, in allowlist.RequestedAllowlistEntry) error {
+func addToAllowlist(ctx context.Context, st *store.Store, al audit_log.RecordsChanges, target string, in RequestedAllowlistEntry) error {
 	switch {
 	case strings.Contains(target, "/"):
 		in.CIDR = target

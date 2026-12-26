@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/deutschland-schild/schild/contract/integration"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,9 +12,9 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/contract/integration"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -24,11 +23,32 @@ import (
 // WebsiteAllowlistKey is the row of schild.db with the own IPs of the websites.
 const WebsiteAllowlistKey = "website_allowlist_v1"
 
+// WebsiteAllowlistEntry is an own IP of one website as stored (FEAT-04 §5, ADR-0009).
+type WebsiteAllowlistEntry struct {
+	ID         string       `json:"id"`
+	Website    string       `json:"website"`
+	IP         string       `json:"ip,omitempty"`
+	CIDR       string       `json:"cidr,omitempty"`
+	Host       string       `json:"host,omitempty"`
+	Label      string       `json:"label"`
+	Level      allow.Level  `json:"level"` // always NoBlock
+	Expires    allow.Expiry `json:"expires"`
+	CreatedAt  time.Time    `json:"created_at"`
+	SetBy      author.Kind  `json:"set_by"` // integration | dashboard
+	TokenID    string       `json:"token_id,omitempty"`
+	TokenLabel string       `json:"token_label,omitempty"`
+	Actor      string       `json:"actor,omitempty"`
+}
+
+// errWebsiteAllowlistFull: the website has contract/integration.MaxAllowlistPerWebsite.
+var errWebsiteAllowlistFull = errors.New("website holds the maximum number of own IPs")
+
 var websiteHostPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
 const expiryRefused = "expires must be 'never' or an RFC 3339 timestamp in the future."
 
-func (s *AllowlistService) CheckWebsiteEntry(e allowlist.WebsiteAllowlistEntry, now time.Time) (checked allowlist.WebsiteAllowlistEntry, refusal string) {
+// CheckWebsiteEntry returns e as AddToWebsite takes it, or why it is refused.
+func (s *AllowlistService) CheckWebsiteEntry(e WebsiteAllowlistEntry, now time.Time) (checked WebsiteAllowlistEntry, refusal string) {
 	e.IP = strings.TrimSpace(e.IP)
 	e.CIDR = strings.TrimSpace(e.CIDR)
 	e.Host = strings.ToLower(strings.TrimSpace(e.Host))
@@ -67,15 +87,17 @@ func (s *AllowlistService) CheckWebsiteEntry(e allowlist.WebsiteAllowlistEntry, 
 	return e, ""
 }
 
-func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.WebsiteAllowlistEntry) (allowlist.WebsiteAllowlistEntry, error) {
+// AddToWebsite stores e for e.Website and puts it in force. It returns errWebsiteAllowlistFull when
+// the website has the maximum.
+func (s *AllowlistService) AddToWebsite(ctx context.Context, e WebsiteAllowlistEntry) (WebsiteAllowlistEntry, error) {
 	s.websitesLock.Lock()
 	defer s.websitesLock.Unlock()
 	list, err := s.readWebsiteEntries(ctx)
 	if err != nil {
-		return allowlist.WebsiteAllowlistEntry{}, err
+		return WebsiteAllowlistEntry{}, err
 	}
 	now := time.Now().UTC()
-	list = slices.DeleteFunc(list, func(old allowlist.WebsiteAllowlistEntry) bool { return old.Expires.Passed(now) })
+	list = slices.DeleteFunc(list, func(old WebsiteAllowlistEntry) bool { return old.Expires.Passed(now) })
 	count := 0
 	for _, old := range list {
 		if old.Website == e.Website && old.SetBy == author.Integration {
@@ -83,16 +105,17 @@ func (s *AllowlistService) AddToWebsite(ctx context.Context, e allowlist.Website
 		}
 	}
 	if count >= contract.MaxAllowlistPerWebsite {
-		return allowlist.WebsiteAllowlistEntry{}, allowlist.ErrWebsiteAllowlistFull
+		return WebsiteAllowlistEntry{}, errWebsiteAllowlistFull
 	}
 	e.ID, e.Level, e.CreatedAt, e.SetBy = "wa_"+msg.NewID()[:12], allow.NoBlock, now, author.Integration
 	added := allowEntryOf(&e)
 	if err := s.storeWebsiteEntries(ctx, append(list, e), audit_log.One("allowlist.add", e.ID, e.Website, nil, added.AuditState())); err != nil {
-		return allowlist.WebsiteAllowlistEntry{}, err
+		return WebsiteAllowlistEntry{}, err
 	}
 	return e, nil
 }
 
+// RemoveFromWebsite removes an entry that a portal set, and leaves any other.
 func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id string) (integration.Removal, error) {
 	s.websitesLock.Lock()
 	defer s.websitesLock.Unlock()
@@ -100,7 +123,7 @@ func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id st
 	if err != nil {
 		return integration.NotFound, err
 	}
-	index := slices.IndexFunc(list, func(e allowlist.WebsiteAllowlistEntry) bool { return e.ID == id && e.Website == website })
+	index := slices.IndexFunc(list, func(e WebsiteAllowlistEntry) bool { return e.ID == id && e.Website == website })
 	if index < 0 {
 		return integration.NotFound, nil
 	}
@@ -111,13 +134,14 @@ func (s *AllowlistService) RemoveFromWebsite(ctx context.Context, website, id st
 	return integration.Removed, s.storeWebsiteEntries(ctx, slices.Delete(list, index, index+1), audit_log.One("allowlist.remove", id, website, old.AuditState(), nil))
 }
 
-func (s *AllowlistService) EntriesOfWebsite(ctx context.Context, website string) []allowlist.WebsiteAllowlistEntry {
+// EntriesOfWebsite are those that have not expired.
+func (s *AllowlistService) EntriesOfWebsite(ctx context.Context, website string) []WebsiteAllowlistEntry {
 	list, err := s.readWebsiteEntries(ctx)
 	if err != nil {
 		return nil
 	}
 	now := time.Now().UTC()
-	var out []allowlist.WebsiteAllowlistEntry
+	var out []WebsiteAllowlistEntry
 	for _, e := range list {
 		if e.Website == website && !e.Expires.Passed(now) {
 			out = append(out, e)
@@ -144,7 +168,7 @@ func (s *AllowlistService) unexpiredWebsiteEntries(ctx context.Context) []store.
 	return out
 }
 
-func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.WebsiteAllowlistEntry, error) {
+func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]WebsiteAllowlistEntry, error) {
 	raw, err := s.store.Get(ctx, WebsiteAllowlistKey)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		// Not an empty list: the next change would store it over the real one.
@@ -153,7 +177,7 @@ func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	var list []allowlist.WebsiteAllowlistEntry
+	var list []WebsiteAllowlistEntry
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, err
 	}
@@ -162,7 +186,7 @@ func (s *AllowlistService) readWebsiteEntries(ctx context.Context) ([]allowlist.
 
 // storeWebsiteEntries stores the own IPs of all websites with the audit entries of the
 // change and puts them in force. Called with websitesLock held.
-func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allowlist.WebsiteAllowlistEntry, auditEntries func(audit_log.Origin) []audit_log.AuditEntry) error {
+func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []WebsiteAllowlistEntry, auditEntries func(audit_log.Origin) []audit_log.AuditEntry) error {
 	raw, err := json.Marshal(list)
 	if err != nil {
 		return err
@@ -176,7 +200,7 @@ func (s *AllowlistService) storeWebsiteEntries(ctx context.Context, list []allow
 
 // allowEntryOf: the entry always has the level no_block, whatever is stored: a website cannot switch
 // the WAF off.
-func allowEntryOf(e *allowlist.WebsiteAllowlistEntry) store.AllowEntry {
+func allowEntryOf(e *WebsiteAllowlistEntry) store.AllowEntry {
 	return store.AllowEntry{ID: e.ID, Website: e.Website, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label,
 		Level: allow.NoBlock, Expires: e.Expires, CreatedAt: e.CreatedAt, Source: e.SetBy}
 }

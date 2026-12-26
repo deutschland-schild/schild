@@ -225,10 +225,18 @@ func (l *AllowlistState) refreshDNS(ctx context.Context) {
 	l.current.Store(next)
 }
 
-func (l *AllowlistState) EntriesInForce(now time.Time) []allowlist.EntryInForce {
-	var inForce []allowlist.EntryInForce
+// EntryInForce is an own address as requests are compared with it.
+type EntryInForce struct {
+	store.AllowEntry
+	Resolved []netip.Addr // the addresses of a DynDNS name
+	Expired  bool
+}
+
+// EntriesInForce are those of the operator, of the config and of the websites.
+func (l *AllowlistState) EntriesInForce(now time.Time) []EntryInForce {
+	var inForce []EntryInForce
 	for _, e := range l.current.Load().entries {
-		inForce = append(inForce, allowlist.EntryInForce{AllowEntry: e.AllowEntry, Resolved: e.resolved, Expired: e.Expires.Passed(now)})
+		inForce = append(inForce, EntryInForce{AllowEntry: e.AllowEntry, Resolved: e.resolved, Expired: e.Expires.Passed(now)})
 	}
 	return inForce
 }

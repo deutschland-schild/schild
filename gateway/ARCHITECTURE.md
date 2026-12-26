@@ -358,8 +358,6 @@ without a prefix.
 | `behaviour.EndsBlocks` | service | Ends the blocks of an address that becomes an own one. `allowlist` asks when its entries change | `behaviour` |
 | `behaviour.ReleasesIncidents` | service | Ends a block for the owner of a website. Its own endpoint of the integration API asks | `behaviour` |
 | `allowlist.EditsAllowlist` | service | The own addresses, for those who change them together with something else. The dashboard asks, others only read | `allowlist` |
-| `allowlist.OperatorEntries` | service | The own addresses of the operator. Its own endpoints of the dashboard ask | `allowlist` |
-| `allowlist.WebsiteEntries` | service | The own addresses of one website. Its own endpoints of the integration API ask | `allowlist` |
 | `allowlist.CountsConfigEntries` | factory | How many own addresses the config has. `schild status` asks, before any `Build` | `allowlist` |
 | `released_clients.EditsReleasedClients` | service | Whom the operator let in again. The dashboard changes them, `waf`, `behaviour` and the agent API read | `released_clients` |
 | `blocked_addresses.BlockedAddresses` | service | The blocks for one website. Its own endpoints of the integration API ask | `blocked_addresses` |

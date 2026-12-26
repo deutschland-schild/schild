@@ -151,7 +151,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	if !listed(second, home, "") {
 		t.Error("the reload lost the addresses of a name")
 	}
-	if _, err := first.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	if _, err := first.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if !listed(second, "203.0.113.5", "shop.example") || listed(second, "203.0.113.5", "") {
@@ -169,7 +169,7 @@ func TestReloadThatCannotRead(t *testing.T) {
 	core := newCore(t)
 	l := newService(t, cfg, core, NewAllowlistState()).AllowlistState
 	s := newService(t, cfg, core, l)
-	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
+	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: "203.0.113.5", Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	ended, cancel := context.WithCancel(t.Context())
@@ -216,7 +216,7 @@ func TestReloadEndsBlocks(t *testing.T) {
 	b := &blocks{running: map[netip.Addr]bool{own: true, ofWebsite: true, other: true}}
 	s := newService(t, config.AllowlistConfig{}, core, NewAllowlistState(), b)
 	addStored(t, core.Store, own.String())
-	if _, err := s.AddToWebsite(t.Context(), allowlist.WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
+	if _, err := s.AddToWebsite(t.Context(), WebsiteAllowlistEntry{Website: "shop.example", IP: ofWebsite.String(), Label: "office"}); err != nil {
 		t.Fatal(err)
 	}
 	if b.running[own] || !b.running[ofWebsite] || !b.running[other] {

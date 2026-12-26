@@ -1,4 +1,4 @@
-package allowlist
+package internal
 
 import (
 	"testing"

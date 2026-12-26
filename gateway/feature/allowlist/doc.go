@@ -28,8 +28,11 @@
 // The entries are changed in three places:
 //
 //   - the config, by the operator
-//   - the dashboard (DashboardEndpoints) and `schild allow`: OperatorEntries
-//   - a portal, for the website of its customer (IntegrationEndpoints): WebsiteEntries
+//   - the dashboard (DashboardEndpoints) and `schild allow`, for the operator
+//   - a portal, for the website of its customer (IntegrationEndpoints)
+//
+// EditsAllowlist is for those who change an entry together with something else, such as the
+// release of a client.
 //
 // # Implementation idea
 //

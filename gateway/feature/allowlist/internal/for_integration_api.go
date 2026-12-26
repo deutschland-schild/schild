@@ -11,7 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
@@ -63,7 +62,7 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	expires, err := allow.ParseExpiry(cmp.Or(strings.TrimSpace(req.Expires), "never"))
-	entry, refusal := s.CheckWebsiteEntry(allowlist.WebsiteAllowlistEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: expires,
+	entry, refusal := s.CheckWebsiteEntry(WebsiteAllowlistEntry{Website: c.Website, IP: req.IP, CIDR: req.CIDR, Host: req.Host, Label: req.Label, Expires: expires,
 		TokenID: c.KeyID, TokenLabel: c.KeyLabel, Actor: c.Actor}, time.Now())
 	if refusal == "" && err != nil {
 		refusal = expiryRefused
@@ -76,7 +75,7 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	added, err := s.AddToWebsite(r.Context(), entry)
-	if errors.Is(err, allowlist.ErrWebsiteAllowlistFull) {
+	if errors.Is(err, errWebsiteAllowlistFull) {
 		integrationapi.Problem(w, http.StatusConflict, contract.CodeAllowlistCap, "This website already holds the maximum of 50 own IPs.")
 		return
 	}
@@ -110,7 +109,7 @@ func (s *AllowlistService) removeForPortal(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func portalEntryOf(e allowlist.WebsiteAllowlistEntry) PortalAllowlistEntry {
+func portalEntryOf(e WebsiteAllowlistEntry) PortalAllowlistEntry {
 	view := PortalAllowlistEntry{
 		ID:      e.ID,
 		IP:      e.IP,
