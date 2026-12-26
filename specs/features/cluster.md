@@ -27,6 +27,11 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
   - A module that comes back takes what the group holds of it before anything of it is shared. An account or a decision that was deleted meanwhile does not come back, also after its tombstone is gone and when no other gateway can be reached.
   - Same version and different modules: the dashboard names the gateway and the missing module (`cluster_modules_differ`). Different versions: an update is under way, and nothing is named.
   - Without the module `waf` a gateway inspects nothing, also when the rest of the group has rules on. It does not refuse requests because of that; the hint is all.
+- **Deleted accounts and agent tokens stay deleted (`contracts/cluster.md` section 3):**
+  - A change of an account counts only for the account it was made on. When another gateway deleted that account, the change is dropped, also when it was made later. An account created after the deletion under the same name is a new one and counts. For everything else the later change wins.
+  - A gateway that sees such a change writes the deletion again with a new clock. So gateways of earlier releases follow.
+  - Clocks may differ by up to 60 s. An account created again on a running gateway whose clock is behind gets the time right after the deletion. In doubt, after a restart, the account stays deleted, and the log and the table `replaced` name what was given up.
+  - A session of a deleted user is not accepted, also when the name was given to a new user.
 - **Order of the checks:**
   - Strict verification order: `version` → `group` → `schema` → `class` → `clock` (≤60 s ahead) → `removed` → `origin` → `data` (≤256 KiB) → `signature` → class schema.
 - **Full local data replication & 1-second gossip:** Events, incidents, request rings, metric buckets (`metrics-nodes/`), and gateway server-check reports replicate across nodes so any node's dashboard shows the entire cluster; rate-limit and scenario counters gossip every second.
@@ -49,11 +54,13 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 - **AC-4:** Go (`contract/cluster`) and Python (`crosscheck.py`) agree on every `cluster-record` golden vector.
 - **AC-5:** Gateways with different modules come to rest: no difference is named and nothing is repaired because of the modules (`gateway/feature/cluster/test/modules_test.go`).
 - **AC-6:** A deleted account does not come back with the module `dashboard` (same file).
+- **AC-7:** An account deleted on one gateway and changed later on another that was cut off is deleted on both after they meet, in every order of arrival, over three gateways and next to a gateway of 0.1.0-alpha.15 (`mesh/write_again_test.go`, `test/deleted_accounts_test.go`).
 
 ## 5. Known Gaps & Non-Goals
 
 - The Caddyfile with the settings of Schild and `rules.d` remain deployment-managed per server (only declarative `/api/v0/routes` replicate through the mesh).
 - Event/request lists do not yet support a `node` filter, and `cluster_config_drift` does not yet compare Caddyfile/ruleset/geo-DB versions across nodes.
+- A deletion known only to gateways of an earlier release can still be lost to a later change. The rule covers accounts and agent tokens, not the tables of modules of third parties.
 - Dashboard 24 h overview sparklines remain per-node; per-block host-firewall status stays node-local.
 
 ## 6. Code & Verification Map
