@@ -1,5 +1,5 @@
-// Package humanchecktest is what the tests of others need of the browser check (CODING_GUIDELINES.md,
-// section 8). TEST ONLY.
+// Package humanchecktest is what the tests of others need of the browser check
+// (CODING_GUIDELINES.md, section 8). TEST ONLY.
 package humanchecktest
 
 import (

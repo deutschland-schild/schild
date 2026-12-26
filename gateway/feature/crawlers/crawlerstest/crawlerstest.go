@@ -1,5 +1,5 @@
-// Package crawlerstest is what the tests of others need of the crawler policies (CODING_GUIDELINES.md,
-// section 8). TEST ONLY.
+// Package crawlerstest is what the tests of others need of the crawler policies
+// (CODING_GUIDELINES.md, section 8). TEST ONLY.
 package crawlerstest
 
 import (

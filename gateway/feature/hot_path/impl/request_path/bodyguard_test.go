@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -204,7 +204,7 @@ func TestBodyNetworkShare(t *testing.T) {
 // A shared address never gets a 429 (FEAT-05), and four times the place.
 func TestBodySharedAddress(t *testing.T) {
 	e, h := bodyEnv(t, decide.ModeObserve)
-	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

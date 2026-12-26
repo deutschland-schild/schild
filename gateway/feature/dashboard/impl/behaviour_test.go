@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
-	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/geotest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -294,10 +294,10 @@ func TestBehaviourEndToEnd(t *testing.T) {
 // Tor exits are never stopped by behaviour or rate limits, but the WAF
 // still blocks attacks from them (initiator 2026-10-28).
 func TestBehaviourTorExit(t *testing.T) {
-	saved := geo.FixtureEntries
-	geo.FixtureEntries = append(append([]geo.FixtureEntry(nil), saved...),
-		geo.FixtureEntry{CIDR: "192.0.2.192/26", Country: "DE", City: "Berlin", ASOrg: "Example Tor Exit (TEST ONLY)", NetClass: netclass.Tor, ASN: 64510})
-	defer func() { geo.FixtureEntries = saved }()
+	saved := *geotest.GeoFixtureEntries
+	*geotest.GeoFixtureEntries = append(append([]geotest.GeoFixtureEntry(nil), saved...),
+		geotest.GeoFixtureEntry{CIDR: "192.0.2.192/26", Country: "DE", City: "Berlin", ASOrg: "Example Tor Exit (TEST ONLY)", NetClass: netclass.Tor, ASN: 64510})
+	defer func() { *geotest.GeoFixtureEntries = saved }()
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
 		"scenarios": {"login_bruteforce": {"mode": "block"}},
 		"rate_limits": [{"id": "login", "route": "/wp-login.php", "methods": ["POST"], "limit": 1, "per": "1m", "mode": "block"}]}`}})

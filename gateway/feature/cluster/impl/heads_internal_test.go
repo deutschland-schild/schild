@@ -2,13 +2,12 @@ package impl
 
 import (
 	"encoding/json"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"net/netip"
 	"reflect"
 	"testing"
 	"time"
-
-	monitoring "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
 func headsOnly() *groupData {
@@ -89,7 +88,7 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 			EventID: "0195f3c2-7b1e-7c3a-9d11-5a4b3c2d1e0f", Rules: [3]string{"942100"}, NRules: 1, Score: 5, Pin: true},
 	}
 	// What the module with the requests makes of the rows, and reads of them.
-	module := monitoring.NewRequestExchange(nil, nil)
+	module := monitoringtest.NewRequestExchange(nil, nil)
 	inJSON, err := json.Marshal(rows)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +103,7 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return ans, got.(*monitoring.ReceivedRequests).Rows, nil
+		return ans, got.(*monitoringtest.ReceivedRequests).Rows, nil
 	}
 	ans := requestsAnswer{Epoch: "n-1@abc", First: 3, Next: 12, Rows: inJSON, Heads: &heads{Boot: "b1", Store: 9, Requests: 13}}
 	js, err := json.Marshal(ans)

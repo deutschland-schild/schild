@@ -19,8 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
-	audit_impl "github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -64,7 +63,7 @@ func stopDuringCall(t *testing.T, api string) {
 	token := api_clients.AddAgentToken(t, h, contractapi.ScopeRulesWrite)
 	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
-	dash, agent := h.Module[*dashboard.DashboardService](), h.Module[*agentapitest.AgentAPIService]()
+	dash, agent := h.Module[*dashboardtest.DashboardService](), h.Module[*agentapitest.AgentAPIService]()
 	held.RuleRepositories = dash.RuleRepositories
 	dash.RuleRepositories, agent.RuleRepositories = held, held
 	waiting := openWaitingCalls(t, h, browser.Http)
@@ -196,7 +195,7 @@ func authorized(t *testing.T, method, url, token string, body io.Reader) *http.R
 // that has ended.
 func auditEntriesOf(t *testing.T, st *store.Store, data, operation string) (n int) {
 	t.Helper()
-	log, err := audit_impl.OpenRead(t.Context(), st, filepath.Join(data, audit_log.FileName), "test-node")
+	log, err := audittest.OpenAuditLog(t.Context(), st, filepath.Join(data, audit_log.FileName), "test-node")
 	if err != nil {
 		t.Fatal(err)
 	}

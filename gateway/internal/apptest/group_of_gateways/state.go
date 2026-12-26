@@ -5,27 +5,25 @@ package group_of_gateways
 import (
 	"context"
 	"encoding/json"
-	"time"
-
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"time"
 )
 
 // OneGroupHashKey makes every node started from now on hash under one key,
 // whatever its group: for tests that run two groups in one process. It
 // returns the function that ends it.
 func OneGroupHashKey() func() {
-	return clusterimpl.SetHashKey([16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+	return clustertest.SetGroupHashKey([16]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
 }
 
 // ClusterOf is the group of gw, as the tests look into it, nil without cluster.enabled.
-func ClusterOf(gw *core.Gateway) *clusterimpl.ClusterState {
+func ClusterOf(gw *core.Gateway) *clustertest.ClusterState {
 	for _, m := range gw.RunningModules() {
-		if m, ok := m.(*clusterimpl.ClusterService); ok {
-			s, _ := m.Group().(*clusterimpl.ClusterState)
+		if m, ok := m.(*clustertest.ClusterService); ok {
+			s, _ := m.Group().(*clustertest.ClusterState)
 			return s
 		}
 	}
@@ -33,8 +31,8 @@ func ClusterOf(gw *core.Gateway) *clusterimpl.ClusterState {
 }
 
 // StateAlone knows what a group would share of this gateway. It has no node.
-func StateAlone(gw *core.Gateway) *clusterimpl.ClusterState {
-	state, err := clusterimpl.StateWithoutNode(gw.Core(), gw.RunningModules())
+func StateAlone(gw *core.Gateway) *clustertest.ClusterState {
+	state, err := clustertest.ClusterStateWithoutNode(gw.Core(), gw.RunningModules())
 	if err != nil {
 		panic(err) // the gateway runs with these modules
 	}
@@ -62,16 +60,16 @@ func AgeHumanCheckKeys(ctx context.Context, gw *core.Gateway, at time.Time) erro
 
 // SetSharedSafety sets after how long the loop of the shared things works
 // although nothing changed, and returns how to undo it.
-func SetSharedSafety(d time.Duration) (undo func()) { return clusterimpl.SetSharedSafety(d) }
+func SetSharedSafety(d time.Duration) (undo func()) { return clustertest.SetSharedSafetyInterval(d) }
 
 // OrderLock reports whether a lock of the certificate storage waits for the
 // node to be in step (feature/cluster/impl/files.go).
-var OrderLock = clusterimpl.IsOrderLock
+var OrderLock = clustertest.IsCertificateOrderLock
 
 // StateOf is a gateway in its group, nodeOf its node: nil without a group.
-func StateOf(h *apptest.Harness) *clusterimpl.ClusterState { return ClusterOf(h.Gateway) }
+func StateOf(h *apptest.Harness) *clustertest.ClusterState { return ClusterOf(h.Gateway) }
 
-func NodeOf(h *apptest.Harness) *mesh.Node {
+func NodeOf(h *apptest.Harness) *clustertest.MeshNode {
 	if s := ClusterOf(h.Gateway); s != nil {
 		return s.Node()
 	}

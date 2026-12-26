@@ -1,5 +1,5 @@
-// Package allowlisttest is what the tests of others need of the own addresses (CODING_GUIDELINES.md,
-// section 8). TEST ONLY.
+// Package allowlisttest is what the tests of others need of the own addresses
+// (CODING_GUIDELINES.md, section 8). TEST ONLY.
 package allowlisttest
 
 import (

@@ -23,9 +23,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
-	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/eventstest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/geotest"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -57,7 +57,7 @@ type tenv struct {
 	allow    *allowlisttest.AllowlistState
 	g        *Gate
 	st       *store.Store
-	ev       *events_impl.Log
+	ev       *eventstest.QueuedEventLog
 	srv      *httptest.Server
 	backend  *httptest.Server
 	h        http.Handler
@@ -84,7 +84,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.st = st
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
-	e.ev = events_impl.NewLog(st, "test-node", nil, quiet)
+	e.ev = eventstest.NewQueuedEventLog(st, "test-node", nil, quiet)
 	e.ev.Validate = true
 	var background sync.WaitGroup
 	background.Go(func() { e.ev.Run(ctx) })
@@ -93,8 +93,8 @@ func newEnv(t *testing.T, mode string) *tenv {
 	useEngine(g, crsInstance(t))
 	e.allow = allowlisttest.NewAllowlistState()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
-	_ = geo.WriteFixture(gp)
-	db, _ := geo.OpenGeoDatabase(gp)
+	_ = geotest.WriteGeoFixture(gp)
+	db, _ := geotest.OpenGeoDatabase(gp)
 	alsoUse(g, Modules{Allowlist: e.allow, Geo: db, Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
 	g.Log = quiet
 	g.SetReady(true)
@@ -142,15 +142,15 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
-	_ = geo.WriteFixture(gp)
-	geoReader, _ := geo.OpenGeoDatabase(gp)
+	_ = geotest.WriteGeoFixture(gp)
+	geoReader, _ := geotest.OpenGeoDatabase(gp)
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 
 	synctest.Test(t, func(t *testing.T) {
 		e := &tenv{st: st}
 		ctx, cancel := context.WithCancel(context.Background())
 		e.cancel = cancel
-		e.ev = events_impl.NewLog(st, "test-node", nil, quiet)
+		e.ev = eventstest.NewQueuedEventLog(st, "test-node", nil, quiet)
 		e.ev.Validate = true
 		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)

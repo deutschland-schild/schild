@@ -1,5 +1,6 @@
-// Package accesslocktest is what the tests of others need of the access locks (CODING_GUIDELINES.md,
-// section 8), and internal/tools/sitepages for the pages it shows on the website. TEST ONLY.
+// Package accesslocktest is what the tests of others need of the access locks
+// (CODING_GUIDELINES.md, section 8), and internal/tools/sitepages for the pages it shows on the
+// website. TEST ONLY.
 package accesslocktest
 
 import (

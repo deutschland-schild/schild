@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -87,7 +87,7 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 	// The status of a website says its own state of the CRS; the website
 	// with the state of the gateway has no such reason.
 	crsReasons := map[string]string{}
-	for _, w := range apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).WebsiteList(time.Now()).Websites {
+	for _, w := range apptest.ModuleOf[*dashboardtest.DashboardService](h.Gateway).WebsiteList(time.Now()).Websites {
 		for _, r := range w.Reasons {
 			if strings.HasPrefix(r.Code, "crs_") {
 				crsReasons[w.ID] += r.Code

@@ -30,9 +30,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	monitoring "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
@@ -255,7 +255,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 
 	// The first password is set on web-1; web-2 knows the user and the session.
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	b.H.Client, b.H.CSRF = a.H.Client, a.H.CSRF
 	b.H.WaitFor("the session of web-1 holds on web-2", func() bool {
 		req, _ := http.NewRequest("GET", b.H.Dash.URL+"/api/v0/overview", nil)
@@ -682,7 +682,7 @@ func TestGroupMergesBothSidesOfACut(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	// The sessions as the browsers keep them: a restart makes a new harness.
 	sessions := map[string][]*http.Cookie{}
 	keep := func(g *group_of_gateways.GroupNode) { sessions[g.Name] = g.H.Client.Jar.Cookies(mustURL(g.H.Dash.URL)) }
@@ -764,9 +764,9 @@ func TestFreshGroupKeepsAWriteMadeRightAfterStart(t *testing.T) {
 	a.H.Login()
 	start(b)
 	ctx := context.Background()
-	b.H.WaitFor("web-2 knows the user set on web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user set on web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	time.Sleep(2 * time.Second)
-	if !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(a.H.Gateway)).HasUsers(ctx) || !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) {
+	if !dashboardtest.NewStoredAccounts(apptest.DatabaseOf(a.H.Gateway)).HasUsers(ctx) || !dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) {
 		t.Fatal("the first password is gone")
 	}
 	if code, body := a.H.API("GET", "/overview", nil); code != 200 {
@@ -788,9 +788,9 @@ func TestJoiningNodeWithNothingDoesNotEmptyTheGroup(t *testing.T) {
 	a.H.Login()
 	b.Start(t)
 	ctx := context.Background()
-	b.H.WaitFor("web-2 took the users of the group", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 took the users of the group", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	time.Sleep(1500 * time.Millisecond) // a round of both nodes
-	if !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(a.H.Gateway)).HasUsers(ctx) {
+	if !dashboardtest.NewStoredAccounts(apptest.DatabaseOf(a.H.Gateway)).HasUsers(ctx) {
 		t.Fatal("web-1 lost its users to the empty table of the node that joined")
 	}
 	if code, body := a.H.API("GET", "/overview", nil); code != 200 {
@@ -872,7 +872,7 @@ func TestGroupNodeCatchesUpOnRequestsAfterAnOutage(t *testing.T) {
 // hands over.
 func takesForeignRequest(h *apptest.Harness, e *reqring.RequestEntry) bool {
 	shared := apptest.ModuleOf[cluster.ProvidesSharedRequests](h.Gateway).SharedRequests()
-	return shared.(*monitoring.RequestExchange).Takes(e, group_of_gateways.StateOf(h).ErasedAt, time.Now())
+	return shared.(*monitoringtest.RequestExchange).Takes(e, group_of_gateways.StateOf(h).ErasedAt, time.Now())
 }
 
 // A node that was away longer than the log in memory of the others reaches

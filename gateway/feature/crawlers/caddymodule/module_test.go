@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	metrics_config "github.com/deutschland-schild/schild/gateway/feature/metrics/config"
-	metricsimpl "github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/metricstest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
@@ -22,7 +22,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	counters := metricsimpl.NewMetricsService(metrics_config.MetricsConfig{}, modules.SchildCore{}, metricsimpl.NewMetricsState())
+	counters := metricstest.NewMetricsService(metrics_config.MetricsConfig{}, modules.SchildCore{}, metricstest.NewMetricsState())
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	load := func() (end func(), state *impl.CrawlersState) {
 		t.Helper()

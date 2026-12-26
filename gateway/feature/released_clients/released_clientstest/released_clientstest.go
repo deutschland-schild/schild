@@ -1,5 +1,5 @@
-// Package released_clientstest is what the tests of others need of the released clients (CODING_GUIDELINES.md,
-// section 8). TEST ONLY.
+// Package released_clientstest is what the tests of others need of the released clients
+// (CODING_GUIDELINES.md, section 8). TEST ONLY.
 package released_clientstest
 
 import (

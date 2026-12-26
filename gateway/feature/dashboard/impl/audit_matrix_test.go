@@ -34,8 +34,8 @@ import (
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
-	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
-	storage "github.com/deutschland-schild/schild/gateway/feature/storage/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -678,7 +678,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("updateSettings", func(t *testing.T) {
-		was := h.Module[*storage.StorageService]().Retention().RawIPDays
+		was := h.Module[*storagetest.StorageService]().Retention().RawIPDays
 		body := map[string]any{"retention": map[string]any{"raw_ip_days": 3}}
 		m.call(t, "PATCH", "/settings", body, 200)
 		m.entries(t, "updateSettings", want{Action: "settings.set", Subject: "*", Fields: map[string]field{
@@ -732,7 +732,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
-		d := decode[servercheck.HostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
+		d := decode[serverchecktest.CheckedHostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
 		var rep hc.Report
 		if err := json.Unmarshal(d.Report, &rep); err != nil {
 			t.Fatal(err)
@@ -771,7 +771,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 	t.Run("createEnrolment", func(t *testing.T) {
 		label := m.marks.Listed("enrolment.label")
-		en := decode[servercheck.Enrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
+		en := decode[serverchecktest.CheckAgentEnrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
 		m.marks.SecretValue("the enrolment code", en.Code)
 		m.entries(t, "createEnrolment", want{Action: "host_agent.enrol", Fields: map[string]field{
 			"/label":       {Change: "added", After: label},
@@ -793,7 +793,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ap := decode[servercheck.AgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
+		ap := decode[serverchecktest.CheckAgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
 		if len(ap.Items) != 1 {
 			t.Fatalf("pending agents: %+v", ap)
 		}
@@ -1482,7 +1482,7 @@ func TestAuditSurvival(t *testing.T) {
 	if res.Total() == 0 || events() >= had {
 		t.Fatalf("the size cap deleted nothing (%d events before, %d after, %+v): the test does not show what it should", had, events(), res)
 	}
-	h.Module[*storage.StorageService]().CleanUp(ctx)
+	h.Module[*storagetest.StorageService]().CleanUp(ctx)
 	check := func(what string, l *audittest.Log, hh *apptest.Harness) {
 		t.Helper()
 		after := l.All("")

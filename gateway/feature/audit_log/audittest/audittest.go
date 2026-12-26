@@ -3,7 +3,7 @@
 // Package audittest checks audit entries as a reader of the log sees them
 // (FEAT-16, contracts/audit.md): the tests of the dashboard API and of the
 // agent API share it. It reads the catalogue of actions and decides nothing
-// the contract does not say. TEST ONLY.
+// the contract does not say. audit_log.go is what tests need of the audit log itself. TEST ONLY.
 package audittest
 
 import (

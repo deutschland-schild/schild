@@ -1,5 +1,5 @@
-// Package blocked_addressestest is what the tests of others need of the blocks for one website (CODING_GUIDELINES.md,
-// section 8). TEST ONLY.
+// Package blocked_addressestest is what the tests of others need of the blocks for one website
+// (CODING_GUIDELINES.md, section 8). TEST ONLY.
 package blocked_addressestest
 
 import (

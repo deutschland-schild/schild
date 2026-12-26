@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -47,7 +47,7 @@ var crawlerClock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // crawlerEnv is a gate in mode with a monitor and the crawler policy p on
 // shop.example (nil: no policy at all).
-func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlerstest.CrawlersState, *impl.Monitor) {
+func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlerstest.CrawlersState, *monitoringtest.Monitor) {
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
@@ -55,7 +55,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlerstest.C
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

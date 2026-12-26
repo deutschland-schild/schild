@@ -15,7 +15,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -67,8 +67,8 @@ func (p *Portal) Ok(op string, want int, method, path, token string, body any) s
 
 func (p *Portal) Session(key, website, actor string, caps ...string) string {
 	p.T.Helper()
-	b := p.Ok(integrationapi.OpOpenSession, 201, "POST", "/sessions", key, map[string]any{"website": website, "capabilities": caps, "actor": actor})
-	var s integrationapi.Session
+	b := p.Ok(integrationapitest.OperationOpenSession, 201, "POST", "/sessions", key, map[string]any{"website": website, "capabilities": caps, "actor": actor})
+	var s integrationapitest.PortalSession
 	if json.Unmarshal([]byte(b), &s) != nil || !strings.HasPrefix(s.Token, contract.SessionPrefix) {
 		p.T.Fatalf("openSession: %s", b)
 	}

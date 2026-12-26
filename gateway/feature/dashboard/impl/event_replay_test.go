@@ -3,14 +3,13 @@ package impl
 import (
 	"context"
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/feature/events/eventstest"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
-
-	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 type replayWriter struct {
@@ -30,7 +29,7 @@ func TestEventReplayAcrossPages(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer st.Close()
-			s := &DashboardService{store: st, events: events_impl.NewLog(st, "test", nil, nil)}
+			s := &DashboardService{store: st, events: eventstest.NewQueuedEventLog(st, "test", nil, nil)}
 			row := func(i int) *stored_events.EventRow {
 				return &stored_events.EventRow{ID: fmt.Sprintf("e%d", i), Type: "schild.request.evaluated.v1", Path: "/Shop/Ä_20%", IP: "203.0.113.1", Rules: []string{"123"}, Time: time.Now(), Body: []byte("{}")}
 			}

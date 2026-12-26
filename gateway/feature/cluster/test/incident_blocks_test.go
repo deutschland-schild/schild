@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -489,7 +489,7 @@ func TestErasureEndsTheBlockANodeBringsBack(t *testing.T) {
 	a, b := group_of_gateways.Pair(t)
 	ctx := context.Background()
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	const ip = "203.0.113.40"
 	x, y := decisions.IncidentOfRecord("JJJJ-AAA2"), decisions.IncidentOfRecord("JJJJ-AAA3")
 	if err := b.H.Stop(); err != nil {

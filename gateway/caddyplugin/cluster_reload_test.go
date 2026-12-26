@@ -23,8 +23,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -34,31 +33,31 @@ import (
 // node, which sees the gateway as every other gateway would.
 type groupOfTwo struct {
 	*ingressSite
-	other *mesh.Node
-	state *impl.ClusterState
+	other *clustertest.MeshNode
+	state *clustertest.ClusterState
 	id    string // of the gateway
 }
 
 func startGroupOfTwo(t *testing.T) *groupOfTwo {
 	t.Helper()
 	g := &groupOfTwo{ingressSite: writeIngress(t, "a.example.test")}
-	secret, err := mesh.NewSecret()
+	secret, err := clustertest.NewGroupSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
 	secretFile := filepath.Join(g.dir, "secret")
 	g.write(secretFile, secret+"\n")
-	key, err := mesh.ReadSecret(secretFile)
+	key, err := clustertest.ReadGroupSecret(secretFile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mine, others := testport.Free(t), testport.Free(t)
 	g.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "name": "web-1", "listen": %q, "secret_file": %q, "peers": [%q], "drain": {"delay_s": 0}}`, mine, secretFile, others)}
-	dir := mesh.Dir(t.TempDir())
-	if _, _, err := mesh.Configure(dir, "web-2", others, key, nil); err != nil {
+	dir := clustertest.MeshDir(t.TempDir())
+	if _, _, err := clustertest.ConfigureMeshNode(dir, "web-2", others, key, nil); err != nil {
 		t.Fatal(err)
 	}
-	if g.other, err = mesh.Open(mesh.Options{Dir: dir, Listen: others, Peers: []string{mine}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}); err != nil {
+	if g.other, err = clustertest.OpenMeshNode(clustertest.MeshNodeOptions{Dir: dir, Listen: others, Peers: []string{mine}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -79,10 +78,10 @@ func startGroupOfTwo(t *testing.T) *groupOfTwo {
 }
 
 // stateOf is the group of a gateway, nil when it runs alone.
-func stateOf(app *core.Gateway) *impl.ClusterState {
+func stateOf(app *core.Gateway) *clustertest.ClusterState {
 	for _, m := range app.RunningModules() {
 		if m, ok := m.(cluster.Cluster); ok {
-			state, _ := m.Group().(*impl.ClusterState)
+			state, _ := m.Group().(*clustertest.ClusterState)
 			return state
 		}
 	}
@@ -264,7 +263,7 @@ func TestLastConfigEndsTheGroup(t *testing.T) {
 // was bound leaves nothing behind, and the next one starts.
 func TestFirstConfigThatFailsFreesTheGroup(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
-	secret, err := mesh.NewSecret()
+	secret, err := clustertest.NewGroupSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +294,7 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	if !strings.Contains(string(alone), `"grace_period":"30s"`) {
 		t.Errorf("a gateway outside a group has no grace period of 30s: %s", alone)
 	}
-	secret, err := mesh.NewSecret()
+	secret, err := clustertest.NewGroupSecret()
 	if err != nil {
 		t.Fatal(err)
 	}

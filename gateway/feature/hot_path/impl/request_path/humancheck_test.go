@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -37,7 +37,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -54,7 +54,7 @@ type member struct {
 	peers      [2]string
 }
 
-func (m *member) clusterDir() string { return mesh.Dir(filepath.Join(m.dir, "data")) }
+func (m *member) clusterDir() string { return clustertest.MeshDir(filepath.Join(m.dir, "data")) }
 
 func (m *member) start(t *testing.T) {
 	t.Helper()
@@ -90,7 +90,7 @@ func groupPair(t *testing.T) (a, b *member) {
 	// Set up as a deployment does: the same secret file on both, both
 	// addresses in cluster.peers.
 	secretFile := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := mesh.NewSecret()
+	secret, err := clustertest.NewGroupSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestGroupStatusOfAPair(t *testing.T) {
 	}
 
 	// Removed: named apart, without contact times.
-	if _, err := mesh.Remove(a.clusterDir(), "web-2", nil); err != nil {
+	if _, err := clustertest.RemoveMeshNode(a.clusterDir(), "web-2", nil); err != nil {
 		t.Fatal(err)
 	}
 	a.h.WaitFor("web-1 lists web-2 as removed and is active alone", func() bool {
@@ -179,10 +179,10 @@ func TestGroupStatusOfAPair(t *testing.T) {
 }
 
 // nodeOf is the node of a gateway in its group, nil without one.
-func nodeOf(h *apptest.Harness) *mesh.Node {
+func nodeOf(h *apptest.Harness) *clustertest.MeshNode {
 	g := h.Module[cluster.Cluster]().Group()
 	if g == nil {
 		return nil
 	}
-	return g.Records().(*mesh.Node)
+	return g.Records().(*clustertest.MeshNode)
 }

@@ -18,7 +18,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/testkeys"
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -189,7 +189,7 @@ func TestWithoutTheServerCheckModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer gw.Stop()
-	if s := apptest.ModuleOf[*dashboard.DashboardService](gw).Overview(t.Context()).Servers; s != nil {
+	if s := apptest.ModuleOf[*dashboardtest.DashboardService](gw).Overview(t.Context()).Servers; s != nil {
 		t.Errorf("Server card without the module: %+v", s)
 	}
 	if o := apptest.MonitorOf(gw).Snapshot(time.Now()).OS; o != nil && o.Source != "uname" {

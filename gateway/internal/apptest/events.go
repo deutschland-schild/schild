@@ -4,15 +4,14 @@ package apptest
 
 import (
 	"context"
-
-	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/eventstest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 // EventsOf is the event log of gw, nil in a build without one.
-func EventsOf(gw *core.Gateway) *events_impl.EventsService {
+func EventsOf(gw *core.Gateway) *eventstest.EventsService {
 	for _, m := range gw.RunningModules() {
-		if log, ok := m.(*events_impl.EventsService); ok {
+		if log, ok := m.(*eventstest.EventsService); ok {
 			return log
 		}
 	}

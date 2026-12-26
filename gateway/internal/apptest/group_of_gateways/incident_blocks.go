@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -58,9 +58,9 @@ func (g *GroupNode) AgentLift(t *testing.T, incident decisions.Incident, ip stri
 
 // writeStopped writes into the store of a node that is stopped, with the
 // node's key and the clock now (nil: the clock of the machine).
-func (g *GroupNode) WriteStopped(t *testing.T, now func() time.Time, f func(n *mesh.Node)) {
+func (g *GroupNode) WriteStopped(t *testing.T, now func() time.Time, f func(n *clustertest.MeshNode)) {
 	t.Helper()
-	n, err := mesh.Open(mesh.Options{Dir: g.ClusterDir(), Listen: g.Addr, Now: now})
+	n, err := clustertest.OpenMeshNode(clustertest.MeshNodeOptions{Dir: g.ClusterDir(), Listen: g.Addr, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}

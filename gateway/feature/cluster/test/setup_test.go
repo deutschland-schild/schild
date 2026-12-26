@@ -4,12 +4,11 @@ package test
 
 import (
 	"context"
-	"testing"
-
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"testing"
 )
 
 // A node that starts without logins generates a first-run setup code. Once
@@ -29,7 +28,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	// Set up the dashboard password on web-1 and wait until web-2 takes the user.
 	a.H.Login()
 	b.H.WaitFor("web-2 received logins from cluster", func() bool {
-		return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx)
+		return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx)
 	})
 
 	// Reset dashboard access on web-1; web-2 receives the user removal.
@@ -38,7 +37,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 		t.Fatalf("reset on web-1: %s", resp.Error)
 	}
 	b.H.WaitFor("web-2 cleared users after reset on web-1", func() bool {
-		return !stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx)
+		return !dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx)
 	})
 
 	// web-2's old startup setup code must no longer work.

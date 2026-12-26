@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/recheck"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_counters"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -21,9 +21,9 @@ import (
 // Recheck, as the Caddy adapter does: nested (rewrite between two schild
 // handlers) or sequential (an error goes back to Caddy, handle_errors
 // evaluates again).
-func recheckEnv(t *testing.T, mode string) (*tenv, *impl.Monitor) {
+func recheckEnv(t *testing.T, mode string) (*tenv, *monitoringtest.Monitor) {
 	e := newEnv(t, mode)
-	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
+	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

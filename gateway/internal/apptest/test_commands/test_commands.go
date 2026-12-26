@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -84,7 +84,7 @@ func AuditEntriesOfWay(t testing.TB, data string, way author.Kind) []AuditEntry 
 	}
 	defer st.Close()
 	ctx := context.Background()
-	l, err := impl.OpenRead(ctx, st, filepath.Join(data, audit_log.FileName), "test-node")
+	l, err := audittest.OpenAuditLog(ctx, st, filepath.Join(data, audit_log.FileName), "test-node")
 	if err != nil {
 		t.Fatal(err)
 	}

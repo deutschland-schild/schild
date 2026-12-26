@@ -11,16 +11,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 func benchMonitor(b *testing.B, g *Gate, eng *botstest.BotDetector, withRing bool) {
-	cfg := impl.MonitorConfig{StoragePath: b.TempDir(), Log: quiet}
+	cfg := monitoringtest.MonitorConfig{StoragePath: b.TempDir(), Log: quiet}
 	if withRing {
-		r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
+		r, err := monitoringtest.NewRequestRing(monitoringtest.RequestRingConfig{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -28,7 +27,7 @@ func benchMonitor(b *testing.B, g *Gate, eng *botstest.BotDetector, withRing boo
 		b.Cleanup(func() { _ = r.Close() })
 		cfg.RequestRing = r
 	}
-	m, err := impl.NewMonitor(cfg, time.Now())
+	m, err := monitoringtest.NewMonitor(cfg, time.Now())
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -20,7 +20,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/jobs"
-	jobsimpl "github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/jobstest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
@@ -673,7 +673,7 @@ func TestJobRunsOncePerIntervalForTheGroup(t *testing.T) {
 	const every = 6 * time.Second
 	start := func(tn *testNode, n *Node) {
 		st, lead := n.Jobs()
-		go jobsimpl.Loop(ctx, st, lead, jobsimpl.Task{Log: quiet(), GroupJob: jobs.GroupJob{Name: "test_job",
+		go jobstest.RunJobLoop(ctx, st, lead, jobstest.JobTask{Log: quiet(), GroupJob: jobs.GroupJob{Name: "test_job",
 			Schedule: func() jobs.Schedule { return jobs.Schedule{Every: every} },
 			Run: func(context.Context, *jobs.Run) error {
 				mu.Lock()

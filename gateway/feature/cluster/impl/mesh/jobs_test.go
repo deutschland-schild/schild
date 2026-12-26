@@ -8,7 +8,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/jobs"
-	jobsimpl "github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/jobstest"
 )
 
 // The node that runs a task for the group goes away in the middle of a run.
@@ -22,7 +22,7 @@ func TestTheNextKeeperFinishesARunAndDoesOnlyWhatIsMissing(t *testing.T) {
 	sent := map[string][]string{} // item -> the nodes that did it
 	var periods []time.Time
 	stalled := make(chan string, 1)
-	sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour, Grace: jobsimpl.MinGrace} }
+	sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour, Grace: jobstest.MinJobGrace} }
 	cancels := map[string]context.CancelFunc{}
 	first := true
 	for _, tn := range nodes {
@@ -30,7 +30,7 @@ func TestTheNextKeeperFinishesARunAndDoesOnlyWhatIsMissing(t *testing.T) {
 		cancels[tn.name] = cancel
 		defer cancel()
 		st, lead := tn.node.Jobs()
-		go jobsimpl.Loop(ctx, st, lead, jobsimpl.Task{Log: quiet(), GroupJob: jobs.GroupJob{Name: "summary", Schedule: sched,
+		go jobstest.RunJobLoop(ctx, st, lead, jobstest.JobTask{Log: quiet(), GroupJob: jobs.GroupJob{Name: "summary", Schedule: sched,
 			Run: func(ctx context.Context, r *jobs.Run) error {
 				mu.Lock()
 				periods = append(periods, r.Period)

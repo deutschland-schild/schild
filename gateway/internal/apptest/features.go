@@ -17,11 +17,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
-	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/dynamic_routestest"
 	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
-	monitoring_impl "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
@@ -39,21 +38,21 @@ func BlockedAddressesOf(gw *core.Gateway) *blocked_addressestest.BlockedAddresse
 }
 
 // DynamicRoutesOf is the module schild.dynamic_routes of gw.
-func DynamicRoutesOf(gw *core.Gateway) *dynamic_routes.DynamicRoutesService {
-	return ModuleOf[*dynamic_routes.DynamicRoutesService](gw)
+func DynamicRoutesOf(gw *core.Gateway) *dynamic_routestest.DynamicRoutesService {
+	return ModuleOf[*dynamic_routestest.DynamicRoutesService](gw)
 }
 
 // EventLogOf is the event log of gw.
 func EventLogOf(gw *core.Gateway) events.EventLog { return ModuleOf[events.EventLog](gw) }
 
 // MonitorOf is NumbersOf with everything the monitoring counts.
-func MonitorOf(gw *core.Gateway) *monitoring_impl.Monitor {
-	return NumbersOf(gw).(*monitoring_impl.Monitor)
+func MonitorOf(gw *core.Gateway) *monitoringtest.Monitor {
+	return NumbersOf(gw).(*monitoringtest.Monitor)
 }
 
 // RingOf is RequestsOf with everything the monitoring keeps.
-func RingOf(gw *core.Gateway) *request_ring.RequestRing {
-	return RequestsOf(gw).(*request_ring.RequestRing)
+func RingOf(gw *core.Gateway) *monitoringtest.RequestRing {
+	return RequestsOf(gw).(*monitoringtest.RequestRing)
 }
 
 // ConfigHashOf is the config version the agent API shows.

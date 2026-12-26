@@ -62,7 +62,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/geotest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -223,7 +223,7 @@ func New(t testing.TB, o Options) *Harness {
 		_, _ = io.WriteString(w, "app ok")
 	}))
 	geoDatabase := filepath.Join(h.Dir, "geo", "geo.mmdb")
-	if err := geo.WriteFixture(geoDatabase); err != nil {
+	if err := geotest.WriteGeoFixture(geoDatabase); err != nil {
 		t.Fatal(err)
 	}
 	h.setModuleSettings(o, geoDatabase)

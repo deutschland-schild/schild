@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
@@ -38,7 +38,7 @@ type GroupNode struct {
 	BeforeLoops func(gw *core.Gateway)
 }
 
-func (g *GroupNode) ClusterDir() string { return mesh.Dir(filepath.Join(g.Dir, "data")) }
+func (g *GroupNode) ClusterDir() string { return clustertest.MeshDir(filepath.Join(g.Dir, "data")) }
 
 // InGroup gives the module schild.cluster its settings.
 func InGroup(clusterJSON string) map[string]string {
@@ -73,7 +73,7 @@ func (g *GroupNode) Start(t *testing.T) {
 func WriteSecret(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "cluster.secret")
-	secret, err := mesh.NewSecret()
+	secret, err := clustertest.NewGroupSecret()
 	if err != nil {
 		t.Fatal(err)
 	}

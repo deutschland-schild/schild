@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
-	monitoring "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients/released_clientstest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
@@ -145,7 +145,7 @@ func humanCheckService(t *testing.T, state *humanchecktest.HumanCheckState, cata
 func withoutMonitoring(g *Gate) {
 	m := *g.mods.Load()
 	m.Finished = slices.DeleteFunc(slices.Clone(m.Finished), func(stage hot_path.FinishedStage) bool {
-		_, counts := stage.(*monitoring.Monitor)
+		_, counts := stage.(*monitoringtest.Monitor)
 		return counts
 	})
 	g.UseModules(m)

@@ -5,14 +5,13 @@ package test
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
-	"strings"
-	"testing"
-
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"path/filepath"
+	"strings"
+	"testing"
 )
 
 func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
@@ -21,7 +20,7 @@ func hasReason(t *testing.T, h *apptest.Harness, code string) bool {
 	if st != 200 {
 		t.Fatalf("overview: %d %s", st, b)
 	}
-	var ov dashboard.Overview
+	var ov dashboardtest.DashboardOverview
 	if err := json.Unmarshal(b, &ov); err != nil {
 		t.Fatal(err)
 	}

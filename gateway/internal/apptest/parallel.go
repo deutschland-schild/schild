@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	cluster "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/clustertest"
 )
 
 var parallelHashKey sync.Once
@@ -32,7 +32,7 @@ func Parallel(t *testing.T) {
 	t.Parallel()
 	parallelHashKey.Do(func() {
 		key := [16]byte{16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}
-		cluster.SetHashKey(key)
+		clustertest.SetGroupHashKey(key)
 		behaviour_engine.SetHashKey(key)
 	})
 }

@@ -5,13 +5,12 @@ package api_clients
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"testing"
 	"time"
-
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 )
 
 // DashClient is a browser on the real listener of the dashboard.
@@ -47,7 +46,7 @@ func (c *DashClient) Call(method, addr, path string, body any) (int, string) {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	var se dashboard.Session
+	var se dashboardtest.DashboardSession
 	if json.Unmarshal(raw, &se) == nil && se.CSRFToken != "" {
 		c.csrf = se.CSRFToken
 	}

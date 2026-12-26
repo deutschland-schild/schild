@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -33,7 +33,7 @@ func TestGroupSharesTheAllowlistDownToItsLastEntry(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	b.H.Login()
 
 	add := func(g *group_of_gateways.GroupNode, ip string) string {
@@ -97,7 +97,7 @@ func TestGroupSharesPasswordChangeAndLogout(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	b.H.Login()
 	sameTable(t, nodes, "sessions", "after a login on each")
 	// with reports whether a gateway takes the session of another one.
@@ -185,7 +185,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	a.H.Login()
-	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return stored_accounts.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
 	b.H.Login()
 	set := func(g *group_of_gateways.GroupNode, rule string, disabled bool, note string) {
 		t.Helper()
