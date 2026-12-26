@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule" // the module schild.dashboard
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule" // the module schild.dashboard
 )
 
 // TestDashboardSettingsBeforeTheStart: `schild run` and `schild preflight` read the

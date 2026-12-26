@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
+	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )

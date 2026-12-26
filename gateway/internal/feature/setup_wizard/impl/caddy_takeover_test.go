@@ -10,9 +10,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"
+	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 

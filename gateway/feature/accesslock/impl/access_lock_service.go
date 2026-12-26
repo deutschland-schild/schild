@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"

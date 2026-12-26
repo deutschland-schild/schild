@@ -6,10 +6,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl/stored_accounts"
 )
 
 // A node that starts without logins generates a first-run setup code. Once

@@ -9,8 +9,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 )
 
 // socketDir is a data directory with a path short enough for a socket.

@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 )
 
 // WebsiteAccess is getAccessProtection, setAccessProtection and

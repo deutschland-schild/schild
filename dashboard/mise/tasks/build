@@ -13,5 +13,5 @@ embed() {
   touch "$2/.gitkeep" # it is in git, so that Go compiles without a build of the dashboard
   echo "dashboard: apps/$1/dist -> $2"
 }
-embed client-dashboard ../gateway/internal/feature/dashboard/webui/dist
+embed client-dashboard ../gateway/feature/dashboard/webui/dist
 embed lab-dashboard ../lab/internal/webui/dist

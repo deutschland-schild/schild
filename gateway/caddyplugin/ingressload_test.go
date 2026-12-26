@@ -29,11 +29,11 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/audit_log/caddymodule" // the module schild.audit_log
 	_ "github.com/deutschland-schild/schild/gateway/feature/behaviour/caddymodule" // the module schild.behaviour
 	_ "github.com/deutschland-schild/schild/gateway/feature/cluster/caddymodule"   // the module schild.cluster
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
+	_ "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule" // the module schild.dashboard
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"       // the handler and the directive
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"        // the module schild.metrics

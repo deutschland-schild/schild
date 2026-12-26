@@ -92,7 +92,7 @@ var (
 	// managementPackages import of featurePackages the contract only.
 	managementPackages = []string{
 		"feature/agentapi",
-		"internal/feature/dashboard",
+		"feature/dashboard",
 		"internal/feature/integrationapi",
 	}
 	// contractPackages are what a feature lets the others know of it. The feature
@@ -109,7 +109,7 @@ var (
 		"feature/bots",
 		"feature/cluster",
 		"feature/crawlers",
-		"internal/feature/dashboard",
+		"feature/dashboard",
 		"internal/feature/dynamic_routes",
 		"internal/feature/events",
 		"internal/feature/events/stored_events",
@@ -146,7 +146,7 @@ var (
 		"feature/certificates",
 		"feature/cluster",
 		"feature/crawlers",
-		"internal/feature/dashboard",
+		"feature/dashboard",
 		"internal/feature/dynamic_routes",
 		"internal/feature/events",
 		"internal/feature/export",

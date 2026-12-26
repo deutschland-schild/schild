@@ -41,4 +41,4 @@ Every operational surface uses its own listener, URL prefix, bind policy, and au
 
 ## Notes
 
-- **2026-12-24:** The bind checks are no longer in `gateway/internal/core/gateway.go`. They are in `gateway/internal/core/caddy_config/listen.go` and `own_listeners.go`, and for the dashboard in `gateway/internal/feature/dashboard/listen.go`. The decision stands.
+- **2026-12-24:** The bind checks are no longer in `gateway/internal/core/gateway.go`. They are in `gateway/internal/core/caddy_config/listen.go` and `own_listeners.go`, and for the dashboard in `gateway/feature/dashboard/listen.go`. The decision stands.

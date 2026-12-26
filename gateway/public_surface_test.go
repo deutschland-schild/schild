@@ -41,7 +41,7 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/behaviour/impl -> internal/host/nftfw":                                                      "open: the firewall runner is no contract",
 	"internal/feature/storage/store -> feature/audit_log/impl/audit_log_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"internal/feature/storage/store -> feature/behaviour/impl/behaviour_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"internal/feature/storage/store -> internal/feature/dashboard/impl/dashboard_tables":                 "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"internal/feature/storage/store -> feature/dashboard/impl/dashboard_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"internal/feature/storage/store -> internal/feature/events/impl/events_tables":                       "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"internal/feature/storage/store -> internal/feature/waf/impl/waf_tables":                             "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec":                                "when the crowdsec rules are a module",

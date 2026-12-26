@@ -39,4 +39,4 @@ Schild targets small organizations, agencies, and hosters running on everything 
 
 ## Notes
 
-- **2026-12-24:** The dashboard is embedded in `gateway/internal/feature/dashboard/webui/dist/`, no longer in `gateway/internal/webui/dist/`. The changed settings in `schild.db` are no single config overlay any more: each module keeps its own. The decision stands.
+- **2026-12-24:** The dashboard is embedded in `gateway/feature/dashboard/webui/dist/`, no longer in `gateway/internal/webui/dist/`. The changed settings in `schild.db` are no single config overlay any more: each module keeps its own. The decision stands.

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
+	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 )
 
 // DashClient is a browser on the real listener of the dashboard.
