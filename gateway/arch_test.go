@@ -33,7 +33,7 @@ var (
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
 		"feature/accesslock",
-		"internal/feature/allowlist",
+		"feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
@@ -101,7 +101,7 @@ var (
 	contractPackages = []string{
 		"feature/accesslock",
 		"feature/agentapi",
-		"internal/feature/allowlist",
+		"feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/audit_log/outbox",
 		"internal/feature/behaviour",
@@ -138,7 +138,7 @@ var (
 	modulePackages = []string{
 		"feature/accesslock",
 		"feature/agentapi",
-		"internal/feature/allowlist",
+		"feature/allowlist",
 		"internal/feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
@@ -427,7 +427,7 @@ func TestModuleImports(t *testing.T) {
 // factsOfRequests are the features whose type stands in hot_path.RequestFacts. So the contract
 // of the hot path names them, and they need nothing of the hot path (RFC-0174, 3.6).
 var factsOfRequests = []string{
-	"internal/feature/allowlist",
+	"feature/allowlist",
 	"internal/feature/geo",
 }
 

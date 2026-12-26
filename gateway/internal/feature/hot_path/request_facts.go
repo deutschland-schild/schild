@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
 )
 

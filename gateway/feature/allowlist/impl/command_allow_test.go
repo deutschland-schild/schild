@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

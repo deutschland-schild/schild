@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/allow"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

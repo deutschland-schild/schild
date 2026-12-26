@@ -12,9 +12,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

@@ -8,10 +8,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 )
 
 func init() {

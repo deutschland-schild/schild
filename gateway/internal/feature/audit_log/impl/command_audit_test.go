@@ -18,9 +18,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
 )

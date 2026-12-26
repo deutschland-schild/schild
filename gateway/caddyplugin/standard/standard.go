@@ -12,7 +12,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"                                    // the core
 	_ "github.com/deutschland-schild/schild/gateway/feature/accesslock/caddymodule"                 // schild.accesslock
 	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"                   // schild.agentapi
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/caddymodule"         // schild.allowlist
+	_ "github.com/deutschland-schild/schild/gateway/feature/allowlist/caddymodule"                  // schild.allowlist
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/caddymodule"         // schild.audit_log
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"         // schild.behaviour
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/caddymodule" // schild.blocked_addresses

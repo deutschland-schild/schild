@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
-	allowlist "github.com/deutschland-schild/schild/gateway/internal/feature/allowlist/impl"
+	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
