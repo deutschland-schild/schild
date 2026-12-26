@@ -11,9 +11,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // The group holds a record of the empty map of website policies next to a

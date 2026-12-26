@@ -5,7 +5,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // PersistentHumanCheckState is what lies in schild.db: the keys, the prefix of the

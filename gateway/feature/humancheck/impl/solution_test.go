@@ -15,7 +15,7 @@ import (
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl/interstitial_page"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/impl/interstitial_page"
 )
 
 func TestInterstitialAndVerifyFlow(t *testing.T) {

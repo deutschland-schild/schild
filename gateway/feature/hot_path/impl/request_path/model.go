@@ -28,7 +28,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/attribution"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_counters"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"

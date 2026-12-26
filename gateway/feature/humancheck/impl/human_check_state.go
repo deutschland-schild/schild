@@ -6,7 +6,7 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // HumanCheckState holds the policies and the keys in force, and remembers the solutions. It

@@ -17,9 +17,9 @@ import (
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // The protections of the websites (access_protections_v1): the first one of

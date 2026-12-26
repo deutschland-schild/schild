@@ -16,9 +16,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
+	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 
 // A note of a change that is not the state of its entry any more is not

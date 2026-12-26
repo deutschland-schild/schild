@@ -29,8 +29,8 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )

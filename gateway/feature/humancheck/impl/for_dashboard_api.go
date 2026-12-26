@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // WebsiteHumanCheck is the response of GET, PUT and DELETE /websites/{website}/human-check.
