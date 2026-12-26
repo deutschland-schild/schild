@@ -15,8 +15,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 

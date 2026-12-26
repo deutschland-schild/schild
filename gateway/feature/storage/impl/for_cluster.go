@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
 )
 
 // SharedValues are how long people keep data, each field as one entry, and the key behind the

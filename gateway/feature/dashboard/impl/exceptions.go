@@ -8,7 +8,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 // exceptionRefusals words the refusals of createRuleException.

@@ -26,8 +26,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/own_listener"
 )

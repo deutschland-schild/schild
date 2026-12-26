@@ -36,8 +36,8 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/released_clients/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/waf/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/loaded_build"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"
 )
 
 // TestOnlyCrawlersIsMissing: a module that joins the standard build joins this one too, so

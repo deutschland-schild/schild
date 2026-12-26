@@ -36,10 +36,10 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/metrics/caddymodule"        // the module schild.metrics
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule"     // the module schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"        // the module schild.storage
+	_ "github.com/deutschland-schild/schild/gateway/feature/waf/caddymodule"            // the module schild.waf
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule" // the module schild.waf
 )
 
 // ingressSite is a gateway that runs from a Caddyfile, as

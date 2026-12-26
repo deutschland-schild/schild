@@ -24,9 +24,9 @@ import (
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 

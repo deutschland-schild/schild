@@ -37,11 +37,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 func TestGroupBlockActsOnTheOtherNode(t *testing.T) {

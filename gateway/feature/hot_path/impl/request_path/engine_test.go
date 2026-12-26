@@ -19,10 +19,10 @@ import (
 	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	monitoring "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	released_clients "github.com/deutschland-schild/schild/gateway/feature/released_clients/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/request_inspection"
 )
 
 // testWAF is the module schild.waf without its repositories: crs and local

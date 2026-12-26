@@ -23,9 +23,9 @@ import (
 	monitoring_impl "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	wafimpl "github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 // BehaviourOf is the module schild.behaviour of gw.

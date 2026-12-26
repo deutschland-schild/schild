@@ -56,7 +56,7 @@ Decision table — pick the row before creating a file:
 | New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
 | New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
 | New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `feature/storage/store` |
-| Rules source or effect | `internal/feature/waf/impl/registry` (+ `feature/waf_crowdsec` for crowdsec) | `contract/rules` |
+| Rules source or effect | `feature/waf/impl/registry` (+ `feature/waf_crowdsec` for crowdsec) | `contract/rules` |
 | New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
 | What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
@@ -113,7 +113,7 @@ mise run //gateway:test                     # vet (dev and release tags) + full 
 Use `mise run //gateway:test:unit` while editing and `mise run //gateway:test` before a commit:
 the tests of `internal/core/test` and `internal/feature/<name>/test` start real gateways and
 measure time windows, so `//gateway:test` runs them in separate processes ([mise/lib/go-test.sh](mise/lib/go-test.sh)). `mise run //gateway:bench` runs the
-overhead benchmarks (`feature/hot_path/impl/request_path`, `internal/feature/waf/impl/engine`, `internal/core/caddymodule`).
+overhead benchmarks (`feature/hot_path/impl/request_path`, `feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with
 `GOCACHE=/tmp/... CGO_ENABLED=0` and `go test -p 1`, and never touch
 `/cache/go/mod`.

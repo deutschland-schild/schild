@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 const attack = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"

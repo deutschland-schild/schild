@@ -7,10 +7,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 

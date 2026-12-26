@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 // fakeHub stands for the hub source of a node: what it runs, and what it

@@ -14,7 +14,7 @@ import (
 	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
 )
 
 // StorageService is the storage of one config. Everything it does lies in StorageState,

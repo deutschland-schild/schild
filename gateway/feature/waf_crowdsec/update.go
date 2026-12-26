@@ -25,7 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
 )
 
 // firstDelay bounds the wait before the first check, so a check never holds

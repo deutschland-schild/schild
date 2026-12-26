@@ -5,7 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 // What the tests in impl_test need. They run a whole gateway, which imports this

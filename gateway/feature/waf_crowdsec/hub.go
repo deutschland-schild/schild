@@ -21,8 +21,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 // Store rows next to crowdsec.StoreKey. The row of the dashboard's disabled
@@ -36,7 +36,7 @@ const maxListItems = 16
 var imageSnapshot []byte
 
 // Builder puts hub rules into the running WAF (the composer of
-// internal/feature/waf/impl/registry).
+// feature/waf/impl/registry).
 type Builder interface {
 	SetHub(hub []waf.HubRule)
 	HubLoaded() int
@@ -64,7 +64,7 @@ type Options struct {
 	Log      *slog.Logger
 	Now      func() time.Time
 	// Decisions are the decisions of people and agents on single rules
-	// (internal/feature/waf/impl/registry); nil: none.
+	// (feature/waf/impl/registry); nil: none.
 	Decisions Decisions
 	// Image is the snapshot of the image (nil: the embedded one).
 	Image []byte

@@ -5,8 +5,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 )
 
 // LogcheckCommand is `schild logcheck`: access logs against the hard limits, before

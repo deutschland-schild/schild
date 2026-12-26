@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
 )
 
 // v0.5 (FEAT-04): the website-first dashboard - listWebsites, getWebsite, the

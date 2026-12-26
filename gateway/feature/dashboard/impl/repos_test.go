@@ -19,8 +19,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 
 // A rule of the shipped snapshot and a request that matches it and that the

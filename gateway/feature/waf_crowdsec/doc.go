@@ -11,7 +11,7 @@
 //
 // # API
 //
-// The rule repositories (internal/feature/waf/impl/registry) use a Source:
+// The rule repositories (feature/waf/impl/registry) use a Source:
 //
 //   - Prepare chooses the rules before the first WAF is built, Run looks for new ones
 //   - Lookup says what the effect of a rule needs (origin, settling, decisions). It is the only

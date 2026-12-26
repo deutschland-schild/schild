@@ -43,8 +43,8 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/storage/store -> feature/behaviour/impl/behaviour_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"feature/storage/store -> feature/dashboard/impl/dashboard_tables":                          "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"feature/storage/store -> feature/events/impl/events_tables":                                "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> internal/feature/waf/impl/waf_tables":                             "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"internal/feature/waf/impl/registry -> feature/waf_crowdsec":                                "when the crowdsec rules are a module",
+	"feature/storage/store -> feature/waf/impl/waf_tables":                                      "when the tables lie with their owners and register with the storage (RFC-0174)",
+	"feature/waf/impl/registry -> feature/waf_crowdsec":                                         "when the crowdsec rules are a module",
 }
 
 // librariesOfFeatures are the packages of internal/lib that features import. OPEN: the library

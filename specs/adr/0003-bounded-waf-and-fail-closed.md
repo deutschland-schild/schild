@@ -35,4 +35,4 @@ An attacker can send deeply nested JSON, huge request bodies, thousands of query
 
 ## Notes
 
-- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The tests of `gateway/internal/gate` are in `gateway/feature/hot_path/impl/request_path`, the hard limits in `gateway/feature/hot_path/hard_limits`, the evaluation slots in `gateway/internal/feature/waf/impl/request_inspection`, the connection limits in `gateway/feature/hot_path/impl/admission/connlimit`, and the fail-open front in `gateway/internal/host/failopen`.
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. The tests of `gateway/internal/gate` are in `gateway/feature/hot_path/impl/request_path`, the hard limits in `gateway/feature/hot_path/hard_limits`, the evaluation slots in `gateway/feature/waf/impl/request_inspection`, the connection limits in `gateway/feature/hot_path/impl/admission/connlimit`, and the fail-open front in `gateway/internal/host/failopen`.

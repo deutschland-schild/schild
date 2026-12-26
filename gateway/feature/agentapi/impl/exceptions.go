@@ -8,7 +8,7 @@ import (
 	"net/http"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 func (s *AgentAPIService) listExceptions(w http.ResponseWriter, r *http.Request) {

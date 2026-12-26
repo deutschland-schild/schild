@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/waf_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/waf_tables"
 )
 
 // tablesOfFeatures are the tables that a feature owns. Its package impl/<name>_tables

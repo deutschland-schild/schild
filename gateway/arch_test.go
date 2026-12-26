@@ -74,7 +74,7 @@ var (
 		"feature/metrics",
 		"feature/monitoring",
 		"internal/lib/pagekit",
-		"internal/feature/waf",
+		"feature/waf",
 	}
 	// notHotPath lie below one of the hotPathPackages and do more than answer
 	// requests: the rule repositories load and store their rules in the background,
@@ -84,10 +84,10 @@ var (
 	notHotPath = []string{
 		"feature/behaviour/impl",
 		"feature/behaviour/impl/stored_blocks",
-		"internal/feature/waf/impl",
-		"internal/feature/waf/impl/registry",
-		"internal/feature/waf/impl/rule_exceptions",
-		"internal/feature/waf/ruleset",
+		"feature/waf/impl",
+		"feature/waf/impl/registry",
+		"feature/waf/impl/rule_exceptions",
+		"feature/waf/ruleset",
 	}
 	// managementPackages import of featurePackages the contract only.
 	managementPackages = []string{
@@ -130,8 +130,8 @@ var (
 		"feature/storage/retention",
 		"feature/storage/store",
 		"feature/storage/table_definitions",
-		"internal/feature/waf",
-		"internal/feature/waf/ruleset",
+		"feature/waf",
+		"feature/waf/ruleset",
 	}
 	// modulePackages are the features that are modules: a build can leave
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
@@ -163,7 +163,7 @@ var (
 		"feature/setup_wizard",
 		"feature/status_command",
 		"feature/storage",
-		"internal/feature/waf",
+		"feature/waf",
 	}
 	// notYetModules lie in internal/feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
@@ -363,12 +363,12 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
-	"cmd/schild -> feature/preflight/caddymodule":                "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
-	"cmd/schild -> feature/preflight/impl":                       "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
-	"cmd/schild -> feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
-	"cmd/schild -> feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
-	"internal/feature/waf/impl/registry -> feature/waf_crowdsec": "when the crowdsec rules are a module",
+	"cmd/schild-agent -> feature/servercheck/host_cli":  "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> feature/preflight/caddymodule":       "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
+	"cmd/schild -> feature/preflight/impl":              "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
+	"cmd/schild -> feature/setup_wizard/caddymodule":    "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> feature/status_command/caddymodule":  "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"feature/waf/impl/registry -> feature/waf_crowdsec": "when the crowdsec rules are a module",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it

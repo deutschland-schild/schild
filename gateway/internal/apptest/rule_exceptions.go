@@ -14,10 +14,10 @@ import (
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	wafimpl "github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
 // The keys of the store behind shared things, and the calls of the dashboard
