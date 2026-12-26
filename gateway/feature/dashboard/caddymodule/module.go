@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/config"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/internal/dashboard_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -21,13 +21,13 @@ import (
 
 func init() {
 	caddy.RegisterModule(new(DashboardServiceFactory))
-	command_line.Register(impl.DashboardCommand)
+	command_line.Register(internal.DashboardCommand)
 	table_definitions.Register(dashboard_tables.Tables())
 }
 
 // dashboardStates holds the state of each running gateway, by its database. It
-// outlives a reload (impl.DashboardState says why).
-var dashboardStates = state_pool.New[*impl.DashboardState]()
+// outlives a reload (internal.DashboardState says why).
+var dashboardStates = state_pool.New[*internal.DashboardState]()
 
 // DashboardServiceFactory is the Caddy module schild.dashboard. Caddy makes one
 // for every config and fills in its settings, and Build makes the DashboardService that
@@ -53,7 +53,7 @@ func (m *DashboardServiceFactory) Validate() error { return m.Check() }
 // Listener is known before Build, so that a config with a website on the address is
 // refused before anything of it runs. Without Provision it is the default.
 func (m *DashboardServiceFactory) Listener() dashboard.Listener {
-	return impl.ListenerOf(m.DashboardConfig)
+	return internal.ListenerOf(m.DashboardConfig)
 }
 
 // ReadListener does not look at the settings of m.
@@ -66,10 +66,12 @@ func (*DashboardServiceFactory) ReadListener(path string) (dashboard.Listener, e
 	if err := settings.Check(); err != nil {
 		return dashboard.Listener{}, err
 	}
-	return impl.ListenerOf(settings), nil
+	return internal.ListenerOf(settings), nil
 }
 
-func (m *DashboardServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks(m) }
+func (m *DashboardServiceFactory) PreflightChecks() preflight.Checks {
+	return internal.PreflightChecks(m)
+}
 
 func (m *DashboardServiceFactory) OwnListener() modules.OwnListener {
 	l := m.Listener()
@@ -82,7 +84,7 @@ func (m *DashboardServiceFactory) CheckOwnListener() error { return m.Listener()
 // Build makes the dashboard of one config. It has its address from here on, and
 // serves it from Start on.
 func (m *DashboardServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	s, err := impl.NewDashboardService(m.DashboardConfig, c, dashboardStates.Take(c, impl.NewDashboardState))
+	s, err := internal.NewDashboardService(m.DashboardConfig, c, dashboardStates.Take(c, internal.NewDashboardState))
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}

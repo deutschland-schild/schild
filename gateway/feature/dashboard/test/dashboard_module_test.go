@@ -15,7 +15,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
-	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"

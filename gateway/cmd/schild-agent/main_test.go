@@ -18,7 +18,7 @@ var forbidden = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule",
 	"github.com/deutschland-schild/schild/gateway/feature/waf",
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine",
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl",
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/internal",
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/webui",
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck",
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store",
