@@ -4,6 +4,6 @@ set -euo pipefail
 
 . mise/lib/go-test.sh
 # The root package holds the tests of the architecture: arch_test.go, feature_shape_test.go.
-packages=". $(packages_without_whole_gateway ./internal/...)"
+packages=". $(packages_without_whole_gateway ./core/... ./feature/... ./internal/...)"
 # shellcheck disable=SC2086 # a list of packages
 go test -timeout "$package_timeout" -short $packages

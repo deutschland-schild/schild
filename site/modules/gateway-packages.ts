@@ -13,24 +13,24 @@ function scan(root: string) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const name = entry.name
       if (/^[._]/.test(name) || name === 'testdata' || name === 'vendor') continue
-      if (entry.isDirectory()) walk(path ? path + '/' + name : name)
+      if (entry.isDirectory()) walk(path + '/' + name)
       if (!entry.isFile() || !name.endsWith('.go') || name.endsWith('_test.go')) continue
       files.push(name)
       const source = readFileSync(join(dir, name), 'utf8')
       for (const [block] of source.matchAll(/^import\s+(?:\([^)]*\)|[^\n]+)/gm)) {
-        const spec = /"github\.com\/deutschland-schild\/schild\/gateway\/internal\/([^"]+)"/g
+        const spec = /"github\.com\/deutschland-schild\/schild\/gateway\/((?:core|feature|internal)\/[^"]+)"/g
         for (const match of block.matchAll(spec)) imports.add(match[1]!)
       }
     }
     if (files.length) packages.push({ path, files: files.sort(), imports: [...imports].sort() })
   }
-  walk('')
+  for (const folder of ['core', 'feature', 'internal']) walk(folder)
   return packages.sort((a, b) => a.path.localeCompare(b.path, 'en'))
 }
 
 export default defineNuxtModule({
   setup(_, nuxt) {
-    const root = join(nuxt.options.rootDir, '../gateway/internal')
+    const root = join(nuxt.options.rootDir, '../gateway')
     addTemplate({
       filename: 'gateway-packages.ts',
       getContents: () => 'export default ' + JSON.stringify(scan(root)),

@@ -5,7 +5,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 ## 1. Package boundaries
 
 - **Hot path vs. management:** Keep what runs with a request (`feature/hot_path`, and `CalledFromHotPath` of the features) strictly separate from management APIs (`feature/dashboard`, `feature/agentapi`, `feature/integrationapi`).
-- **No cross-feature imports:** `internal/feature/<A>` must never import the code of `internal/feature/<B>` or `internal/core`. The contract of another feature is fine: `export` imports `feature/monitoring` for the requests, never `monitoring/impl`. So a build can leave a feature out.
+- **No cross-feature imports:** `feature/<A>` must never import the code of `feature/<B>` or `internal/core`. The contract of another feature is fine: `export` imports `feature/monitoring` for the requests, never `monitoring/impl`. So a build can leave a feature out.
 - **Every feature has the same folders:** `feature/<name>` is what others may import (or only a package comment), `impl/` holds the code, `caddymodule/` registers it with Caddy. There is no exception for a small feature.
 - **Package names with several words use underscores** (`portal_api_keys`, `waf_crowdsec`), and the folder has the same name. This differs from the Go convention on purpose: long names stay readable. Existing names stay as they are.
 - **No SQLite or management imports on the hot path:** Hot-path stages read compiled in-memory state (`atomic.Pointer`) only — never synchronous SQLite queries or management packages.
@@ -13,7 +13,7 @@ Practical rules for keeping `gateway/` readable, predictable, and maintainable f
 
 ## 2. Explicit wiring & lifecycle (Caddy-inspired, without `init()` magic)
 
-- **No `init()` in `internal/core` or `internal/feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. A module finds the others in `Connect`, so every dependency is traceable with "Go to Definition".
+- **No `init()` in `internal/core` or `feature/*`:** Only the packages `caddymodule` have one, to register with Caddy. A module finds the others in `Connect`, so every dependency is traceable with "Go to Definition".
 - **A module runs its own background work:** It holds its loops in a `background_loops.BackgroundLoops` of its own, begins them in `Start` and ends them in `Stop`. It opens and closes its listener with `own_listener.Listen` and `own_listener.StopServer`. No goroutine without one of them.
 - **The core has one loop:** It reports suppressed log lines, and `Gateway.Loops` ([gateway.go](internal/core/gateway.go)) starts it. Every other loop belongs to a module, which starts it in `Start` and ends it in `Stop`.
 - **Build new → validate → swap → cleanup:** Runtime config changes build an immutable new instance, validate it, swap it atomically, and clean up the old one. Long-lived counters and learning state live outside the reloadable snapshot.

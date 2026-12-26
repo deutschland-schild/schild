@@ -19,7 +19,7 @@ const folder = computed(() => selected.value ? parent(path.value) : path.value)
 const children = (name: string) => packages.filter(item => item.path.startsWith(name + '/'))
 const callers = computed(() => packages.filter(item => item.imports.includes(path.value)).map(item => item.path))
 const results = computed(() => {
-  const filter = query.value.trim().toLowerCase().replace(/^gateway\/internal\//, '')
+  const filter = query.value.trim().toLowerCase().replace(/^gateway\//, '')
   if (filter) return packages.filter(item => (item.path + ' ' + (packageNotes[item.path] ?? '')).toLowerCase().includes(filter)).map(item => item.path)
   const prefix = folder.value ? folder.value + '/' : ''
   const paths = packages.filter(item => item.path.startsWith(prefix))
@@ -38,7 +38,7 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
   <div class="browser">
     <nav aria-label="Package path">
       <button aria-label="Back one package" @click="stack.length > 1 ? stack.pop() : emit('close')"><ArrowLeft /></button>
-      <button @click="open('')">gateway/internal</button>
+      <button @click="open('')">gateway</button>
       <template v-for="(segment,i) in path.split('/')" :key="i">
         <ChevronRight v-if="segment" />
         <button v-if="segment" @click="open(path.split('/').slice(0,i+1).join('/'))">{{ segment }}</button>
@@ -79,11 +79,11 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
         </div>
         <details :key="path">
           <summary>Source files ({{ selected.files.length }})</summary>
-          <a v-for="file in selected.files" :key="file" :href="sourceUrl('gateway/internal/' + path + '/' + file)" target="_blank" rel="noopener">
+          <a v-for="file in selected.files" :key="file" :href="sourceUrl('gateway/' + path + '/' + file)" target="_blank" rel="noopener">
             {{ file }} <ArrowUpRight />
           </a>
         </details>
-        <p class="note">Imports cover internal packages across platforms. Test files are excluded. Source files open on GitHub in a new tab.</p>
+        <p class="note">Imports cover packages of the gateway across platforms. Test files are excluded. Source files open on GitHub in a new tab.</p>
       </template>
       <template v-else>
         <p class="kicker">Gateway internals</p>

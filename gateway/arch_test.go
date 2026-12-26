@@ -13,10 +13,11 @@ import (
 	"testing"
 )
 
-const (
-	modulePrefix   = "github.com/deutschland-schild/schild/gateway/"
-	internalPrefix = modulePrefix + "internal/"
-)
+const modulePrefix = "github.com/deutschland-schild/schild/gateway/"
+
+// codeFolders hold the code of the gateway: the public part of the core, the features, and what no
+// module of a third party can import.
+var codeFolders = []string{"core", "feature", "internal"}
 
 // The packages the rules below are about. Each is named in full, so that
 // TestNamedPackagesExist notices when one moves: a rule about a folder that is
@@ -165,7 +166,7 @@ var (
 		"feature/storage",
 		"feature/waf",
 	}
-	// notYetModules lie in internal/feature and keep no import rule yet.
+	// notYetModules lie in feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
@@ -183,10 +184,10 @@ func oneOf(list []string, pkg string) (string, bool) {
 	return "", false
 }
 
-// featureOf returns the folder of internal/feature that pkg is or lies in, ""
+// featureOf returns the folder of feature that pkg is or lies in, ""
 // for none.
 func featureOf(pkg string) string {
-	rest, ok := strings.CutPrefix(pkg, "internal/feature/")
+	rest, ok := strings.CutPrefix(pkg, "feature/")
 	if !ok {
 		return ""
 	}
@@ -206,7 +207,7 @@ func TestNamedPackagesExist(t *testing.T) {
 	fromAgent := 0
 	ast.Inspect(agent, func(n ast.Node) bool {
 		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			if s, err := strconv.Unquote(lit.Value); err == nil && strings.HasPrefix(s, internalPrefix) {
+			if s, err := strconv.Unquote(lit.Value); err == nil && strings.HasPrefix(s, modulePrefix) {
 				named, fromAgent = append(named, strings.TrimPrefix(s, modulePrefix)), fromAgent+1
 			}
 		}
@@ -220,7 +221,7 @@ func TestNamedPackagesExist(t *testing.T) {
 			t.Errorf("a check names %s, and there is no such package", pkg)
 		}
 	}
-	// The other way round: no folder of internal/feature is without a rule by
+	// The other way round: no folder of feature is without a rule by
 	// accident.
 	for _, dir := range featureFolders(t) {
 		if !slices.Contains(slices.Concat(featurePackages, managementPackages, hotPathPackages, notYetModules), filepath.ToSlash(dir)) {
@@ -229,14 +230,14 @@ func TestNamedPackagesExist(t *testing.T) {
 	}
 }
 
-// featureFolders are the folders of internal/feature, one per feature. A folder whose name starts
+// featureFolders are the folders of feature, one per feature. A folder whose name starts
 // with a dot or an underscore is none: Go builds no package from it, and tools leave such folders
 // in a checkout.
 func featureFolders(t *testing.T) []string {
 	t.Helper()
-	all, err := filepath.Glob("internal/feature/*")
+	all, err := filepath.Glob("feature/*")
 	if err != nil {
-		t.Fatalf("internal/feature: %v", err)
+		t.Fatalf("feature: %v", err)
 	}
 	var folders []string
 	for _, folder := range all {
@@ -245,9 +246,17 @@ func featureFolders(t *testing.T) []string {
 		}
 	}
 	if len(folders) == 0 {
-		t.Fatal("internal/feature: no folders")
+		t.Fatal("feature: no folders")
 	}
 	return folders
+}
+
+// walkCode is walkNonTestGoFiles for all codeFolders.
+func walkCode(t *testing.T, fn func(path, pkgRel string, file *ast.File)) {
+	t.Helper()
+	for _, folder := range codeFolders {
+		walkNonTestGoFiles(t, folder, fn)
+	}
 }
 
 func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, file *ast.File)) {
@@ -280,7 +289,7 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 // store, which impl does: so the store can read it.
 func definesTables(importer, target string) bool {
 	feature := featureOf(target)
-	return target == "internal/feature/"+feature+"/impl/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
+	return target == "feature/"+feature+"/impl/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
 }
 
 // legacyManagementFeatureImports freezes pre-existing files during the
@@ -294,10 +303,10 @@ var legacyManagementFeatureImports = map[string]bool{}
 // documented in gateway/CODING_GUIDELINES.md so import cycles and hot-path
 // leaks are caught automatically at test time.
 func TestArchitectureImportBoundaries(t *testing.T) {
-	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
+	walkCode(t, func(path, pkgRel string, file *ast.File) {
 		for _, imp := range file.Imports {
 			importPath, err := strconv.Unquote(imp.Path.Value)
-			if err != nil || !strings.HasPrefix(importPath, internalPrefix) {
+			if err != nil || !strings.HasPrefix(importPath, modulePrefix) {
 				continue
 			}
 			target := strings.TrimPrefix(importPath, modulePrefix)
@@ -336,7 +345,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// the types of the factsOfRequests.
 			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
 				target == hotPathPackage || pkgRel == hotPathPackage && slices.Contains(factsOfRequests, target)
-			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "internal/feature/") && !ownContract && !nameable || target == corePackage) {
+			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
 			}
 
@@ -381,7 +390,7 @@ var moduleImportsForNow = map[string]string{
 func TestModuleImports(t *testing.T) {
 	const harness = "internal/apptest"
 	used := map[string]bool{}
-	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
+	for _, root := range slices.Concat(codeFolders, []string{"caddyplugin", "cmd"}) {
 		walkNonTestGoFiles(t, root, func(path, pkgRel string, file *ast.File) {
 			if strings.HasPrefix(pkgRel, "internal/tools/") {
 				return // programs for the build, no part of the gateway
@@ -411,7 +420,7 @@ func TestModuleImports(t *testing.T) {
 				if other, ok := oneOf(modulePackages, target); ok && other != own && !inHarness && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
-				if inModule && (target == corePackage || strings.HasPrefix(target, "internal/feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
+				if inModule && (target == corePackage || strings.HasPrefix(target, "feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
 					t.Errorf("%s: the module %s must not import %s", path, own, target)
 				}
 			}
@@ -444,8 +453,8 @@ func TestHotPathImportsContractsOnly(t *testing.T) {
 				continue
 			}
 			imported[target] = true
-			if target != "internal/feature/"+feature {
-				t.Errorf("%s: the hot path imports %s, and may import only internal/feature/%s (CODING_GUIDELINES.md, section 8)", file.position(spec), target, feature)
+			if target != "feature/"+feature {
+				t.Errorf("%s: the hot path imports %s, and may import only feature/%s (CODING_GUIDELINES.md, section 8)", file.position(spec), target, feature)
 			}
 		}
 	}
@@ -469,7 +478,7 @@ func TestCalledFromHotPathIsTheOnlyWay(t *testing.T) {
 				return true
 			}
 			interfaces++
-			if want := "internal/feature/" + featureOf(file.folder); file.folder != want || filepath.Base(file.path) != "called_from_hot_path.go" {
+			if want := "feature/" + featureOf(file.folder); file.folder != want || filepath.Base(file.path) != "called_from_hot_path.go" {
 				t.Errorf("%s: CalledFromHotPath belongs into %s/called_from_hot_path.go", file.position(spec), want)
 			}
 			return true
@@ -527,7 +536,7 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
-	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
+	walkCode(t, func(path, pkgRel string, file *ast.File) {
 		own, isModule := oneOf(modulePackages, pkgRel)
 		if _, ok := oneOf(featurePackages, pkgRel); !ok && !isModule && pkgRel != corePackage && pkgRel != contractsPackage || isModule && pkgRel == own+"/caddymodule" {
 			return
@@ -544,7 +553,7 @@ func TestNoInitInFeaturesOrApp(t *testing.T) {
 // TestNoFmtPrintInFeaturesOrGate enforces structured slog logging instead of
 // fmt.Print* on the hot path and in feature packages.
 func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
-	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
+	walkCode(t, func(path, pkgRel string, file *ast.File) {
 		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != requestPathPackage && pkgRel != contractsPackage {
 			return
 		}
@@ -572,7 +581,7 @@ func TestNoFmtPrintInFeaturesOrGate(t *testing.T) {
 // TestNoTimeSleepOnHotPath forbids blocking time.Sleep calls in feature
 // packages and the contracts between modules.
 func TestNoTimeSleepOnHotPath(t *testing.T) {
-	walkNonTestGoFiles(t, "internal", func(path, pkgRel string, file *ast.File) {
+	walkCode(t, func(path, pkgRel string, file *ast.File) {
 		if _, ok := oneOf(featurePackages, pkgRel); !ok && pkgRel != contractsPackage {
 			return
 		}

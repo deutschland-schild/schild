@@ -110,7 +110,7 @@ export const areas = [
   { title: 'Gateways & cluster', entry: 'Gateway', text: 'One gateway checks each request. Peers share blocks and counters in the background.', parts: ['Gateway', 'Cluster', 'Application', 'Dashboard', 'Agent API', 'Portal API'] },
   { title: 'Lab server', entry: 'Lab server', text: 'The lab server’s fleet management feature will let you group gateways and review events across sites.', parts: ['Lab server', 'Relay'] },
 ]
-const code = (file: string) => sourceUrl('gateway/internal/' + file + '.go')
+const code = (file: string) => sourceUrl('gateway/' + file + '.go')
 const gate = {
   ...gateway, name: 'Gate', area: 'feature/hot_path/impl/request_path',
   description: 'Caddy hands each request to the gate. The gate checks access, evaluates rules and decides whether to stop the request or pass it on. Select a module to see how it connects to the gate.',

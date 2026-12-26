@@ -36,11 +36,11 @@ mise run check:specs              # validate specs/ frontmatter & structure
 | Contracts between modules | `gateway/core/modules` | What the core and the modules know of each other |
 | Request gate | `gateway/feature/hot_path/impl/request_path` | Checks each HTTP request in a fixed order |
 | Core | `gateway/internal/core/*` | Runs a gateway, whatever its modules do: the steps of a module, reloads, listeners. Below it `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
-| What decides about a request | `gateway/internal/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |
-| What others are built on | `gateway/internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
-| Knowledge and reports | `gateway/internal/feature/*` | `bots`, `certificates`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `export`, `released_clients`, `dynamic_routes` |
-| Commands only | `gateway/internal/feature/*` | `preflight`, `setup_wizard`, `status_command` |
-| Management APIs | `gateway/internal/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
+| What decides about a request | `gateway/feature/*` | `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec`: of each other they import the contract only |
+| What others are built on | `gateway/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
+| Knowledge and reports | `gateway/feature/*` | `bots`, `certificates`, `geo`, `monitoring` (with `reqring`), `servercheck` (with `host_check`, `host_agent`, `host_cli`, `host_setup`), `export`, `released_clients`, `dynamic_routes` |
+| Commands only | `gateway/feature/*` | `preflight`, `setup_wizard`, `status_command` |
+| Management APIs | `gateway/feature/*` | `dashboard` (`/api/v0`, with the embedded UI in `webui`), `agentapi` (`/agent/v0`), `integrationapi`: each on its own listener |
 | Libraries | `gateway/internal/lib/*` | Know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `gateway/internal/host/*` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` |
 | Cluster | `gateway/feature/cluster` | The group of gateways: what it shares, peers and signed changes in the background |

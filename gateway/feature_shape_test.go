@@ -121,7 +121,7 @@ func TestStateLiesInAStatePool(t *testing.T) {
 		if file.isTest {
 			continue
 		}
-		feature := strings.HasPrefix(file.folder, "internal/feature/")
+		feature := strings.HasPrefix(file.folder, "feature/")
 		inCaddyModule := feature && filepath.Base(file.folder) == "caddymodule"
 		atTop := map[ast.Node]bool{}
 		for _, decl := range file.syntax.Decls {
@@ -201,7 +201,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 	named := map[string]bool{}    // by a feature
 	var interfaces []string
 	for _, file := range source.files {
-		if file.isTest || !strings.HasPrefix(file.folder, "internal/feature/") {
+		if file.isTest || !strings.HasPrefix(file.folder, "feature/") {
 			continue
 		}
 		for _, name := range contractsNamedIn(file) {
@@ -253,7 +253,7 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 		}
 	}
 	for _, file := range source.files {
-		if file.isTest || file.folder == contracts || strings.HasPrefix(file.folder, "internal/feature/") || strings.HasPrefix(file.folder, "internal/apptest") {
+		if file.isTest || file.folder == contracts || strings.HasPrefix(file.folder, "feature/") || strings.HasPrefix(file.folder, "internal/apptest") {
 			continue
 		}
 		for _, name := range contractsNamedIn(file) {
@@ -282,12 +282,12 @@ func TestCoreHoldsOnlyItsOwnContracts(t *testing.T) {
 func TestCoreImportsNoFeature(t *testing.T) {
 	seen := false
 	for _, file := range parseGateway(t).files {
-		if file.isTest || file.folder != "internal/core" && !strings.HasPrefix(file.folder, "internal/core/") {
+		if file.isTest || file.folder != "internal/core" && !strings.HasPrefix(file.folder, "internal/core/") && !strings.HasPrefix(file.folder, "core/") {
 			continue
 		}
 		seen = true
 		for _, spec := range file.syntax.Imports {
-			if feature, ok := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"internal/feature/"); ok {
+			if feature, ok := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix+"feature/"); ok {
 				t.Errorf("%s: the core imports the feature %s (CODING_GUIDELINES.md, section 8)", file.position(spec), feature)
 			}
 		}
@@ -350,7 +350,7 @@ func TestNoPackageNamedAfterAPattern(t *testing.T) {
 }
 
 // TestPackageNotesAreComplete: the package browser of the website has a line for
-// every package below internal.
+// every package of codeFolders.
 func TestPackageNotesAreComplete(t *testing.T) {
 	const notes = "../site/app/utils/packageNotes.ts"
 	text, err := os.ReadFile(notes)
@@ -366,8 +366,8 @@ func TestPackageNotesAreComplete(t *testing.T) {
 	}
 	packages := map[string]bool{}
 	for _, file := range parseGateway(t).files {
-		if name, below := strings.CutPrefix(file.folder, "internal/"); below && !file.isTest {
-			packages[name] = true
+		if root, _, _ := strings.Cut(file.folder, "/"); slices.Contains(codeFolders, root) && !file.isTest {
+			packages[file.folder] = true
 		}
 	}
 	for name := range packages {
@@ -402,7 +402,7 @@ func parseGateway(t *testing.T) *gatewaySource {
 	t.Helper()
 	source := &gatewaySource{used: map[string]bool{}}
 	positions := token.NewFileSet()
-	for _, root := range []string{"internal", "caddyplugin", "cmd"} {
+	for _, root := range slices.Concat(codeFolders, []string{"caddyplugin", "cmd"}) {
 		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 				return err
@@ -466,7 +466,7 @@ func (s *gatewaySource) code(folder string, deep bool) []*sourceFile {
 }
 
 func (s *gatewaySource) featureProblems(name string) []string {
-	folder := "internal/feature/" + name
+	folder := "feature/" + name
 	var problems []string
 	for _, part := range []string{folder, folder + "/impl", folder + "/caddymodule"} {
 		if len(s.code(part, false)) == 0 {

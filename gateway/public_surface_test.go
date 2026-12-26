@@ -10,10 +10,10 @@ import (
 
 // A module of a third party has to be possible: somebody outside this repository writes a feature
 // against the contracts and builds it into a Caddy. So a feature of ours may use only what such a
-// module could use too. Today everything lies in internal/, and the lists below say what is to
-// become public and what stands in the way.
+// module could use too. The lists below say what is
+// public, what is open and what stands in the way.
 
-// publicCorePackages are what a module needs of the core. They are to leave internal/.
+// publicCorePackages are what a module needs of the core.
 var publicCorePackages = []string{
 	"core/command_line",
 	"core/modules",
@@ -76,8 +76,8 @@ var librariesOfFeatures = []string{
 // the contracts of the other features and the public part of the core.
 func TestFeaturesUseOnlyWhatAThirdPartyCould(t *testing.T) {
 	used := map[string]bool{}
-	walkNonTestGoFiles(t, "internal/feature", func(path, pkgRel string, file *ast.File) {
-		own := "internal/feature/" + featureOf(pkgRel)
+	walkNonTestGoFiles(t, "feature", func(path, pkgRel string, file *ast.File) {
+		own := "feature/" + featureOf(pkgRel)
 		for _, imp := range file.Imports {
 			target, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
@@ -85,7 +85,7 @@ func TestFeaturesUseOnlyWhatAThirdPartyCould(t *testing.T) {
 			}
 			target, ours := strings.CutPrefix(target, modulePrefix)
 			switch {
-			case !ours, !strings.HasPrefix(target, "internal/"):
+			case !ours:
 			case target == own, strings.HasPrefix(target, own+"/"):
 			case slices.Contains(contractPackages, target), slices.Contains(publicCorePackages, target):
 			case slices.Contains(librariesOfFeatures, target), corePackagesStillOpen[target] != "":

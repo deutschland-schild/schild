@@ -295,7 +295,7 @@ defineExpose({ exploreAttack })
             <button v-if="isMesh" class="action" @click="visit('Gateway', part.name === 'Counters' ? 'Rate limits' : 'Gate')">Gateway modules <ArrowRight /></button>
           </div>
           <button v-if="packagePath" class="package-link" @click="internalPath = packagePath">
-            <span>gateway/internal/{{ packagePath }}</span> <ArrowRight />
+            <span>gateway/{{ packagePath }}</span> <ArrowRight />
           </button>
           <ArchitectureTopics :key="scene + part.name" :links="part.links"
             :initial-topic="part.name === 'Lab server' ? 'Fleet management' : undefined" :route="route" :methods="methods" />

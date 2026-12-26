@@ -14,7 +14,7 @@ summary: The core keeps the mechanism only (module system, the Caddy app, the wa
 
 ## 1. Problem & Goal
 
-RFC-0153 made every feature a module and left the rest in `internal/core`: the gate, the store, the audit log, the events, the limits, the statistics, the checks of a Caddyfile. That core is the largest part of the gateway, and it knows the features by name. `core` imports `feature/cluster` in 11 files, `core/modules.go` names the monitoring to stop it last, and `reqInfo`, the state of one request in the gate, has about 45 fields from eight topics.
+RFC-0153 made every feature a module and left the rest in `internal/core`: the gate, the store, the audit log, the events, the limits, the statistics, the checks of a Caddyfile. That core is the largest part of the gateway, and it knows the features by name. `core` imports `feature/cluster` in 11 files, `internal/core/modules.go` names the monitoring to stop it last, and `reqInfo`, the state of one request in the gate, has about 45 fields from eight topics.
 
 A reader who wants to know what a module can rely on has to read all of it. The goal is a core that is small enough to reason about: it holds only what makes modules possible. Everything else is a module that hides something behind a small API. That something survives a reload, or that several modules need it, is no reason to put it in the core.
 
@@ -402,7 +402,7 @@ status.example {
 Found by reading the code, and decided or proposed as each point says. Nothing here is built or tried.
 
 - **`events` and `audit_log` as modules** (decided on 2026-12-23). Code that stays in the core writes one entry, `config.apply`. For it the core gets one interface in `core/modules` (working name `RecordsAppliedConfig`) that `audit_log` fulfils. Three entries of host commands belong to `dashboard` and `cluster` and move there. `audit_log` finds the storage with `FindRequired`, because a change and its entry lie in one transaction. *Decided on 2026-12-23:* `audit_log` is not required. As today, a change runs without a log in a build that has none.
-- **The order of start and stop.** Today `core/modules.go` names the monitoring, so that it stops last. *Decided on 2026-12-23:* two enums in the core, `StartSlot` and `StopSlot`, and no abstraction above them. The order of the entries in an enum is the order. A slot may carry the name of the module it is for: a right order counts more than a core that knows no name. The core still imports no feature. Every module names both of its slots itself, and the core only orders by them.
+- **The order of start and stop.** Today `internal/core/modules.go` names the monitoring, so that it stops last. *Decided on 2026-12-23:* two enums in the core, `StartSlot` and `StopSlot`, and no abstraction above them. The order of the entries in an enum is the order. A slot may carry the name of the module it is for: a right order counts more than a core that knows no name. The core still imports no feature. Every module names both of its slots itself, and the core only orders by them.
 
   ```go
   // core/modules/slots.go
@@ -443,7 +443,7 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
 
   - Both methods are part of `SchildService`, so a module without a slot does not compile. The enums start at 1, and the core refuses the zero value at `Build`.
   - The two orders are not mirror images: `events` starts early and has to end before the listeners, so that they see the last event. That is why there are two enums.
-  - Which entries the enums have follows today's order in `core/run.go` and `core/modules.go`. It is not tried.
+  - Which entries the enums have follows today's order in `core/run.go` and `internal/core/modules.go`. It is not tried.
   - The node of the group fits into one slot. Today it stops and closes at two points, because its loops read the numbers of the monitoring and `cluster.db` is used until late (`behaviour`, the jobs). One `Stop` that cancels, waits for its loops and closes is enough when it stands after the features and before the monitoring.
   - `Load` needs no order of its own: no module needs the open node while it loads, only the identity of the gateway, which is readable before any `Build`. The records and routes of the group are empty until the node has started, and their readers expect that.
   - Considered and dropped: an order derived from who found whom in `Connect` (`bots` and `monitoring` find each other), three general slots early, normal, late (two modules in one slot have no order), and one type for both directions.

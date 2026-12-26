@@ -18,11 +18,11 @@ The request path is one chain, top-down, and imports only point down:
 | Request gate | `feature/hot_path/impl/request_path` | Wiring the stages into `Gate.Serve` (start → guardStop → allowBypass → evaluate → decideRequest → handover) |
 | Rest of the hot path | `feature/hot_path/impl/*` | `attribution` (client, proxies, website), `admission` (requests and bodies at once, waiting page), `recheck` (several checks of one request) |
 | Core | `internal/core/*` | Changing how a gateway runs, whatever its modules do: the steps of a module, reloads, the config of Caddy. `caddy_config`, `caddymodule`, `command_line`, `gateway_of_config`, `host_commands`, `modules`, `state_pool`. It imports no feature |
-| What decides about a request | `internal/feature/*` | Adding or changing one protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec` |
-| What others are built on | `internal/feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
-| Knowledge and reports | `internal/feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `servercheck`, `export`, `released_clients`, `dynamic_routes` |
-| Commands only | `internal/feature/*` | `preflight`, `setup_wizard`, `status_command`: they have no service |
-| Management APIs | `internal/feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
+| What decides about a request | `feature/*` | Adding or changing one protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec` |
+| What others are built on | `feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
+| Knowledge and reports | `feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `servercheck`, `export`, `released_clients`, `dynamic_routes` |
+| Commands only | `feature/*` | `preflight`, `setup_wizard`, `status_command`: they have no service |
+| Management APIs | `feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
 | Libraries | `internal/lib/*` | Adding a helper that knows neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
 | Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `feature/servercheck` |
 | Cluster | `feature/cluster` | The group of gateways: `impl/` what it shares, `impl/mesh/` peers and signed changes in the background |
@@ -47,7 +47,7 @@ Decision table — pick the row before creating a file:
 
 | Task | Home | Contract |
 | --- | --- | --- |
-| New protection | `internal/feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `feature/hot_path/impl/request_path`; brings its own endpoints |
+| New protection | `feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `feature/hot_path/impl/request_path`; brings its own endpoints |
 | New hot-path helper (attribution, limit, page) | `feature/hot_path/impl/<name>`; without state and of use to others too `internal/lib/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to, `impl/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `impl` of that API | OpenAPI contract first, then handler |
 | New check of the server | `feature/servercheck/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
@@ -57,7 +57,7 @@ Decision table — pick the row before creating a file:
 | New work once per period, in a group by one gateway | `impl/for_jobs.go` of the module it belongs to | `jobs.ProvidesGroupJobs` |
 | New table | `impl/<name>_tables` of the feature that owns the rows | `table_definitions.TablesOfFeature`, and `tablesOfFeatures` in `feature/storage/store` |
 | Rules source or effect | `feature/waf/impl/registry` (+ `feature/waf_crowdsec` for crowdsec) | `contract/rules` |
-| New module, or a contract between modules | `internal/feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
+| New module, or a contract between modules | `feature/<name>` in the shape of `export` ([CODING_GUIDELINES.md](CODING_GUIDELINES.md), section 8); its contract there too; in `core/modules` only what the core asks any module | `modules.SchildServiceFactory`; add it to `caddyplugin/standard` and to `modulePackages` in `arch_test.go`; a new interface gets a row in `ARCHITECTURE.md`, section 4 |
 | What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
 Of another feature only the contract may be imported, its top package, and never its `impl` or
@@ -102,16 +102,16 @@ These are contracts, not style:
 Run from the repository root unless noted:
 
 ```sh
-mise run //gateway:test:unit                # fast loop: go test -short on ./internal/..., without whole gateways (< 15 s)
+mise run //gateway:test:unit                # fast loop: go test -short, without whole gateways (< 15 s)
 cd gateway && go test .                     # module root guardrails: import boundaries, shape of a feature, overview of the interfaces, quality
-cd gateway && go test -race ./internal/...  # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
+cd gateway && go test -race ./...           # race detector when concurrency changes (needs cgo, CGO_ENABLED=1)
 golangci-lint run ./...                     # v2 config at repo root: errcheck, errorlint, exhaustive, gocritic, gosec
 cd gateway && go vet ./...                  # same as in mise run //gateway:test; also run with -tags release
 mise run //gateway:test                     # vet (dev and release tags) + full suite (tests of whole gateways split across processes)
 ```
 
 Use `mise run //gateway:test:unit` while editing and `mise run //gateway:test` before a commit:
-the tests of `internal/core/test` and `internal/feature/<name>/test` start real gateways and
+the tests of `internal/core/test` and `feature/<name>/test` start real gateways and
 measure time windows, so `//gateway:test` runs them in separate processes ([mise/lib/go-test.sh](mise/lib/go-test.sh)). `mise run //gateway:bench` runs the
 overhead benchmarks (`feature/hot_path/impl/request_path`, `feature/waf/impl/engine`, `internal/core/caddymodule`).
 In a sandbox with a read-only module cache, run Go with

@@ -12,16 +12,16 @@ split_timeout=15m   # of each run of splittest, below the limit of the CI jobs: 
 split_procs=4       # the cores of a hosted runner
 split_batch=32      # tests per process: it keeps the memory of every test (11 GiB for 112 with -race)
 
-# packages_without_whole_gateway [PATTERN]: the packages that go test runs as usual.
+# packages_without_whole_gateway [PATTERN...]: the packages that go test runs as usual.
 packages_without_whole_gateway() {
-  go list "${1:-./...}" | grep -vE '/internal/(core|feature/[^/]+)/test$'
+  go list "${@:-./...}" | grep -vE '/(internal/core|feature/[^/]+)/test$'
 }
 
 # whole_gateway_tests parallel|sequential [FLAGS...]: runs every package and names those that failed.
 whole_gateway_tests() {
   local kind=$1 failed='' package
   shift
-  for package in ./internal/core/test ./internal/feature/*/test; do
+  for package in ./internal/core/test ./feature/*/test; do
     go run ./internal/tools/splittest -procs "$split_procs" -batch "$split_batch" "$@" -timeout "$split_timeout" \
       -pkg "$package" -only "$kind" || failed="$failed $package"
   done
