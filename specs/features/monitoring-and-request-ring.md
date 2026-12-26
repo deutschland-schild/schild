@@ -22,7 +22,7 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Local request ring (`gateway/feature/monitoring/impl/request_ring`):**
   - Stores individual requests (redacted real path, full IP, full User-Agent, status, latency, rules, geo) in bounded local segments (`monitoring.requests.max_size_mb`, `keep_hours` default `720` capped by `retention.raw_ip_days * 24` = **14 days / 336 h** by default).
   - Pins context around incidents for `min(events_days, raw_ip_days)` days.
-- **Local GeoIP (`gateway/feature/geo/impl`, Caddy module `schild.geo`):**
+- **Local GeoIP (`gateway/feature/geo/internal`, Caddy module `schild.geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Its settings are the block `geo` of the global option `schild`.
   - Optional BYOK enrichment (`provider: ipinfo | maxmind`, `token_file` or `SCHILD_GEO_TOKEN`, `refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.

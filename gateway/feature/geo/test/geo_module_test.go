@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	geo "github.com/deutschland-schild/schild/gateway/feature/geo/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"

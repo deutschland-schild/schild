@@ -9,16 +9,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 )
 
 func init() {
 	caddy.RegisterModule(new(GeoServiceFactory))
-	command_line.Register(impl.GeoFixtureCommand)
+	command_line.Register(internal.GeoFixtureCommand)
 }
 
-var geoStates = state_pool.New[*impl.GeoState]()
+var geoStates = state_pool.New[*internal.GeoState]()
 
 // GeoServiceFactory is the Caddy module schild.geo. Caddy makes one for every config
 // and fills in its settings, and Build makes the GeoService that runs.
@@ -41,12 +41,12 @@ func (m *GeoServiceFactory) Provision(caddy.Context) error {
 func (m *GeoServiceFactory) Validate() error { return m.Check() }
 
 func (m *GeoServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewGeoService(m.GeoConfig, geoStates.Take(c, impl.NewGeoState), c.Log), nil
+	return internal.NewGeoService(m.GeoConfig, geoStates.Take(c, internal.NewGeoState), c.Log), nil
 }
 
 // PreflightChecks says in `schild preflight` which database is used.
 func (*GeoServiceFactory) PreflightChecks() preflight.Checks {
-	return impl.PreflightChecks()
+	return internal.PreflightChecks()
 }
 
 var (

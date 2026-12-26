@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/database_record"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/internal/database_record"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 

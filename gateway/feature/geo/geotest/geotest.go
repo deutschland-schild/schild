@@ -3,15 +3,15 @@
 package geotest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/internal"
 )
 
 // OpenGeoDatabase opens the country database at path, and asn.mmdb next to it.
-func OpenGeoDatabase(path string) (*impl.GeoDatabase, error) {
-	return impl.OpenGeoDatabase(path)
+func OpenGeoDatabase(path string) (*internal.GeoDatabase, error) {
+	return internal.OpenGeoDatabase(path)
 }
 
 // WriteGeoFixture writes a tiny database with the networks of GeoFixtureEntries.
 func WriteGeoFixture(path string) error {
-	return impl.WriteFixture(path)
+	return internal.WriteFixture(path)
 }

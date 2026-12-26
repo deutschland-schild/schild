@@ -14,7 +14,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/feature/geo/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
 
@@ -24,11 +24,11 @@ import (
 func TestStateLivesAsLongAsAConfig(t *testing.T) {
 	settings := config.GeoConfig{DBPath: filepath.Join(t.TempDir(), "geo.mmdb")}
 	settings.SetDefaults()
-	if err := impl.WriteFixture(settings.DBPath); err != nil {
+	if err := internal.WriteFixture(settings.DBPath); err != nil {
 		t.Fatal(err)
 	}
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func(gateway *modules.GatewayIdentity) (end func(), service *impl.GeoService) {
+	load := func(gateway *modules.GatewayIdentity) (end func(), service *internal.GeoService) {
 		t.Helper()
 		gatewayCore := core
 		gatewayCore.Gateway = gateway
@@ -37,7 +37,7 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, s.(*impl.GeoService)
+		return end, s.(*internal.GeoService)
 	}
 	uses := func(want int) {
 		t.Helper()
