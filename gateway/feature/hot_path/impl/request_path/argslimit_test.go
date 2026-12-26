@@ -2,18 +2,17 @@ package request_path
 
 import (
 	"fmt"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"strings"
 	"testing"
-
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // A JSON body that passes the gate's structural scan but exceeds Coraza's
 // SecArgumentsLimit must be rejected in every mode (M1): Coraza >= 3.8 drops
 // the arguments beyond the limit, so they were never inspected.
 func TestArgumentsLimitInEveryMode(t *testing.T) {
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, ArgsLimit: 20})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, ArgsLimit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}

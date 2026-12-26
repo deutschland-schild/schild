@@ -19,14 +19,13 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -73,7 +72,7 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 	if sk != nil {
 		t.Fatal(sk)
 	}
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5,
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5,
 		Hub: []waf.HubRule{{Name: r.Name, Version: r.Version, Label: r.Label, CVEs: r.CVEs, BaseID: r.BaseID, Groups: r.SecLang}}})
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +150,7 @@ func TestHubEffectTable(t *testing.T) {
 				e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: ip, Label: "me", Level: c.allow, Expires: allow.Never}})
 			}
 			if c.except {
-				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []decisions.Source{request_inspection.CrowdsecSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
+				wafOf(e.g).released.Add(netip.MustParseAddr(ip), []decisions.Source{enginetest.CrowdsecRuleSource(crowdsec.BaseID(hubRuleName))}, time.Now().Add(time.Hour))
 			}
 			if got := e.sendFrom(ip, "GET", hubAttack, "", "", nil); got != c.status {
 				t.Fatalf("status %d, want %d", got, c.status)
@@ -239,7 +238,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 		cur := wafOf(e.g).Current()
 		cfg := cur.Config
 		cfg.Hub = append(append([]waf.HubRule{}, cfg.Hub...), waf.HubRule{Name: r2.Name, Version: r2.Version, BaseID: r2.BaseID, Groups: r2.SecLang})
-		inst, err := engine.Build(cfg)
+		inst, err := enginetest.BuildWAFInstance(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -249,16 +248,16 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 			b.Scenarios.Get(id).Mode = config.BehaviourObserve
 		}
 		b.Scenarios.Get(config.ScenarioWAFRepeat).Mode = config.BehaviourBlock
-		eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
+		eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-365 * 24 * time.Hour)})
 		useBehaviour(e.g, eng)
 		var triggered atomic.Int64
-		eng.Sink = behaviour_engine.Sink{
+		eng.Sink = behaviourtest.EngineSink{
 			Emit: func(_, typ string, _ time.Time, _ any, _ event_log.Index) {
 				if typ == events.BehaviourTriggered {
 					triggered.Add(1)
 				}
 			},
-			Incident: func(behaviour_engine.Incident) {},
+			Incident: func(behaviourtest.EngineIncident) {},
 		}
 		for range 10 {
 			c := e.sendFrom("203.0.113.5", "GET", hubAttack, "", "", nil)

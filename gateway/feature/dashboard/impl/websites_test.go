@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -208,7 +208,7 @@ func TestBlockLongCount(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	for i, lv := range []int{1, 3} {
 		since := now.Add(-time.Duration(i+1) * time.Minute)
-		if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: netclass.Hosting,
+		if err := behaviourtest.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(context.Background(), events.ActiveBlock{ClientKey: fmt.Sprintf("203.0.113.%d", 70+i), KeyBits: 32, NetClass: netclass.Hosting,
 			Source: decisions.Behaviour("login_bruteforce"), Level: lv, DurationS: 86400 * 2, Since: since.Format(time.RFC3339),
 			Until: since.Add(48 * time.Hour).Format(time.RFC3339), Incident: decisions.IncidentOfRecord(fmt.Sprintf("K7QM-4XB%d", 2+i))}); err != nil {
 			t.Fatal(err)

@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
@@ -123,7 +123,7 @@ func TestHumanCheckMoments(t *testing.T) {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourObserve}}
-	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
+	useBehaviour(e.g, behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	blockForWebsite(e.g, blocked_addresses.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: blocked})
 
 	var asked []hot_path.RequestFacts
@@ -182,7 +182,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
-	beh := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	beh := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 
 	al := allowlisttest.NewAllowlistState()
 	opIP := netip.MustParseAddr("203.0.113.10")

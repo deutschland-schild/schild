@@ -29,8 +29,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -39,13 +38,13 @@ var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
 var (
 	crsOnce sync.Once
-	crsInst *engine.Instance
+	crsInst *enginetest.WAFInstance
 )
 
-func crsInstance(t testing.TB) *engine.Instance {
+func crsInstance(t testing.TB) *enginetest.WAFInstance {
 	crsOnce.Do(func() {
 		var err error
-		crsInst, err = engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+		crsInst, err = enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 		if err != nil {
 			panic(err)
 		}
@@ -422,16 +421,16 @@ func TestAtomicSwapUnderLoad(t *testing.T) {
 	// 16 clients on a slow scheduler (-race, few CPUs) can wait longer than the
 	// queue allows or run past eval_timeout: a 503 by design that says nothing
 	// about the swaps. Without both, any failed request is the swap's.
-	wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetEvalLimits(enginetest.EvalLimits{QueueWait: time.Minute})
 	wafOf(e.g).SetTimeout(time.Minute)
-	var instances []*engine.Instance
+	var instances []*enginetest.WAFInstance
 	for i := 0; i < 3; i++ {
 		var local strings.Builder
 		for j := 0; j < 50*i; j++ {
 			id := 1000100 + j
 			fmt.Fprintf(&local, "SecRule ARGS:p%d \"@contains needle%d\" \"id:%d,phase:2,deny,severity:CRITICAL,msg:'probe',t:none\"\n", j, j, id)
 		}
-		inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: local.String()})
+		inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: local.String()})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -18,14 +18,14 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 )
 
 // behaviourOf is the module of the gateway that runs now.
-func behaviourOf(t *testing.T, s *ingressSite) *impl.BehaviourService {
+func behaviourOf(t *testing.T, s *ingressSite) *behaviourtest.BehaviourService {
 	t.Helper()
 	for _, m := range s.app.RunningModules() {
-		if b, ok := m.(*impl.BehaviourService); ok {
+		if b, ok := m.(*behaviourtest.BehaviourService); ok {
 			return b
 		}
 	}

@@ -21,7 +21,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -57,7 +57,7 @@ func waitEnv(t *testing.T) (*tenv, *slowBackend, http.Handler) {
 	e.patient()
 	// Built after TMPDIR is set, so that the files of Coraza lie where the test
 	// looks: a transaction left open shows as a second file of the body.
-	inst, err := engine.Build(engine.Config{BodyLimit: 16 << 20})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{BodyLimit: 16 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}

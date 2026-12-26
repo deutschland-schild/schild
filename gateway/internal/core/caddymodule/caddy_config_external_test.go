@@ -6,7 +6,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	certificates "github.com/deutschland-schild/schild/gateway/feature/certificates/caddymodule"
 	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/no_backend_without_schild"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/site_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
@@ -20,7 +20,7 @@ func init() {
 		return warnings
 	}
 	caddymodule.CheckConfig = func(cfgJSON []byte) (caddymodule.CaddyfileCheck, error) {
-		found, err := no_backend_without_schild.CheckConfig(cfgJSON)
+		found, err := hot_pathtest.FindBackendsWithoutSchild(cfgJSON)
 		if err != nil {
 			return caddymodule.CaddyfileCheck{}, err
 		}

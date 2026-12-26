@@ -18,8 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_counters"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -193,10 +192,10 @@ func TestRequestDefaultsFitAnOffice(t *testing.T) {
 	// eval_timeout; those 503s are not what this test is about. Every request
 	// still takes the whole path (admission, phases, slots), on rules without
 	// the CRS (a fresh engine: the shared CRS instance stays open).
-	wafOf(e.g).SetEvalLimits(request_inspection.EvalLimits{QueueWait: time.Minute})
+	wafOf(e.g).SetEvalLimits(enginetest.EvalLimits{QueueWait: time.Minute})
 	wafOf(e.g).SetTimeout(time.Minute)
 	e.g.SetSettings(s)
-	light, err := engine.Build(engine.Config{})
+	light, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}

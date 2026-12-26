@@ -9,14 +9,13 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
@@ -93,16 +92,16 @@ func SetInstalledAt(ctx context.Context, gw *core.Gateway, at time.Time) error {
 }
 
 // HotPathOf is the hot path of the config that runs in gw.
-func HotPathOf(gw *core.Gateway) *hot_path.HotPathService {
-	return ModuleOf[*hot_path.HotPathService](gw)
+func HotPathOf(gw *core.Gateway) *hot_pathtest.HotPathService {
+	return ModuleOf[*hot_pathtest.HotPathService](gw)
 }
 
 // InspectorOf runs the requests of gw through the rules.
-func InspectorOf(gw *core.Gateway) *request_inspection.Inspector {
+func InspectorOf(gw *core.Gateway) *enginetest.Inspector {
 	return GateOf(gw).Modules().WAF.(interface {
-		Inspector() *request_inspection.Inspector
+		Inspector() *enginetest.Inspector
 	}).Inspector()
 }
 
 // GateOf is the gate that checks the requests of gw.
-func GateOf(gw *core.Gateway) *request_path.Gate { return HotPathOf(gw).Gate() }
+func GateOf(gw *core.Gateway) *hot_pathtest.Gate { return HotPathOf(gw).Gate() }

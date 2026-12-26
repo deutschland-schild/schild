@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
-	behaviour_impl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
@@ -23,13 +23,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
-	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 // BehaviourOf is the module schild.behaviour of gw.
-func BehaviourOf(gw *core.Gateway) *behaviour_impl.BehaviourService {
-	return ModuleOf[*behaviour_impl.BehaviourService](gw)
+func BehaviourOf(gw *core.Gateway) *behaviourtest.BehaviourService {
+	return ModuleOf[*behaviourtest.BehaviourService](gw)
 }
 
 // BlockedAddressesOf is the module schild.blocked_addresses of gw.
@@ -80,24 +80,24 @@ func SentCaddyfilePath(dataDir string) string {
 // a node, and returns how to take it back.
 func SetTestBlockRuns(f func(gw *core.Gateway, incident decisions.Incident)) (undo func()) {
 	g := func(c modules.SchildCore, incident decisions.Incident) { f(core.GatewayOf(c), incident) }
-	behaviour_impl.TestBlockRuns.Store(&g)
-	return func() { behaviour_impl.TestBlockRuns.Store(nil) }
+	behaviourtest.OnBlockRuns.Store(&g)
+	return func() { behaviourtest.OnBlockRuns.Store(nil) }
 }
 
 // SetTestLiftWrite makes f run before a node writes a lift to its group; an
 // error of f is the error of the write.
 func SetTestLiftWrite(f func(gw *core.Gateway, incident decisions.Incident) error) (undo func()) {
 	g := func(c modules.SchildCore, incident decisions.Incident) error { return f(core.GatewayOf(c), incident) }
-	behaviour_impl.TestLiftWrite.Store(&g)
-	return func() { behaviour_impl.TestLiftWrite.Store(nil) }
+	behaviourtest.OnLiftWrite.Store(&g)
+	return func() { behaviourtest.OnLiftWrite.Store(nil) }
 }
 
 // SetTestClientBlocks makes f run while a node releases or erases an
 // address, after it read the blocks of the client and before it acts.
 func SetTestClientBlocks(f func(gw *core.Gateway, done bool)) (undo func()) {
 	g := func(c modules.SchildCore, done bool) { f(core.GatewayOf(c), done) }
-	behaviour_impl.TestClientBlocks.Store(&g)
-	return func() { behaviour_impl.TestClientBlocks.Store(nil) }
+	behaviourtest.OnClientBlocks.Store(&g)
+	return func() { behaviourtest.OnClientBlocks.Store(nil) }
 }
 
 // HumanCheckOf is the browser check of a gateway.
@@ -142,6 +142,6 @@ func SetHumanCheckKeysLook(d time.Duration) (undo func()) {
 // SharedRuleRetry reports whether the last activation failed and optionally
 // advances only this node's retry deadline.
 func SharedRuleRetry(gw *core.Gateway, advance bool) (pending bool) {
-	m, ok := moduleOf[*wafimpl.WAFService](gw)
+	m, ok := moduleOf[*waftest.WAFService](gw)
 	return ok && m.RulesOfGroup().RetryPending(advance)
 }

@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -47,7 +47,7 @@ func TestMonitorCountsObservedRateLimits(t *testing.T) {
 		b.Scenarios.Get(id).Mode = config.BehaviourObserve
 	}
 	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourObserve}}
-	useBehaviour(e.g, behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
+	useBehaviour(e.g, behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {
 		t.Fatal(err)

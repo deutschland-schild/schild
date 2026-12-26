@@ -23,8 +23,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 )
 
 const attack = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
@@ -154,10 +154,10 @@ func TestNoAttackPassesAReload(t *testing.T) {
 }
 
 // wafOf is the module of the gateway that runs now.
-func wafOf(t *testing.T, s *ingressSite) *impl.WAFService {
+func wafOf(t *testing.T, s *ingressSite) *waftest.WAFService {
 	t.Helper()
 	for _, m := range s.app.RunningModules() {
-		if w, ok := m.(*impl.WAFService); ok {
+		if w, ok := m.(*waftest.WAFService); ok {
 			return w
 		}
 	}

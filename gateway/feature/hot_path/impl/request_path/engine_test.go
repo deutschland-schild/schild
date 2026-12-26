@@ -9,8 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
@@ -20,16 +19,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients/released_clientstest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
 
 // testWAF is the module schild.waf without its repositories: crs and local
 // block in their mode and a crowdsec rule only detects.
 type testWAF struct {
-	engine.Engine
-	*request_inspection.Inspector
+	enginetest.WAFEngine
+	*enginetest.Inspector
 	released *released_clientstest.ReleasedClientsState
 	repos    interface { // nil: as above
 		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
@@ -40,7 +38,7 @@ var _ waf.CalledFromHotPath = (*testWAF)(nil)
 
 func newTestWAF() *testWAF {
 	w := &testWAF{released: released_clientstest.NewReleasedClientsState()}
-	w.Inspector = request_inspection.NewInspector(w)
+	w.Inspector = enginetest.NewInspector(w)
 	return w
 }
 
@@ -78,7 +76,7 @@ func (w *testWAF) Effect(website string, repository rules.Repository, id int, mo
 }
 
 // useEngine has g inspect with inst from the next request on.
-func useEngine(g *Gate, inst *engine.Instance) {
+func useEngine(g *Gate, inst *enginetest.WAFInstance) {
 	m := *g.mods.Load()
 	if w, ok := m.WAF.(*testWAF); ok {
 		w.Swap(inst)
@@ -152,7 +150,7 @@ func withoutMonitoring(g *Gate) {
 }
 
 // useBehaviour puts the module schild.behaviour on e, or takes it away (nil).
-func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
+func useBehaviour(g *Gate, e *behaviourtest.BehaviourEngine) {
 	if e == nil {
 		m := *g.mods.Load()
 		m.Behaviour = NoModules().Behaviour
@@ -164,9 +162,9 @@ func useBehaviour(g *Gate, e *behaviour_engine.Engine) {
 
 // useBehaviourWithBots puts the module schild.behaviour on e, next to a module with the bot
 // catalogue.
-func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_contract.BotMatcher) {
+func useBehaviourWithBots(g *Gate, e *behaviourtest.BehaviourEngine, catalogue bots_contract.BotMatcher) {
 	m := *g.mods.Load()
-	m.Behaviour = &behaviour.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}
+	m.Behaviour = &behaviourtest.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}
 	g.UseModules(m)
 }
 

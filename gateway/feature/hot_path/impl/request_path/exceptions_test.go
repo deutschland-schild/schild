@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -26,7 +26,7 @@ SecRule ARGS:probe "@contains quietattack" "id:1000202,phase:2,pass,nolog,setvar
 SecRule ARGS:probe "@contains quietblock" "id:1000203,phase:2,deny,nolog,status:403"
 `
 
-func analyseWith(t *testing.T, inst *engine.Instance, target, body string) hot_path.InspectionFindings {
+func analyseWith(t *testing.T, inst *enginetest.WAFInstance, target, body string) hot_path.InspectionFindings {
 	t.Helper()
 	r := httptest.NewRequest("POST", target, strings.NewReader(body))
 	r.Host = "shop.example"
@@ -58,7 +58,7 @@ func ids(found hot_path.InspectionFindings) map[int]bool {
 // only the operator's exceptions must not count towards waf_repeat; real
 // findings (CRS points, local detection and blocking rules) still do.
 func TestLocalExceptionsAreNoWAFHits(t *testing.T) {
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: measurementExceptions})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5, LocalRules: measurementExceptions})
 	if err != nil {
 		t.Fatal(err)
 	}

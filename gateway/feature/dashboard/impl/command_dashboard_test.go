@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/verify"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_access"
@@ -50,7 +50,7 @@ func takeSnapshot(t *testing.T, st *store.Store) snapshot {
 	_ = st.DB().QueryRow("SELECT id FROM events ORDER BY seq LIMIT 1").Scan(&s.firstEvt)
 	ov, _ := st.Get(ctx, "settings_overlay_v1")
 	s.overlay = string(ov)
-	bs, err := stored_blocks.NewStoredBlocks(st).List(ctx)
+	bs, err := behaviourtest.NewStoredBlocks(st).List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func seed(t *testing.T, h *apptest.Harness) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	if err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: netclass.Unknown, Source: decisions.Behaviour("login_bruteforce"),
+	if err := behaviourtest.NewStoredBlocks(apptest.DatabaseOf(h.Gateway)).Put(ctx, events.ActiveBlock{ClientKey: "203.0.113.51", KeyBits: 32, NetClass: netclass.Unknown, Source: decisions.Behaviour("login_bruteforce"),
 		Level: 1, DurationS: 600, Since: now.Format(time.RFC3339), Until: now.Add(10 * time.Minute).Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-4XWD")}); err != nil {
 		t.Fatal(err)
 	}

@@ -20,8 +20,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -133,10 +133,10 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 			t.Fatalf("%s: call log %+v", scope, c)
 		}
 	}
-	if st := a.h.Module[*impl.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
+	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
-	if d, _ := a.h.Module[*impl.WAFService]().Rule(rules.RepoCRS, "942100"); d.Status != rules.StatusActive {
+	if d, _ := a.h.Module[*waftest.WAFService]().Rule(rules.RepoCRS, "942100"); d.Status != rules.StatusActive {
 		t.Fatalf("disabled by a token without the scope: %+v", d)
 	}
 }
@@ -223,7 +223,7 @@ func TestAgentDisableRule(t *testing.T) {
 	const xss = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
 	matches := func(id int) bool {
 		t.Helper()
-		an, _, err := a.h.Module[*impl.WAFService]().Engine.Current().Probe(httptest.NewRequest("GET", xss, nil), 2*time.Second)
+		an, _, err := a.h.Module[*waftest.WAFService]().Engine.Current().Probe(httptest.NewRequest("GET", xss, nil), 2*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -276,7 +276,7 @@ func TestAgentExceptionRepositories(t *testing.T) {
 	a := hubAgent(t)
 	a.h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}}))
 	tok := a.token(contractapi.ScopeExceptionsWrite, "Coding-Agent")
-	cs := a.h.Module[*impl.WAFService]().Rules(ruleset.Filter{Repository: rules.RepoCrowdsec})
+	cs := a.h.Module[*waftest.WAFService]().Rules(ruleset.Filter{Repository: rules.RepoCrowdsec})
 	if len(cs) == 0 {
 		t.Fatal("no crowdsec rules in the image")
 	}
@@ -338,7 +338,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 			t.Errorf("%s %s: %d", c[0], c[1], w.Code)
 		}
 	}
-	if st := a.h.Module[*impl.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
+	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
 		t.Fatalf("changed: %s", st)
 	}
 }

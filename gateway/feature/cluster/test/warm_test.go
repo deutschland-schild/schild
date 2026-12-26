@@ -5,22 +5,21 @@ package test
 import (
 	"encoding/json"
 	"errors"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
+	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
 
 // loginsOf is what the scenarios of a node count of failed logins of one
 // client key, read through the pages a member would get.
 func loginsOf(g *group_of_gateways.GroupNode, client string) float64 {
 	for cur := 0; cur >= 0; {
-		var page *behaviour_engine.Warm
+		var page *behaviourtest.WarmState
 		page, cur = apptest.BehaviourOf(g.H.Gateway).Engine.WarmPage(cur)
 		for _, c := range page.Clients {
 			if c.Client == client {
@@ -42,7 +41,7 @@ func TestRestartedNodeHoldsTheCountsOfTheGroupWhenItIsReady(t *testing.T) {
 	const client = "198.51.100.90/32"
 	// As if four failed logins had reached web-1 (the engine's own tests
 	// cover how they are counted).
-	apptest.BehaviourOf(a.H.Gateway).Engine.ApplyWarm(&behaviour_engine.Warm{Clients: []behaviour_engine.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
+	apptest.BehaviourOf(a.H.Gateway).Engine.ApplyWarm(&behaviourtest.WarmState{Clients: []behaviourtest.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}}}, false, nil)
 	if err := b.H.Stop(); err != nil {
 		t.Fatal(err)
 	}
@@ -193,12 +192,12 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 		}
 		if q.Cursor == 0 {
 			return json.Marshal(struct {
-				Next  int                    `json:"next"`
-				State *behaviour_engine.Warm `json:"state"`
+				Next  int                      `json:"next"`
+				State *behaviourtest.WarmState `json:"state"`
 			}{
 				Next: 1,
-				State: &behaviour_engine.Warm{
-					Clients: []behaviour_engine.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}},
+				State: &behaviourtest.WarmState{
+					Clients: []behaviourtest.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}},
 				},
 			})
 		}
@@ -206,9 +205,9 @@ func TestWarmStartAbortedPageDoesNotDoubleCount(t *testing.T) {
 			return nil, errors.New("simulated abort on second page")
 		}
 		return json.Marshal(struct {
-			Next  int                    `json:"next"`
-			State *behaviour_engine.Warm `json:"state"`
-		}{Next: -1, State: &behaviour_engine.Warm{}})
+			Next  int                      `json:"next"`
+			State *behaviourtest.WarmState `json:"state"`
+		}{Next: -1, State: &behaviourtest.WarmState{}})
 	})
 
 	b.Start(t)
@@ -239,12 +238,12 @@ func TestWarmFailedClearsOnLaterPass(t *testing.T) {
 			return nil, errors.New("temporary warm failure")
 		}
 		return json.Marshal(struct {
-			Next  int                    `json:"next"`
-			State *behaviour_engine.Warm `json:"state"`
+			Next  int                      `json:"next"`
+			State *behaviourtest.WarmState `json:"state"`
 		}{
 			Next: -1,
-			State: &behaviour_engine.Warm{
-				Clients: []behaviour_engine.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}},
+			State: &behaviourtest.WarmState{
+				Clients: []behaviourtest.WarmClient{{Client: client, LoginFast: 4, LoginSlow: 4, LoginN: 4}},
 			},
 		})
 	})

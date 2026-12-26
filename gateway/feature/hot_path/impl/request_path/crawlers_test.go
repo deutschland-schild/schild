@@ -14,7 +14,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
@@ -335,7 +335,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	withoutMonitoring(e.g)
 	alsoUse(e.g, Modules{})
 	catalogue := c.BotCatalogue().(*botstest.BotsService).BotDetector
-	withBots := &behaviour.EngineForHotPath{Bots: catalogue}
+	withBots := &behaviourtest.EngineForHotPath{Bots: catalogue}
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		if got := withBots.IsFalseBot(uaGooglebot, netip.MustParseAddr(ip)); got != want {
 			t.Errorf("googlebot from %s: impersonator %v, want %v", ip, got, want)
@@ -358,7 +358,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	if res := e.do(t, "GET", "/", "", "", map[string]string{"X-Forwarded-For": googleIP, "User-Agent": uaGooglebot, "Accept": "text/html"}); res.StatusCode != 403 {
 		t.Errorf("browser check without a bot catalogue: %d, want 403", res.StatusCode)
 	}
-	if new(behaviour.EngineForHotPath).IsFalseBot(uaGooglebot, netip.MustParseAddr(otherIP)) {
+	if new(behaviourtest.EngineForHotPath).IsFalseBot(uaGooglebot, netip.MustParseAddr(otherIP)) {
 		t.Error("an impersonator without a bot catalogue")
 	}
 }

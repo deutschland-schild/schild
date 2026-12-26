@@ -8,8 +8,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 )
 
 func TestPrepareBodyTempCleans(t *testing.T) {
@@ -53,7 +52,7 @@ func TestBodiesSpoolToBodyTemp(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := Dir(data)
-	inst, err := engine.Build(engine.Config{BodyLimit: 1 << 20})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{BodyLimit: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +62,8 @@ func TestBodiesSpoolToBodyTemp(t *testing.T) {
 	r := httptest.NewRequest("POST", "/upload", strings.NewReader(body))
 	r.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
 	tx, _ := inst.NewTransaction()
-	request_inspection.ProcessHeaders(tx, r, "192.0.2.1", 40000)
-	if _, _, err := request_inspection.ReadBodyInfo(tx, r, hard_limits.Limits{Body: 1 << 20}); err != nil {
+	enginetest.ProcessRequestHeaders(tx, r, "192.0.2.1", 40000)
+	if _, _, err := enginetest.ReadRequestBody(tx, r, hard_limits.Limits{Body: 1 << 20}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.ProcessRequestBody(); err != nil {

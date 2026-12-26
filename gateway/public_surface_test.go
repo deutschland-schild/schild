@@ -106,6 +106,7 @@ var testPackages = []string{
 	"feature/agentapi/agentapitest",
 	"feature/allowlist/allowlisttest",
 	"feature/audit_log/audittest",
+	"feature/behaviour/behaviourtest",
 	"feature/blocked_addresses/blocked_addressestest",
 	"feature/bots/botstest",
 	"feature/cluster/clustertest",
@@ -114,6 +115,7 @@ var testPackages = []string{
 	"feature/dynamic_routes/dynamic_routestest",
 	"feature/events/eventstest",
 	"feature/geo/geotest",
+	"feature/hot_path/hot_pathtest",
 	"feature/humancheck/humanchecktest",
 	"feature/integrationapi/integrationapitest",
 	"feature/jobs/jobstest",
@@ -122,6 +124,8 @@ var testPackages = []string{
 	"feature/released_clients/released_clientstest",
 	"feature/servercheck/serverchecktest",
 	"feature/storage/storagetest",
+	"feature/waf/waftest",
+	"feature/waf/waftest/enginetest",
 }
 
 // publicPackagesStillOpen are packages anybody can import today, and nobody has decided whether

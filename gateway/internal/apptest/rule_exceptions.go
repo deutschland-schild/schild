@@ -15,8 +15,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
-	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
@@ -103,5 +103,5 @@ func ExceptionGrants(gw *core.Gateway) []contractapi.ExceptionGrant {
 // stored list that is no longer the stored one, as a change that arrives
 // late does.
 func TakeStaleRuleExceptions(gw *core.Gateway, old []byte) error {
-	return ModuleOf[*wafimpl.WAFService](gw).TakeExceptionsOfGroup(context.Background(), old, []byte("[]"))
+	return ModuleOf[*waftest.WAFService](gw).TakeExceptionsOfGroup(context.Background(), old, []byte("[]"))
 }

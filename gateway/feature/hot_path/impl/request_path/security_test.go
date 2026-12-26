@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
@@ -35,7 +35,7 @@ func TestWPLoginActionThroughGate(t *testing.T) {
 			e := newEnv(t, decide.ModeAutoblock)
 			b := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}}
 			b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
-			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+			eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			useBehaviour(e.g, eng)
 			for i := 0; i < 15; i++ {
 				e.do(t, "POST", tc.path, tc.ct, tc.body, map[string]string{"X-Forwarded-For": tc.ip})
@@ -53,7 +53,7 @@ func TestTrustedProxyFallbackNotAutoBlocked(t *testing.T) {
 		Presets: []string{"wordpress"},
 	}
 	b.Scenarios.Get(config.ScenarioLoginBruteforce).Mode = config.BehaviourBlock
-	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 	useBehaviour(e.g, eng)
 
 	// Requests come from 127.0.0.1 (a trusted proxy in newEnv) without X-Forwarded-For,
@@ -88,7 +88,7 @@ func TestSpoofedSearchBotNotExemptFromAggressiveCrawl(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	b := behaviourconfig.BehaviourConfig{}
 	b.Scenarios.Get(config.ScenarioAggressiveCrawl).Mode = config.BehaviourBlock
-	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+	eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 	useBehaviourWithBots(e.g, eng, c.BotCatalogue().(*botstest.BotsService))
 
 	// Spoofed Googlebot from non-Google IP (VerMismatch) must get blocked by aggressive_crawl.

@@ -20,8 +20,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	hot_path_impl "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
@@ -29,7 +28,7 @@ import (
 // LoadedBuild is a gateway that runs, with one website that answers "app ok".
 type LoadedBuild struct {
 	websiteURL string
-	gate       *request_path.Gate
+	gate       *hot_pathtest.Gate
 }
 
 // LoadBuild starts the build with the defaults of its modules, but on free ports and without
@@ -84,14 +83,14 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 		t.Fatal(err)
 	}
 	<-gateway.Started
-	return &LoadedBuild{websiteURL: "http://" + address, gate: gateway.HotPath.(*hot_path_impl.HotPathService).Gate()}
+	return &LoadedBuild{websiteURL: "http://" + address, gate: gateway.HotPath.(*hot_pathtest.HotPathService).Gate()}
 }
 
 // AbsentStages are the fields of request_path.Modules for which the connected hot path has the
 // value for "not there", in their order.
 func (b *LoadedBuild) AbsentStages() []string {
 	var absent []string
-	connected, none := reflect.ValueOf(b.gate.Modules()), reflect.ValueOf(request_path.NoModules())
+	connected, none := reflect.ValueOf(b.gate.Modules()), reflect.ValueOf(hot_pathtest.NoGateModules())
 	for i := range connected.NumField() {
 		stage := connected.Field(i).Interface()
 		if listeners, ok := stage.([]hot_path.FinishedStage); ok {

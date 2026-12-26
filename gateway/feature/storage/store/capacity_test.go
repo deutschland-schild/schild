@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/storage"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
@@ -330,7 +330,7 @@ func TestRetentionPrunesBoundedTables(t *testing.T) {
 	if res.Ended["kept_blocks"] != 1 || res.Allow != 1 {
 		t.Fatalf("%+v", res)
 	}
-	if bs, _ := stored_blocks.NewStoredBlocks(s).List(ctx); len(bs) != 1 || bs[0].ClientKey != "203.0.113.1" {
+	if bs, _ := behaviourtest.NewStoredBlocks(s).List(ctx); len(bs) != 1 || bs[0].ClientKey != "203.0.113.1" {
 		t.Fatalf("%+v", bs)
 	}
 	al, _ := s.ListAllow(ctx)

@@ -16,9 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	behaviourimpl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -345,7 +343,7 @@ func TestAgentLiftRightAfterSet(t *testing.T) {
 	if r := a.h.Visit("GET", "/produkte", attacker, "", ""); r.StatusCode == 403 {
 		t.Fatal("still blocked after the lift")
 	}
-	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()
+	a.h.Module[*behaviourtest.BehaviourService]().FlushBlocks()
 	in, err := stored_events.GetIncident(t.Context(), apptest.DatabaseOf(a.h.Gateway), res.Incident)
 	if err != nil || in.Status != "unblocked" {
 		t.Fatalf("row after the lift: %v %+v", err, in)
@@ -377,8 +375,8 @@ func TestAgentBlockKept(t *testing.T) {
 	if !res.Persisted || res.NetClass != netclass.Hosting {
 		t.Fatalf("%+v", res)
 	}
-	a.h.Module[*behaviourimpl.BehaviourService]().FlushBlocks()
-	rows, err := stored_blocks.NewStoredBlocks(apptest.DatabaseOf(a.h.Gateway)).List(t.Context())
+	a.h.Module[*behaviourtest.BehaviourService]().FlushBlocks()
+	rows, err := behaviourtest.NewStoredBlocks(apptest.DatabaseOf(a.h.Gateway)).List(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Source != decisions.Agent(contractapi.TokenID(tok)) || rows[0].DurationS != 200000 {
 		t.Fatalf("%v %+v", err, rows)
 	}
@@ -387,6 +385,6 @@ func TestAgentBlockKept(t *testing.T) {
 func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
 
 // engine is the engine of the module schild.behaviour of h.
-func engine(h *apptest.Harness) *behaviour_engine.Engine {
-	return h.Module[*behaviourimpl.BehaviourService]().Engine
+func engine(h *apptest.Harness) *behaviourtest.BehaviourEngine {
+	return h.Module[*behaviourtest.BehaviourService]().Engine
 }

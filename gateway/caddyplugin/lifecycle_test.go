@@ -20,8 +20,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
-	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
@@ -208,7 +207,7 @@ func loadSite(t *testing.T, dir string) *App {
 }
 
 // gateOf is the gate the handlers of a loaded config get.
-func gateOf(t *testing.T, a *App) *request_path.Gate {
+func gateOf(t *testing.T, a *App) *hot_pathtest.Gate {
 	t.Helper()
 	g, err := a.Acquire()
 	if err != nil {
@@ -218,12 +217,12 @@ func gateOf(t *testing.T, a *App) *request_path.Gate {
 	if g.HotPath == nil {
 		t.Fatal("no gate after the start")
 	}
-	return g.HotPath.(*hot_path.HotPathService).Gate()
+	return g.HotPath.(*hot_pathtest.HotPathService).Gate()
 }
 
 // gateIn is the gate of a running gateway.
-func gateIn(gw *core.Gateway) *request_path.Gate {
-	return moduleIn[*hot_path.HotPathService](gw).Gate()
+func gateIn(gw *core.Gateway) *hot_pathtest.Gate {
+	return moduleIn[*hot_pathtest.HotPathService](gw).Gate()
 }
 
 // moduleIn is the module of a running gateway that is an M. The test binary has all of them.
@@ -302,7 +301,7 @@ func TestUsagePoolSharesAndReleases(t *testing.T) {
 		t.Fatal("dashboard listener still open after release")
 	}
 	// A request still in a handler of a cleaned up config reaches the gate.
-	if now := inFlight.HotPath.(*hot_path.HotPathService).Gate(); now != g1 {
+	if now := inFlight.HotPath.(*hot_pathtest.HotPathService).Gate(); now != g1 {
 		t.Fatalf("gate after Cleanup: %p, want %p", now, g1)
 	}
 	waitGoroutines(t, before, 60*time.Second)

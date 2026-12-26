@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -19,7 +19,7 @@ import (
 // fakeHub stands for the hub source of a node: what it runs, and what it
 // was handed.
 type fakeHub struct {
-	impl.HubOfGroup
+	waftest.HubOfGroup
 	mu     sync.Mutex
 	info   waf_crowdsec.IndexInfo
 	gz     []byte
@@ -58,7 +58,7 @@ func (f *fakeHub) runs() string {
 }
 
 func hubExchangeOf(f *fakeHub) cluster.GroupExchange {
-	exchange := impl.NewHubExchange(slog.New(slog.DiscardHandler))
+	exchange := waftest.NewHubExchange(slog.New(slog.DiscardHandler))
 	exchange.Use(f, nil)
 	return exchange.GroupExchange()
 }

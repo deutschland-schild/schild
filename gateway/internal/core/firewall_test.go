@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	allowlist_config "github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -28,7 +28,7 @@ import (
 // TestFirewallBlocksLeaveOutOwnAndCapByPriority verifies firewall block filtering and capping (FEAT-10).
 func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: behaviourconfig.BehaviourConfig{}})
+	eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: behaviourconfig.BehaviourConfig{}})
 	eng.Now = func() time.Time { return now }
 
 	res, err := clientip.New([]string{"198.51.100.2/32"}, nil)
@@ -120,7 +120,7 @@ func (h hotPathBehindProxy) GatewayAddresses() func(netip.Prefix) bool {
 // engineBlocks is the module schild.behaviour as far as the firewall asks it.
 type engineBlocks struct {
 	behaviour.Blocks
-	e *behaviour_engine.Engine
+	e *behaviourtest.BehaviourEngine
 }
 
 func (engineBlocks) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }

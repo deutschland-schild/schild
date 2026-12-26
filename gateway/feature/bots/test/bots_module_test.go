@@ -18,7 +18,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
-	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
@@ -64,7 +64,7 @@ func TestReloadOfBots(t *testing.T) {
 			status, verdict = http.StatusForbidden, reqring.VerificationMismatch
 		}
 		s := apptest.ModuleOf[*bots.BotsService](h.Gateway)
-		if apptest.ModuleOf[*behaviour.BehaviourService](h.Gateway).BotCatalogue() != s {
+		if apptest.ModuleOf[*behaviourtest.BehaviourService](h.Gateway).BotCatalogue() != s {
 			t.Errorf("%s: the behaviour rules ask another catalogue", when)
 		}
 		if got := apptest.MonitorOf(h.Gateway).BotVerification(); got != ranges {

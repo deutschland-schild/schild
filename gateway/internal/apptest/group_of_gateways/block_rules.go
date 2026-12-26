@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -58,7 +58,7 @@ func (g *GroupNode) PutKept(t *testing.T, mark int, rows ...events.ActiveBlock) 
 		t.Fatal(err)
 	}
 	defer st.Close()
-	blocks := stored_blocks.NewStoredBlocks(st)
+	blocks := behaviourtest.NewStoredBlocks(st)
 	for _, r := range rows {
 		put := blocks.PutTaken
 		if mark == KeptOwn {

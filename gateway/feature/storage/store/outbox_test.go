@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
@@ -208,11 +208,11 @@ func TestKeptBlockCarriesWhoDecidedIt(t *testing.T) {
 	s := open(t)
 	b := events.ActiveBlock{ClientKey: "203.0.113.1", KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Dashboard, Level: 1, DurationS: 172800,
 		Since: "2026-11-26T10:00:00Z", Until: "2026-11-28T10:00:00Z", Incident: decisions.IncidentOfRecord("K7QM-AAA2")}
-	if err := stored_blocks.NewStoredBlocks(s).Put(ctx, b); err != nil {
+	if err := behaviourtest.NewStoredBlocks(s).Put(ctx, b); err != nil {
 		t.Fatal(err)
 	}
 	b.ClientKey, b.Incident = "203.0.113.2", decisions.IncidentOfRecord("K7QM-AAA3")
-	if err := stored_blocks.NewStoredBlocks(s).PutTaken(ctx, b); err != nil {
+	if err := behaviourtest.NewStoredBlocks(s).PutTaken(ctx, b); err != nil {
 		t.Fatal(err)
 	}
 	// As 0.1.0-alpha.6 wrote rows: without the column.
@@ -222,11 +222,11 @@ func TestKeptBlockCarriesWhoDecidedIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	taken, err := stored_blocks.NewStoredBlocks(s).Taken(ctx)
+	taken, err := behaviourtest.NewStoredBlocks(s).Taken(ctx)
 	if err != nil || len(taken) != 1 || taken[0] != "203.0.113.2" {
 		t.Fatalf("taken %v (%v): want the one block taken from the group, and no row of the build before", taken, err)
 	}
-	if all, _ := stored_blocks.NewStoredBlocks(s).List(ctx); len(all) != 4 {
+	if all, _ := behaviourtest.NewStoredBlocks(s).List(ctx); len(all) != 4 {
 		t.Fatalf("%d kept blocks, want 4", len(all))
 	}
 }
@@ -253,13 +253,13 @@ func TestKeptBlocksOfTheBuildBeforeStayAfterTheUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	rows, err := stored_blocks.NewStoredBlocks(s).List(ctx)
+	rows, err := behaviourtest.NewStoredBlocks(s).List(ctx)
 	want := events.ActiveBlock{ClientKey: "203.0.113.5", KeyBits: 32, NetClass: netclass.Hosting, Source: decisions.Behaviour("path_probing"), Level: 3, DurationS: 172800,
 		Since: since.Format(time.RFC3339), Until: until.Format(time.RFC3339), Incident: decisions.IncidentOfRecord("K7QM-AAA5")}
 	if err != nil || len(rows) != 1 || rows[0] != want {
 		t.Fatalf("kept blocks after the update: %+v (%v), want %+v", rows, err, want)
 	}
-	if taken, err := stored_blocks.NewStoredBlocks(s).Taken(ctx); err != nil || len(taken) != 0 {
+	if taken, err := behaviourtest.NewStoredBlocks(s).Taken(ctx); err != nil || len(taken) != 0 {
 		t.Fatalf("the kept block of the build before counts as taken from a group: %v (%v)", taken, err)
 	}
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -196,7 +196,7 @@ func TestGroupSharesRuleDecisions(t *testing.T) {
 	// off: the rule is switched off on a gateway, with this note.
 	off := func(rule string, want bool, note string) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
-			d, err := g.H.Module[*impl.WAFService]().Rule(rules.RepoCRS, rule)
+			d, err := g.H.Module[*waftest.WAFService]().Rule(rules.RepoCRS, rule)
 			if err != nil || (d.DisabledBy != (author.Kind{})) != want {
 				return false
 			}

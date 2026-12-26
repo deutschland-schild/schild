@@ -15,7 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/waitingpage"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
@@ -26,7 +26,7 @@ import (
 func overload(t *testing.T, h *apptest.Harness, host string) func() {
 	t.Helper()
 	inspector := apptest.InspectorOf(h.Gateway)
-	inspector.SetEvalLimits(request_inspection.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
+	inspector.SetEvalLimits(enginetest.EvalLimits{MaxConcurrent: 1, QueueWait: time.Millisecond})
 	entered, release := make(chan struct{}), make(chan struct{})
 	var held atomic.Bool
 	inspector.TestHook = func(p string) {

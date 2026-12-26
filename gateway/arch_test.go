@@ -354,7 +354,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// only a review sees (notHotPath).
 			_, toManagement := oneOf(managementPackages, target)
 			_, onHotPath := oneOf(hotPathPackages, pkgRel)
-			if onHotPath && !slices.Contains(notHotPath, pkgRel) && (target == storePackage || target == storedEventsPackage || toManagement) {
+			if onHotPath && !slices.Contains(notHotPath, pkgRel) && !isTestPackage(pkgRel) && (target == storePackage || target == storedEventsPackage || toManagement) {
 				t.Errorf("%s: %s is on the hot path and must not import %s", path, pkgRel, target)
 			}
 
@@ -534,10 +534,10 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 }
 
 // isTestPackage reports whether pkg is what a feature offers the tests of others:
-// feature/<name>/<name>test, and audittest of the audit log.
+// feature/<name>/<name>test with what lies below it, and audittest of the audit log.
 func isTestPackage(pkg string) bool {
 	feature := featureOf(pkg)
-	return feature != "" && (pkg == "feature/"+feature+"/"+feature+"test" || pkg == "feature/audit_log/audittest")
+	return feature != "" && (strings.HasPrefix(pkg+"/", "feature/"+feature+"/"+feature+"test/") || pkg == "feature/audit_log/audittest")
 }
 
 // TestTestPackagesAreForTests: what a feature offers the tests of others is imported by tests, by

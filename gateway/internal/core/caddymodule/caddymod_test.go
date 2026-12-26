@@ -14,8 +14,8 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
 	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule" // the handler and the directive
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
@@ -35,13 +35,13 @@ func TestEmbeddedCaddy(t *testing.T) {
 		fmt.Fprintf(w, "ok %d", len(b))
 	}))
 	defer backend.Close()
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
-	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := request_path.NoModules()
+	g := hot_pathtest.NewGate(hot_pathtest.GateSettings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := hot_pathtest.NoGateModules()
 	asks.WAF = embedded_caddy.NewInspector(inst)
 	g.UseModules(asks)
 	g.SetReady(true)
@@ -88,7 +88,7 @@ func TestEmbeddedCaddy(t *testing.T) {
 	if hits.Load() != 1 {
 		t.Fatalf("backend hits %d", hits.Load())
 	}
-	if r, _ := get(request_path.ReadyPath, nil); r.StatusCode != 200 {
+	if r, _ := get(hot_pathtest.ReadyPath, nil); r.StatusCode != 200 {
 		t.Fatal("readyz")
 	}
 	backend.Close()
@@ -104,13 +104,13 @@ func TestEmbeddedCaddy(t *testing.T) {
 func BenchmarkCaddyPath(b *testing.B) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") }))
 	defer backend.Close()
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		b.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
-	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := request_path.NoModules()
+	g := hot_pathtest.NewGate(hot_pathtest.GateSettings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := hot_pathtest.NoGateModules()
 	asks.WAF = embedded_caddy.NewInspector(inst)
 	g.UseModules(asks)
 	g.SetReady(true)

@@ -17,30 +17,27 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/connlimit"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
 // Bind makes g the gate of every config this test loads.
-func Bind(t testing.TB, g *request_path.Gate) {
+func Bind(t testing.TB, g *hot_pathtest.Gate) {
 	t.Helper()
-	BindGateway(t, g, connlimit.New(connlimit.Options{}))
+	BindGateway(t, g, hot_pathtest.NewConnectionLimiter(hot_pathtest.ConnectionLimiterOptions{}))
 }
 
 // BindGateway is Bind with the limiter l.
-func BindGateway(t testing.TB, g *request_path.Gate, l *connlimit.Limiter) {
+func BindGateway(t testing.TB, g *hot_pathtest.Gate, l *hot_pathtest.ConnectionLimiter) {
 	t.Helper()
 	if IsBound() {
 		t.Fatal("another gate is bound")
 	}
-	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: impl.NewHotPathService(config.HotPathConfig{}, &impl.HotPathState{Gate: g, Connections: l}, nil)}
+	gateway := &gateway_of_config.Gateway{Started: make(chan struct{}), HotPath: hot_pathtest.NewHotPathService(config.HotPathConfig{}, &hot_pathtest.HotPathState{Gate: g, Connections: l}, nil)}
 	close(gateway.Started)
 	t.Cleanup(gateway.UseAsStandIn())
 }
@@ -61,7 +58,7 @@ func Stop() error { return caddy.Stop() }
 // RequestsSettled returns the request counter once it has
 // reached atLeast and stands still. schild counts a request after its response
 // is written, so a client can be ahead of the counter.
-func RequestsSettled(t testing.TB, g *request_path.Gate, atLeast int64) int64 {
+func RequestsSettled(t testing.TB, g *hot_pathtest.Gate, atLeast int64) int64 {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	last := int64(-1)
@@ -79,15 +76,15 @@ func RequestsSettled(t testing.TB, g *request_path.Gate, atLeast int64) int64 {
 }
 
 // NewGate is a gate that blocks what the CRS finds, and is in service.
-func NewGate(t testing.TB) *request_path.Gate {
+func NewGate(t testing.TB) *hot_pathtest.Gate {
 	t.Helper()
-	inst, err := engine.Build(engine.Config{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
+	inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{CRS: true, ParanoiaLevel: 1, AnomalyThreshold: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
-	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: res})
-	asks := request_path.NoModules()
+	g := hot_pathtest.NewGate(hot_pathtest.GateSettings{Mode: decide.ModeAutoblock, Resolver: res})
+	asks := hot_pathtest.NoGateModules()
 	asks.WAF = NewInspector(inst)
 	g.UseModules(asks)
 	g.SetReady(true)
@@ -95,15 +92,15 @@ func NewGate(t testing.TB) *request_path.Gate {
 }
 
 // NewInspector inspects with rules, and every repository blocks.
-func NewInspector(rules *engine.Instance) *request_inspection.Inspector {
-	inspector := request_inspection.NewInspector(blocking{rules})
+func NewInspector(rules *enginetest.WAFInstance) *enginetest.Inspector {
+	inspector := enginetest.NewInspector(blocking{rules})
 	inspector.SetTimeout(2 * time.Second)
 	return inspector
 }
 
 // InspectorOf is the one that NewGate gave to g.
-func InspectorOf(g *request_path.Gate) *request_inspection.Inspector {
-	return g.Modules().WAF.(*request_inspection.Inspector)
+func InspectorOf(g *hot_pathtest.Gate) *enginetest.Inspector {
+	return g.Modules().WAF.(*enginetest.Inspector)
 }
 
 // Dir is t.TempDir for tests that load Caddy with a storage folder
@@ -144,7 +141,7 @@ func WriteFile(t testing.TB, dir, name, body string) string {
 
 // blocking is the module schild.waf with one instance and every repository in
 // block.
-type blocking struct{ rules *engine.Instance }
+type blocking struct{ rules *enginetest.WAFInstance }
 
 func (b blocking) Instance() waf.Instance { return b.rules }
 

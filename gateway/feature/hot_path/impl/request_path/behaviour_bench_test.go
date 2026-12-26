@@ -13,8 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -50,7 +50,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			g.RulesOff = func() bool { return true }
 			g.SetReady(true)
 			g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
-			eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
+			eng := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: bm.set, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 			if bm.blocked {
 				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, Duration: time.Hour, Time: time.Now()}, decisions.IncidentOfRecord("AAAA-BBBB"))
 			}

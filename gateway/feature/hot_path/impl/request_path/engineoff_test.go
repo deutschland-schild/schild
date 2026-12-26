@@ -8,8 +8,7 @@ import (
 	"testing"
 
 	"github.com/corazawaf/coraza/v3"
-
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -19,11 +18,11 @@ import (
 func TestNoRequestWithAnEmptyBodyReachesTheBackend(t *testing.T) {
 	for _, directives := range []string{"SecRuleEngine Off", "SecRuleEngine DetectionOnly\nSecRequestBodyAccess Off"} {
 		e := newEnv(t, decide.ModeObserve)
-		inst, err := engine.Build(engine.Config{})
+		inst, err := enginetest.BuildWAFInstance(enginetest.WAFInstanceConfig{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		// engine.Build refuses these directives; only a bug could bring them in.
+		// enginetest.BuildWAFInstance refuses these directives; only a bug could bring them in.
 		if inst.WAF, err = coraza.NewWAF(coraza.NewWAFConfig().WithDirectives(directives)); err != nil {
 			t.Fatal(err)
 		}
