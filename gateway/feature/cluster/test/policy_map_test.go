@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -23,7 +23,7 @@ func humanCheckOf(t testing.TB, g *group_of_gateways.GroupNode, website string) 
 	if e := apptest.HumanCheckOf(t, g.H.Gateway).Lookup(website); e != nil {
 		mode = e.Policy.Mode
 	}
-	return fmt.Sprintf("%s runs mode %s, stored: %s", g.Name, mode, kvOf(g, humancheck.StoreKey))
+	return fmt.Sprintf("%s runs mode %s, stored: %s", g.Name, mode, kvOf(g, humanchecktest.HumanCheckStoreKey))
 }
 
 // A gateway that ran alone and holds website policies of the browser check
@@ -119,7 +119,7 @@ func TestWebsitePoliciesSurviveAFreshNodeInANewGroup(t *testing.T) {
 			}
 			// No record of the empty map is left next to the policy.
 			for _, g := range nodes {
-				if v, origin := group_of_gateways.StateOf(g.H).SharedEntryRecord(humancheck.StoreKey, `["entries"]`); origin != "" {
+				if v, origin := group_of_gateways.StateOf(g.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, `["entries"]`); origin != "" {
 					t.Errorf("%s holds a record of the whole map (%s) next to the policy of a website", g.Name, v)
 				}
 			}
@@ -140,7 +140,7 @@ func TestFirstWebsitePolicyOfAGroupReachesTheOtherNode(t *testing.T) {
 	// The group holds the empty map, as a new group does.
 	b.H.WaitFor("the group holds the empty map of the policies", func() bool {
 		for _, g := range []*group_of_gateways.GroupNode{a, b} {
-			if v, _ := group_of_gateways.StateOf(g.H).SharedEntryRecord(humancheck.StoreKey, `["entries"]`); v != "{}" {
+			if v, _ := group_of_gateways.StateOf(g.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, `["entries"]`); v != "{}" {
 				return false
 			}
 		}
@@ -220,8 +220,8 @@ func TestLastWebsitePolicyOfAGroupIsRemovedOnTheOtherNode(t *testing.T) {
 	}
 	settle("the removal of the last policy did not reach both nodes", held(false))
 	// Both hold the same record of the map, whichever it is.
-	va, _ := group_of_gateways.StateOf(a.H).SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
-	vb, _ := group_of_gateways.StateOf(b.H).SharedEntryRecord(humancheck.StoreKey, `["entries"]`)
+	va, _ := group_of_gateways.StateOf(a.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, `["entries"]`)
+	vb, _ := group_of_gateways.StateOf(b.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, `["entries"]`)
 	if va != vb {
 		t.Errorf("the nodes hold different records of the empty map: web-1 %q, web-2 %q\n%s\n%s", va, vb, humanCheckOf(t, a, website), humanCheckOf(t, b, website))
 	}

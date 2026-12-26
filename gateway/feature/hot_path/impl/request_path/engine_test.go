@@ -12,13 +12,13 @@ import (
 	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	monitoring "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
-	released_clients "github.com/deutschland-schild/schild/gateway/feature/released_clients/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients/released_clientstest"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/request_inspection"
@@ -30,7 +30,7 @@ import (
 type testWAF struct {
 	engine.Engine
 	*request_inspection.Inspector
-	released *released_clients.ReleasedClientsState
+	released *released_clientstest.ReleasedClientsState
 	repos    interface { // nil: as above
 		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
 	}
@@ -39,7 +39,7 @@ type testWAF struct {
 var _ waf.CalledFromHotPath = (*testWAF)(nil)
 
 func newTestWAF() *testWAF {
-	w := &testWAF{released: released_clients.NewReleasedClientsState()}
+	w := &testWAF{released: released_clientstest.NewReleasedClientsState()}
 	w.Inspector = request_inspection.NewInspector(w)
 	return w
 }
@@ -48,11 +48,11 @@ func newTestWAF() *testWAF {
 func wafOf(g *Gate) *testWAF { return g.mods.Load().WAF.(*testWAF) }
 
 // releasedOf are the clients that the rules of g let pass, none in a build without them.
-func releasedOf(g *Gate) *released_clients.ReleasedClientsState {
+func releasedOf(g *Gate) *released_clientstest.ReleasedClientsState {
 	if w, ok := g.mods.Load().WAF.(*testWAF); ok {
 		return w.released
 	}
-	return released_clients.NewReleasedClientsState()
+	return released_clientstest.NewReleasedClientsState()
 }
 
 func (w *testWAF) Released(client netip.Addr, source decisions.Source, now time.Time) bool {
@@ -128,12 +128,12 @@ func alsoUse(g *Gate, m Modules) {
 
 // humanCheckService is schild.humancheck next to a module with the bot
 // catalogue, nil without one.
-func humanCheckService(t *testing.T, state *humancheck.HumanCheckState, catalogue *bots.BotDetector) *humancheck.HumanCheckService {
+func humanCheckService(t *testing.T, state *humanchecktest.HumanCheckState, catalogue *botstest.BotDetector) *humanchecktest.HumanCheckService {
 	t.Helper()
-	service := humancheck.NewHumanCheckService(modules.SchildCore{}, state)
+	service := humanchecktest.NewHumanCheckService(modules.SchildCore{}, state)
 	builtModules := modules.BuiltModules{test_config.Storage(nil)}
 	if catalogue != nil {
-		builtModules = append(builtModules, &bots.BotsService{BotDetector: catalogue})
+		builtModules = append(builtModules, &botstest.BotsService{BotDetector: catalogue})
 	}
 	if err := service.Connect(builtModules); err != nil {
 		t.Fatal(err)
@@ -172,7 +172,7 @@ func useBehaviourWithBots(g *Gate, e *behaviour_engine.Engine, catalogue bots_co
 
 // blockForWebsite puts the module schild.blocked_addresses with these blocks on g.
 func blockForWebsite(g *Gate, blocks ...blocked_addresses_contract.BlockedAddress) {
-	state := blocked_addresses.NewBlockedAddressesState()
+	state := blocked_addressestest.NewBlockedAddressesState()
 	state.PutInForce(blocks)
 	alsoUse(g, Modules{BlockedAddresses: state})
 }

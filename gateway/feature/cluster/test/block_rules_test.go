@@ -23,7 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
@@ -1322,7 +1322,7 @@ func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {
 		return out.AllowlistEntry
 	}
 	allowed := func(ip string) bool {
-		lvl, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).Match(netip.MustParseAddr(ip), time.Now())
+		lvl, _ := apptest.ModuleOf[*allowlisttest.AllowlistService](h.Gateway).Match(netip.MustParseAddr(ip), time.Now())
 		return !lvl.IsZero()
 	}
 	released := func(ip string) bool {

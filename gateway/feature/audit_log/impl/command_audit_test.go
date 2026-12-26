@@ -16,9 +16,9 @@ import (
 
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/author"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -205,19 +205,19 @@ func TestAuditList(t *testing.T) {
 		}
 		return out.String()
 	}
-	if err := allowlist.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
+	if err := allowlisttest.AllowCommand.Run([]string{"203.0.113.7", "-ttl", "24h", "-label", "Office Berlin", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 	var err error
 	shown := test_commands.CaptureStdout(t, func() {
-		err = agentapi.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
+		err = agentapitest.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tokID := regexp.MustCompile(`tok_[0-9a-f]{12}`).FindString(shown)
 	test_commands.CaptureStdout(t, func() {
-		err = accesslock.LockCommand.Run([]string{"on", "default", "--address", "198.51.100.0/24", "-config", cfg, "-data", data})
+		err = accesslocktest.LockCommand.Run([]string{"on", "default", "--address", "198.51.100.0/24", "-config", cfg, "-data", data})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +235,7 @@ func TestAuditList(t *testing.T) {
 	if err := apptest.AuditLogOf(h.Gateway).Move(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := allowlist.AllowCommand.Run([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
+	if err := allowlisttest.AllowCommand.Run([]string{"203.0.113.8", "-config", cfg, "-data", data}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -382,7 +382,7 @@ func TestAuditCheck(t *testing.T) {
 		return out.String(), err
 	}
 	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"} {
-		if err := allowlist.AllowCommand.Run([]string{ip, "-config", cfg, "-data", data}); err != nil {
+		if err := allowlisttest.AllowCommand.Run([]string{ip, "-config", cfg, "-data", data}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -15,14 +15,14 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -47,11 +47,11 @@ var crawlerClock = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // crawlerEnv is a gate in mode with a monitor and the crawler policy p on
 // shop.example (nil: no policy at all).
-func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.CrawlersState, *impl.Monitor) {
+func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlerstest.CrawlersState, *impl.Monitor) {
 	t.Helper()
 	e := newEnv(t, mode)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
-	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
+	eng, err := botstest.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,9 +62,9 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 	t.Cleanup(func() { _ = m.Close() })
 	m.UseBots(eng)
 	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
-	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
+	c := crawlerstest.NewCrawlersState(&botstest.BotsService{BotDetector: eng}, time.Now())
 	if p != nil {
-		st := crawlers.NewPersistentCrawlersState()
+		st := crawlerstest.NewPersistentCrawlersState()
 		st.Entries["shop.example"] = &crawlers_contract.StoredPolicy{Policy: *p, Actor: author.Dashboard}
 		if unk := c.ReplacePolicies(st); len(unk) > 0 {
 			t.Fatalf("unknown bots %v", unk)
@@ -75,7 +75,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlers.Crawl
 }
 
 // botID is the id of a bot in the catalogue c has.
-func botID(t *testing.T, c *crawlers.CrawlersState, name string) uint16 {
+func botID(t *testing.T, c *crawlerstest.CrawlersState, name string) uint16 {
 	t.Helper()
 	id, ok := c.BotCatalogue().BotID(name)
 	if !ok {
@@ -334,14 +334,14 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 	e, c, _ := crawlerEnv(t, decide.ModeAutoblock, nil)
 	withoutMonitoring(e.g)
 	alsoUse(e.g, Modules{})
-	catalogue := c.BotCatalogue().(*bots.BotsService).BotDetector
+	catalogue := c.BotCatalogue().(*botstest.BotsService).BotDetector
 	withBots := &behaviour.EngineForHotPath{Bots: catalogue}
 	for ip, want := range map[string]bool{googleIP: false, otherIP: true} {
 		if got := withBots.IsFalseBot(uaGooglebot, netip.MustParseAddr(ip)); got != want {
 			t.Errorf("googlebot from %s: impersonator %v, want %v", ip, got, want)
 		}
 	}
-	hcg, st := humancheck.NewHumanCheckState(), humancheck.NewPersistentHumanCheckState(time.Now())
+	hcg, st := humanchecktest.NewHumanCheckState(), humanchecktest.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.PutInForce(st)
 	alsoUse(e.g, Modules{HumanCheck: humanCheckService(t, hcg, catalogue)})
@@ -367,12 +367,12 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 // website with a policy: the table lookup, the bot id from the UA cache and
 // the rule (with the impersonator check).
 func BenchmarkCrawlerCheck(b *testing.B) {
-	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
+	eng, err := botstest.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		b.Fatal(err)
 	}
-	c := crawlers.NewCrawlersState(&bots.BotsService{BotDetector: eng}, time.Now())
-	st := crawlers.NewPersistentCrawlersState()
+	c := crawlerstest.NewCrawlersState(&botstest.BotsService{BotDetector: eng}, time.Now())
+	st := crawlerstest.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
 		st.Entries[w] = &crawlers_contract.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
 	}

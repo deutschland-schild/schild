@@ -60,7 +60,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
@@ -613,7 +613,7 @@ func botsNow(o Options) func() time.Time {
 // catalogue was fetched.
 func shippedRangesAt() time.Time {
 	var t time.Time
-	for _, r := range bots.SharedBotDetector().Ranges() {
+	for _, r := range botstest.SharedBotDetector().Ranges() {
 		at, err := time.Parse(time.RFC3339, r.FetchedAt)
 		if err == nil && (t.IsZero() || at.Before(t)) {
 			t = at

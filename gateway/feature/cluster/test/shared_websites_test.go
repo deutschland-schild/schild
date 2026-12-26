@@ -15,11 +15,11 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -41,7 +41,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 	pw := "korrekt-pferd-batterie"
 	// The first keys of the browser check are handed over: from here a
 	// policy leaves at once.
-	sameStored(t, nodes, humancheck.StoreKey, "after the first keys")
+	sameStored(t, nodes, humanchecktest.HumanCheckStoreKey, "after the first keys")
 
 	set := func(g *group_of_gateways.GroupNode, website string) {
 		t.Helper()
@@ -99,7 +99,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
-		for _, key := range []string{crawlers.StoreKey, accesslock.StoreKey, humancheck.StoreKey} {
+		for _, key := range []string{crawlerstest.CrawlerPoliciesStoreKey, accesslocktest.AccessLocksStoreKey, humanchecktest.HumanCheckStoreKey} {
 			sameStored(t, nodes, key, "("+what+")")
 		}
 	}
@@ -153,16 +153,16 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	protection := `["entries","` + website + `"]`
-	onBoth(t, nodes, accesslock.StoreKey, "the protection did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
+	onBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "the protection did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
 		return apptest.AccessLockOf(t, g.H.Gateway).Lookup(website) != nil
 	})
 	onBoth(t, nodes, custom, "the key did not reach both gateways", func(g *group_of_gateways.GroupNode) bool { return apptest.SameJSON(kvOf(g, custom), kvOf(a, custom)) })
 	// The records of the entries nobody will change from here.
 	records := func(g *group_of_gateways.GroupNode) string {
-		return "protection " + recordOf(g, accesslock.StoreKey, protection) + ", key of the sessions " + recordOf(g, accesslock.StoreKey, `["key"]`) +
+		return "protection " + recordOf(g, accesslocktest.AccessLocksStoreKey, protection) + ", key of the sessions " + recordOf(g, accesslocktest.AccessLocksStoreKey, `["key"]`) +
 			", office " + recordOf(g, custom, `o["office"]`)
 	}
-	onBoth(t, nodes, accesslock.StoreKey, "the gateways do not hold the same records", func(g *group_of_gateways.GroupNode) bool {
+	onBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "the gateways do not hold the same records", func(g *group_of_gateways.GroupNode) bool {
 		return records(g) == records(a) && !strings.Contains(records(g), "none")
 	})
 	before := records(a)
@@ -175,7 +175,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if err := apptest.DatabaseOf(b.H.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"23:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
-	onBoth(t, nodes, accesslock.StoreKey, "the maintenance mode did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
+	onBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "the maintenance mode did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
 		m := apptest.AccessLockOf(t, g.H.Gateway).MaintenanceOf(website)
 		return m != nil && m.Message == "back at noon"
 	})
@@ -185,7 +185,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	if err := apptest.DatabaseOf(a.H.Gateway).Put(ctx, custom, []byte(`{"office":{"zone":"north","city":"Bonn"},"night":{"from":"21:00"}}`)); err != nil {
 		t.Fatal(err)
 	}
-	onBoth(t, nodes, accesslock.StoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
+	onBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "the new text of the maintenance mode did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
 		m := apptest.AccessLockOf(t, g.H.Gateway).MaintenanceOf(website)
 		return m != nil && m.Message == "back at one"
 	})

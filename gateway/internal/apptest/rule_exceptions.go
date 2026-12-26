@@ -10,9 +10,9 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/author"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	blocked_addresses_contract "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	wafimpl "github.com/deutschland-schild/schild/gateway/feature/waf/impl"
@@ -28,8 +28,8 @@ const (
 	RulesKey            = waf.RuntimeConfigKey
 	RuleStateByKey      = waf.RuleOwnersKey
 	RuleExceptionsKey   = waf.RuleExceptionsKey
-	WebsiteAllowlistKey = allowlist.WebsiteAllowlistKey
-	WebsiteBlocksKey    = blocked_addresses.StoreKey
+	WebsiteAllowlistKey = allowlisttest.WebsiteAllowlistKey
+	WebsiteBlocksKey    = blocked_addressestest.BlockedAddressesStoreKey
 )
 
 // TakeRulesOfGroup is what the group does with changed settings of the rules, in a build

@@ -16,7 +16,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -188,7 +188,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	}
 	hand := func(entry, value string) {
 		t.Helper()
-		if _, err := group_of_gateways.NodeOf(a.H).Publish(contract.ClassSettings, contract.EntryID(humancheck.StoreKey, entry),
+		if _, err := group_of_gateways.NodeOf(a.H).Publish(contract.ClassSettings, contract.EntryID(humanchecktest.HumanCheckStoreKey, entry),
 			contract.NewValue(entry, []byte(value), a.Name), false, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +206,7 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// Several looks of the loop later the rest of web-2 is still its own.
 	time.Sleep(1500 * time.Millisecond)
 	for _, entry := range []string{`["challenge_key"]`, `["clearance_key"]`, `["keys_rotated_at"]`} {
-		if _, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humancheck.StoreKey, entry); origin != "" {
+		if _, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, entry); origin != "" {
 			t.Errorf("web-2 handed over %s of its own keys", entry)
 		}
 	}
@@ -223,12 +223,12 @@ func TestFirstKeysThatArriveInPartsAreNotMixed(t *testing.T) {
 	// used to hand over its own here, the one record of a second writer.
 	const policies = `["entries"]`
 	time.Sleep(1500 * time.Millisecond)
-	if _, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humancheck.StoreKey, policies); origin != "" {
+	if _, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, policies); origin != "" {
 		t.Errorf("web-2 handed over its own empty map of the policies (the record is of %s)", origin)
 	}
 	hand(policies, `{}`)
 	b.H.WaitFor("web-2 holds the map of the policies of web-1", func() bool {
-		_, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humancheck.StoreKey, policies)
+		_, origin := group_of_gateways.StateOf(b.H).SharedEntryRecord(humanchecktest.HumanCheckStoreKey, policies)
 		return origin == group_of_gateways.NodeOf(a.H).ID()
 	})
 }
@@ -305,7 +305,7 @@ func TestFirstKeysOfTheBrowserCheckAreWrittenByOneNode(t *testing.T) {
 		}
 		n := 0
 		for _, r := range recs {
-			if thing, ok := contract.ThingOf(r.Class, r.ID); !ok || thing != humancheck.StoreKey {
+			if thing, ok := contract.ThingOf(r.Class, r.ID); !ok || thing != humanchecktest.HumanCheckStoreKey {
 				continue
 			}
 			n++

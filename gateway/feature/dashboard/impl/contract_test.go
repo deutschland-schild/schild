@@ -25,11 +25,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/schema"
 	"github.com/deutschland-schild/schild/contract/websites"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -122,7 +122,7 @@ func TestFixturesRoundTrip(t *testing.T) {
 	}{
 		"getOverview": {"Overview", dashboard.Overview{}}, "listEvents": {"EventPage", dashboard.EventPage{}}, "getEvent": {"EventDetail", dashboard.EventDetail{}},
 		"getIncident": {"Incident", dashboard.Incident{}}, "exportIncident": {"IncidentExport", dashboard.IncidentExport{}}, "listRules": {"RulePage", dashboard.RulePage{}}, "getRule": {"RuleDetail", dashboard.RuleDetail{}},
-		"listAllowlist": {"AllowlistPage", allowlist.AllowlistPage{}}, "getMyIP": {"MyIP", allowlist.MyIP{}},
+		"listAllowlist": {"AllowlistPage", allowlisttest.AllowlistPage{}}, "getMyIP": {"MyIP", allowlisttest.MyIP{}},
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
 		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
@@ -163,17 +163,17 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getGroupStatus": {"GroupStatus", cluster.GroupStatus{}},
 		"createBlock":    {"RunningBlock", dashboard.RunningBlock{}},
 		// FEAT-09 step 1
-		"getAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", accesslock.WebsiteAccess{}},
+		"getAccessProtection": {"WebsiteAccess", accesslocktest.WebsiteAccess{}}, "setAccessProtection": {"WebsiteAccess", accesslocktest.WebsiteAccess{}},
 		// FEAT-09
-		"setMaintenance": {"WebsiteAccess", accesslock.WebsiteAccess{}},
+		"setMaintenance": {"WebsiteAccess", accesslocktest.WebsiteAccess{}},
 		// FEAT-07
 		"getCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}}, "setCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}},
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.
-		"getHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
-		"setHumanCheck":    {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
-		"removeHumanCheck": {"WebsiteHumanCheck", humancheck.WebsiteHumanCheck{}},
+		"getHumanCheck":    {"WebsiteHumanCheck", humanchecktest.WebsiteHumanCheck{}},
+		"setHumanCheck":    {"WebsiteHumanCheck", humanchecktest.WebsiteHumanCheck{}},
+		"removeHumanCheck": {"WebsiteHumanCheck", humanchecktest.WebsiteHumanCheck{}},
 	}
 	files, _ := filepath.Glob("../../../../contracts/api/fixtures/client/*.json")
 	if len(files) == 0 {
@@ -488,13 +488,13 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "PATCH", "/settings", map[string]any{"bogus": 1}, 400, "Problem")
 
 	// Allowlist.
-	al := decode[allowlist.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
+	al := decode[allowlisttest.AllowlistPage](t, expect(t, h, "GET", "/allowlist", nil, 200, "AllowlistPage"))
 	if len(al.Items) < 2 {
 		t.Fatalf("allowlist %+v", al)
 	}
 	expect(t, h, "GET", "/allowlist?limit=1", nil, 200, "AllowlistPage")
 	expect(t, h, "GET", "/allowlist/mine", nil, 200, "MyIP")
-	mine := decode[allowlist.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
+	mine := decode[allowlisttest.AllowlistEntry](t, expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Mein Laptop", "ttl": "7d"}, 201, "AllowlistEntry"))
 	expect(t, h, "POST", "/allowlist", map[string]any{"cidr": "0.0.0.0/0", "label": "alle", "level": "no_block"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Büro", "level": "no_block", "ttl": "1y"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Büro", "ttl": "1y"}, 400, "Problem")

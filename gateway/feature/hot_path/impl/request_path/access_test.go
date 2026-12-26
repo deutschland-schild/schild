@@ -10,8 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/access_page"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
@@ -20,12 +19,12 @@ import (
 const lockPassword = "korrekt-pferd-batterie"
 
 // lockEnv is a gate in autoblock with one protected website (shop.example).
-func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslock.AccessLockState) {
+func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslocktest.AccessLockState) {
 	t.Helper()
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
-	l := accesslock.NewAccessLockState()
-	st := accesslock.NewPersistentAccessLockState()
+	l := accesslocktest.NewAccessLockState()
+	st := accesslocktest.NewPersistentAccessLockState()
 	p.Website = "shop.example"
 	en := &accesslock_contract.StoredAccessProtection{Protection: p, Epoch: 1, Actor: author.CLI}
 	if p.Password {
@@ -87,7 +86,7 @@ func TestAccessPathTricks(t *testing.T) {
 func login(t *testing.T, e *tenv, pw, ret, xff string) *http.Response {
 	t.Helper()
 	form := url.Values{"password": {pw}, "return": {ret}}.Encode()
-	req, _ := http.NewRequest("POST", e.srv.URL+access_page.LoginPath, strings.NewReader(form))
+	req, _ := http.NewRequest("POST", e.srv.URL+accesslocktest.AccessLoginPath, strings.NewReader(form))
 	req.Host = "shop.example"
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "text/html")
@@ -141,7 +140,7 @@ func TestAccessLockout(t *testing.T) {
 	e, l := lockEnv(t, access.Protection{Scope: access.ScopePaths, Paths: []string{"/wp-admin/*"}, Password: true})
 	results := map[string]int{}
 	l.OnLoginResult = func(r string) { results[r]++ }
-	for i := 0; i < accesslock.WrongPasswordLimit; i++ {
+	for i := 0; i < accesslocktest.WrongPasswordLimit; i++ {
 		if r := login(t, e, "falsch", "/wp-admin/", "198.51.100.20"); r.StatusCode != 403 {
 			t.Fatalf("wrong %d: %d", i, r.StatusCode)
 		}
@@ -153,7 +152,7 @@ func TestAccessLockout(t *testing.T) {
 	if r := login(t, e, lockPassword, "/wp-admin/", "203.0.113.5"); r.StatusCode != 303 {
 		t.Fatalf("other prefix: %d", r.StatusCode)
 	}
-	if results[accesslock.LoginResultWrong] != accesslock.WrongPasswordLimit || results[accesslock.LoginResultLockedOut] != 1 || results[accesslock.LoginResultOK] != 1 {
+	if results[accesslocktest.LoginResultWrong] != accesslocktest.WrongPasswordLimit || results[accesslocktest.LoginResultLockedOut] != 1 || results[accesslocktest.LoginResultOK] != 1 {
 		t.Fatalf("results %v", results)
 	}
 	if n := e.hits.Load(); n != 0 {

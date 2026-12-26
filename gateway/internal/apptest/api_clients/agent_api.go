@@ -13,17 +13,17 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 // AgentAPIOf is the agent API of a gateway without a harness.
-func AgentAPIOf(t *testing.T, gw *core.Gateway) *agentapi.AgentAPIService {
+func AgentAPIOf(t *testing.T, gw *core.Gateway) *agentapitest.AgentAPIService {
 	t.Helper()
 	for _, m := range gw.RunningModules() {
-		if s, ok := m.(*agentapi.AgentAPIService); ok {
+		if s, ok := m.(*agentapitest.AgentAPIService); ok {
 			return s
 		}
 	}

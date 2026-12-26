@@ -15,7 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
@@ -101,7 +101,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if got := apptest.ModuleOf[*dashboard.DashboardService](h.Gateway).GeoOf(local); got.Country != "FR" || got.ASN != 64499 || apptest.HotPathOf(h.Gateway).NetClass(local) != netclass.Mobile || apptest.HotPathOf(h.Gateway).NetClass(hosting) != netclass.Unknown {
 		t.Errorf("the app asks the old database: %+v", got)
 	}
-	if got := h.Module[*agentapi.AgentAPIService]().Blocks.NetClass(local); got != netclass.Mobile {
+	if got := h.Module[*agentapitest.AgentAPIService]().Blocks.NetClass(local); got != netclass.Mobile {
 		t.Errorf("net class of the agent API %q", got)
 	}
 	// Many people share a mobile address, so it may open more connections.

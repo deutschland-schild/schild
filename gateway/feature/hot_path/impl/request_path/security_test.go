@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -89,7 +89,7 @@ func TestSpoofedSearchBotNotExemptFromAggressiveCrawl(t *testing.T) {
 	b := behaviourconfig.BehaviourConfig{}
 	b.Scenarios.Get(config.ScenarioAggressiveCrawl).Mode = config.BehaviourBlock
 	eng := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
-	useBehaviourWithBots(e.g, eng, c.BotCatalogue().(*bots.BotsService))
+	useBehaviourWithBots(e.g, eng, c.BotCatalogue().(*botstest.BotsService))
 
 	// Spoofed Googlebot from non-Google IP (VerMismatch) must get blocked by aggressive_crawl.
 	blocked := false

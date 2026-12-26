@@ -11,15 +11,15 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	behaviour_impl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	monitoring_impl "github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
@@ -34,8 +34,8 @@ func BehaviourOf(gw *core.Gateway) *behaviour_impl.BehaviourService {
 }
 
 // BlockedAddressesOf is the module schild.blocked_addresses of gw.
-func BlockedAddressesOf(gw *core.Gateway) *blocked_addresses.BlockedAddressesService {
-	return ModuleOf[*blocked_addresses.BlockedAddressesService](gw)
+func BlockedAddressesOf(gw *core.Gateway) *blocked_addressestest.BlockedAddressesService {
+	return ModuleOf[*blocked_addressestest.BlockedAddressesService](gw)
 }
 
 // DynamicRoutesOf is the module schild.dynamic_routes of gw.
@@ -62,7 +62,7 @@ func ConfigHashOf(gw *core.Gateway) string {
 	if rules, ok := moduleOf[waf.Rules](gw); ok {
 		local = rules.LocalRulesText()
 	}
-	return agentapi.ConfigVersion(gw.Core().SettingsJSON(), local)
+	return agentapitest.AgentConfigVersion(gw.Core().SettingsJSON(), local)
 }
 
 // SettingsDropped: settings stored by the dashboard were not applied at the start, and have
@@ -102,26 +102,26 @@ func SetTestClientBlocks(f func(gw *core.Gateway, done bool)) (undo func()) {
 }
 
 // HumanCheckOf is the browser check of a gateway.
-func HumanCheckOf(t testing.TB, gw *core.Gateway) *humancheck.HumanCheckService {
+func HumanCheckOf(t testing.TB, gw *core.Gateway) *humanchecktest.HumanCheckService {
 	t.Helper()
-	return ModuleOf[*humancheck.HumanCheckService](gw)
+	return ModuleOf[*humanchecktest.HumanCheckService](gw)
 }
 
 // AccessLockOf are the access locks of a gateway.
-func AccessLockOf(t testing.TB, gw *core.Gateway) *accesslock.AccessLockService {
+func AccessLockOf(t testing.TB, gw *core.Gateway) *accesslocktest.AccessLockService {
 	t.Helper()
-	return ModuleOf[*accesslock.AccessLockService](gw)
+	return ModuleOf[*accesslocktest.AccessLockService](gw)
 }
 
 const UaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
 
 // CrawlersOf is the crawler control of a gateway.
-func CrawlersOf(t testing.TB, gw *core.Gateway) *crawlers.CrawlersService {
+func CrawlersOf(t testing.TB, gw *core.Gateway) *crawlerstest.CrawlersService {
 	t.Helper()
-	return ModuleOf[*crawlers.CrawlersService](gw)
+	return ModuleOf[*crawlerstest.CrawlersService](gw)
 }
 
-func BlockTraining(t *testing.T, s *crawlers.CrawlersService, website string) {
+func BlockTraining(t *testing.T, s *crawlerstest.CrawlersService, website string) {
 	t.Helper()
 	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
@@ -136,8 +136,8 @@ func SetHumanCheckKeysLook(d time.Duration) (undo func()) {
 	if d <= 0 {
 		v = -1
 	}
-	old := humancheck.KeysLookNS.Swap(v)
-	return func() { humancheck.KeysLookNS.Store(old) }
+	old := humanchecktest.KeysLookNS.Swap(v)
+	return func() { humanchecktest.KeysLookNS.Store(old) }
 }
 
 // SharedRuleRetry reports whether the last activation failed and optionally

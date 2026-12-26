@@ -22,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
@@ -54,7 +54,7 @@ func crsInstance(t testing.TB) *engine.Instance {
 }
 
 type tenv struct {
-	allow    *allowlist.AllowlistState
+	allow    *allowlisttest.AllowlistState
 	g        *Gate
 	st       *store.Store
 	ev       *events_impl.Log
@@ -91,7 +91,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 	useEngine(g, crsInstance(t))
-	e.allow = allowlist.NewAllowlistState()
+	e.allow = allowlisttest.NewAllowlistState()
 	gp := filepath.Join(t.TempDir(), "geo.mmdb")
 	_ = geo.WriteFixture(gp)
 	db, _ := geo.OpenGeoDatabase(gp)
@@ -154,7 +154,7 @@ func runInProcess(t *testing.T, mode string, fn func(t *testing.T, e *tenv)) {
 		e.ev.Validate = true
 		g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 		useEngine(g, inst)
-		e.allow = allowlist.NewAllowlistState()
+		e.allow = allowlisttest.NewAllowlistState()
 		alsoUse(g, Modules{Allowlist: e.allow, Geo: geoReader, Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
 		g.Log = quiet
 		g.SetReady(true)
@@ -505,7 +505,7 @@ func BenchmarkGateOverhead(b *testing.B) {
 			res, _ := clientip.New([]string{"127.0.0.1/32"}, nil)
 			g := New(Settings{Mode: decide.ModeAutoblock, Resolver: res})
 			useEngine(g, crsInstance(b))
-			alsoUse(g, Modules{Allowlist: allowlist.NewAllowlistState()})
+			alsoUse(g, Modules{Allowlist: allowlisttest.NewAllowlistState()})
 			backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "ok") })
 			var h http.Handler = backend
 			if withGate {

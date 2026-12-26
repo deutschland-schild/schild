@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
@@ -54,7 +54,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 			if bm.blocked {
 				eng.SetAgentBlock(behaviour.NewBlock{Client: netip.MustParseAddr(ip), By: decisions.Dashboard, Duration: time.Hour, Time: time.Now()}, decisions.IncidentOfRecord("AAAA-BBBB"))
 			}
-			alsoUse(g, Modules{Allowlist: allowlist.NewAllowlistState()})
+			alsoUse(g, Modules{Allowlist: allowlisttest.NewAllowlistState()})
 			useBehaviour(g, eng)
 			blockForWebsite(g, bm.site...)
 			h := g.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))

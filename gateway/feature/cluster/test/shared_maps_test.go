@@ -13,11 +13,11 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -34,7 +34,7 @@ func TestGroupSharesAccessProtections(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	website := a.H.Gateway.Websites().Websites[0].ID
-	const key = accesslock.StoreKey
+	const key = accesslocktest.AccessLocksStoreKey
 	scope := func(want string) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
 			e := apptest.AccessLockOf(t, g.H.Gateway).Lookup(website)
@@ -127,7 +127,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	website := a.H.Gateway.Websites().Websites[0].ID
-	const key = crawlers.StoreKey
+	const key = crawlerstest.CrawlerPoliciesStoreKey
 	set := func(g *group_of_gateways.GroupNode, categories map[string]string) {
 		t.Helper()
 		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard, User: "admin"}); err != nil {
@@ -170,7 +170,7 @@ func TestGroupSharesChangesOfTheBrowserCheck(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	website := a.H.Gateway.Websites().Websites[0].ID
-	const key = humancheck.StoreKey
+	const key = humanchecktest.HumanCheckStoreKey
 	mode := func(want string) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
 			e := apptest.HumanCheckOf(t, g.H.Gateway).Lookup(website)
@@ -260,8 +260,8 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 		return e != nil && e.Protection.Scope == access.ScopeSite && m != nil && m.Message == "back at noon" &&
 			c != nil && c.Policy.Categories["ai_training"] == cc.Block
 	}
-	onBoth(t, nodes, accesslock.StoreKey, "the protection, the maintenance mode and the crawler policy of web-1 are not on both gateways", all)
-	staysOnBoth(t, nodes, accesslock.StoreKey, "both gateways hold what web-1 brought", all)
-	sameStored(t, nodes, accesslock.StoreKey, "after web-1 joined")
-	sameStored(t, nodes, crawlers.StoreKey, "after web-1 joined")
+	onBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "the protection, the maintenance mode and the crawler policy of web-1 are not on both gateways", all)
+	staysOnBoth(t, nodes, accesslocktest.AccessLocksStoreKey, "both gateways hold what web-1 brought", all)
+	sameStored(t, nodes, accesslocktest.AccessLocksStoreKey, "after web-1 joined")
+	sameStored(t, nodes, crawlerstest.CrawlerPoliciesStoreKey, "after web-1 joined")
 }

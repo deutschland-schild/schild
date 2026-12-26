@@ -13,10 +13,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	agent_config "github.com/deutschland-schild/schild/gateway/feature/agentapi/config"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	allowlist_config "github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
@@ -35,7 +35,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	al := allowlist.NewAllowlistState()
+	al := allowlisttest.NewAllowlistState()
 	al.ReplaceEntries([]store.AllowEntry{
 		{ID: "allow-1", CIDR: "198.51.100.3/32", Level: allow.NoBlock},
 		// One address inside an IPv6 /64: the block of the /64 would drop it.
@@ -43,12 +43,12 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	})
 
 	gw := new(Gateway)
-	set := &moduleSet{running: modules.BuiltModules{hotPathBehindProxy{proxies: res}, allowlist.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
+	set := &moduleSet{running: modules.BuiltModules{hotPathBehindProxy{proxies: res}, allowlisttest.NewAllowlistService(allowlist_config.AllowlistConfig{}, modules.SchildCore{}, al), engineBlocks{e: eng}, test_config.Storage(nil)}}
 	if err := set.connect(); err != nil {
 		t.Fatal(err)
 	}
 	gw.modules.Store(set)
-	api := agentapi.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapi.AgentAPIState))
+	api := agentapitest.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapitest.AgentAPIState))
 	if err := api.Connect(set.running); err != nil {
 		t.Fatal(err)
 	}

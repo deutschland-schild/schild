@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -51,10 +51,10 @@ func crawlerVisit(t *testing.T, a *apptestAgent, ua, ip string) int {
 const uaGPTBot = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
 
 // storedPolicies are the policies in schild.db, none before the first change.
-func storedPolicies(t *testing.T, a *apptestAgent) *crawlers.PersistentCrawlersState {
+func storedPolicies(t *testing.T, a *apptestAgent) *crawlerstest.PersistentCrawlersState {
 	t.Helper()
-	st := crawlers.NewPersistentCrawlersState()
-	raw, err := apptest.DatabaseOf(a.h.Gateway).Get(t.Context(), crawlers.StoreKey)
+	st := crawlerstest.NewPersistentCrawlersState()
+	raw, err := apptest.DatabaseOf(a.h.Gateway).Get(t.Context(), crawlerstest.CrawlerPoliciesStoreKey)
 	if errors.Is(err, store.ErrNotFound) {
 		return st
 	}

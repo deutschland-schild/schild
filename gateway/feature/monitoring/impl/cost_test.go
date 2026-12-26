@@ -12,7 +12,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
@@ -33,7 +33,7 @@ func referenceClassifyUA(ua string) uaclass.Info {
 			b[i] = c + 'a' - 'A'
 		}
 	}
-	e := bots.SharedBotDetector()
+	e := botstest.SharedBotDetector()
 	entry, catName := e.Catalogue().Match(ua)
 	cat := -1
 	for i, c := range cm.BotCategories {
@@ -130,7 +130,7 @@ var uaCorpus = []string{
 }
 
 func TestClassifyUAMatchesReference(t *testing.T) {
-	c := newUserAgentCache(bots.SharedBotDetector())
+	c := newUserAgentCache(botstest.SharedBotDetector())
 	for _, ua := range uaCorpus {
 		want := referenceClassifyUA(ua)
 		if got := classifyUA(ua); got != want {
@@ -143,7 +143,7 @@ func TestClassifyUAMatchesReference(t *testing.T) {
 		}
 	}
 	// Every catalogue and automation token alone and embedded.
-	cat := bots.SharedBotDetector().Catalogue()
+	cat := botstest.SharedBotDetector().Catalogue()
 	toks := append([]string(nil), cat.AutomationTokens...)
 	for _, b := range cat.Bots {
 		toks = append(toks, b.UAMatch...)
@@ -186,7 +186,7 @@ func TestStandInTokensKeepTheirCategory(t *testing.T) {
 // The cache is fixed in size: a flood of distinct user agents only replaces
 // slots and never returns a wrong class.
 func TestUACacheBoundedAndCorrect(t *testing.T) {
-	c := newUserAgentCache(bots.SharedBotDetector())
+	c := newUserAgentCache(botstest.SharedBotDetector())
 	for i := 0; i < 50000; i++ {
 		ua := uaCorpus[i%len(uaCorpus)] + " v" + strconv.Itoa(i)
 		if got, want := c.classify(ua), referenceClassifyUA(ua[:min(len(ua), uaclass.MaxBytes)]); got != want {
@@ -194,8 +194,8 @@ func TestUACacheBoundedAndCorrect(t *testing.T) {
 		}
 	}
 	vs := []uaclass.Info{{Class: 5, Browser: 8, OS: 7, Device: 4, Bot: 12, ID: 0}, {Class: 0, Browser: 0, OS: 0, Device: 0, Bot: 0, ID: 0}, {Class: 2, Browser: 3, OS: 4, Device: 1, Bot: 11, ID: 0}, {Class: 0, Browser: 8, OS: 7, Device: 4, Bot: 12, ID: 0}}
-	for id := 1; id <= bots.SharedBotDetector().NumBots(); id++ {
-		vs = append(vs, uaclass.OfBot(uint16(id), bots.SharedBotDetector().Category(uint16(id))))
+	for id := 1; id <= botstest.SharedBotDetector().NumBots(); id++ {
+		vs = append(vs, uaclass.OfBot(uint16(id), botstest.SharedBotDetector().Category(uint16(id))))
 	}
 	for _, v := range vs {
 		p := packUA(v)

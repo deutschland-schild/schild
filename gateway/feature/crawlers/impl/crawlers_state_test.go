@@ -10,8 +10,8 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
 )
 
@@ -26,13 +26,13 @@ func ruleName(r uint8) string {
 	return names[r]
 }
 
-func engine(t testing.TB) *bots.BotsService {
+func engine(t testing.TB) *botstest.BotsService {
 	t.Helper()
-	e, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return clock })
+	e, err := botstest.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &bots.BotsService{BotDetector: e}
+	return &botstest.BotsService{BotDetector: e}
 }
 
 func control(t testing.TB, p cc.Policy) (*CrawlersState, *CompiledPolicy) {
@@ -78,7 +78,7 @@ func TestTableMatchesContract(t *testing.T) {
 		}
 		for id := 1; id <= e.NumBots(); id++ {
 			b := e.Bot(uint16(id))
-			want := cc.RuleFor(p, b.ID, b.Category, bots.VerificationName(e.Verify(uint16(id), a)))
+			want := cc.RuleFor(p, b.ID, b.Category, botstest.VerificationName(e.Verify(uint16(id), a)))
 			if got := ruleName(tb.BlockingRule(uint16(id), a)); got != want {
 				t.Fatalf("round %d, %s (%s): %s, want %s", round, b.ID, b.Category, got, want)
 			}
@@ -195,11 +195,11 @@ func other(t *testing.T) bots_contract.Bots {
 	c := *engine(t).Catalogue()
 	c.Bots = slices.Clone(c.Bots)
 	slices.Reverse(c.Bots)
-	e, err := bots.NewBotDetectorFromCatalogue(&c, bots_config.BotsConfig{}, func() time.Time { return clock })
+	e, err := botstest.NewBotDetectorFromCatalogue(&c, bots_config.BotsConfig{}, func() time.Time { return clock })
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &bots.BotsService{BotDetector: e}
+	return &botstest.BotsService{BotDetector: e}
 }
 
 // Policies need a bot catalogue to block. They follow the one of the config that

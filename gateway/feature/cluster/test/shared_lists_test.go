@@ -15,7 +15,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/config"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/feature/allowlist"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -205,8 +205,8 @@ func TestGroupSharesWebsiteAllowlistAndBlocks(t *testing.T) {
 	}
 
 	// Own addresses.
-	own := func(g *group_of_gateways.GroupNode) *allowlist.AllowlistService {
-		return apptest.ModuleOf[*allowlist.AllowlistService](g.H.Gateway)
+	own := func(g *group_of_gateways.GroupNode) *allowlisttest.AllowlistService {
+		return apptest.ModuleOf[*allowlisttest.AllowlistService](g.H.Gateway)
 	}
 	passes := func(g *group_of_gateways.GroupNode, ip string) bool {
 		lvl, _, _ := own(g).MatchFor(netip.MustParseAddr(ip), website, time.Now())

@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/feature/allowlist"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -94,7 +94,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	}
 	cli.Close()
 	h.WaitFor("CLI allowlist entry", func() bool {
-		lvl, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).Match(apptest.MustAddr("203.0.113.77"), time.Now())
+		lvl, _ := apptest.ModuleOf[*allowlisttest.AllowlistService](h.Gateway).Match(apptest.MustAddr("203.0.113.77"), time.Now())
 		return lvl == allow.BypassWAF
 	})
 	if err := h.Stop(); err != nil {

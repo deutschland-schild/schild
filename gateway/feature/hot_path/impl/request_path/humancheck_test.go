@@ -12,16 +12,16 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -33,7 +33,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 
-	eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
+	eng, err := botstest.NewBotDetector(bots_config.BotsConfig{}, func() time.Time { return crawlerClock })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +45,8 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 	m.UseBots(eng)
 	alsoUse(e.g, Modules{Finished: []hot_path.FinishedStage{m}})
 
-	hcg := humancheck.NewHumanCheckState()
-	st := humancheck.NewPersistentHumanCheckState(time.Now())
+	hcg := humanchecktest.NewHumanCheckState()
+	st := humanchecktest.NewPersistentHumanCheckState(time.Now())
 	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{
 		Policy: hc.Policy{
 			Website: "shop.example",
@@ -184,7 +184,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviour_engine.NewEmptyEngine(behaviour_engine.Config{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 
-	al := allowlist.NewAllowlistState()
+	al := allowlisttest.NewAllowlistState()
 	opIP := netip.MustParseAddr("203.0.113.10")
 	siteIP := netip.MustParseAddr("203.0.113.20")
 	siteIPFree := netip.MustParseAddr("203.0.113.21")

@@ -12,7 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -56,7 +56,7 @@ func TestAccessProtectionDashboard(t *testing.T) {
 		t.Fatalf("set: %d %s", code, body)
 	}
 	validate(t, "WebsiteAccess", body)
-	var st accesslock.WebsiteAccess
+	var st accesslocktest.WebsiteAccess
 	_ = json.Unmarshal(body, &st)
 	if st.Protection == nil || !st.Protection.Password || st.Protection.Actor != author.Dashboard {
 		t.Fatalf("state: %s", body)
@@ -154,10 +154,10 @@ func TestMaintenanceMode(t *testing.T) {
 	if code, body := h.API("PUT", accessPath, map[string]any{"scope": "paths", "paths": []string{"/wp-admin/*"}, "password": "korrekt-pferd", "own_networks": false}); code != 200 {
 		t.Fatalf("protection: %d %s", code, body)
 	}
-	state := func(b []byte) accesslock.WebsiteAccess {
+	state := func(b []byte) accesslocktest.WebsiteAccess {
 		t.Helper()
 		validate(t, "WebsiteAccess", b)
-		var st accesslock.WebsiteAccess
+		var st accesslocktest.WebsiteAccess
 		if err := json.Unmarshal(b, &st); err != nil {
 			t.Fatal(err)
 		}

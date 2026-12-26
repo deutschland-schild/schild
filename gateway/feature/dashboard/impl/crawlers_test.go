@@ -14,7 +14,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
-	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -49,7 +49,7 @@ func TestCrawlerStaleBotID(t *testing.T) {
 	h.Login()
 	id := websiteID(t, h)
 	raw := fmt.Sprintf(`{"entries":{%q:{"policy":{"bots":{"claudebot":"block","dropped-bot":"block"}},"updated_at":"2026-11-02T10:00:00Z","actor":"dashboard"}}}`, id)
-	if err := apptest.DatabaseOf(h.Gateway).Put(context.Background(), crawlers.StoreKey, []byte(raw)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(context.Background(), crawlerstest.CrawlerPoliciesStoreKey, []byte(raw)); err != nil {
 		t.Fatal(err)
 	}
 	dir := h.Dir

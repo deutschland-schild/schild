@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
-func benchMonitor(b *testing.B, g *Gate, eng *bots.BotDetector, withRing bool) {
+func benchMonitor(b *testing.B, g *Gate, eng *botstest.BotDetector, withRing bool) {
 	cfg := impl.MonitorConfig{StoragePath: b.TempDir(), Log: quiet}
 	if withRing {
 		r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: cfg.StoragePath, RawPath: func(string) bool { return true }})
@@ -56,7 +56,7 @@ func BenchmarkGateMonitoring(b *testing.B) {
 			g.RulesOff = func() bool { return true }
 			g.SetReady(true)
 			g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
-			eng, err := bots.NewBotDetector(bots_config.BotsConfig{}, nil)
+			eng, err := botstest.NewBotDetector(bots_config.BotsConfig{}, nil)
 			if err != nil {
 				b.Fatal(err)
 			}

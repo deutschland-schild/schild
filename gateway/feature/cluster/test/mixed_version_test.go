@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -261,12 +261,12 @@ func TestMixedVersionFirstPolicyHoldsAfterTheLastUpgrade(t *testing.T) {
 	t.Log("while the versions differed: " + p.read("window"))
 	b.Start(t)
 	group_of_gateways.InService(t, a, b)
-	onBoth(t, nodes, humancheck.StoreKey, "after the last upgrade the gateways do not both run the policy", func(g *group_of_gateways.GroupNode) bool {
+	onBoth(t, nodes, humanchecktest.HumanCheckStoreKey, "after the last upgrade the gateways do not both run the policy", func(g *group_of_gateways.GroupNode) bool {
 		e := apptest.HumanCheckOf(t, g.H.Gateway).Lookup(website)
 		return e != nil && e.Policy.Mode == hc.ModeAlways
 	})
-	sameStored(t, nodes, humancheck.StoreKey, "after the last upgrade")
-	staysOnBoth(t, nodes, humancheck.StoreKey, "both gateways ran the policy after the last upgrade", func(g *group_of_gateways.GroupNode) bool {
+	sameStored(t, nodes, humanchecktest.HumanCheckStoreKey, "after the last upgrade")
+	staysOnBoth(t, nodes, humanchecktest.HumanCheckStoreKey, "both gateways ran the policy after the last upgrade", func(g *group_of_gateways.GroupNode) bool {
 		e := apptest.HumanCheckOf(t, g.H.Gateway).Lookup(website)
 		return e != nil && e.Policy.Mode == hc.ModeAlways
 	})

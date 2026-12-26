@@ -9,7 +9,7 @@ import (
 
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
-	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
@@ -44,11 +44,11 @@ func StateAlone(gw *core.Gateway) *clusterimpl.ClusterState {
 // AgeHumanCheckKeys sets when the keys of the browser check were rotated
 // (tests of the rotation). It goes the way of a value of the group.
 func AgeHumanCheckKeys(ctx context.Context, gw *core.Gateway, at time.Time) error {
-	old, err := apptest.DatabaseOf(gw).Get(ctx, humancheck.StoreKey)
+	old, err := apptest.DatabaseOf(gw).Get(ctx, humanchecktest.HumanCheckStoreKey)
 	if err != nil {
 		return err
 	}
-	var st humancheck.PersistentHumanCheckState
+	var st humanchecktest.PersistentHumanCheckState
 	if err := json.Unmarshal(old, &st); err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func AgeHumanCheckKeys(ctx context.Context, gw *core.Gateway, at time.Time) erro
 	if err != nil {
 		return err
 	}
-	return StateAlone(gw).TakeSharedValue(ctx, humancheck.StoreKey, old, next)
+	return StateAlone(gw).TakeSharedValue(ctx, humanchecktest.HumanCheckStoreKey, old, next)
 }
 
 // SetSharedSafety sets after how long the loop of the shared things works

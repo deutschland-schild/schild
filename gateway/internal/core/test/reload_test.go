@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
-	level, _, _ := apptest.ModuleOf[*allowlist.AllowlistService](h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
+	level, _, _ := apptest.ModuleOf[*allowlisttest.AllowlistService](h.Gateway).MatchFor(netip.MustParseAddr(ip), "", time.Now())
 	return !level.IsZero()
 }
 

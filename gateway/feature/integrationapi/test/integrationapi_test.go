@@ -18,9 +18,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -361,7 +361,7 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 	same("suggestException", c1, b1, c2, b2, 404)
 
 	// 2. Website-scoped manual block: blocks 127.0.0.1 on A only, B stays 200.
-	var blkA blocked_addresses.BlockEntry
+	var blkA blocked_addressestest.BlockedAddressEntry
 	_ = json.Unmarshal([]byte(p.Ok("createBlock", 201, "POST", "/blocks", shA, map[string]any{
 		"ip": "127.0.0.1", "duration_s": 300, "reason": "scanner on a",
 	})), &blkA)
@@ -387,14 +387,14 @@ func TestIntegrationAPIIsolation(t *testing.T) {
 
 	// 3. Website-scoped own IP: beats A's manual block (own IP > website block),
 	// and never leaks to B.
-	var allowA allowlist.PortalAllowlistEntry
+	var allowA allowlisttest.PortalAllowlistEntry
 	_ = json.Unmarshal([]byte(p.Ok("createAllowlistEntry", 201, "POST", "/allowlist", shA, map[string]any{
 		"ip": "127.0.0.1", "label": "office a",
 	})), &allowA)
 	if allowA.ID == "" || allowA.Level != allow.NoBlock || !allowA.Removable {
 		t.Fatalf("createAllowlistEntry: %+v", allowA)
 	}
-	if raw, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), allowlist.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
+	if raw, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), allowlisttest.WebsiteAllowlistKey); err != nil || !strings.Contains(string(raw), `"token_label":"hoster-a"`) {
 		t.Errorf("the stored own IP does not name the portal key that set it: %v %s", err, raw)
 	}
 	if b := p.Ok("listAllowlist", 200, "GET", "/allowlist", shA, nil); !strings.Contains(b, allowA.ID) {

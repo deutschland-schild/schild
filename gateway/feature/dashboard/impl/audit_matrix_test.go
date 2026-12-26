@@ -24,8 +24,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
-	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
@@ -420,7 +420,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	t.Run("addAllowlistEntry", func(t *testing.T) {
 		label := m.marks.Listed("allowlist.label")
 		b := m.call(t, "POST", "/allowlist", map[string]any{"ip": "203.0.113.52", "label": label, "level": "no_block", "ttl": "24h"}, 201)
-		var e allowlist.AllowlistEntry
+		var e allowlisttest.AllowlistEntry
 		_ = json.Unmarshal(b, &e)
 		allowID = e.ID
 		m.entries(t, "addAllowlistEntry", want{Action: "allowlist.add", Subject: e.ID, Fields: map[string]field{
@@ -444,7 +444,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if code != 201 {
 			t.Fatalf("allowMyIP: %d %s", code, b)
 		}
-		var e allowlist.AllowlistEntry
+		var e allowlisttest.AllowlistEntry
 		_ = json.Unmarshal(b, &e)
 		m.entries(t, "allowMyIP", want{Action: "allowlist.add", Subject: e.ID, Fields: map[string]field{
 			"/ip":    {Change: "added", After: loopback},
@@ -1254,7 +1254,7 @@ func agentCall(h *apptest.Harness, method, path, token, body string) *httptest.R
 		r.Header.Set("Content-Type", "application/json")
 	}
 	w := httptest.NewRecorder()
-	h.Module[*agentapi.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
+	h.Module[*agentapitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 
@@ -1539,7 +1539,7 @@ func TestAuditPrivacy(t *testing.T) {
 
 	// The address in entries: an own IP that was set and removed, a block,
 	// an access lock that lets it in. Another address next to it.
-	var own allowlist.AllowlistEntry
+	var own allowlisttest.AllowlistEntry
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": "Kundin", "level": "no_block", "ttl": "24h"}, 201, ""), &own)
 	expect(t, h, "DELETE", "/allowlist/"+own.ID, nil, 204, "")
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": other, "label": "Büro", "level": "no_block", "ttl": "24h"}, 201, ""), &own)
@@ -1655,7 +1655,7 @@ func TestAuditPrivacyOwnIP(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	const ip = "203.0.113.90"
-	var own allowlist.AllowlistEntry
+	var own allowlisttest.AllowlistEntry
 	_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": "Kundin", "level": "no_block", "ttl": "never"}, 201, ""), &own)
 	log := dashLog(t, h)
 	log.Fresh()
@@ -1694,7 +1694,7 @@ func TestAuditPrivacyExportIsWhole(t *testing.T) {
 	const ip = "203.0.113.91"
 	const pairs = 260 // two entries each: more than one page of the log
 	for i := 0; i < pairs; i++ {
-		var own allowlist.AllowlistEntry
+		var own allowlisttest.AllowlistEntry
 		_ = json.Unmarshal(expect(t, h, "POST", "/allowlist", map[string]any{"ip": ip, "label": fmt.Sprint("n", i), "level": "no_block", "ttl": "24h"}, 201, ""), &own)
 		expect(t, h, "DELETE", "/allowlist/"+own.ID, nil, 204, "")
 	}

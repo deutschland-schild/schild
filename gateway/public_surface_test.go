@@ -102,7 +102,15 @@ var publicStoragePackages = []string{
 
 // testPackages are what the features offer the tests of others (TestTestPackagesAreForTests).
 var testPackages = []string{
+	"feature/accesslock/accesslocktest",
+	"feature/agentapi/agentapitest",
+	"feature/allowlist/allowlisttest",
 	"feature/audit_log/audittest",
+	"feature/blocked_addresses/blocked_addressestest",
+	"feature/bots/botstest",
+	"feature/crawlers/crawlerstest",
+	"feature/humancheck/humanchecktest",
+	"feature/released_clients/released_clientstest",
 }
 
 // publicPackagesStillOpen are packages anybody can import today, and nobody has decided whether
