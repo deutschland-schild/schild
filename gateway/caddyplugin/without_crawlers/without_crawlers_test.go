@@ -34,8 +34,8 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/metrics/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/released_clients/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/loaded_build"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"
 )

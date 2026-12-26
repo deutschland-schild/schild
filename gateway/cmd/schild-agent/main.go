@@ -16,7 +16,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_cli"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/process_log"
 )

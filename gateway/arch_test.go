@@ -51,7 +51,7 @@ var (
 		"feature/metrics",
 		"feature/preflight",
 		"feature/released_clients",
-		"internal/feature/servercheck",
+		"feature/servercheck",
 		"internal/feature/setup_wizard",
 		"internal/feature/status_command",
 		"internal/feature/storage",
@@ -125,7 +125,7 @@ var (
 		"feature/monitoring/reqring",
 		"feature/preflight",
 		"feature/released_clients",
-		"internal/feature/servercheck",
+		"feature/servercheck",
 		"internal/feature/storage",
 		"internal/feature/storage/retention",
 		"internal/feature/storage/store",
@@ -159,7 +159,7 @@ var (
 		"feature/monitoring",
 		"feature/preflight",
 		"feature/released_clients",
-		"internal/feature/servercheck",
+		"feature/servercheck",
 		"internal/feature/setup_wizard",
 		"internal/feature/status_command",
 		"internal/feature/storage",
@@ -363,7 +363,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> internal/feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild-agent -> feature/servercheck/host_cli":                    "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
 	"cmd/schild -> feature/preflight/caddymodule":                         "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
 	"cmd/schild -> feature/preflight/impl":                                "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",

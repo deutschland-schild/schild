@@ -34,10 +34,10 @@ var notYetInShape = []string{
 var exportsMoreThanNeeded = []string{
 	"feature/hot_path/impl/admission/memlimit",
 	"feature/hot_path/impl/request_path",
-	"internal/feature/servercheck/host_agent",
-	"internal/feature/servercheck/host_check",
-	"internal/feature/servercheck/host_cli",
-	"internal/feature/servercheck/host_setup",
+	"feature/servercheck/host_agent",
+	"feature/servercheck/host_check",
+	"feature/servercheck/host_cli",
+	"feature/servercheck/host_setup",
 }
 
 // otherCaddyModules are types a feature registers besides its factory, because Caddy

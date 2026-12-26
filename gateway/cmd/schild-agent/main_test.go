@@ -20,7 +20,7 @@ var forbidden = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine",
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl",
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/webui",
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck",
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store",
 	"modernc.org/sqlite",
 }
@@ -30,9 +30,9 @@ var forbidden = []string{
 // is named in full: a new package stays forbidden.
 var allowed = []string{
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings",
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent",
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check",
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_cli",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check",
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_cli",
 }
 
 // TestNoProxyDependencies fails when schild-agent links Caddy, Coraza, the

@@ -8,7 +8,7 @@ Contract for `schild check` (read-only host findings) and `schild-agent` (standa
 | Agent delivery (DSSE, kind `agent-report`) | [agent-report.schema.json](agent-report.schema.json) | `verify.Signed(contract.KindAgentReport, …)` | `vectors/agent-report` |
 | Enrolment request (DSSE, self-signed) | [agent-enrolment.schema.json](agent-enrolment.schema.json) | `verify.AgentEnrolment` | `vectors/agent-enrolment` |
 | Gateway answer `schild.agent_ack/0.1` | [agent-ack.schema.json](agent-ack.schema.json) | `verify.Document(verify.DocAgentAck, …)` | `vectors/agent-ack` |
-| Settings, in the block `servercheck` of the global option `schild` (`servercheck.*` below) | checked in Go | `gateway/internal/feature/servercheck/config` (`ServerCheckConfig`) | – (tests next to the code) |
+| Settings, in the block `servercheck` of the global option `schild` (`servercheck.*` below) | checked in Go | `gateway/feature/servercheck/config` (`ServerCheckConfig`) | – (tests next to the code) |
 | Dashboard API (hosts, agents) | [api/client-dashboard.openapi.yaml](api/client-dashboard.openapi.yaml) | `contract/apispec` (checks) | fixtures `api/fixtures/client/{listHosts,getHost*,runLocalCheck*,listAgents,createEnrolment,confirmAgent*,revokeAgent}.json` |
 
 ## 1. Roles and data flow
@@ -173,7 +173,7 @@ Two ways to enrol an agent:
 
 ### 6.1 Listener limits (v0.3 amendment, MVP-11 review)
 
-The agent listener must not be able to affect request handling, whatever the number of senders. The reference gateway bounds it like this (values are the defaults of `gateway/internal/feature/servercheck/impl.DefaultLimits`):
+The agent listener must not be able to affect request handling, whatever the number of senders. The reference gateway bounds it like this (values are the defaults of `gateway/feature/servercheck/impl.DefaultLimits`):
 
 - Connections: at most 512 open, 8 per address (IPv6: per /64); excess connections are closed at accept, before the TLS handshake. TLS handshake and headers within 5 s, idle keep-alive connections closed after 30 s.
 - Bodies: `Content-Length` is required (411 `malformed` otherwise, also for chunked bodies) and checked before a single body byte is read (413 `oversize` above 768 KiB for reports, the enrolment limit for enrolments). The declared length must fit into the in-flight body budget (4 MiB shared, 2 MiB reserved for enrolled agents), else 503 `retry`. The body must arrive at 64 KiB/s or faster (deadline 2 s + length / rate).

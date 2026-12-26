@@ -36,7 +36,7 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/hot_path/impl/no_backend_without_schild -> internal/core/caddy_config/site_routes": "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
 	"feature/cluster/caddymodule -> internal/core/gateway_of_config":                            "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
 	"feature/hot_path/caddymodule -> internal/core/gateway_of_config":                           "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
-	"internal/feature/servercheck/host_cli -> internal/core/gateway_settings":                   "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
+	"feature/servercheck/host_cli -> internal/core/gateway_settings":                            "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"internal/feature/setup_wizard/impl -> internal/core/gateway_settings":                      "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/behaviour/impl -> internal/host/nftfw":                                             "open: the firewall runner is no contract",
 	"internal/feature/storage/store -> feature/audit_log/impl/audit_log_tables":                 "when the tables lie with their owners and register with the storage (RFC-0174)",

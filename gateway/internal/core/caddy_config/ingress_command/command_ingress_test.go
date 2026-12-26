@@ -10,9 +10,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
+	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"
 )
 
 func TestIngressValidate(t *testing.T) {

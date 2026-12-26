@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/keys"
+	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
 )
 
 // No write of this API asks for the password again (FEAT-12): no write takes a

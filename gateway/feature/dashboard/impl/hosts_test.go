@@ -18,11 +18,11 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
-	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )
 
 const canaryHost = "canary-7f3a9.example"
@@ -60,7 +60,7 @@ func TestServerSection(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	// Local report written by `schild check` into the read-only directory.
-	lr := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../../internal/feature/servercheck/host_check/testdata/hosts/debian12", Time: now}, host_check.Options{Role: hc.RoleGateway})
+	lr := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: now}, host_check.Options{Role: hc.RoleGateway})
 	lb, err := host_check.Marshal(lr)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestServerSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Env = &host_check.FixtureEnv{Dir: "../../../internal/feature/servercheck/host_check/testdata/hosts/rocky9", Time: now}
+	a.Env = &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/rocky9", Time: now}
 	rep, err := a.Check(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestAcceptedFindings(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	write := func(at time.Time, change func(*hc.Report)) {
 		t.Helper()
-		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../../internal/feature/servercheck/host_check/testdata/hosts/debian12", Time: at}, host_check.Options{Role: hc.RoleGateway})
+		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: at}, host_check.Options{Role: hc.RoleGateway})
 		if change != nil {
 			change(r)
 		}

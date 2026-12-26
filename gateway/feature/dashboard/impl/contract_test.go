@@ -31,8 +31,8 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )
 
 const apiDoc = "../../../../contracts/api/client-dashboard.openapi.yaml"

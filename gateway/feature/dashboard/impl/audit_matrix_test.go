@@ -31,11 +31,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_agent"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
+	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	servercheckconfig "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_agent"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/host_check"
-	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
@@ -721,7 +721,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("acceptHostFinding", func(t *testing.T) {
-		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../../internal/feature/servercheck/host_check/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, host_check.Options{Role: hc.RoleGateway})
+		r := host_check.Run(ctx, &host_check.FixtureEnv{Dir: "../../servercheck/host_check/testdata/hosts/debian12", Time: time.Now().UTC().Add(-time.Hour)}, host_check.Options{Role: hc.RoleGateway})
 		b, err := host_check.Marshal(r)
 		if err != nil {
 			t.Fatal(err)
