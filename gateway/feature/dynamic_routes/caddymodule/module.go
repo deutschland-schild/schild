@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/internal"
 )
 
 func init() {
@@ -17,7 +17,7 @@ func init() {
 
 // dynamicRoutesStates outlive a reload: a call that sets a route is in the middle of its
 // work when the reload it makes ends its config.
-var dynamicRoutesStates = state_pool.New[*impl.DynamicRoutesState]()
+var dynamicRoutesStates = state_pool.New[*internal.DynamicRoutesState]()
 
 // DynamicRoutesServiceFactory is the Caddy module schild.dynamic_routes. Caddy makes an
 // empty one for every config, and Build makes the DynamicRoutesService that runs.
@@ -31,12 +31,12 @@ func (*DynamicRoutesServiceFactory) CaddyModule() caddy.ModuleInfo {
 // SiteBlocks returns the added websites, so that a start or a reload serves them
 // from its first moment.
 func (*DynamicRoutesServiceFactory) SiteBlocks(dataDir string) (string, error) {
-	return impl.CaddyfileOfStoredRoutes(dataDir)
+	return internal.CaddyfileOfStoredRoutes(dataDir)
 }
 
 func (*DynamicRoutesServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := dynamicRoutesStates.Take(c, func() *impl.DynamicRoutesState { return impl.NewDynamicRoutesState(c) })
-	return impl.NewDynamicRoutesService(state), nil
+	state := dynamicRoutesStates.Take(c, func() *internal.DynamicRoutesState { return internal.NewDynamicRoutesState(c) })
+	return internal.NewDynamicRoutesService(state), nil
 }
 
 var (

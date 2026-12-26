@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	dynamic_routes_contract "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes"
-	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
+	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/internal"
 )
 
 // RouteLoads is what a gateway of a test did in place of loading its routes

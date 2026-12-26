@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl
+package internal
 
 // The hooks for the tests of other packages, and the look without its loop.
 // TEST ONLY.

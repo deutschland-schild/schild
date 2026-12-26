@@ -53,7 +53,6 @@ var stillNamedImpl = map[string]string{
 	"certificates":   "renamed next, when tests outside use a test package of the feature",
 	"cluster":        "renamed next, when tests outside use a test package of the feature",
 	"dashboard":      "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
-	"dynamic_routes": "renamed next, when tests outside use a test package of the feature",
 	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
 	"export":         "renamed next, when tests outside use a test package of the feature",
 	"hot_path":       "renamed next, when tests outside use a test package of the feature",

@@ -5,8 +5,8 @@
 package dynamic_routestest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/internal"
 )
 
 // DynamicRoutesService is the service of the module.
-type DynamicRoutesService = impl.DynamicRoutesService
+type DynamicRoutesService = internal.DynamicRoutesService

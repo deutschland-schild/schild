@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"

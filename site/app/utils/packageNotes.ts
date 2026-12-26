@@ -94,7 +94,7 @@ export const packageNotes: Record<string, string> = {
   'feature/dashboard/dashboardtest': 'Offers the tests of others what they need of the dashboard.',
   'feature/dynamic_routes': 'Defines what others can ask the websites added at run time.',
   'feature/dynamic_routes/caddymodule': 'Registers the websites added at run time as a Caddy module.',
-  'feature/dynamic_routes/impl': 'Serves websites that are added while the gateway runs, in addition to the Caddyfile.',
+  'feature/dynamic_routes/internal': 'Serves websites that are added while the gateway runs, in addition to the Caddyfile.',
   'feature/dynamic_routes/dynamic_routestest': 'Offers the tests of others what they need of the websites added while the gateway runs.',
   'feature/events': 'Defines how other features write an event down and how they follow all events.',
   'feature/events/caddymodule': 'Registers the event log as a Caddy module.',

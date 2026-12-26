@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/impl"
+	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
