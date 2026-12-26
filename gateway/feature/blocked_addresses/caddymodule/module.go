@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
 )
 
 func init() {

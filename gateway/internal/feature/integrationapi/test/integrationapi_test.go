@@ -20,9 +20,9 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	blocked_addresses "github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
-	blocked_addresses "github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses/impl"
 	integrationapi "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/portal_api_keys"
 )

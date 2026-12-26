@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/blocked_addresses"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
