@@ -72,7 +72,7 @@ export const packageNotes: Record<string, string> = {
   'feature/bots/botstest': 'Offers the tests of others what they need of the known bots.',
   'feature/certificates': 'Says what of a Caddyfile stands in the way of a certificate. It has no contract.',
   'feature/certificates/caddymodule': 'Registers the rules about certificates as a Caddy module.',
-  'feature/certificates/impl': 'Refuses acme_server, and warns about a DNS token that cannot be used.',
+  'feature/certificates/internal': 'Refuses acme_server, and warns about a DNS token that cannot be used.',
   'feature/cluster': 'Says who a gateway is in its group, and defines what a module can share with the group.',
   'feature/cluster/caddymodule': 'Registers the group of gateways as a Caddy module.',
   'feature/cluster/config': 'Holds the settings of the group with their defaults and checks.',

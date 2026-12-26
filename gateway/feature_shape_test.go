@@ -50,7 +50,6 @@ var exportsMoreThanNeeded = []string{
 var stillNamedImpl = map[string]string{
 	"audit_log":      "storage/store imports audit_log_tables, until the tables lie with their owners (RFC-0174)",
 	"behaviour":      "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",
-	"certificates":   "renamed next, when tests outside use a test package of the feature",
 	"dashboard":      "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
 	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
 	"hot_path":       "renamed next, when tests outside use a test package of the feature",

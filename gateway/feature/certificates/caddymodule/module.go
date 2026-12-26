@@ -8,7 +8,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/certificates/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/certificates/internal"
 )
 
 func init() {
@@ -28,11 +28,11 @@ func (*CertificatesServiceFactory) CaddyModule() caddy.ModuleInfo {
 // obtained with.
 func (*CertificatesServiceFactory) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
 	placeholders := caddy.NewReplacer()
-	return impl.CheckCaddyConfig(next, running, func(text string) string { return placeholders.ReplaceAll(text, "") })
+	return internal.CheckCaddyConfig(next, running, func(text string) string { return placeholders.ReplaceAll(text, "") })
 }
 
 func (*CertificatesServiceFactory) Build(context.Context, modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewCertificatesService(), nil
+	return internal.NewCertificatesService(), nil
 }
 
 var (
