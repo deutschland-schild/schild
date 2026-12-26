@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/impl"
 )
 
 func init() {

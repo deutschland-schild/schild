@@ -19,7 +19,7 @@ import (
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	humancheck_contract "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"

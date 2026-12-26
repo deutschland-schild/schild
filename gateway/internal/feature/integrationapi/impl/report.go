@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 

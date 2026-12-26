@@ -6,7 +6,7 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 )
 
 // Pages are the answers of the dashboard that the agent API and the integration

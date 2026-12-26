@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 )
 
 // EventLog takes the events of this gateway and stores them in the background. All methods may

@@ -37,7 +37,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 )
 
 // Engine applies the settings of one config to what was counted. Safe for

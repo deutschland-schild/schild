@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"

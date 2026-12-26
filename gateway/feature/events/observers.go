@@ -1,6 +1,6 @@
 package events
 
-import "github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+import "github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 
 // EventLogObserver gets the events this gateway writes, never those of the other gateways of a
 // group. A module that is one says so in Connect: it finds ObservableEventLog and calls

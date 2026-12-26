@@ -14,9 +14,9 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"
 )
 

@@ -12,7 +12,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )

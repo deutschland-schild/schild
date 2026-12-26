@@ -7,8 +7,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 )

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 )
 
 // Incident aggregation (v0.5, ADR-0011, contracts/storage-bounds.md section 3):

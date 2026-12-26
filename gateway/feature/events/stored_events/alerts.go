@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

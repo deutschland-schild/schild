@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/redact"
 )
 

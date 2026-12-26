@@ -24,10 +24,10 @@ import (
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/impl/mesh"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // The blocks of a group by incident (contracts/cluster.md section 5, ADR-0010): one record per block, a lift as a record of its own.

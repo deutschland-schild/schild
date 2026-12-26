@@ -23,8 +23,8 @@ import (
 	behaviourimpl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

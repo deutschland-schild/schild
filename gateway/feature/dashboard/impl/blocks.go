@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 

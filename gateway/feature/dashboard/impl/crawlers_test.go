@@ -15,8 +15,8 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
 	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // crawlerVisit sends GET / to shop.example with a user agent from ip.

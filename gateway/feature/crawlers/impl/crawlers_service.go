@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"

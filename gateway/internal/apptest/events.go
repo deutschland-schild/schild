@@ -5,8 +5,8 @@ package apptest
 import (
 	"context"
 
+	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	events_impl "github.com/deutschland-schild/schild/gateway/internal/feature/events/impl"
 )
 
 // EventsOf is the event log of gw, nil in a build without one.

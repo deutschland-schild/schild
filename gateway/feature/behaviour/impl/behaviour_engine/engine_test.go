@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 )
 
 var t0 = time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)

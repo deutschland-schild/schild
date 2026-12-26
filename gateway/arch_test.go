@@ -27,7 +27,7 @@ var (
 	hotPathPackage      = "internal/feature/hot_path"
 	corePackage         = "internal/core"
 	storePackage        = "internal/feature/storage/store"
-	storedEventsPackage = "internal/feature/events/stored_events"
+	storedEventsPackage = "feature/events/stored_events"
 	auditLogPackage     = "feature/audit_log"
 
 	// featurePackages import of each other the contract only.
@@ -42,7 +42,7 @@ var (
 		"feature/cluster",
 		"feature/crawlers",
 		"feature/dynamic_routes",
-		"internal/feature/events",
+		"feature/events",
 		"internal/feature/export",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
@@ -111,8 +111,8 @@ var (
 		"feature/crawlers",
 		"feature/dashboard",
 		"feature/dynamic_routes",
-		"internal/feature/events",
-		"internal/feature/events/stored_events",
+		"feature/events",
+		"feature/events/stored_events",
 		"internal/feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/hot_path/hard_limits",
@@ -148,7 +148,7 @@ var (
 		"feature/crawlers",
 		"feature/dashboard",
 		"feature/dynamic_routes",
-		"internal/feature/events",
+		"feature/events",
 		"internal/feature/export",
 		"internal/feature/geo",
 		"internal/feature/hot_path",

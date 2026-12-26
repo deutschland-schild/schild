@@ -18,9 +18,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	behaviour_impl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // TestIntegrationAPIReleasesAutomaticBlocksOnly: blocks:release ends the

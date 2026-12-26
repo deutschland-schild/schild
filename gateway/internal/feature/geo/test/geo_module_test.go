@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )

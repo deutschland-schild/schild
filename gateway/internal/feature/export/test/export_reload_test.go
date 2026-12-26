@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
+	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 )
 
 // logTarget is an OTLP target. got counts the records by their schild.id,

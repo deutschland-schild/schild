@@ -9,8 +9,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_access"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/stored_accounts"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 
 // HostCommands are `schild dashboard setup-code` and `reset-password` in the running gateway

@@ -9,8 +9,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/events"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 )
 
 // blockDependencies is what the block writes need from the gateway. nil on AgentAPIService: the
