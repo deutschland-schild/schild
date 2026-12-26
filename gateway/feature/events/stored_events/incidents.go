@@ -50,6 +50,9 @@ func scanIncident(sc interface{ Scan(...any) error }) (*Incident, error) {
 
 // InsertIncident stores a new incident.
 func InsertIncident(ctx context.Context, db *store.Store, in *Incident) error {
+	if !hasTables(db) {
+		return nil
+	}
 	n, first, last := in.Count, in.FirstSeen, in.LastSeen
 	if n < 1 {
 		n = 1
@@ -87,6 +90,9 @@ const incidentHitBytes = 24
 // request). It returns the hits whose incident row does not exist (yet):
 // the caller may retry them after the pending inserts.
 func AddIncidentHits(ctx context.Context, db *store.Store, hits []IncidentHits) (missing []IncidentHits, err error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	if len(hits) == 0 {
 		return nil, nil
 	}
@@ -120,6 +126,9 @@ func AddIncidentHits(ctx context.Context, db *store.Store, hits []IncidentHits) 
 
 // GetIncident loads an incident.
 func GetIncident(ctx context.Context, db *store.Store, id decisions.Incident) (*Incident, error) {
+	if !hasTables(db) {
+		return nil, store.ErrNotFound
+	}
 	in, err := scanIncident(db.Querier(ctx).QueryRowContext(ctx, `SELECT `+incidentCols+` FROM incidents WHERE incident = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
@@ -132,6 +141,9 @@ func GetIncident(ctx context.Context, db *store.Store, id decisions.Incident) (*
 
 // MarkUnblocked records the unblock decision.
 func MarkUnblocked(ctx context.Context, db *store.Store, id decisions.Incident, at time.Time, allowEntry string) error {
+	if !hasTables(db) {
+		return store.ErrNotFound
+	}
 	r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ?, allowlist_entry = ? WHERE incident = ? AND status = 'blocked'`,
 		store.Millis(at), allowEntry, id)
 	if err != nil {
@@ -149,6 +161,9 @@ func MarkUnblocked(ctx context.Context, db *store.Store, id decisions.Incident, 
 // of the behaviour engine, FEAT-04 fix round 2). Only an empty reference is
 // filled; store.ErrNotFound when it was not empty.
 func setUnblockRefs(ctx context.Context, db *store.Store, id decisions.Incident, allowEntry string) error {
+	if !hasTables(db) {
+		return store.ErrNotFound
+	}
 	r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET allowlist_entry = ? WHERE incident = ? AND status = 'unblocked' AND allowlist_entry = ''`,
 		allowEntry, id)
 	if err != nil {
@@ -168,6 +183,9 @@ type IncidentFilter struct {
 
 // CountIncidents counts incidents with time in [from, to) (of one website).
 func CountIncidents(ctx context.Context, db *store.Store, from, to time.Time, site string) (int64, error) {
+	if !hasTables(db) {
+		return 0, nil
+	}
 	q := `SELECT COUNT(*) FROM incidents WHERE time_ms >= ? AND time_ms < ?`
 	args := []any{store.Millis(from), store.Millis(to)}
 	if site != "" {
@@ -182,6 +200,9 @@ func CountIncidents(ctx context.Context, db *store.Store, from, to time.Time, si
 // IncidentsBetween lists incidents with time in [from, to), oldest first,
 // at most max (annotations; index incidents_time or incidents_site).
 func IncidentsBetween(ctx context.Context, db *store.Store, from, to time.Time, site string, max int) ([]*Incident, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	q := `SELECT ` + incidentCols + ` FROM incidents WHERE time_ms >= ? AND time_ms < ?`
 	args := []any{store.Millis(from), store.Millis(to)}
 	if site != "" {
@@ -219,6 +240,9 @@ type IncidentBin struct {
 // bin length, oldest first (index incidents(site, time_ms)); bins without
 // incidents are left out.
 func IncidentBins(ctx context.Context, db *store.Store, site string, from, to time.Time, bin time.Duration) ([]IncidentBin, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	b := max(bin.Milliseconds(), 1)
 	// One max() aggregate: SQLite takes the bare column incident from the
 	// row holding the maximum, so Incident is the newest of the bin.
@@ -246,6 +270,9 @@ WHERE site = ? AND time_ms >= ? AND time_ms < ? GROUP BY b ORDER BY b`, store.Mi
 // IncidentsInRange reads incidents with time in [from, to) newest first
 // after the cursor (beforeMS, beforeID), at most max rows.
 func IncidentsInRange(ctx context.Context, db *store.Store, from, to time.Time, f IncidentFilter, beforeMS int64, beforeID decisions.Incident, max int) ([]*Incident, error) {
+	if !hasTables(db) {
+		return []*Incident{}, nil
+	}
 	q := `SELECT incident FROM incidents WHERE time_ms >= ? AND time_ms < ?`
 	args := []any{store.Millis(from), store.Millis(to)}
 	if f.Site != "" {

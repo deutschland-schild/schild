@@ -22,6 +22,9 @@ type EventAddress struct {
 // hold one in full, newest first (FEAT-13: a pseudonym names an address only by
 // comparison, it cannot be reversed).
 func RecentAddresses(ctx context.Context, db *store.Store, limit int) ([]EventAddress, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	rows, err := db.Querier(ctx).QueryContext(ctx, "SELECT id, ip FROM events WHERE ip != '' AND ip_truncated = 0 ORDER BY seq DESC LIMIT ?", limit)
 	if err != nil {
 		return nil, err
@@ -40,6 +43,9 @@ func RecentAddresses(ctx context.Context, db *store.Store, limit int) ([]EventAd
 
 // EventsByIP returns all events of one address, oldest first (privacy export).
 func EventsByIP(ctx context.Context, db *store.Store, ip string, limit int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	rows, err := db.Querier(ctx).QueryContext(ctx, "SELECT "+eventCols+" FROM events WHERE ip_key = ? ORDER BY seq ASC LIMIT ?", clientip.KeyOf(ip), limit)
 	if err != nil {
 		return nil, err
@@ -59,6 +65,9 @@ func EventsByIP(ctx context.Context, db *store.Store, ip string, limit int) ([]*
 // SitesOfIP lists the websites the address's events touched in [from, to)
 // (index events_ip_site), at most max distinct ids, and how many there are.
 func SitesOfIP(ctx context.Context, db *store.Store, ip string, from, to time.Time, max int) ([]string, int, error) {
+	if !hasTables(db) {
+		return nil, 0, nil
+	}
 	k := clientip.KeyOf(ip)
 	if k == "" {
 		return nil, 0, nil
@@ -109,7 +118,10 @@ func SummarizeIP(ctx context.Context, db *store.Store, ip string) (*IPSummary, e
 	if k == "" {
 		return nil, errors.New("invalid ip")
 	}
-	var sum IPSummary
+	sum := IPSummary{Incidents: []decisions.Incident{}}
+	if !hasTables(db) {
+		return &sum, nil
+	}
 	var first, last, oldest sql.NullInt64
 	err := db.Querier(ctx).QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT NULLIF(session, '')), MIN(time_ms), MAX(time_ms),
 		MIN(CASE WHEN ip_truncated = 0 THEN time_ms END) FROM events WHERE ip_key = ?`, k).Scan(&sum.Events, &sum.Sessions, &first, &last, &oldest)
@@ -122,7 +134,6 @@ func SummarizeIP(ctx context.Context, db *store.Store, ip string) (*IPSummary, e
 		return nil, err
 	}
 	defer rows.Close()
-	sum.Incidents = []decisions.Incident{}
 	for rows.Next() {
 		var inc decisions.Incident
 		if err := rows.Scan(&inc); err != nil {
@@ -149,8 +160,10 @@ func DeleteIP(ctx context.Context, db *store.Store, ip string, keepIncidents boo
 	}
 	res := &DeleteResult{}
 	err := db.InTx(ctx, func(ctx context.Context) (err error) {
-		if err := deleteEventsOf(ctx, db.Querier(ctx), ip, keepIncidents, truncate, res); err != nil {
-			return err
+		if hasTables(db) {
+			if err := deleteEventsOf(ctx, db.Querier(ctx), ip, keepIncidents, truncate, res); err != nil {
+				return err
+			}
 		}
 		// Art. 17 always wins over a kept block (FEAT-05 amendment).
 		if res.Allowlist, err = db.DeleteDecisionsAbout(ctx, ip); err != nil {

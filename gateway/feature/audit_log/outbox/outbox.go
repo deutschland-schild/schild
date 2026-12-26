@@ -216,8 +216,11 @@ func (b *Outbox) Write(ctx context.Context, entries ...audit_log.AuditEntry) err
 // of a setting whose state is the same before and after is left out
 // (AuditEntry.IfChanged), and so is one whose time is past what this node keeps:
 // it would draw a number and be dropped at the move, which reads as a hole.
-// put returns the entries it wrote.
+// put returns the entries it wrote, none in a file without the tables of the audit log.
 func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]audit_log.AuditEntry, error) {
+	if !hasTables(b.Store) {
+		return nil, nil
+	}
 	now := b.Time()
 	var written []audit_log.AuditEntry
 	for _, e := range entries {

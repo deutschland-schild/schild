@@ -2,6 +2,9 @@
 // event log, which stores them, and for the APIs, which list them. Every function works in the
 // transaction of its context (store.InTx).
 //
+// In a file without the tables, of a build that lacks the module events, there is nothing to
+// read, and what is written is dropped.
+//
 // An event of this gateway goes through events.EventLog and not through InsertEvents, or the
 // live streams and the observers do not hear of it.
 package stored_events
@@ -51,6 +54,9 @@ type EventRow struct {
 	Sampled bool
 }
 
+// hasTables reports whether the file has the tables of the events.
+func hasTables(db *store.Store) bool { return db.HasTable("events") }
+
 const eventCols = "seq, id, time_ms, type, ip, country, asn, method, host, path, status, score, outcome, rules, incident, session, ua, summary, body, site"
 
 func scanEvent(sc interface{ Scan(...any) error }) (*EventRow, error) {
@@ -75,6 +81,9 @@ func InsertEvents(ctx context.Context, db *store.Store, rows []*EventRow) error 
 // InsertNewEvents returns only rows inserted by this batch, in commit order.
 // With an outer transaction, defer publication with AfterCommit.
 func InsertNewEvents(ctx context.Context, db *store.Store, rows []*EventRow) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	if len(rows) == 0 {
 		return nil, nil
 	}
@@ -283,6 +292,9 @@ func FormatCursor(seq int64) string { return "c" + strconv.FormatInt(seq, 10) }
 // ListEvents returns events newest first. cursor is the seq to continue
 // below (exclusive); 0 starts at the newest. next is 0 at the end.
 func ListEvents(ctx context.Context, db *store.Store, f EventFilter, cursor int64, limit int) ([]*EventRow, int64, error) {
+	if !hasTables(db) {
+		return nil, 0, nil
+	}
 	if f.Match != nil {
 		return listMatching(ctx, db, f, cursor, limit)
 	}
@@ -363,6 +375,9 @@ func listMatching(ctx context.Context, db *store.Store, f EventFilter, cursor in
 
 // EventsAfter returns events with after < seq <= through, oldest first.
 func EventsAfter(ctx context.Context, db *store.Store, f EventFilter, after, through int64, limit int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	where, args, err := f.where()
 	if err != nil {
 		return nil, err
@@ -390,6 +405,9 @@ func EventsAfter(ctx context.Context, db *store.Store, f EventFilter, after, thr
 
 // GetEvent returns one event by id.
 func GetEvent(ctx context.Context, db *store.Store, id string) (*EventRow, error) {
+	if !hasTables(db) {
+		return nil, store.ErrNotFound
+	}
 	e, err := scanEvent(db.Querier(ctx).QueryRowContext(ctx, "SELECT "+eventCols+" FROM events WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
@@ -399,6 +417,9 @@ func GetEvent(ctx context.Context, db *store.Store, id string) (*EventRow, error
 
 // MaxSeq returns the newest event sequence number.
 func MaxSeq(ctx context.Context, db *store.Store) (int64, error) {
+	if !hasTables(db) {
+		return 0, nil
+	}
 	var n sql.NullInt64
 	err := db.Querier(ctx).QueryRowContext(ctx, "SELECT MAX(seq) FROM events").Scan(&n)
 	return n.Int64, err
@@ -406,6 +427,9 @@ func MaxSeq(ctx context.Context, db *store.Store) (int64, error) {
 
 // Related returns other events of the same session or IP within window.
 func Related(ctx context.Context, db *store.Store, e *EventRow, window time.Duration, limit int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	if e.IP == "" && e.Session == "" {
 		return nil, nil
 	}
@@ -435,6 +459,9 @@ func Related(ctx context.Context, db *store.Store, e *EventRow, window time.Dura
 
 // CountEvents counts events matching f.
 func CountEvents(ctx context.Context, db *store.Store, f EventFilter) (int, error) {
+	if !hasTables(db) {
+		return 0, nil
+	}
 	where, args, err := f.where()
 	if err != nil {
 		return 0, err
@@ -450,6 +477,9 @@ func CountEvents(ctx context.Context, db *store.Store, f EventFilter) (int, erro
 
 // EventsByIncident returns the events of one incident, oldest first (FEAT-12, FEAT-11).
 func EventsByIncident(ctx context.Context, db *store.Store, incident decisions.Incident, limit int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	rows, err := db.Querier(ctx).QueryContext(ctx, "SELECT "+eventCols+" FROM events WHERE incident = ? ORDER BY seq ASC LIMIT ?", incident, limit)
 	if err != nil {
 		return nil, err
@@ -476,6 +506,9 @@ type RequestLite struct {
 // RequestsSince returns stored request events since from, oldest first, at
 // most limit rows; pathPrefix narrows by the literal start of a route.
 func RequestsSince(ctx context.Context, db *store.Store, from time.Time, pathPrefix string, limit int) ([]RequestLite, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	q := `SELECT time_ms, ip, method, host, path FROM events WHERE time_ms >= ? AND type IN (?, ?)`
 	args := []any{store.Millis(from), "schild.request.evaluated.v1", "schild.request.blocked.v1"}
 	if pathPrefix != "" {
@@ -506,6 +539,9 @@ func RequestsSince(ctx context.Context, db *store.Store, from time.Time, pathPre
 // after the cursor position (beforeMS, beforeSeq; 0 = from the top), at most
 // max rows (an index range on events(time_ms), no scan).
 func EventsInRange(ctx context.Context, db *store.Store, from, to time.Time, site string, beforeMS, beforeSeq int64, max int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	q := `SELECT ` + eventCols + ` FROM events WHERE time_ms >= ? AND time_ms < ?`
 	args := []any{store.Millis(from), store.Millis(to)}
 	if site != "" {

@@ -16,6 +16,10 @@ import (
 // The rows of the audit log in schild.db. impl/audit_log_tables defines their tables, and
 // every function works in the transaction of its context (store.InTx).
 
+// hasTables reports whether the file has the tables of the audit log. In a build that lacks the
+// module a new file has none: the entries of a change are dropped there, and the change is made.
+func hasTables(st *store.Store) bool { return st.HasTable("audit_outbox") }
+
 // Keys of audit_state.
 const (
 	auditLogKey = "log"
@@ -42,6 +46,9 @@ func newLogName() string {
 
 // State returns a value of audit_state, "" when it is not there.
 func State(ctx context.Context, st *store.Store, k string) (string, error) {
+	if !hasTables(st) {
+		return "", nil
+	}
 	var v string
 	err := st.Querier(ctx).QueryRowContext(ctx, `SELECT v FROM audit_state WHERE k = ?`, k).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -52,6 +59,9 @@ func State(ctx context.Context, st *store.Store, k string) (string, error) {
 
 // SetState stores a value of audit_state.
 func SetState(ctx context.Context, st *store.Store, k, v string) error {
+	if !hasTables(st) {
+		return nil
+	}
 	_, err := st.Querier(ctx).ExecContext(ctx, `INSERT INTO audit_state(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, v)
 	return err
 }

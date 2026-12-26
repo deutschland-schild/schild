@@ -32,6 +32,9 @@ func LiftIncidents(ctx context.Context, db *store.Store, at time.Time, incidents
 
 // markUnblocked says how many of the incidents were blocked until now.
 func markUnblocked(ctx context.Context, db *store.Store, at time.Time, incidents ...decisions.Incident) (changed int64, err error) {
+	if !hasTables(db) {
+		return 0, nil
+	}
 	for _, incident := range incidents {
 		r, err := db.Querier(ctx).ExecContext(ctx, `UPDATE incidents SET status = 'unblocked', unblocked_ms = ? WHERE incident = ? AND status = 'blocked'`, store.Millis(at), incident)
 		if err != nil {

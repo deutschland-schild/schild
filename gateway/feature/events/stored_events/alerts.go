@@ -39,6 +39,9 @@ type AlertFilter struct {
 // first, at most max. Every filter reads an index of the alert events in
 // time order (no scan of other events, no LIKE over the rows).
 func AlertEvents(ctx context.Context, db *store.Store, f AlertFilter, max int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	q, args := f.query(max)
 	rows, err := db.Querier(ctx).QueryContext(ctx, q, args...)
 	if err != nil {
@@ -110,6 +113,9 @@ func (f AlertFilter) query(max int) (string, []any) {
 // one website in [from, to] (ms), oldest first, at most max (partial
 // index events_wave).
 func WaveEvents(ctx context.Context, db *store.Store, site string, from, to int64, max int) ([]*EventRow, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	rows, err := db.Querier(ctx).QueryContext(ctx, `SELECT `+eventCols+` FROM events WHERE site = ? AND time_ms >= ? AND time_ms <= ? AND `+events_tables.WaveCondition+
 		` ORDER BY time_ms, seq LIMIT ?`, site, from, to, max)
 	if err != nil {

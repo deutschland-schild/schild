@@ -29,6 +29,9 @@ func sourceOf(body []byte) string {
 // of the next call. It looks at scan rows at most and returns limit rows at
 // most, so a call next to traffic is short.
 func EventsOfSource(ctx context.Context, db *store.Store, source string, after int64, scan, limit int) (rows []*EventRow, next int64, err error) {
+	if !hasTables(db) {
+		return nil, after, nil
+	}
 	rs, err := db.Querier(ctx).QueryContext(ctx, "SELECT "+eventCols+", cls FROM events WHERE seq > ? ORDER BY seq LIMIT ?", after, scan)
 	if err != nil {
 		return nil, after, err
@@ -67,6 +70,9 @@ func EventsOfSource(ctx context.Context, db *store.Store, source string, after i
 // IncidentsOfSource returns incidents that changed at or after sinceMS and
 // whose event this node wrote itself, at most limit, oldest change first.
 func IncidentsOfSource(ctx context.Context, db *store.Store, source string, sinceMS int64, limit int) ([]*Incident, error) {
+	if !hasTables(db) {
+		return nil, nil
+	}
 	if source == "" || limit <= 0 {
 		return nil, nil
 	}
@@ -97,6 +103,9 @@ func IncidentsOfSource(ctx context.Context, db *store.Store, source string, sinc
 // takes over what changed of one this node holds already: a higher count, a
 // later last request, and that it was unblocked.
 func MergeIncident(ctx context.Context, db *store.Store, in *Incident) error {
+	if !hasTables(db) {
+		return nil
+	}
 	if err := InsertIncident(ctx, db, in); err != nil {
 		return err
 	}
