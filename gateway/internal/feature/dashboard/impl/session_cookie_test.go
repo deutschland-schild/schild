@@ -27,6 +27,7 @@ func TestSessionCookieOverPlainHTTP(t *testing.T) {
 		{name: "vpn name, plain http browser", host: "gateway.vpn.example:8788", origin: "http://gateway.vpn.example:8788", want: false},
 		{name: "tls on the dashboard port", host: "10.8.0.1:8788", origin: "https://10.8.0.1:8788", tls: true, want: true},
 		{name: "https origin behind a tls proxy", host: "schild.example", origin: "https://schild.example", want: true},
+		{name: "https origin behind a tls proxy on loopback", host: "localhost:8443", origin: "https://localhost:8443", want: true},
 		{name: "proxy says https", host: "schild.example", origin: "http://schild.example", proto: "https", want: true},
 		{name: "proxy says https on loopback", host: "127.0.0.1:8788", proto: "https", want: true},
 		{name: "no origin, not loopback", host: "10.8.0.1:8788", want: true},

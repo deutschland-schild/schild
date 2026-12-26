@@ -89,6 +89,10 @@ func secureCookie(r *http.Request) bool {
 	if r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
 		return true
 	}
+	// A proxy on this machine that ends TLS and says nothing about it: the browser does.
+	if r.Header.Get("Origin") == "https://"+r.Host {
+		return true
+	}
 	if loopbackHost(r.Host) {
 		return false
 	}
