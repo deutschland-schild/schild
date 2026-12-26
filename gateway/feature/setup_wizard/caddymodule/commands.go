@@ -3,9 +3,9 @@ package caddymodule
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/feature/setup_wizard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/setup_wizard/internal"
 )
 
 func init() {
-	command_line.Register(impl.InitCommand)
+	command_line.Register(internal.InitCommand)
 }

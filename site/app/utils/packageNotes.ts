@@ -179,7 +179,7 @@ export const packageNotes: Record<string, string> = {
   'feature/servercheck/serverchecktest': 'Offers the tests of others what they need of the server check.',
   'feature/setup_wizard': 'Says what the setup of a new server does. It has no contract.',
   'feature/setup_wizard/caddymodule': 'Registers the command schild init.',
-  'feature/setup_wizard/impl': 'Writes the first Caddyfile of a server and prints the next steps.',
+  'feature/setup_wizard/internal': 'Writes the first Caddyfile of a server and prints the next steps.',
   'feature/status_command': 'Says what schild status and schild health answer.',
   'feature/status_command/caddymodule': 'Registers schild status and schild health as commands.',
   'feature/status_command/impl': 'Says on the host how the gateway is doing.',

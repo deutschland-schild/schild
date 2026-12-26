@@ -1,6 +1,6 @@
 //go:build unix
 
-package impl
+package internal
 
 import (
 	"bytes"

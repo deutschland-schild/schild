@@ -54,7 +54,6 @@ var stillNamedImpl = map[string]string{
 	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
 	"hot_path":       "renamed next, when tests outside use a test package of the feature",
 	"preflight":      "cmd/schild makes the checks of preflight before Caddy starts",
-	"setup_wizard":   "renamed next, when tests outside use a test package of the feature",
 	"status_command": "renamed next, when tests outside use a test package of the feature",
 	"waf":            "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
 }
