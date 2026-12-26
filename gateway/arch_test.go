@@ -28,13 +28,13 @@ var (
 	corePackage         = "internal/core"
 	storePackage        = "internal/feature/storage/store"
 	storedEventsPackage = "internal/feature/events/stored_events"
-	auditLogPackage     = "internal/feature/audit_log"
+	auditLogPackage     = "feature/audit_log"
 
 	// featurePackages import of each other the contract only.
 	featurePackages = []string{
 		"feature/accesslock",
 		"feature/allowlist",
-		"internal/feature/audit_log",
+		"feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -102,8 +102,8 @@ var (
 		"feature/accesslock",
 		"feature/agentapi",
 		"feature/allowlist",
-		"internal/feature/audit_log",
-		"internal/feature/audit_log/outbox",
+		"feature/audit_log",
+		"feature/audit_log/outbox",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
@@ -139,7 +139,7 @@ var (
 		"feature/accesslock",
 		"feature/agentapi",
 		"feature/allowlist",
-		"internal/feature/audit_log",
+		"feature/audit_log",
 		"internal/feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",

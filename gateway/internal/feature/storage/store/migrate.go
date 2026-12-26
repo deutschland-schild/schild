@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl/audit_log_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl/audit_log_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_tables"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/impl/events_tables"
 )

@@ -19,10 +19,10 @@ import (
 	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
 )
 
 // FEAT-16, FEAT-01: a reload that puts another Caddyfile in force has its

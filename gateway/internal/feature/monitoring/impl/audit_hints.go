@@ -6,7 +6,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 )
 
 // Hints of the audit log (contracts/audit.md sections 4, 6 and 10):

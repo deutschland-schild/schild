@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 )
 
 // The audit log in a group (contracts/audit.md section 9): members ask for

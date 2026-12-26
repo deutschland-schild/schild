@@ -3,8 +3,8 @@ package audit_log_test
 import (
 	"testing"
 
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // FEAT-16: a change by a command names the command and the account on the host. The core

@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 )
 
 // serveCall guards a call of the API and runs the operation the route names:

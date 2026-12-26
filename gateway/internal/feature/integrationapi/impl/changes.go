@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/audit"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 )
 
 // changePage is the answer of listChanges: the changes of the website's

@@ -12,11 +12,11 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands/controltest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )
 

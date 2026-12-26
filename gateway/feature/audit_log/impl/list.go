@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 )
 
 // where is a filter as the condition of a query of audit.db.

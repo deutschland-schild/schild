@@ -10,8 +10,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/config"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 )
 
 func init() {

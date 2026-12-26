@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/deutschland-schild/schild/contract/audit"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 )
 
 const dayMS = int64(24 * 3600 * 1000)

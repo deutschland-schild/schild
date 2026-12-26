@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 )
 
 // configDigestKey is the place of the digest of the whole source among

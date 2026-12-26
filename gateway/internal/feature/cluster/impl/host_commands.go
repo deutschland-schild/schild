@@ -3,8 +3,8 @@ package impl
 import (
 	"context"
 
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // HostCommands is `schild cluster drain` in the running gateway (ADR-0010).

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 )
 
 // TestAuditStatusHandedToMonitor: the running gateway reads the state of

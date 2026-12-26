@@ -3,8 +3,8 @@
 package apptest
 
 import (
+	audit_log_impl "github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	audit_log_impl "github.com/deutschland-schild/schild/gateway/internal/feature/audit_log/impl"
 )
 
 // AuditLogOf is the audit log of gw with what only tests ask it, nil in a build without one.

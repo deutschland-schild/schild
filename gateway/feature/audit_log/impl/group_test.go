@@ -3,7 +3,7 @@ package impl
 import (
 	"context"
 	"fmt"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"testing"
 )
 
