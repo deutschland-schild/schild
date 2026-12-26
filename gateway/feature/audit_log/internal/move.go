@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 )
 
 // cols are the columns of an entry in audit.db, taken from its body.
@@ -35,7 +35,7 @@ func columns(e map[string]any) cols {
 	if c.incident == "" && c.subject == "block" {
 		c.incident = c.subjectID
 	}
-	if t, err := time.Parse(outbox.TimeFormat, str(e, "time")); err == nil {
+	if t, err := time.Parse(outbox_rows.TimeFormat, str(e, "time")); err == nil {
 		c.timeMS = t.UnixMilli()
 	}
 	return c
@@ -83,7 +83,7 @@ func (l *Log) Move(ctx context.Context) error {
 
 func (l *Log) move(ctx context.Context) error {
 	for {
-		rows, err := outbox.Waiting(ctx, l.Store, moveBatch)
+		rows, err := outbox_rows.Waiting(ctx, l.Store, moveBatch)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
@@ -130,7 +130,7 @@ func (l *Log) move(ctx context.Context) error {
 			return err
 		}
 		l.copyOut(lines)
-		if err := outbox.DeleteWaiting(ctx, l.Store, ids); err != nil {
+		if err := outbox_rows.DeleteWaiting(ctx, l.Store, ids); err != nil {
 			return err
 		}
 		if len(rows) < moveBatch {
@@ -190,7 +190,7 @@ func (l *Log) Run(ctx context.Context) {
 // Status reads the state of the log.
 func (l *Log) Status(ctx context.Context) audit_log.Status {
 	var s audit_log.Status
-	n, oldest, err := outbox.CountWaiting(ctx, l.Store)
+	n, oldest, err := outbox_rows.CountWaiting(ctx, l.Store)
 	if err == nil {
 		s.Waiting = n
 		s.Stuck = n > 0 && l.moveErr.Load() != nil && l.Time().Sub(time.UnixMilli(oldest)) > stuckAfter

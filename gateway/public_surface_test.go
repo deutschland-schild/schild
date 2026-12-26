@@ -127,7 +127,7 @@ var testPackages = []string{
 // that stays. OPEN: each line says what the package is. It leaves this list when it is public for
 // good, or when it is moved to where Go refuses the import.
 var publicPackagesStillOpen = map[string]string{
-	"feature/audit_log/outbox":               "commands on the host write their audit entries with it",
+	"feature/audit_log/outbox":               "commands on the host write their audit entries with Open and ForStore",
 	"feature/events/stored_events":           "what an EventLog takes and the APIs answer with",
 	"feature/hot_path/hard_limits":           "the fixed limits of a request, which waf reads too",
 	"feature/integrationapi/portal_api_keys": "the format of the keys",

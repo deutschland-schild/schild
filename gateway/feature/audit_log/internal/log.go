@@ -18,6 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
@@ -146,7 +147,7 @@ type openState struct {
 func (l *Log) Open(ctx context.Context, path string) error {
 	st := l.Store
 	l.path = path
-	if err := outbox.SetState(ctx, st, outbox.NodeKey, l.NodeName); err != nil {
+	if err := outbox_rows.SetState(ctx, st, outbox_rows.NodeKey, l.NodeName); err != nil {
 		return fmt.Errorf("audit log: %w", err)
 	}
 	s := &openState{}
@@ -178,7 +179,7 @@ func (s *openState) checkPath(ctx context.Context, st *store.Store, path string)
 		return err
 	}
 	s.reason = startMissing
-	if had, _ := outbox.State(ctx, st, outbox.HadFile); had == "" {
+	if had, _ := outbox_rows.State(ctx, st, outbox_rows.HadFile); had == "" {
 		s.reason = startFirst
 	}
 	return nil
@@ -238,7 +239,7 @@ func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 	case startFirst:
 		// A command on the host may have written before the first start:
 		// its name stays.
-		return outbox.LogName(ctx, l.Store)
+		return outbox_rows.LogName(ctx, l.Store)
 	case startMissing, startUnreadable:
 		return l.freshName(ctx)
 	}
@@ -248,9 +249,9 @@ func (s *openState) resolveName(ctx context.Context, l *Log) (string, error) {
 // freshName starts a new log under a new name, with the configuration of
 // every source forgotten: a new log draws a new key (AuditConfigKey).
 func (l *Log) freshName(ctx context.Context) (string, error) {
-	name, err := outbox.StartNewLog(ctx, l.Store)
+	name, err := outbox_rows.StartNewLog(ctx, l.Store)
 	if err == nil {
-		err = outbox.ClearConfigDigests(ctx, l.Store)
+		err = outbox_rows.ClearConfigDigests(ctx, l.Store)
 	}
 	if err != nil {
 		return "", err
@@ -263,7 +264,7 @@ func (l *Log) freshName(ctx context.Context) (string, error) {
 // this node. The numbers schild.db keeps follow the file when the two
 // disagree.
 func (l *Log) keptName(ctx context.Context, name string) (string, error) {
-	have, err := outbox.State(ctx, l.Store, "log")
+	have, err := outbox_rows.State(ctx, l.Store, "log")
 	if err != nil {
 		return "", err
 	}
@@ -272,7 +273,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 	}
 	switch {
 	case name == "":
-		return outbox.LogName(ctx, l.Store)
+		return outbox_rows.LogName(ctx, l.Store)
 	case have != name:
 		// Another schild.db than the one that wrote this file: go on
 		// after the numbers the file holds.
@@ -290,7 +291,7 @@ func (l *Log) keptName(ctx context.Context, name string) (string, error) {
 func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = outbox.AdoptLog(ctx, l.Store, name, nums)
+		err = outbox_rows.AdoptLog(ctx, l.Store, name, nums)
 	}
 	return err
 }
@@ -301,7 +302,7 @@ func (l *Log) adoptNumbers(ctx context.Context, name string) error {
 func (l *Log) raiseNumbers(ctx context.Context, name string) error {
 	nums, err := l.highest(ctx, name)
 	if err == nil {
-		err = outbox.RaiseNumbers(ctx, l.Store, nums)
+		err = outbox_rows.RaiseNumbers(ctx, l.Store, nums)
 	}
 	return err
 }
@@ -317,7 +318,7 @@ func (l *Log) finishOpen(ctx context.Context, s *openState) error {
 	if _, err := l.db.ExecContext(ctx, `INSERT INTO meta(k, v) VALUES('log', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, name); err != nil {
 		return err
 	}
-	if err := outbox.SetState(ctx, l.Store, outbox.HadFile, "1"); err != nil {
+	if err := outbox_rows.SetState(ctx, l.Store, outbox_rows.HadFile, "1"); err != nil {
 		return err
 	}
 	if err := l.closeOpenRefused(ctx, true); err != nil {

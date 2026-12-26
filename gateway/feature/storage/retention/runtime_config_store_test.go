@@ -107,9 +107,10 @@ func TestChangeStoresOnlyWhatPeopleSet(t *testing.T) {
 	if got := s.EffectiveConfig(file); got.RawIPDays != 5 || got.EventsDays != 30 || got.SummariesDays != 90 {
 		t.Errorf("in force: %+v", got)
 	}
-	entries, err := outbox.Waiting(t.Context(), st, 10)
-	if err != nil || len(entries) != 1 || !strings.Contains(string(entries[0].Body), `"settings.set"`) {
-		t.Errorf("%d audit entries, want 1 for the change that was made (%v)", len(entries), err)
+	var entries int
+	var body string
+	if err := st.DB().QueryRow(`SELECT COUNT(*), MAX(body) FROM audit_outbox`).Scan(&entries, &body); err != nil || entries != 1 || !strings.Contains(body, `"settings.set"`) {
+		t.Errorf("%d audit entries, want 1 for the change that was made (%v)", entries, err)
 	}
 }
 

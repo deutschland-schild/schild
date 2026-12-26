@@ -333,8 +333,10 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			// the types of the factsOfRequests.
 			//
 			// The queries of the stored events have the conditions of the indexes, which stand with
-			// the tables of the same feature.
-			ownTables := pkgRel == storedEventsPackage && target == "feature/events/"+codeFolder("events")+"/events_tables"
+			// the tables of the same feature. The outbox of the audit log works with its own rows,
+			// which nobody else has to see.
+			ownTables := pkgRel == storedEventsPackage && target == "feature/events/internal/events_tables" ||
+				pkgRel == "feature/audit_log/outbox" && target == "feature/audit_log/internal/outbox_rows"
 			nameable := ownTables || target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
 				target == hotPathPackage || pkgRel == hotPathPackage && slices.Contains(factsOfRequests, target)
 			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "feature/") && !ownContract && !nameable || target == corePackage) {

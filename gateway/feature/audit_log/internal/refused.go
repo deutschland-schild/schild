@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 )
 
 // Refused calls (contracts/audit.md section 5): one entry per action,
@@ -107,10 +107,10 @@ func (l *Log) Refused(c audit_log.RefusedCall) {
 func (l *Log) refusedBody(e *refusedEntry) ([]byte, map[string]any, error) {
 	a := audit.Lookup(e.call.Action)
 	m := map[string]any{
-		"schema": outbox.Schema, "id": e.id, "time": e.first.UTC().Format(outbox.TimeFormat), "node": audit.Text(l.NodeName, 128),
+		"schema": outbox_rows.Schema, "id": e.id, "time": e.first.UTC().Format(outbox_rows.TimeFormat), "node": audit.Text(l.NodeName, 128),
 		"class": audit.ClassRefused, "action": a.Action, "operation": e.call.Operation, "result": audit.ResultRefused,
 		"actor": e.call.Actor.Object(), "subject": map[string]any{"kind": a.Subject},
-		"count": e.count, "last": e.last.UTC().Format(outbox.TimeFormat),
+		"count": e.count, "last": e.last.UTC().Format(outbox_rows.TimeFormat),
 	}
 	if e.call.Address != "" {
 		m["address"] = e.call.Address
@@ -147,7 +147,7 @@ func (l *Log) flushRefused(ctx context.Context, final bool) {
 		e := j.e
 		fresh := e.id == ""
 		if fresh {
-			id, err := outbox.NextID(ctx, l.Store, audit.LetterRefused)
+			id, err := outbox_rows.NextID(ctx, l.Store, audit.LetterRefused)
 			if err != nil {
 				l.warn("audit log: a refused call is not written", err)
 				continue

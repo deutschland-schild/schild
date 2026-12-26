@@ -1,4 +1,4 @@
-package outbox
+package outbox_rows
 
 import (
 	"context"
@@ -13,15 +13,23 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
-// The rows of the audit log in schild.db. internal/audit_log_tables defines their tables, and
+// The rows of the audit log in schild.db. audit_log_tables defines their tables, and
 // every function works in the transaction of its context (store.InTx).
 
-// hasTables reports whether the file has the tables of the audit log. In a build that lacks the
+// HasTables reports whether the file has the tables of the audit log. In a build that lacks the
 // module a new file has none: the entries of a change are dropped there, and the change is made.
-func hasTables(st *store.Store) bool { return st.HasTable("audit_outbox") }
+func HasTables(st *store.Store) bool { return st.HasTable("audit_outbox") }
+
+// Schema of an entry.
+const Schema = "schild.audit/0.1"
+
+// TimeFormat of the times in an entry.
+const TimeFormat = "2006-01-02T15:04:05Z"
 
 // Keys of audit_state.
 const (
+	// NodeKey is where the gateway notes the name in its entries at each start, for the commands.
+	NodeKey     = "node"
 	auditLogKey = "log"
 	// HadFile: this node had an audit.db once ("1").
 	HadFile = "had_file"
@@ -46,7 +54,7 @@ func newLogName() string {
 
 // State returns a value of audit_state, "" when it is not there.
 func State(ctx context.Context, st *store.Store, k string) (string, error) {
-	if !hasTables(st) {
+	if !HasTables(st) {
 		return "", nil
 	}
 	var v string
@@ -59,7 +67,7 @@ func State(ctx context.Context, st *store.Store, k string) (string, error) {
 
 // SetState stores a value of audit_state.
 func SetState(ctx context.Context, st *store.Store, k, v string) error {
-	if !hasTables(st) {
+	if !HasTables(st) {
 		return nil
 	}
 	_, err := st.Querier(ctx).ExecContext(ctx, `INSERT INTO audit_state(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, v)

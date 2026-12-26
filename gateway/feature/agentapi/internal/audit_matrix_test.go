@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -73,8 +72,8 @@ func agentLog(a *apptestAgent, tok string) *audittest.Log {
 func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	t.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := outbox.CountWaiting(context.Background(), apptest.DatabaseOf(h.Gateway))
-		return err == nil && n == 0
+		waiting, err := audittest.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway))
+		return err == nil && len(waiting) == 0
 	})
 	out := map[string][]byte{}
 	for _, name := range []string{audit_log.FileName, audit_log.FileName + "-wal"} {
@@ -85,7 +84,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if out[audit_log.FileName] == nil {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := outbox.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway), 100000)
+	rows, err := audittest.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway))
 	if err != nil {
 		t.Fatal(err)
 	}

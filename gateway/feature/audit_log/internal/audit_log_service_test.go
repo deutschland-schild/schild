@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	audit_log_config "github.com/deutschland-schild/schild/gateway/feature/audit_log/config"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
@@ -71,7 +72,7 @@ func TestAReloadKeepsOneAuditLog(t *testing.T) {
 	if err := state.db.PingContext(t.Context()); err == nil {
 		t.Error("audit.db is open after the last config")
 	}
-	if n, _, err := outbox.CountWaiting(context.Background(), database); err != nil || n != 0 {
+	if n, _, err := outbox_rows.CountWaiting(context.Background(), database); err != nil || n != 0 {
 		t.Errorf("%d entries wait after the last move (%v)", n, err)
 	}
 }

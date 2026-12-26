@@ -19,18 +19,10 @@ import (
 	"github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
-
-// Schema of an entry.
-const Schema = "schild.audit/0.1"
-
-// TimeFormat of the times in an entry.
-const TimeFormat = "2006-01-02T15:04:05Z"
-
-// NodeKey is where the gateway notes the name in its entries at each start, for the commands.
-const NodeKey = "node"
 
 // Outbox writes entries into schild.db.
 type Outbox struct {
@@ -46,7 +38,7 @@ type Outbox struct {
 // ForStore returns the outbox of a command on the host. node is the node name of the entries;
 // the name the gateway stored at its last start wins.
 func ForStore(ctx context.Context, st *store.Store, node string) *Outbox {
-	if n, err := State(ctx, st, NodeKey); err == nil && n != "" {
+	if n, err := outbox_rows.State(ctx, st, outbox_rows.NodeKey); err == nil && n != "" {
 		node = n
 	}
 	if node == "" {
@@ -112,7 +104,7 @@ func (b *Outbox) build(e audit_log.AuditEntry, id string, now time.Time) (map[st
 		t = now
 	}
 	m := map[string]any{
-		"schema": Schema, "id": id, "time": t.UTC().Format(TimeFormat), "node": audit.Text(b.NodeName, 128),
+		"schema": outbox_rows.Schema, "id": id, "time": t.UTC().Format(outbox_rows.TimeFormat), "node": audit.Text(b.NodeName, 128),
 		"class": a.Class, "action": a.Action, "operation": e.Operation, "result": audit.ResultDone, "actor": e.Actor.Object(),
 	}
 	subject := map[string]any{"kind": a.Subject}
@@ -218,7 +210,7 @@ func (b *Outbox) Write(ctx context.Context, entries ...audit_log.AuditEntry) err
 // it would draw a number and be dropped at the move, which reads as a hole.
 // put returns the entries it wrote, none in a file without the tables of the audit log.
 func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]audit_log.AuditEntry, error) {
-	if !hasTables(b.Store) {
+	if !outbox_rows.HasTables(b.Store) {
 		return nil, nil
 	}
 	now := b.Time()
@@ -242,7 +234,7 @@ func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]aud
 		if b.TooOld(a.Class, t.UnixMilli(), now) {
 			continue
 		}
-		id, err := NextID(ctx, b.Store, audit.Letter(a.Class))
+		id, err := outbox_rows.NextID(ctx, b.Store, audit.Letter(a.Class))
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +242,7 @@ func (b *Outbox) put(ctx context.Context, entries []audit_log.AuditEntry) ([]aud
 		if err != nil {
 			return nil, err
 		}
-		if err := Put(ctx, b.Store, WaitingEntry{ID: id, TimeMS: t.UnixMilli(), Class: a.Class, Body: raw}); err != nil {
+		if err := outbox_rows.Put(ctx, b.Store, outbox_rows.WaitingEntry{ID: id, TimeMS: t.UnixMilli(), Class: a.Class, Body: raw}); err != nil {
 			return nil, err
 		}
 		written = append(written, e)
@@ -287,7 +279,7 @@ func (b *Outbox) OnChange(ctx context.Context, f func(c store.Change, rec *audit
 
 // Once writes entries one time for each key.
 func (b *Outbox) Once(ctx context.Context, key string, entries func(ctx context.Context) ([]audit_log.AuditEntry, error)) error {
-	if done, err := State(ctx, b.Store, key); err != nil || done != "" {
+	if done, err := outbox_rows.State(ctx, b.Store, key); err != nil || done != "" {
 		return err
 	}
 	first, err := entries(ctx)
@@ -296,7 +288,7 @@ func (b *Outbox) Once(ctx context.Context, key string, entries func(ctx context.
 	}
 	return b.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
 		rec.Add(first...)
-		return SetState(ctx, b.Store, key, "1")
+		return outbox_rows.SetState(ctx, b.Store, key, "1")
 	})
 }
 

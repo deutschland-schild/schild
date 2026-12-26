@@ -50,6 +50,7 @@ export const packageNotes: Record<string, string> = {
   'feature/audit_log/config': 'Holds the settings of the audit log with their defaults and checks.',
   'feature/audit_log/internal': 'Keeps the audit log in a file of its own and prints it on the host.',
   'feature/audit_log/internal/audit_log_tables': 'Defines the tables of the audit log in the main database.',
+  'feature/audit_log/internal/outbox_rows': 'Reads and writes the audit rows of the main database.',
   'feature/audit_log/outbox': 'Writes an audit entry in the same transaction as its change.',
   'feature/behaviour': 'Contract for the blocks, scenarios, rate limits and waves as other features see and change them.',
   'feature/behaviour/caddymodule': 'Registers the behaviour rules, the rate limits and the blocks as a Caddy module.',

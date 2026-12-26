@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 )
 
 // configDigestKey is the place of the digest of the whole source among
@@ -85,7 +85,7 @@ func flattenConfig(content []byte) (map[string][]byte, error) {
 // this node recorded last. The operation is the source itself (config:caddyfile).
 func (l *Log) recordSource(ctx context.Context, source string, keys map[string][]byte) error {
 	return l.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
-		keyHex, err := outbox.State(ctx, l.Store, outbox.ConfigDigestsKey)
+		keyHex, err := outbox_rows.State(ctx, l.Store, outbox_rows.ConfigDigestsKey)
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ func (l *Log) recordSource(ctx context.Context, source string, keys map[string][
 			var k [32]byte
 			_, _ = rand.Read(k[:])
 			keyHex = hex.EncodeToString(k[:])
-			if err := outbox.SetState(ctx, l.Store, outbox.ConfigDigestsKey, keyHex); err != nil {
+			if err := outbox_rows.SetState(ctx, l.Store, outbox_rows.ConfigDigestsKey, keyHex); err != nil {
 				return err
 			}
 		}
@@ -118,7 +118,7 @@ func (l *Log) recordSource(ctx context.Context, source string, keys map[string][
 			all = append(all, []byte(k), keys[k])
 		}
 		now[configDigestKey] = digest(all...)
-		old, err := outbox.ConfigDigests(ctx, l.Store, source)
+		old, err := outbox_rows.ConfigDigests(ctx, l.Store, source)
 		if err != nil {
 			return err
 		}
@@ -159,6 +159,6 @@ func (l *Log) recordSource(ctx context.Context, source string, keys map[string][
 			}
 		}
 		rec.Add(audit_log.AuditEntry{Action: "config.apply", Operation: "config:" + source, Actor: audit_log.Config(), Subject: source, Before: before, After: after})
-		return outbox.SetConfigDigests(ctx, l.Store, source, now)
+		return outbox_rows.SetConfigDigests(ctx, l.Store, source, now)
 	})
 }

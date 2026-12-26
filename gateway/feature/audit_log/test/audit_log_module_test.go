@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -66,7 +66,7 @@ func TestAGatewayWithoutTheAuditLogTakesChanges(t *testing.T) {
 	if err != nil || apptest.ModuleOf[storage.Storage](gw).Retention().RawIPDays != days {
 		t.Fatalf("a change without an audit log: %v", err)
 	}
-	if n, _, err := outbox.CountWaiting(t.Context(), apptest.DatabaseOf(gw)); err != nil || n != 0 {
+	if n, _, err := outbox_rows.CountWaiting(t.Context(), apptest.DatabaseOf(gw)); err != nil || n != 0 {
 		t.Errorf("%d entries wait for a log that is not there (%v)", n, err)
 	}
 }

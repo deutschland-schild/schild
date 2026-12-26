@@ -28,7 +28,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
@@ -79,7 +78,7 @@ func rawAudit(t testing.TB, h *apptest.Harness) map[string][]byte {
 	if !found {
 		t.Fatalf("no %s in %s", audit_log.FileName, filepath.Join(h.Dir, "data"))
 	}
-	rows, err := outbox.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway), 100000)
+	rows, err := audittest.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,8 +123,8 @@ func storedBodies(t testing.TB, h *apptest.Harness) map[string]string {
 func moved(h *apptest.Harness) {
 	h.T.Helper()
 	h.WaitFor("the outbox to be moved to audit.db", func() bool {
-		n, _, err := outbox.CountWaiting(context.Background(), apptest.DatabaseOf(h.Gateway))
-		return err == nil && n == 0
+		waiting, err := audittest.Waiting(context.Background(), apptest.DatabaseOf(h.Gateway))
+		return err == nil && len(waiting) == 0
 	})
 }
 
@@ -1435,21 +1434,22 @@ func TestAuditSurvival(t *testing.T) {
 
 	// An entry that waits in the outbox when the cap runs: the cap counts
 	// it and does not delete it.
-	id, err := outbox.NextID(ctx, apptest.DatabaseOf(h.Gateway), "k")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var waiting string
-	for _, e := range before {
-		if audittest.Str(e, "action") == "allowlist.add" {
-			old := audittest.Str(e, "id")
-			waiting = strings.Replace(stored[old], `"`+old+`"`, `"`+id+`"`, 1)
+	id := ""
+	err := audittest.PutWaiting(ctx, apptest.DatabaseOf(h.Gateway), time.Now(), func(newID string) []byte {
+		id = newID
+		var waiting string
+		for _, e := range before {
+			if audittest.Str(e, "action") == "allowlist.add" {
+				old := audittest.Str(e, "id")
+				waiting = strings.Replace(stored[old], `"`+old+`"`, `"`+id+`"`, 1)
+			}
 		}
-	}
-	if waiting == "" {
-		t.Fatal("no entry to copy")
-	}
-	if err := outbox.Put(ctx, apptest.DatabaseOf(h.Gateway), outbox.WaitingEntry{ID: id, TimeMS: time.Now().UnixMilli(), Class: "change", Body: []byte(waiting)}); err != nil {
+		if waiting == "" {
+			t.Fatal("no entry to copy")
+		}
+		return []byte(waiting)
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 
