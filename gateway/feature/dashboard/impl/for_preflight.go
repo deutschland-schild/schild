@@ -5,7 +5,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/listenaddr"
 )
 

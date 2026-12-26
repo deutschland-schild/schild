@@ -6,8 +6,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 // PreflightChecks are the behaviour settings and rate limits people changed: whether they

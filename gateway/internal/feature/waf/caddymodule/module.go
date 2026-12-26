@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl"

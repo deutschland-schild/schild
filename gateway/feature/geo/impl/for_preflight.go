@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 // databaseOnHost looks at the files of the lookup without a service, for `schild preflight`.

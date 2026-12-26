@@ -6,8 +6,8 @@ import (
 	"log/slog"
 
 	contract "github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 // BeforeRun checks the config at path as `schild run` does before Caddy starts. It

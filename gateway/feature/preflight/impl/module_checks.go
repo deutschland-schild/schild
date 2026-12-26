@@ -4,8 +4,8 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 // checksOfModules are those of the modules of this build, by the ID of the module.

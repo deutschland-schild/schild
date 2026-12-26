@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
 func hasReason(t *testing.T, h *apptest.Harness, code string) bool {

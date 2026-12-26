@@ -3,7 +3,7 @@ package impl
 import (
 	"context"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/registry"
 )
 

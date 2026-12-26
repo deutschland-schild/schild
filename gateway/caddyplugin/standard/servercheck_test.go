@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/preflight/impl"
 )
 
 // No way of loading a config gets around the rule that this version has no agents
