@@ -141,7 +141,7 @@ const components = [
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',
     description: 'The gate checks the policy for the requested website. Access locks and maintenance rules can stop the request here.',
-    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/impl/called_from_hot_path') },
+    links: { 'Access & maintenance': feature('access-lock-and-maintenance'), 'Website scope': feature('websites-and-scope'), 'Access checks': code('feature/accesslock/internal/called_from_hot_path') },
   },
   {
     name: 'WAF', sync: 'Settings', icon: 'shield', area: 'Gate ↔ WAF',

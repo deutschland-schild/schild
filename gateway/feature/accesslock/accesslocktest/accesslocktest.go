@@ -7,34 +7,34 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/access_page"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 )
 
 // AccessLockState holds the protections in force, and outlives a reload.
-type AccessLockState = impl.AccessLockState
+type AccessLockState = internal.AccessLockState
 
 // NewAccessLockState has no protection yet.
 func NewAccessLockState() *AccessLockState {
-	return impl.NewAccessLockState()
+	return internal.NewAccessLockState()
 }
 
 // NewPersistentAccessLockState is what schild.db holds, with a new session key and no protection.
-func NewPersistentAccessLockState() *impl.PersistentAccessLockState {
-	return impl.NewPersistentAccessLockState()
+func NewPersistentAccessLockState() *internal.PersistentAccessLockState {
+	return internal.NewPersistentAccessLockState()
 }
 
 // WrongPasswordLimit is how many wrong passwords lock an address out.
-const WrongPasswordLimit = impl.WrongPasswordLimit
+const WrongPasswordLimit = internal.WrongPasswordLimit
 
 // LoginResultOK counts a login with the right password.
-const LoginResultOK = impl.LoginResultOK
+const LoginResultOK = internal.LoginResultOK
 
 // LoginResultWrong counts a login with a wrong password.
-const LoginResultWrong = impl.LoginResultWrong
+const LoginResultWrong = internal.LoginResultWrong
 
 // LoginResultLockedOut counts a login that was refused after too many wrong passwords.
-const LoginResultLockedOut = impl.LoginResultLockedOut
+const LoginResultLockedOut = internal.LoginResultLockedOut
 
 // AccessLoginPath takes the password of a locked website.
 const AccessLoginPath = access_page.LoginPath

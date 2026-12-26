@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"net/http"
@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/access_page"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 

@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl_test
+package internal_test
 
 import (
 	"net/http"
@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -19,7 +19,7 @@ import (
 func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 	const website, visitor = "default", "203.0.113.5"
 	h := apptest.New(t, apptest.Options{})
-	locks := h.Module[*impl.AccessLockService]()
+	locks := h.Module[*internal.AccessLockService]()
 	password := "korrekt-pferd"
 	// In this order: each finds what the one before has left.
 	for _, c := range []struct {
@@ -41,7 +41,7 @@ func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 			return err
 		}, http.StatusOK, http.StatusServiceUnavailable},
 		{"the group has no lock", func() error {
-			stored, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), impl.StoreKey)
+			stored, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), internal.StoreKey)
 			if err != nil {
 				return err
 			}

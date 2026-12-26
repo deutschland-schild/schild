@@ -60,7 +60,7 @@ var (
 	// hotPathPackages must reach neither the store nor the management APIs, and what lies
 	// below them neither.
 	hotPathPackages = []string{
-		"feature/accesslock/impl/access_page",
+		"feature/accesslock/internal/access_page",
 		"feature/behaviour",
 		"feature/behaviour/impl/behaviour_engine",
 		"internal/lib/blockpage",

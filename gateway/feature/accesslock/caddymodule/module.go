@@ -8,15 +8,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(AccessLockServiceFactory))
-	command_line.Register(impl.LockCommand)
+	command_line.Register(internal.LockCommand)
 }
 
-var accessLockStates = state_pool.New[*impl.AccessLockState]()
+var accessLockStates = state_pool.New[*internal.AccessLockState]()
 
 // AccessLockServiceFactory is the Caddy module schild.accesslock. Caddy makes an empty one
 // for every config, and Build makes the AccessLockService that runs.
@@ -28,15 +28,15 @@ func (*AccessLockServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*AccessLockServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewAccessLockService(c, accessLockStates.Take(c, impl.NewAccessLockState)), nil
+	return internal.NewAccessLockService(c, accessLockStates.Take(c, internal.NewAccessLockState)), nil
 }
 
 func (*AccessLockServiceFactory) CheckCaddyConfig(next, running []byte, of modules.CaddyConfigFor) ([]string, error) {
-	return nil, impl.CheckCaddyConfig(next, running, of)
+	return nil, internal.CheckCaddyConfig(next, running, of)
 }
 
 func (*AccessLockServiceFactory) CheckUnknownSites(of modules.CaddyConfigFor) error {
-	return impl.CheckUnknownSites(of)
+	return internal.CheckUnknownSites(of)
 }
 
 var (

@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl/served_routes"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/served_routes"
 )
 
 // CheckCaddyConfig refuses a reload that changes how a locked website is served. The factory calls it, because

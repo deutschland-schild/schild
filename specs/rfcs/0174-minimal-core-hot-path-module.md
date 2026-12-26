@@ -183,7 +183,7 @@ func (s *CrawlersService) SharedValues() []cluster.SharedValue {
 }
 ```
 
-- **When it gets large,** the part that stands for itself becomes a package below `impl` that is named after what it holds, not after the host: `accesslock/impl/served_routes`, `humancheck/impl/interstitial_page`, as `monitoring/impl/host_sampler` is today. It is a package of its own, so it gets values and no service. The method of the contract stays in `impl/for_<host>.go` and calls it. So `for_` is the name of a file only, never of a folder.
+- **When it gets large,** the part that stands for itself becomes a package below `impl` that is named after what it holds, not after the host: `accesslock/internal/served_routes`, `humancheck/impl/interstitial_page`, as `monitoring/impl/host_sampler` is today. It is a package of its own, so it gets values and no service. The method of the contract stays in `impl/for_<host>.go` and calls it. So `for_` is the name of a file only, never of a folder.
 - **No folder `for_<host>` next to `impl`.** As a package of its own it could not import `impl`, so it needed an interface of the feature to reach the service, a constructor and a method that handed it out: three places for one call.
 
 | File | Host | Holds |
@@ -452,7 +452,7 @@ Found by reading the code, and decided or proposed as each point says. Nothing h
   - The join writes nothing when name, address and key are the same. With a changed name or address it writes a new member entry, and with another secret it moves the whole directory; after a config that is refused later, that stays.
   - Reading the identity creates `cluster.db` and runs its schema today. The function for "before `Build`, reading only" has to open it for reading.
 - **A locked website at a reload.** *Decided on 2026-12-23:* two parts with one task each, in place of `LocksWebsites`.
-  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/impl/for_caddy_config.go`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
+  - The comparison of two configs is an ordinary check on the factory of `accesslock` (`CheckCaddyConfig`, in `accesslock/internal/for_caddy_config.go`). The factory reads the list of the locks from `schild.db`, opened for reading: a lock is stored before it is in force.
   - Holding still is an interface on the running service. Between the two calls every change of a lock waits until the reload is through. It is not refused, and requests are checked as before.
 
     ```go
@@ -854,14 +854,14 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - Decided on 2026-12-24, after the stages above were built: the stage of `geo` was a wrapper that only changed a type. The boxes above stand as they were built. This step takes the stage interfaces out of `hot_path` again and replaces the import tests of the box before.
   - `geo`, `allowlist`, `accesslock`, `blocked_addresses`, `crawlers`, `humancheck`, `behaviour`, `cluster` and `waf` have one `CalledFromHotPath` each, with `NoGeo`, `NoAllowlist`, `NoAccessLocks`, `NoBlockedAddresses`, `NoCrawlers`, `NoHumanCheck`, `NoBehaviour`, `NoCluster` and `NoWAF`. The top package of `hot_path` keeps the facts, the results, the inspection and the finished request, and the listeners at the end stay an interface of it.
   - `RequestFacts` has a `geo.GeoInfo` and an `allowlist.OwnAddress`. The top package of `hot_path` imports no other feature.
-  - Parts that need values only are packages of their own: `accesslock/impl/access_page`, `humancheck/impl/interstitial_page` and `waf/impl/request_inspection`. The last one could not lie in `waf/impl`, because the engine of the rules reads a request the same way.
+  - Parts that need values only are packages of their own: `accesslock/internal/access_page`, `humancheck/impl/interstitial_page` and `waf/impl/request_inspection`. The last one could not lie in `waf/impl`, because the engine of the rules reads a request the same way.
   - Deviation: three features do not have the bare verb `Answer`. Their methods are `AnswerLockedWebsite`, `AnswerCrawler` and `AnswerBlockedAddress`. All three have the same parameters and the same result, `modules.FindOrAbsent` tells modules apart by their methods, and with one name it would find three.
   - Deviation: `CalledFromHotPath` of `geo` is another name of `geo.Geo` (an alias), because both have the one method `Lookup`. That of `allowlist` is a part of `allowlist.Allowlist`, and `Lookup` takes the place of `Allowed`.
   - Deviation from section 3.5: the listeners of `events`, `monitoring` and `waf` lie in `impl/for_hot_path.go`. Here the hot path defines the interface, as it is with every other file of that kind.
   - `behaviour` asks its engine through an interface inside `impl`, so that its tests can say what the engine answers. The types of a request as the engine judges it lie in `behaviour_engine` now.
   - `TestHotPathImportsContractsOnly` and `TestCalledFromHotPathIsTheOnlyWay` replace `TestHotPathImportsNoStage` and `TestForHotPathImports`. That a request goes through `CalledFromHotPath` only is not tested, as section 3.6 says. `events` and `metrics` are features the hot path asks like the others.
   - AC-5 holds without a group too: `ClusterService` answers itself for a gateway alone. The tests of the two builds set up no group any more.
-  - The import tests no longer keep the code of a check away from the storage and the management APIs, because it lies in `impl` (section 3.6). `hotPathPackages` still does for `accesslock/impl/access_page` and `humancheck/impl/interstitial_page`.
+  - The import tests no longer keep the code of a check away from the storage and the management APIs, because it lies in `impl` (section 3.6). `hotPathPackages` still does for `accesslock/internal/access_page` and `humancheck/impl/interstitial_page`.
   - `WatchedRequest` and `InspectedRequest` stay in the top package of `hot_path`, next to `StageResult` in `answer.go` (was `stages.go`).
   - The three tests of the allocations pass. In the benchmarks of the gate the allocations per request are the same as before. Only `numbers_ring` varied from run to run: 36, 51 and 51 before, 51 each time after.
   - Fixed after the review, on 2026-12-24:
@@ -1095,7 +1095,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The exchange of the metric buckets is the package `monitoring/impl/metrics_exchange`.
   - The tests of `servercheck` for the group and the monitoring use stored reports in place of a fake in memory, and carry the tag `!release` now.
   - No service exists while a config is changed or checked. So `impl/for_caddy_config.go` holds functions (`ChangeCaddyConfig`, `CheckCaddyConfig`, `CheckUnknownSites`), and the factory calls them in one line each. The one of `cluster` passes its `Membership`. No rule and no error text changed.
-  - New packages below `impl`: `accesslock/impl/served_routes` finds the routes, certificates and settings that serve a website. `hot_path/impl/no_backend_without_schild` refuses a backend without `schild`. `hot_path/impl/hardened_servers` puts the wrapper and the routes of schild into every server and checks that they are still there. The open streams, the grace period and the warning about trusted proxies are in `hot_path/impl/for_caddy_config.go`.
+  - New packages below `impl`: `accesslock/internal/served_routes` finds the routes, certificates and settings that serve a website. `hot_path/impl/no_backend_without_schild` refuses a backend without `schild`. `hot_path/impl/hardened_servers` puts the wrapper and the routes of schild into every server and checks that they are still there. The open streams, the grace period and the warning about trusted proxies are in `hot_path/impl/for_caddy_config.go`.
   - Deviation: `for_storage` became no file `impl/for_storage.go`, but a package `impl/<name>_tables` that holds only the description of the tables. `storage/store` imports the tables of every feature, also of one that a build leaves out, and `impl` imports `storage/store` for its queries, so a file in `impl` would be an import cycle. The store therefore imports a package below the `impl` of five features. `definesTables` in `arch_test.go` allows exactly this path. The notes above that name a folder `for_storage` or `for_caddy_config` stand as they were built.
   - The shape test refuses every folder `for_<host>` of a feature, without an exception.
   - Left for a later step: `TestMonitorPerWebsite` in `monitoring/impl` fails now and then at its count of visitors (3 of 1500 runs). This step did not change that package.

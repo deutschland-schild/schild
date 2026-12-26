@@ -48,7 +48,6 @@ var exportsMoreThanNeeded = []string{
 // parties"). TestCodeOfAFeatureIsInternal fails for one that is renamed and still listed, and for
 // an impl that is not listed, so the list only shrinks.
 var stillNamedImpl = map[string]string{
-	"accesslock":     "renamed next, when tests outside use a test package of the feature",
 	"agentapi":       "renamed next, when tests outside use a test package of the feature",
 	"audit_log":      "storage/store imports audit_log_tables, until the tables lie with their owners (RFC-0174)",
 	"behaviour":      "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",

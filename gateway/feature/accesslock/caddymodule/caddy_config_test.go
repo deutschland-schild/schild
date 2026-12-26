@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal"
 	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule" // the directive schild
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -36,7 +36,7 @@ func storeLocks(t *testing.T, dataDir, row string) {
 	if row == "" {
 		return
 	}
-	if err := database.Put(t.Context(), impl.StoreKey, []byte(row)); err != nil {
+	if err := database.Put(t.Context(), internal.StoreKey, []byte(row)); err != nil {
 		t.Fatal(err)
 	}
 }
