@@ -1,8 +1,13 @@
 package caddymodule
 
-import "github.com/deutschland-schild/schild/gateway/core/modules"
+import (
+	"testing"
 
-// References are the configs that hold the rules of a gateway.
-func References(gateway *modules.GatewayIdentity) int {
-	return wafStates.References(gateway)
+	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+)
+
+// HoldsState says whether a config still holds the rules of a gateway.
+func HoldsState(t *testing.T, gateway *modules.GatewayIdentity) bool {
+	return test_config.HoldsState(t, wafStates, gateway)
 }

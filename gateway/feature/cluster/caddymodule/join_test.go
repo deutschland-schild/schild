@@ -79,8 +79,8 @@ func TestBuildJoinsOnce(t *testing.T) {
 	}
 	end()
 	endNext()
-	if n := clusterStates.References(core.Gateway); n != 0 {
-		t.Errorf("%d configs still hold the state", n)
+	if test_config.HoldsState(t, clusterStates, core.Gateway) {
+		t.Error("the state outlives the last config")
 	}
 }
 

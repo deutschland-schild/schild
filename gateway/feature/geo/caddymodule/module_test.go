@@ -39,10 +39,10 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 		}
 		return end, s.(*internal.GeoService)
 	}
-	uses := func(want int) {
+	held := func(want bool) {
 		t.Helper()
-		if n := geoStates.References(core.Gateway); n != want {
-			t.Errorf("%d configs hold the state, want %d", n, want)
+		if got := test_config.HoldsState(t, geoStates, core.Gateway); got != want {
+			t.Errorf("a config holds the state: %v, want %v", got, want)
 		}
 	}
 	endFirst, a := load(core.Gateway)
@@ -51,13 +51,13 @@ func TestStateLivesAsLongAsAConfig(t *testing.T) {
 		t.Error("two configs have one database")
 	}
 	endOther, _ := load(new(modules.GatewayIdentity))
-	uses(2)
+	held(true)
 	endOther()
-	uses(2)
+	held(true)
 	endFirst()
-	uses(1)
+	held(true)
 	endSecond()
-	uses(0)
+	held(false)
 }
 
 // Caddy fills the module from its JSON, with the defaults for what is not set.

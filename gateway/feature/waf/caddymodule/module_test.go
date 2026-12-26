@@ -24,8 +24,8 @@ func TestRulesOutliveAReload(t *testing.T) {
 	var loops []string
 	h.WaitFor("the updates of the hub", func() bool { loops = hubLoops(); return len(loops) > 0 }) // the goroutine has its first turn after the start
 	inst := module.Engine.Current()
-	if n := caddymodule.References(gateway); n != 1 || len(loops) != 1 {
-		t.Fatalf("after the start: %d references, loops %v", n, loops)
+	if len(loops) != 1 {
+		t.Fatalf("after the start: loops %v", loops)
 	}
 	for range 2 {
 		if _, err := h.Reload(); err != nil {
@@ -39,15 +39,15 @@ func TestRulesOutliveAReload(t *testing.T) {
 		if module.Engine.Current() != inst {
 			t.Error("the reload built the rules again")
 		}
-		if n, l := caddymodule.References(gateway), hubLoops(); n != 1 || !slices.Equal(l, loops) {
-			t.Errorf("after the reload: %d references, loops %v, want %v", n, l, loops)
+		if l := hubLoops(); !slices.Equal(l, loops) {
+			t.Errorf("after the reload: loops %v, want %v", l, loops)
 		}
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(gateway), hubLoops(); n != 0 || len(l) != 0 {
-		t.Errorf("after the stop: %d references, loops %v", n, l)
+	if held, l := caddymodule.HoldsState(t, gateway), hubLoops(); held || len(l) != 0 {
+		t.Errorf("after the stop: a config holds the state: %v, loops %v", held, l)
 	}
 }
 

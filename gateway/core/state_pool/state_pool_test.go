@@ -1,10 +1,11 @@
-package state_pool
+package state_pool_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
 
@@ -18,7 +19,7 @@ func (s *testState) Destruct() error {
 func newTestState() *testState { return new(testState) }
 
 func TestStateLivesUntilTheLastConfigEnds(t *testing.T) {
-	pool, gateway := New[*testState](), new(modules.GatewayIdentity)
+	pool, gateway := state_pool.New[*testState](), new(modules.GatewayIdentity)
 	before, endBefore := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	after, endAfter := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	state := pool.Take(before, newTestState)
@@ -41,7 +42,7 @@ func TestStateLivesUntilTheLastConfigEnds(t *testing.T) {
 }
 
 func TestEveryGatewayHasItsOwnState(t *testing.T) {
-	pool := New[*testState]()
+	pool := state_pool.New[*testState]()
 	one, endOne := test_config.New(t, modules.SchildCore{Gateway: new(modules.GatewayIdentity)})
 	two, endTwo := test_config.New(t, modules.SchildCore{Gateway: new(modules.GatewayIdentity)})
 	defer endTwo()
@@ -56,7 +57,7 @@ func TestEveryGatewayHasItsOwnState(t *testing.T) {
 }
 
 func TestNothingStaysAfterAnError(t *testing.T) {
-	pool, gateway := New[*testState](), new(modules.GatewayIdentity)
+	pool, gateway := state_pool.New[*testState](), new(modules.GatewayIdentity)
 	refused, endRefused := test_config.New(t, modules.SchildCore{Gateway: gateway})
 	broken := errors.New("broken")
 	if _, err := pool.TakeOrLoad(refused, func() (*testState, error) { return nil, broken }); !errors.Is(err, broken) {

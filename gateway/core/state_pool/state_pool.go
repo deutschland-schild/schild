@@ -53,9 +53,3 @@ func (p *StatePool[State]) TakeOrLoad(c modules.SchildCore, load func() (State, 
 	})
 	return state.(State), nil
 }
-
-// References is the number of configs that hold the state of a gateway, for tests.
-func (p *StatePool[State]) References(gateway *modules.GatewayIdentity) int {
-	n, _ := p.states.References(gateway)
-	return n
-}

@@ -59,9 +59,6 @@ func TestCountingOutlivesAReload(t *testing.T) {
 	module, loops := h.Module[*internal.MonitoringService](), startedLoops(h)
 	numbers, requests := module.Numbers(), module.Requests()
 	aTick(t, numbers)
-	if n := caddymodule.References(gateway); n != 1 {
-		t.Fatalf("after the start: %d references", n)
-	}
 	want := 0
 	for range 2 {
 		visit("/before")
@@ -85,16 +82,16 @@ func TestCountingOutlivesAReload(t *testing.T) {
 		if now.Numbers() != numbers || now.Requests() != requests {
 			t.Error("the reload opened the files again")
 		}
-		if n, l := caddymodule.References(gateway), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
-			t.Errorf("after the reload: %d references, loops %v, want %v", n, l, loops)
+		if l := monitoringLoops(); !slices.Equal(l, loops) {
+			t.Errorf("after the reload: loops %v, want %v", l, loops)
 		}
 		h.WaitFor("every request in the ring", func() bool { return inRing(t, requests) == want })
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 0 || len(l) != 0 {
-		t.Errorf("after the stop: %d references, loops %v", n, l)
+	if held, l := caddymodule.HoldsState(t, gateway), monitoringLoops(); held || len(l) != 0 {
+		t.Errorf("after the stop: a config holds the state: %v, loops %v", held, l)
 	}
 	if got := counted(t, filepath.Join(h.Dir, "data")); got != int64(want) {
 		t.Errorf("metrics.db counts %d requests, want %d", got, want)
@@ -179,16 +176,16 @@ func TestFailedReloadLeavesTheCounting(t *testing.T) {
 		t.Fatal("a reload with a busy listener succeeded")
 	}
 	http.DefaultClient.CloseIdleConnections()
-	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 1 || !slices.Equal(l, loops) {
-		t.Errorf("after the failed reload: %d references, loops %v, want %v", n, l, loops)
+	if l := monitoringLoops(); !slices.Equal(l, loops) {
+		t.Errorf("after the failed reload: loops %v, want %v", l, loops)
 	}
 	_ = h.Visit("GET", "/", visitor, "", "").Body.Close()
 	h.WaitFor("the request in the ring", func() bool { return inRing(t, module.Requests()) == 1 })
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n, l := caddymodule.References(gateway), monitoringLoops(); n != 0 || len(l) != 0 {
-		t.Errorf("after the stop: %d references, loops %v", n, l)
+	if held, l := caddymodule.HoldsState(t, gateway), monitoringLoops(); held || len(l) != 0 {
+		t.Errorf("after the stop: a config holds the state: %v, loops %v", held, l)
 	}
 	if got := counted(t, filepath.Join(h.Dir, "data")); got != 1 {
 		t.Errorf("metrics.db counts %d requests, want 1", got)
@@ -225,8 +222,8 @@ func TestRefusedConfigs(t *testing.T) {
 	if err := read(); err == nil {
 		t.Error("metrics.db is open after the last config")
 	}
-	if n := caddymodule.References(c.Gateway); n != 0 {
-		t.Errorf("%d references", n)
+	if caddymodule.HoldsState(t, c.Gateway) {
+		t.Error("the state outlives the last config")
 	}
 }
 

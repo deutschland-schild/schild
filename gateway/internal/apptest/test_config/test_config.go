@@ -2,9 +2,13 @@
 package test_config
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 )
 
 // Load takes a service from Build through Connect and Load, as the core does, with others as
@@ -36,4 +40,12 @@ func New(t testing.TB, core modules.SchildCore) (config modules.SchildCore, end 
 			}
 		}
 	}
+}
+
+// HoldsState says whether a config that has not ended holds the state of a gateway.
+func HoldsState[State caddy.Destructor](t testing.TB, pool *state_pool.StatePool[State], gateway *modules.GatewayIdentity) bool {
+	c, end := New(t, modules.SchildCore{Gateway: gateway})
+	defer end()
+	_, err := pool.TakeOrLoad(c, func() (none State, err error) { return none, errors.New("no config holds the state") })
+	return err == nil
 }
