@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
@@ -113,10 +113,10 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	nodes := []*group_of_gateways.GroupNode{a, b}
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
-	const key = portal_api_keys.StoreKey
-	update := func(g *group_of_gateways.GroupNode, f func(list []portal_api_keys.Key) []portal_api_keys.Key) {
+	const key = integrationapitest.PortalKeysStoreKey
+	update := func(g *group_of_gateways.GroupNode, f func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey) {
 		t.Helper()
-		err := portal_api_keys.NewStore(apptest.DatabaseOf(g.H.Gateway)).Update(ctx, func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return f(list), nil })
+		err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).Update(ctx, func(list []integrationapitest.PortalKey) ([]integrationapitest.PortalKey, error) { return f(list), nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,15 +125,15 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 		t.Helper()
 		secret := contract.NewKey()
 		now := time.Now()
-		k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: label, AllWebsites: true, Allow: []string{}, Created: portal_api_keys.FormatTime(now), Expires: portal_api_keys.FormatTime(now.Add(24 * time.Hour))}
-		update(g, func(list []portal_api_keys.Key) []portal_api_keys.Key { return append(list, k) })
+		k := integrationapitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+			Label: label, AllWebsites: true, Allow: []string{}, Created: integrationapitest.FormatPortalKeyTime(now), Expires: integrationapitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
+		update(g, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey { return append(list, k) })
 		return k.ID
 	}
 	drop := func(g *group_of_gateways.GroupNode, id string) {
 		t.Helper()
-		update(g, func(list []portal_api_keys.Key) []portal_api_keys.Key {
-			out := []portal_api_keys.Key{}
+		update(g, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey {
+			out := []integrationapitest.PortalKey{}
 			for _, k := range list {
 				if k.ID != id {
 					out = append(out, k)
@@ -146,7 +146,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *group_of_gateways.GroupNode) bool {
 		sort.Strings(want)
 		return func(g *group_of_gateways.GroupNode) bool {
-			list, err := portal_api_keys.NewStore(apptest.DatabaseOf(g.H.Gateway)).List(ctx)
+			list, err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).List(ctx)
 			if err != nil {
 				return false
 			}
@@ -163,7 +163,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	onBoth(t, nodes, key, "the first portal key did not reach both gateways", holds(first+"=shop"))
 	x, y := add(a, "blog"), add(b, "wiki")
 	onBoth(t, nodes, key, "two portal keys added at the same moment are not both on both gateways", holds(first+"=shop", x+"=blog", y+"=wiki"))
-	update(b, func(list []portal_api_keys.Key) []portal_api_keys.Key {
+	update(b, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey {
 		for i := range list {
 			if list[i].ID == first {
 				list[i].Label = "shop of the customer"

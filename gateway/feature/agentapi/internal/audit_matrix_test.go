@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -190,12 +190,12 @@ func TestAuditMatrixAgent(t *testing.T) {
 		pk := integration.NewKey()
 		pkID := integration.KeyID(pk)
 		signKey := base64.StdEncoding.EncodeToString(integration.NewSignKey())
-		pks := portal_api_keys.NewStore(apptest.DatabaseOf(a.h.Gateway))
-		if err := pks.Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) {
-			return append(list, portal_api_keys.Key{
+		pks := integrationapitest.NewPortalKeys(apptest.DatabaseOf(a.h.Gateway))
+		if err := pks.Update(context.Background(), func(list []integrationapitest.PortalKey) ([]integrationapitest.PortalKey, error) {
+			return append(list, integrationapitest.PortalKey{
 				ID: pkID, Hash: integration.HashKey(pk), SignKey: signKey,
 				Label: "PrioHost", AllWebsites: true, Allow: []string{integration.CapTrafficRead},
-				Created: portal_api_keys.FormatTime(time.Now()), Expires: portal_api_keys.FormatTime(time.Now().Add(24 * time.Hour)),
+				Created: integrationapitest.FormatPortalKeyTime(time.Now()), Expires: integrationapitest.FormatPortalKeyTime(time.Now().Add(24 * time.Hour)),
 			}), nil
 		}); err != nil {
 			t.Fatal(err)

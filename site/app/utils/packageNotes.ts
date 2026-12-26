@@ -143,7 +143,7 @@ export const packageNotes: Record<string, string> = {
   'feature/integrationapi/caddymodule': 'Registers the integration API as a Caddy module.',
   'feature/integrationapi/config': 'Holds the settings of the integration API with their defaults and checks.',
   'feature/integrationapi/internal': 'Handles website-scoped sessions for hosting portals.',
-  'feature/integrationapi/portal_api_keys': 'Manages credentials used by portal integrations.',
+  'feature/integrationapi/internal/portal_api_keys': 'Manages credentials used by portal integrations.',
   'feature/integrationapi/integrationapitest': 'Offers the tests of others what they need of the integration API.',
   'feature/jobs': 'Defines work that is done once per period, also in a group.',
   'feature/jobs/caddymodule': 'Registers the jobs as a Caddy module.',

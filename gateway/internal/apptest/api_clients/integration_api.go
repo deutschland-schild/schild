@@ -16,7 +16,6 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -80,9 +79,11 @@ func AddPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 	t.Helper()
 	secret := contract.NewKey()
 	now := time.Now()
-	k := portal_api_keys.Key{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-		Label: label, Websites: websites, Allow: allow, Created: portal_api_keys.FormatTime(now), Expires: portal_api_keys.FormatTime(now.Add(24 * time.Hour))}
-	err := portal_api_keys.NewStore(apptest.DatabaseOf(h.Gateway)).Update(context.Background(), func(list []portal_api_keys.Key) ([]portal_api_keys.Key, error) { return append(list, k), nil })
+	k := integrationapitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+		Label: label, Websites: websites, Allow: allow, Created: integrationapitest.FormatPortalKeyTime(now), Expires: integrationapitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
+	err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(h.Gateway)).Update(context.Background(), func(list []integrationapitest.PortalKey) ([]integrationapitest.PortalKey, error) {
+		return append(list, k), nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

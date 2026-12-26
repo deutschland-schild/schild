@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal/portal_api_keys"
 )
 
 // maxAgentBody bounds the body of a write in the agent API.
@@ -82,7 +82,7 @@ func (s *IntegrationAPIService) setAgentPortalKeyWebsite(w http.ResponseWriter, 
 		return
 	}
 	updated, err := s.SetRights(r.Context(), keyID, website, caps)
-	if errors.Is(err, integrationapi.ErrWebsiteNotCovered) {
+	if errors.Is(err, errWebsiteNotCovered) {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "This portal key does not cover website "+website+".")
 		return
 	}
@@ -102,7 +102,7 @@ func (s *IntegrationAPIService) resetAgentPortalKeyWebsite(w http.ResponseWriter
 
 func answerWithKey(w http.ResponseWriter, updated *portal_api_keys.Key, err error) {
 	switch {
-	case errors.Is(err, integrationapi.ErrNoSuchKey):
+	case errors.Is(err, errNoSuchKey):
 		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such portal key.")
 	case err != nil:
 		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not update portal key.")
@@ -125,7 +125,7 @@ func (s *IntegrationAPIService) setAgentWebsiteDataFrom(w http.ResponseWriter, r
 		return
 	}
 	stored, err := s.SetDataFrom(r.Context(), website, req.From)
-	if errors.Is(err, integrationapi.ErrInvalidDataFrom) {
+	if errors.Is(err, errInvalidDataFrom) {
 		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "from must be 'now', an RFC 3339 timestamp, or empty.")
 		return
 	}

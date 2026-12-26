@@ -127,14 +127,13 @@ var testPackages = []string{
 // that stays. OPEN: each line says what the package is. It leaves this list when it is public for
 // good, or when it is moved to where Go refuses the import.
 var publicPackagesStillOpen = map[string]string{
-	"feature/audit_log/outbox":               "commands on the host write their audit entries with Open and ForStore",
-	"feature/events/stored_events":           "what an EventLog takes and the APIs answer with",
-	"feature/hot_path/hard_limits":           "the fixed limits of a request, which waf reads too",
-	"feature/integrationapi/portal_api_keys": "the format of the keys",
-	"feature/monitoring/reqring":             "one request as the ring stores it, which other features read",
-	"feature/servercheck/host_cli":           "the commands of the server check, which schild-agent links too",
-	"feature/waf/ruleset":                    "the rule repositories with their states and updates, which the APIs show",
-	"feature/waf_crowdsec":                   "it is no module yet, and comes with the crowdsec rules as one",
+	"feature/audit_log/outbox":     "commands on the host write their audit entries with Open and ForStore",
+	"feature/events/stored_events": "what an EventLog takes and the APIs answer with",
+	"feature/hot_path/hard_limits": "the fixed limits of a request, which waf reads too",
+	"feature/monitoring/reqring":   "one request as the ring stores it, which other features read",
+	"feature/servercheck/host_cli": "the commands of the server check, which schild-agent links too",
+	"feature/waf/ruleset":          "the rule repositories with their states and updates, which the APIs show",
+	"feature/waf_crowdsec":         "it is no module yet, and comes with the crowdsec rules as one",
 }
 
 // unstableAPI is the sentence every public contract has in its package comment.

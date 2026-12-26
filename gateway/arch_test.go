@@ -119,7 +119,6 @@ var (
 		"feature/hot_path/hard_limits",
 		"feature/humancheck",
 		"feature/integrationapi",
-		"feature/integrationapi/portal_api_keys",
 		"feature/jobs",
 		"feature/metrics",
 		"feature/monitoring",

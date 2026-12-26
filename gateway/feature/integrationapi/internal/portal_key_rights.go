@@ -8,9 +8,15 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+)
+
+// Why a change of the rights of a key is refused.
+var (
+	errNoSuchKey         = errors.New("no such portal key")
+	errWebsiteNotCovered = errors.New("the portal key does not cover the website")
+	errInvalidDataFrom   = errors.New("not now, a time as RFC 3339, or empty")
 )
 
 func (s *IntegrationAPIService) PortalKeys(ctx context.Context) ([]portal_api_keys.Key, error) {
@@ -18,11 +24,11 @@ func (s *IntegrationAPIService) PortalKeys(ctx context.Context) ([]portal_api_ke
 }
 
 // SetRights gives a key rights of its own for a website it covers, in place of those it has
-// for every website. It returns ErrNoSuchKey or ErrWebsiteNotCovered.
+// for every website. It returns errNoSuchKey or errWebsiteNotCovered.
 func (s *IntegrationAPIService) SetRights(ctx context.Context, keyID, website string, capabilities []string) (*portal_api_keys.Key, error) {
 	return s.changeRights(ctx, keyID, website, func(key *portal_api_keys.Key) (after map[string]any, err error) {
 		if !key.Covers(website) {
-			return nil, integrationapi.ErrWebsiteNotCovered
+			return nil, errWebsiteNotCovered
 		}
 		if key.PerWebsite == nil {
 			key.PerWebsite = map[string][]string{}
@@ -32,7 +38,7 @@ func (s *IntegrationAPIService) SetRights(ctx context.Context, keyID, website st
 	})
 }
 
-// ResetRights takes the own rights for a website away. It returns ErrNoSuchKey.
+// ResetRights takes the own rights for a website away. It returns errNoSuchKey.
 func (s *IntegrationAPIService) ResetRights(ctx context.Context, keyID, website string) (*portal_api_keys.Key, error) {
 	return s.changeRights(ctx, keyID, website, func(key *portal_api_keys.Key) (after map[string]any, err error) {
 		delete(key.PerWebsite, website)
@@ -64,7 +70,7 @@ func (s *IntegrationAPIService) changeRights(ctx context.Context, keyID, website
 				updated = &key
 				return keys, nil
 			}
-			return nil, integrationapi.ErrNoSuchKey
+			return nil, errNoSuchKey
 		})
 		return before, after, err
 	})
@@ -76,7 +82,7 @@ func (s *IntegrationAPIService) changeRights(ctx context.Context, keyID, website
 
 // SetDataFrom says since when a website shows its data to a portal: "now", a time as RFC 3339,
 // or all of it with "none" or "". It returns the time as stored, "" for all, or
-// ErrInvalidDataFrom.
+// errInvalidDataFrom.
 func (s *IntegrationAPIService) SetDataFrom(ctx context.Context, website, from string) (stored string, err error) {
 	switch from = strings.TrimSpace(from); from {
 	case "", "none":
@@ -85,7 +91,7 @@ func (s *IntegrationAPIService) SetDataFrom(ctx context.Context, website, from s
 	default:
 		t, err := time.Parse(time.RFC3339, from)
 		if err != nil {
-			return "", integrationapi.ErrInvalidDataFrom
+			return "", errInvalidDataFrom
 		}
 		stored = t.UTC().Format("2006-01-02T15:04:05Z")
 	}
