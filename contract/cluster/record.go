@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,8 +78,12 @@ func Things(class string) []string { return things[class] }
 // beside its named things the class settings takes every key of the
 // gateway's key-value store as a thing, whatever feature wrote it, so a new
 // setting holds on every node without a change here. A key is a lower-case
-// name of at most 64 characters (SettingKey). The classes access and logins
-// stay closed lists: their things are tables with a schema.
+// name of at most 64 characters (SettingKey).
+//
+// The things of access and logins are tables, and a module decides that one is
+// shared. A module that this build does not have may share one that is not
+// named above. Its records are taken, kept and handed on, and no value here
+// changes by them (contracts/cluster.md section 5, "Modules").
 //
 // PerNodeSettings are the keys that describe one node and never travel.
 // A record that names one is refused, so no member can set them on another.
@@ -126,15 +131,14 @@ func ThingOf(class, id string) (thing string, ok bool) {
 	if i < 0 || len(id)-i-1 != 32 {
 		return "", false
 	}
-	for _, t := range things[class] {
-		if t == id[:i] {
-			return t, true
+	thing = id[:i]
+	for of, names := range things {
+		if slices.Contains(names, thing) && (of == class || class != ClassSettings) {
+			return thing, of == class
 		}
 	}
-	if class == ClassSettings && SettingKey(id[:i]) {
-		return id[:i], true
-	}
-	return "", false
+	// A key of the store, or the table of a module.
+	return thing, len(things[class]) > 0 && SettingKey(thing)
 }
 
 // Limits of one record and of the clock.

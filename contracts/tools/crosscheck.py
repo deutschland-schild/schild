@@ -4390,8 +4390,11 @@ def cl_thing_of(cls, rid):
     thing = rid[:i]
     if thing in CL_THINGS[cls]:
         return thing
-    # Class settings takes every key of the store that is not per node.
-    if cls == "settings" and CL_SETTING_KEY.match(thing) and thing not in CL_PER_NODE_SETTINGS:
+    # A named thing of another class is no table of this one.
+    if cls != "settings" and any(thing in names for names in CL_THINGS.values()):
+        return None
+    # Any key of the store that is not per node, any table of a module.
+    if CL_SETTING_KEY.match(thing) and thing not in CL_PER_NODE_SETTINGS:
         return thing
     return None
 

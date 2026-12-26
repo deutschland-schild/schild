@@ -271,8 +271,8 @@ func genClusterRecord(g *gen) func() {
 		in(roster, entry(cluster.ClassSettings, "Notify-Channels", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
 	refused("schema", "value-key-too-long", "A key of class settings has at most 64 characters.",
 		in(roster, entry(cluster.ClassSettings, "a"+strings.Repeat("b", 64), "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
-	refused("schema", "value-any-key-of-access", "Only class settings takes keys it does not name: access is a closed list.",
-		in(roster, entry(cluster.ClassAccess, "notify_channels_v1", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
+	taken("value-any-key-of-access", "Class access takes the table of a module this contract does not name: a node without that module keeps the record and hands it on.",
+		in(roster, entry(cluster.ClassAccess, "notify_channels_v1", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil), nil)
 	refused("schema", "value-per-node-key", "A key that describes one node never travels.",
 		in(roster, entry(cluster.ClassSettings, "dashboard_setup_code_v1", "", 3, false, "", cluster.NewValue("", []byte("x"), "web-2")), nil))
 
@@ -350,5 +350,16 @@ func genClusterRecord(g *gen) func() {
 			in(roster, entry(cluster.ClassSettings, "rule_exceptions_v3", grantKey, 8, false, "", cluster.NewValue(grantKey, []byte(`{"rule":"942100"}`), "web-2")), nil), nil)
 		refused("schema", "rule-exception-numbers", "The numbers of the rules a gateway generates for its exceptions never travel.",
 			in(roster, entry(cluster.ClassSettings, "rule_exception_numbers_v1", `o["numbers"]`, 9, false, "", cluster.NewValue(`o["numbers"]`, []byte(`{}`), "web-2")), nil))
+		// RFC-0153: a module of a third party can share a table of its own.
+		taken("logins-table-of-a-module", "Class logins takes the table of a module this contract does not name, a removed row too.",
+			in(roster, entry(cluster.ClassLogins, "passkeys", `["k1"]`, 10, true, gone, cluster.Value{K: `["k1"]`, Node: "web-2"}), nil), nil)
+		refused("schema", "table-of-another-class", "A named table belongs to its class.",
+			in(roster, entry(cluster.ClassLogins, "allowlist", `["al_1"]`, 10, false, "", cluster.NewValue(`["al_1"]`, nil, "web-2")), nil))
+		refused("schema", "table-named-as-a-setting", "A named setting is no table.",
+			in(roster, entry(cluster.ClassAccess, "human_check_v1", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+		refused("schema", "table-not-a-name", "The name of a table is a lower-case name, as the key of a setting is.",
+			in(roster, entry(cluster.ClassAccess, "Visitor-Passes", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+		refused("schema", "table-named-as-a-per-node-key", "A name that stays on its node travels in no class.",
+			in(roster, entry(cluster.ClassLogins, "dashboard_setup_code_v1", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
 	}
 }

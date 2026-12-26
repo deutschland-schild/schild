@@ -302,6 +302,8 @@ func TestValuesAndErasure(t *testing.T) {
 		rec(ClassSettings, EntryID("retention_runtime_config_v1", `["events_days"]`), false, NewValue(`["events_days"]`, []byte(`30`), "web-2"), ""),
 		rec(ClassLogins, EntryID("users", `["admin"]`), true, &Value{K: `["admin"]`, Node: "web-2"}, later),
 		rec(ClassSettings, EntryID("agent_pseudonym_key_v1", ""), false, NewValue("", []byte{1, 2, 3}, "web-2"), ""),
+		rec(ClassAccess, EntryID("visitor_passes", `["p1"]`), false, NewValue(`["p1"]`, []byte(`["p1"]`), "web-2"), ""), // the table of a module this build lacks
+		rec(ClassLogins, EntryID("passkeys", `["k1"]`), true, &Value{K: `["k1"]`, Node: "web-2"}, later),
 		rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7", Node: "web-2"}, TimeText(t0.Add(ErasureKeepS*time.Second))),
 	}
 	for _, r := range good {
@@ -310,16 +312,19 @@ func TestValuesAndErasure(t *testing.T) {
 		}
 	}
 	bad := map[string]*Record{
-		"a thing the class does not have":   rec(ClassAccess, EntryID("users", "x"), false, NewValue("x", nil, "web-2"), ""),
-		"a setting nobody shares":           rec(ClassSettings, EntryID("installed_at_v1", ""), false, NewValue("", nil, "web-2"), ""),
-		"the whole thing as one record":     rec(ClassAccess, "allowlist", false, NewValue("", nil, "web-2"), ""),
-		"id is not the hash of the key":     rec(ClassAccess, EntryID("allowlist", "a"), false, NewValue("b", nil, "web-2"), ""),
-		"a tombstone with a value":          rec(ClassAccess, EntryID("allowlist", "a"), true, NewValue("a", []byte("x"), "web-2"), later),
-		"a tombstone without an end":        rec(ClassAccess, EntryID("allowlist", "a"), true, &Value{K: "a"}, ""),
-		"value is no base64":                rec(ClassSettings, EntryID("human_check_v1", "a"), false, map[string]string{"key": "a", "value": "%%%"}, ""),
-		"erasure without an end":            rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7"}, ""),
-		"erasure of another address":        rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.8"}, TimeText(t0.Add(time.Hour))),
-		"erasure of something that is none": rec(ClassErasure, "everything", false, Erasure{IP: "everything"}, TimeText(t0.Add(time.Hour))),
+		"a thing the class does not have":    rec(ClassAccess, EntryID("users", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table of the other class":         rec(ClassLogins, EntryID("allowlist", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table with the name of a setting": rec(ClassLogins, EntryID("human_check_v1", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table that is no name":            rec(ClassAccess, EntryID("Visitor Passes", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a setting nobody shares":            rec(ClassSettings, EntryID("installed_at_v1", ""), false, NewValue("", nil, "web-2"), ""),
+		"the whole thing as one record":      rec(ClassAccess, "allowlist", false, NewValue("", nil, "web-2"), ""),
+		"id is not the hash of the key":      rec(ClassAccess, EntryID("allowlist", "a"), false, NewValue("b", nil, "web-2"), ""),
+		"a tombstone with a value":           rec(ClassAccess, EntryID("allowlist", "a"), true, NewValue("a", []byte("x"), "web-2"), later),
+		"a tombstone without an end":         rec(ClassAccess, EntryID("allowlist", "a"), true, &Value{K: "a"}, ""),
+		"value is no base64":                 rec(ClassSettings, EntryID("human_check_v1", "a"), false, map[string]string{"key": "a", "value": "%%%"}, ""),
+		"erasure without an end":             rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7"}, ""),
+		"erasure of another address":         rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.8"}, TimeText(t0.Add(time.Hour))),
+		"erasure of something that is none":  rec(ClassErasure, "everything", false, Erasure{IP: "everything"}, TimeText(t0.Add(time.Hour))),
 	}
 	for name, r := range bad {
 		if err := ro.Check(r, t0); !errors.Is(err, ErrSchema) {

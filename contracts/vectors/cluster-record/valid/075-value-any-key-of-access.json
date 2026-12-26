@@ -1,6 +1,6 @@
 {
   "contract": "cluster-record",
-  "description": "Only class settings takes keys it does not name: access is a closed list.",
+  "description": "Class access takes the table of a module this contract does not name: a node without that module keeps the record and hands it on.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
@@ -69,8 +69,8 @@
   "expect": {
     "valid": true,
     "result": {
-      "taken": false,
-      "reason": "schema",
+      "taken": true,
+      "reason": "",
       "replaces": null
     }
   }
