@@ -207,3 +207,5 @@ func (s *Store) changed(ctx context.Context, k string, v []byte, write func(cont
 		return hook(ctx, Change{Key: k, Old: old, New: v})
 	})
 }
+
+var _ Querier = (*txn)(nil)

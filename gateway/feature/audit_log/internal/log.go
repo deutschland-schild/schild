@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal/outbox_rows"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/outbox"
@@ -446,3 +447,9 @@ type Counters struct {
 func (l *Log) Counters() Counters {
 	return Counters{StreamFailed: l.streamFailed.Load(), Differing: l.differing.Load(), Skipped: l.skipped.Load()}
 }
+
+var (
+	_ audit_log.AuditLog           = (*Log)(nil)
+	_ audit_log.SharedEntries      = (*Log)(nil)
+	_ modules.RecordsAppliedConfig = (*Log)(nil)
+)

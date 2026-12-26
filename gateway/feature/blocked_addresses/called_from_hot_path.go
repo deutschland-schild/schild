@@ -21,3 +21,5 @@ type noBlockedAddresses struct{}
 func (noBlockedAddresses) AnswerBlockedAddress(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	return hot_path.StageResult{}
 }
+
+var _ CalledFromHotPath = noBlockedAddresses{}

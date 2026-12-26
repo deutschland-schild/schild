@@ -14,3 +14,5 @@ var NoLocalRules ProvidesLocalRulesText = noLocalRules{}
 type noLocalRules struct{}
 
 func (noLocalRules) LocalRulesText() string { return "" }
+
+var _ ProvidesLocalRulesText = noLocalRules{}

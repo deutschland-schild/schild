@@ -32,3 +32,5 @@ var NoGeo Geo = noGeo{}
 type noGeo struct{}
 
 func (noGeo) Lookup(netip.Addr) GeoInfo { return UnknownGeo }
+
+var _ Geo = noGeo{}

@@ -11,10 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/oschwald/maxminddb-golang/v2"
+
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/geo/internal/database_record"
-	"github.com/oschwald/maxminddb-golang/v2"
 )
 
 // imageDirectory is where the container image has its database. It lies outside the
@@ -247,3 +248,8 @@ func (l *loadedDatabase) close() {
 		r.Close()
 	}
 }
+
+var (
+	_ geo.Geo                    = (*GeoDatabase)(nil)
+	_ geo.ProvidesDatabaseSource = (*GeoDatabase)(nil)
+)

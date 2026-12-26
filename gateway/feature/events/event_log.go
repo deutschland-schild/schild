@@ -121,3 +121,9 @@ func (noEventLog) Queue() (used, capacity int) { return 0, 0 }
 func (noEventLog) Dropped() int64 { return 0 }
 
 func (noEventLog) LastDropped() time.Time { return time.Time{} }
+
+var (
+	_ EventLog           = noEventLog{}
+	_ ObservableEventLog = noEventLog{}
+	_ CalledFromHotPath  = noEventLog{}
+)

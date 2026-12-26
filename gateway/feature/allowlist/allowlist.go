@@ -52,3 +52,8 @@ func (noAllowlist) NewEntry(netip.Addr, string, allow.TTL, time.Time) (*store.Al
 }
 
 func (noAllowlist) Reload(context.Context) error { return nil }
+
+var (
+	_ EditsAllowlist    = noAllowlist{}
+	_ CalledFromHotPath = noAllowlist{}
+)

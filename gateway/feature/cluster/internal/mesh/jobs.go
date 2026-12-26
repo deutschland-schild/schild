@@ -76,3 +76,8 @@ func (g groupJobs) Leads() bool {
 func (g groupJobs) Lock(ctx context.Context, name string) error { return g.n.Lock(ctx, name) }
 func (g groupJobs) Unlock(ctx context.Context, name string)     { g.n.Unlock(ctx, name) }
 func (g groupJobs) Settle() time.Duration                       { return keeperSettle }
+
+var (
+	_ group.JobNotes = groupJobs{}
+	_ group.JobLead  = groupJobs{}
+)

@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
@@ -226,4 +227,8 @@ func (l *Log) Flush(ctx context.Context) {
 	}
 }
 
-var _ event_log.EventLog = (*Log)(nil)
+var (
+	_ event_log.EventLog          = (*Log)(nil)
+	_ event_log.CalledFromHotPath = (*Log)(nil)
+	_ hot_path.FinishedStage      = (*Log)(nil)
+)

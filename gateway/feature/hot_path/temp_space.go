@@ -23,3 +23,5 @@ type PlansTempSpace interface {
 	SetDefaults()
 	Check() error
 }
+
+var _ UsesTempSpace = noTempSpace{}

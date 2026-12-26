@@ -185,4 +185,7 @@ func resumeAt(after, ansNext uint64, take []reqring.RequestEntry, placed int) ui
 	return ansNext
 }
 
-var _ cluster.SharedRequests = (*RequestExchange)(nil)
+var (
+	_ cluster.SharedRequests   = (*RequestExchange)(nil)
+	_ cluster.ReceivedRequests = (*ReceivedRequests)(nil)
+)

@@ -43,3 +43,5 @@ func (noReleasedClients) Running(netip.Addr, time.Time) bool { return false }
 func (noReleasedClients) Add(netip.Addr, []decisions.Source, time.Time) {}
 
 func (noReleasedClients) Reload(context.Context) error { return nil }
+
+var _ EditsReleasedClients = noReleasedClients{}

@@ -488,3 +488,5 @@ func (m *Monitor) NodeNewest(id string, res cm.Resolution) time.Time {
 	}
 	return time.Time{}
 }
+
+var _ monitoring.NodeView = nodeView{}

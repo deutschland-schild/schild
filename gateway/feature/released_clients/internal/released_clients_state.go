@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
@@ -106,3 +107,5 @@ func (e *ReleasedClientsState) Has(ip netip.Addr, source decisions.Source, now t
 
 // Destruct has nothing to close. A StatePool takes only states that have it.
 func (*ReleasedClientsState) Destruct() error { return nil }
+
+var _ released_clients.ReleasedClients = (*ReleasedClientsState)(nil)

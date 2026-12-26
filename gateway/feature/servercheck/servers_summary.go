@@ -32,3 +32,5 @@ type SeverityCounts struct {
 	Low      int64 `json:"low"`
 	Info     int64 `json:"info"`
 }
+
+var _ Servers = noServers{}

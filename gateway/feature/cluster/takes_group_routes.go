@@ -19,3 +19,5 @@ var NoTakerOfGroupRoutes TakesGroupRoutes = noTakerOfGroupRoutes{}
 type noTakerOfGroupRoutes struct{}
 
 func (noTakerOfGroupRoutes) TakeGroupRoute(*contract.Record) {}
+
+var _ TakesGroupRoutes = noTakerOfGroupRoutes{}

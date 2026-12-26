@@ -64,3 +64,8 @@ type Requests interface {
 	reqring.Requests
 	SharedRequestRing
 }
+
+var (
+	_ Monitoring            = noMonitoring{}
+	_ ProvidesStorageBounds = noMonitoring{}
+)

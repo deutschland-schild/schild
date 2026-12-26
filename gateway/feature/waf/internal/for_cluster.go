@@ -209,3 +209,5 @@ func (h *HubExchange) round(ctx context.Context, others cluster.OtherGateways) {
 	h.last, h.said = info.Digest, time.Now()
 	others.Tell(ctx, tellHub, body)
 }
+
+var _ cluster.ProvidesFollowedKeys = (*HubExchange)(nil)

@@ -256,4 +256,7 @@ func (s *NATSSink) Close() error {
 	return nil
 }
 
-var _ ExportSink = (*NATSSink)(nil)
+var (
+	_ ExportSink   = (*NATSSink)(nil)
+	_ NamesGateway = (*NATSSink)(nil)
+)

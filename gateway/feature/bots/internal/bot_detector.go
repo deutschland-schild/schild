@@ -17,6 +17,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/requests"
+	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/internal/published_ranges"
 )
@@ -401,3 +402,5 @@ func (d *BotDetector) rangeSourceOf(id string) (published_ranges.Source, bool) {
 	}
 	return published_ranges.Source{}, false
 }
+
+var _ bots_contract.BotMatcher = (*BotDetector)(nil)

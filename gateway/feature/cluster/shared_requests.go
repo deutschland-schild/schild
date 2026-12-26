@@ -60,3 +60,5 @@ type ReceivedRequests interface {
 	// number to ask with next. complete false: ctx ended before the last one was stored.
 	Store(ctx context.Context, after, next uint64, erasedAt func(client netip.Addr) (at time.Time, erased bool)) (stored int, cursor uint64, complete bool)
 }
+
+var _ ProvidesSharedRequests = noSharedRequests{}

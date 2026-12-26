@@ -264,3 +264,5 @@ func (alone) Leads() bool                        { return true }
 func (alone) Lock(context.Context, string) error { return nil }
 func (alone) Unlock(context.Context, string)     {}
 func (alone) Settle() time.Duration              { return 0 }
+
+var _ cluster.JobLead = alone{}

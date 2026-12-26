@@ -312,4 +312,7 @@ func otlpSeverity(outcome string) (int, string) {
 	}
 }
 
-var _ ExportSink = (*OTLPSink)(nil)
+var (
+	_ ExportSink   = (*OTLPSink)(nil)
+	_ NamesGateway = (*OTLPSink)(nil)
+)

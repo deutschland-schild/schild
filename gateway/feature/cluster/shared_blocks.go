@@ -55,3 +55,5 @@ func (noSharedBlocks) GroupBlocks(time.Time) (incidents []decisions.Incident, en
 }
 
 func (noSharedBlocks) GroupBlockCount() int { return 0 }
+
+var _ SharedBlocks = noSharedBlocks{}

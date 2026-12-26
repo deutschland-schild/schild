@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal/mesh"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -491,3 +492,5 @@ func IsChallengeToken(key string) bool {
 func IsOrderLock(name string) bool {
 	return strings.HasPrefix(name, "issue_cert_") || strings.HasPrefix(name, "register_acme_account")
 }
+
+var _ group.Files = (*groupFiles)(nil)

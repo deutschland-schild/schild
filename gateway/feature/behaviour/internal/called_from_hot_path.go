@@ -190,4 +190,7 @@ func cookieNames(h http.Header) []string {
 	return out
 }
 
-var _ judgesRequests = (*EngineForHotPath)(nil)
+var (
+	_ judgesRequests          = (*EngineForHotPath)(nil)
+	_ hot_path.WatchedRequest = (*watchedRequest)(nil)
+)

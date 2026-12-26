@@ -478,3 +478,11 @@ func (wholeCodec) join(blob []byte, set map[string][]byte, del []string) ([]byte
 	}
 	return blob, nil
 }
+
+var (
+	_ entryCodec = tableCodec{}
+	_ entryCodec = objectCodec{}
+	_ entryCodec = listCodec{}
+	_ entryCodec = namedCodec{}
+	_ entryCodec = wholeCodec{}
+)

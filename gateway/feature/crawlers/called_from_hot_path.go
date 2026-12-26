@@ -21,3 +21,5 @@ type noCrawlers struct{}
 func (noCrawlers) AnswerCrawler(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	return hot_path.StageResult{}
 }
+
+var _ CalledFromHotPath = noCrawlers{}

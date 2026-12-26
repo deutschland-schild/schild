@@ -3,9 +3,10 @@ package ruleset
 import (
 	"context"
 	"fmt"
-	"github.com/deutschland-schild/schild/contract/integration"
 	"net/http"
 	"strings"
+
+	"github.com/deutschland-schild/schild/contract/integration"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 )
@@ -71,3 +72,5 @@ func UnknownRule(id, repository string) *ErrExceptionRefused {
 	return &ErrExceptionRefused{Code: contractapi.CodeUnknownRule, Status: http.StatusBadRequest,
 		Detail: fmt.Sprintf("Rule %s of repository %s does not run on this gateway, see listAgentRules.", id, repository)}
 }
+
+var _ RuleExceptions = noRuleExceptions{}

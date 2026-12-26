@@ -9,6 +9,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/host_sampler"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
@@ -203,3 +204,8 @@ func (m *Monitor) Started() time.Time { return m.started }
 func (m *Monitor) record(q countedRequest) {
 	m.recorder.record(&q)
 }
+
+var (
+	_ monitoring.Monitor = (*Monitor)(nil)
+	_ monitoring.Numbers = (*Monitor)(nil)
+)

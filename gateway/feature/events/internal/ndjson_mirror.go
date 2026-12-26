@@ -74,3 +74,5 @@ func (m *NDJSONMirror) Close() {
 		_ = m.events.Close()
 	}
 }
+
+var _ Mirror = (*NDJSONMirror)(nil)

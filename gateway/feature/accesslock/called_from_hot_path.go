@@ -22,3 +22,5 @@ type noAccessLocks struct{}
 func (noAccessLocks) AnswerLockedWebsite(*http.Request, hot_path.RequestFacts) hot_path.StageResult {
 	return hot_path.StageResult{}
 }
+
+var _ CalledFromHotPath = noAccessLocks{}

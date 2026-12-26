@@ -135,4 +135,7 @@ func (s noFinishedStage) FinishedStage() FinishedStage { return s }
 
 func (noFinishedStage) Finished(FinishedRequest) {}
 
-var _ FinishedStage = noFinishedStage{}
+var (
+	_ FinishedStage         = noFinishedStage{}
+	_ ProvidesFinishedStage = noFinishedStage{}
+)

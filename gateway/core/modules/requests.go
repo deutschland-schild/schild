@@ -44,3 +44,5 @@ func HealthHandler(of func() TakesRequests) http.Handler {
 	mux.HandleFunc("GET /health", ready)
 	return mux
 }
+
+var _ TakesRequests = nobodyTakesRequests{}

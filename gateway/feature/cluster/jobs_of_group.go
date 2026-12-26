@@ -40,3 +40,5 @@ type JobLead interface {
 	// Settle is how long Leads has to hold without a break before a run.
 	Settle() time.Duration
 }
+
+var _ ProvidesJobsOfGroup = noJobsOfGroup{}

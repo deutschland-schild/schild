@@ -308,3 +308,5 @@ func (s *ClusterState) genericThings(ctx context.Context, synced bool) []sharedT
 	}
 	return out
 }
+
+var _ entryCodec = autoCodec{}

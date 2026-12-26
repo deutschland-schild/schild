@@ -134,3 +134,5 @@ func NewMetrics() *Metrics {
 // Metrics are new ones for each caller, so that two gateways in one process never register
 // at the same registry.
 func (noMetrics) Metrics() *Metrics { return NewMetrics() }
+
+var _ ProvidesMetrics = noMetrics{}

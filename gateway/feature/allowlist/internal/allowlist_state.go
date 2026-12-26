@@ -244,4 +244,7 @@ func (l *AllowlistState) EntriesInForce(now time.Time) []EntryInForce {
 // Destruct has nothing to close. A StatePool takes only states that have it.
 func (*AllowlistState) Destruct() error { return nil }
 
-var _ allowlist.Allowlist = (*AllowlistState)(nil)
+var (
+	_ allowlist.Allowlist         = (*AllowlistState)(nil)
+	_ allowlist.CalledFromHotPath = (*AllowlistState)(nil)
+)

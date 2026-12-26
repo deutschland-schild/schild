@@ -211,3 +211,5 @@ func deviceOf(b []byte) int {
 	}
 	return DeviceOther
 }
+
+var _ Matcher = NoBots{}

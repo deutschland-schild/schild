@@ -28,3 +28,5 @@ func (noHumanCheck) AnswerEndpoint(*http.Request, hot_path.RequestFacts) hot_pat
 func (noHumanCheck) Answer(*http.Request, hot_path.RequestFacts, bool) hot_path.StageResult {
 	return hot_path.StageResult{}
 }
+
+var _ CalledFromHotPath = noHumanCheck{}

@@ -514,4 +514,7 @@ func (r *RuleRegistry) decisionByConfig(repository rules.Repository, id, name st
 	return disabled[id]
 }
 
-var _ waf_crowdsec.Decisions = crowdsecDecisions{}
+var (
+	_ waf_crowdsec.Decisions   = crowdsecDecisions{}
+	_ ruleset.RuleRepositories = (*RuleRegistry)(nil)
+)

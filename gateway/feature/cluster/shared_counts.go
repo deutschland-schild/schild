@@ -37,3 +37,5 @@ func (noSharedCounts) TakeCounts([]byte) {}
 func (noSharedCounts) AllCounts(int) (page []byte, next int, err error) { return nil, -1, nil }
 
 func (noSharedCounts) TakeAllCounts([][]byte, bool, func(client netip.Prefix) bool) error { return nil }
+
+var _ SharedCounts = noSharedCounts{}

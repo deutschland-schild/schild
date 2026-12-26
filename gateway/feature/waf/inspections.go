@@ -32,3 +32,5 @@ func (noInspections) EvaluationSlots() EvaluationSlots { return EvaluationSlots{
 func (noInspections) InspectionTime(float64, time.Time) (milliseconds float64, known bool) {
 	return 0, false
 }
+
+var _ Inspections = noInspections{}

@@ -33,3 +33,8 @@ func (u unknownOperatingSystem) OperatingSystemSource() OperatingSystemSource { 
 func (unknownOperatingSystem) OperatingSystem(context.Context) (OperatingSystem, bool) {
 	return OperatingSystem{}, false
 }
+
+var (
+	_ ProvidesOperatingSystemSource = unknownOperatingSystem{}
+	_ OperatingSystemSource         = unknownOperatingSystem{}
+)

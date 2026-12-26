@@ -118,3 +118,5 @@ func (noAuditLog) Naming(context.Context, string, int) ([]map[string]any, error)
 func (noAuditLog) Status(context.Context) Status { return Status{} }
 
 func (noAuditLog) Retain(context.Context) (int64, error) { return 0, nil }
+
+var _ AuditLog = noAuditLog{}

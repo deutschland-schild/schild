@@ -547,3 +547,5 @@ func (r *RequestRing) Stats() RingStats {
 
 // Dropped is the number of records lost to a full writer channel.
 func (r *RequestRing) Dropped() int64 { return r.dropped.Load() }
+
+var _ reqring.Requests = (*RequestRing)(nil)

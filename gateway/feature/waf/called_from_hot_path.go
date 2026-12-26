@@ -61,4 +61,7 @@ func (i *notInspected) Close() error {
 
 var errBodyNotRead = errors.New("nobody has read the body")
 
-var _ hot_path.Inspection = (*notInspected)(nil)
+var (
+	_ hot_path.Inspection = (*notInspected)(nil)
+	_ CalledFromHotPath   = noWAF{}
+)

@@ -24,4 +24,6 @@ func (testHotPath) Stop() {}
 var (
 	_ modules.SchildService = testHotPath{}
 	_ hot_path.HotPath      = testHotPath{}
+	_ modules.TakesRequests = testHotPath{}
+	_ hot_path.LimitsBodies = testHotPath{}
 )

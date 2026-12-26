@@ -59,3 +59,9 @@ type Files interface {
 	Lock(ctx context.Context, name string) error
 	Unlock(ctx context.Context, name string)
 }
+
+var (
+	_ Cluster           = alone{}
+	_ CalledFromHotPath = alone{}
+	_ ValuesInCluster   = alone{}
+)

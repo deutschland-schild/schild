@@ -524,3 +524,10 @@ func readErr(err error) string {
 	}
 	return ReasonNotSupported
 }
+
+var (
+	_ Env        = OSEnv{}
+	_ tailReader = OSEnv{}
+	_ Env        = (*FixtureEnv)(nil)
+	_ tailReader = (*FixtureEnv)(nil)
+)

@@ -31,3 +31,8 @@ func (notWatched) AnswerInspected(*http.Request, hot_path.InspectedRequest) hot_
 }
 
 func (notWatched) Finished(hot_path.FinishedRequest) {}
+
+var (
+	_ CalledFromHotPath       = noBehaviour{}
+	_ hot_path.WatchedRequest = notWatched{}
+)

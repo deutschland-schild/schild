@@ -190,3 +190,5 @@ func (f *FixtureEnv) StatFS(path string) (FSStat, error) {
 	}
 	return best, nil
 }
+
+var _ factsInfo = fixtureInfo{}

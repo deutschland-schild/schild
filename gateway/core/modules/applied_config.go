@@ -25,3 +25,5 @@ type neverRecordsAppliedConfig struct{}
 func (neverRecordsAppliedConfig) RecordAppliedConfig(context.Context, AppliedConfig) error {
 	return nil
 }
+
+var _ RecordsAppliedConfig = neverRecordsAppliedConfig{}

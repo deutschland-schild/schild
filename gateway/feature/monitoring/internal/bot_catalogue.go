@@ -54,3 +54,5 @@ func (m *Monitor) BotVerification() bool {
 	s := m.recorder.userAgents.Load().bots.Settings()
 	return s.Ranges || s.FCrDNS
 }
+
+var _ BotCatalogue = noBotCatalogue{}

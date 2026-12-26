@@ -190,3 +190,5 @@ func Fetch(t testing.TB, c *http.Client, url, host string, hdr map[string]string
 	resp.Body.Close()
 	return Served{resp.StatusCode, string(b), resp.Header}
 }
+
+var _ waf.WAF = blocking{}
