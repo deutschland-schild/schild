@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 )
 

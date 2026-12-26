@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs"
 )
 
 // GroupJobs looks at the keys every hour and rotates them when they are older

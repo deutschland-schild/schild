@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs/impl"
 )
 
 // testClock is a clock a test moves by hand.

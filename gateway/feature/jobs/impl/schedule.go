@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs"
 )
 
 // schedule says when a job is due at a given time.

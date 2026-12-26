@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
 )
 
 func init() {

@@ -19,9 +19,9 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs"
+	jobsimpl "github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/jobs"
-	jobsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/jobs/impl"
 )
 
 type testNode struct {
