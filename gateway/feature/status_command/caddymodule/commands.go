@@ -4,7 +4,7 @@ package caddymodule
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/status_command/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/status_command/impl"
 )
 
 func init() {

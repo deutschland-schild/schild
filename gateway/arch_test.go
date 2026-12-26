@@ -53,7 +53,7 @@ var (
 		"feature/released_clients",
 		"feature/servercheck",
 		"feature/setup_wizard",
-		"internal/feature/status_command",
+		"feature/status_command",
 		"internal/feature/storage",
 	}
 	// hotPathPackages must reach neither the store nor the management APIs, and what lies
@@ -161,7 +161,7 @@ var (
 		"feature/released_clients",
 		"feature/servercheck",
 		"feature/setup_wizard",
-		"internal/feature/status_command",
+		"feature/status_command",
 		"internal/feature/storage",
 		"internal/feature/waf",
 	}
@@ -367,7 +367,7 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> feature/preflight/caddymodule":                         "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
 	"cmd/schild -> feature/preflight/impl":                                "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> feature/setup_wizard/caddymodule":                      "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
-	"cmd/schild -> internal/feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> feature/status_command/caddymodule":                    "never: the commands are those of the schild binary, a Caddy with the plugin has none",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
 }
 
