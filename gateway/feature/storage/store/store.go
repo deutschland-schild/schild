@@ -17,7 +17,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"sync/atomic"
 	"time"
 
@@ -249,27 +248,6 @@ func (s *Store) Keys(ctx context.Context) ([]string, error) {
 		out = append(out, k)
 	}
 	return out, rows.Err()
-}
-
-// Tables returns the names of the tables of schild.db, sorted (tests: every
-// table is shared in a group or listed as per node).
-func (s *Store) Tables(context.Context) ([]string, error) {
-	return tableNames(s.db)
-}
-
-// SharedTables returns the tables a group shares row by row (shared.go).
-func SharedTables() []string {
-	var out []string
-	for _, t := range sharedTablesOfStorage {
-		out = append(out, t.table)
-	}
-	for _, tables := range featuresOfBuild() {
-		for _, t := range tables.Shared {
-			out = append(out, t.Name)
-		}
-	}
-	sort.Strings(out)
-	return out
 }
 
 // Delete removes a kv value; a value that is not there is no error.

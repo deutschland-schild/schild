@@ -13,6 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // Without the setting the gateway runs without the module.
@@ -44,7 +45,7 @@ func TestEveryModuleOfTheBuildRuns(t *testing.T) {
 	if err := caddy.Load(with(map[string]any{"no_such_thing": map[string]any{}}), true); err == nil || !strings.Contains(err.Error(), "schild.no_such_thing") {
 		t.Fatalf("an unknown module: %v", err)
 	}
-	want := slices.Sorted(maps.Keys(Modules()))
+	want := slices.Sorted(maps.Keys(caddymodule.Modules()))
 	for name, app := range map[string]map[string]any{
 		"no modules":     {"data_dir": s.dataDir()},
 		"an empty list":  {"data_dir": s.dataDir(), "modules": map[string]any{}},

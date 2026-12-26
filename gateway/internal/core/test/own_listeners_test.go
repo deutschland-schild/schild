@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
@@ -40,7 +40,7 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 		{"agent API on the port of a dashboard that moved", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`, "dashboard": `{"listen": "127.0.0.1:9556"}`}, nil},
 		{"integration API switched off", "", map[string]string{"integrationapi": `{"listen": "127.0.0.1:9555"}`, "dashboard": `{"listen": "127.0.0.1:9555"}`}, nil},
 	} {
-		err := caddy_config.CheckModuleListeners(gateway_settings.GatewaySettings{HealthListen: c.health}, apptest.LoadModulesWith(t, caddyplugin.Modules(), c.settings).Factories)
+		err := caddy_config.CheckModuleListeners(gateway_settings.GatewaySettings{HealthListen: c.health}, apptest.LoadModulesWith(t, caddymodule.Modules(), c.settings).Factories)
 		if (err == nil) != (c.refused == nil) {
 			t.Errorf("%s: %v", c.name, err)
 		}

@@ -8,7 +8,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/config"
 )
 
 // Caddy fills the module from its JSON, with the defaults for what is not set, and the
@@ -27,10 +26,10 @@ func TestSettingsFromCaddy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.WritesPerHour != 7 || m.Listen != config.DefaultListen {
+	if m.WritesPerHour != 7 || m.Listen != "127.0.0.1:8790" {
 		t.Errorf("settings %+v", m.IntegrationAPIConfig)
 	}
-	if got, want := m.OwnListener(), (modules.OwnListener{Setting: "integrationapi.listen", Address: config.DefaultListen, Opens: true}); got != want {
+	if got, want := m.OwnListener(), (modules.OwnListener{Setting: "integrationapi.listen", Address: "127.0.0.1:8790", Opens: true}); got != want {
 		t.Errorf("listener %+v, want %+v", got, want)
 	}
 	if m, err = load(`{}`); err != nil {

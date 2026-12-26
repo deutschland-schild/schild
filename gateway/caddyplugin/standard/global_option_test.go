@@ -11,8 +11,9 @@ import (
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // caddyfileWith is a Caddyfile with options in the global option schild.
@@ -132,7 +133,7 @@ func TestEverySettingFitsInACaddyfile(t *testing.T) {
 			t.Errorf("%s has the type %s, which caddyfile_settings does not read", path, typ)
 		}
 	}
-	for id, factory := range caddyplugin.Modules() {
+	for id, factory := range caddymodule.Modules() {
 		walk(id, reflect.TypeOf(factory).Elem())
 	}
 }

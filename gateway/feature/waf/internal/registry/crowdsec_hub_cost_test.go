@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 )
 
@@ -382,7 +383,7 @@ func TestResetInStateOff(t *testing.T) {
 
 func TestResetWithoutASnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false, noImage: true})
-	if err := e.src.Reset(context.Background()); !errors.Is(err, waf_crowdsec.ErrNoSnapshot) {
+	if err := e.src.Reset(context.Background()); !errors.Is(err, ruleset.ErrNoSnapshot) {
 		t.Fatalf("%v", err)
 	}
 }

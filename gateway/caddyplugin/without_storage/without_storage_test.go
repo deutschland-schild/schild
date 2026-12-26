@@ -14,10 +14,11 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/feature/events/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // This build has the hot path, which every one needs, and the event log, and nobody has the
@@ -25,7 +26,7 @@ import (
 // is refused with the name of the module that needs it and of what is missing, and no file
 // is made for a database (RFC-0174, AC-3).
 func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
-	if ids := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.events", "schild.hot_path"}) {
+	if ids := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(ids, []string{"schild.events", "schild.hot_path"}) {
 		t.Fatalf("the build has %v, want the event log and the hot path alone", ids)
 	}
 	dir := t.TempDir()

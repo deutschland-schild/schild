@@ -14,13 +14,13 @@ import (
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/websites"
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // TestReloadKeepsCrawlerPolicies (RFC-0153): a reload makes the module anew.
@@ -99,7 +99,7 @@ func TestGatewayWithoutCrawlerControl(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	mods := caddyplugin.Modules()
+	mods := caddymodule.Modules()
 	delete(mods, "schild.crawlers")
 	gw, err := core.NewGateway(t.Context(), h.CoreOptions(apptest.LoadModulesWith(t, mods, h.AllModuleSettings())))
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -69,7 +70,7 @@ func TestAdapterMakesOneConfig(t *testing.T) {
 	if len(c.Apps.HTTP.Servers) == 0 {
 		t.Error("no HTTP server")
 	}
-	if app := c.Apps.Schild; app.NodeName != "web-1" || app.Caddyfile == nil || len(app.ModulesRaw) != len(Modules()) {
+	if app := c.Apps.Schild; app.NodeName != "web-1" || app.Caddyfile == nil || len(app.ModulesRaw) != len(caddymodule.Modules()) {
 		t.Errorf("the app schild: %+v", app)
 	}
 }

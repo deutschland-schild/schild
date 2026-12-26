@@ -102,7 +102,7 @@ func TestIncidentAggregateFlood(t *testing.T) {
 		if !in.Time.Equal(t0) || !in.FirstSeen.Equal(t0) || !in.LastSeen.Equal(t0.Add((n-1)*time.Second)) {
 			t.Fatalf("aggregate times: %+v", in)
 		}
-		rows, err := stored_events.IncidentsBetween(context.Background(), e.st, t0.Add(-time.Hour), t0.Add(time.Hour), "", 100)
+		rows, err := stored_events.IncidentsInRange(context.Background(), e.st, t0.Add(-time.Hour), t0.Add(time.Hour), stored_events.IncidentFilter{}, 0, decisions.Incident{}, 100)
 		if err != nil || len(rows) != 1 || rows[0].Count != n {
 			t.Fatalf("rows: %v %d", err, len(rows))
 		}

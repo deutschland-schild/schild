@@ -11,7 +11,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 const smallSite = "http://a.example:8080 {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n"
@@ -37,7 +38,7 @@ func adapted(t *testing.T) (whole, app map[string]any) {
 func TestAdapterListsTheModules(t *testing.T) {
 	_, app := adapted(t)
 	loaded := app["modules"].(map[string]any)
-	for id := range caddyplugin.Modules() {
+	for id := range caddymodule.Modules() {
 		if _, ok := loaded[strings.TrimPrefix(id, "schild.")]; !ok {
 			t.Errorf("%s is missing", id)
 		}

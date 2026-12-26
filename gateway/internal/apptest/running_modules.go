@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -80,7 +81,7 @@ func RequestsOf(gw *core.Gateway) monitoring.Requests { return monitoringOf(gw).
 // SetInstalledAt moves the first start of gw, which the learning period of the behaviour rules
 // counts from, and has its modules take the settings again.
 func SetInstalledAt(ctx context.Context, gw *core.Gateway, at time.Time) error {
-	if err := DatabaseOf(gw).SetInstalledAt(ctx, at); err != nil {
+	if err := storagetest.MoveFirstStart(ctx, DatabaseOf(gw), at); err != nil {
 		return err
 	}
 	for _, m := range gw.RunningModules() {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/feature/accesslock/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/allowlist/caddymodule"
@@ -38,6 +38,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/waf/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/loaded_build"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // TestOnlyCrawlersIsMissing: a module that joins the standard build joins this one too, so
@@ -55,7 +56,7 @@ func TestOnlyCrawlersIsMissing(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if got := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(got, want) {
+	if got := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(got, want) {
 		t.Errorf("modules %v, want those of the standard build without crawlers: %v", got, want)
 	}
 }

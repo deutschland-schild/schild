@@ -17,7 +17,6 @@ import (
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	cr "github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
@@ -26,6 +25,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 const uaGooglebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
@@ -168,7 +168,7 @@ func TestGatewayWithoutBots(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	mods := caddyplugin.Modules()
+	mods := caddymodule.Modules()
 	delete(mods, "schild.bots")
 	gw, err := core.NewGateway(t.Context(), h.CoreOptions(apptest.LoadModulesWith(t, mods, h.AllModuleSettings())))
 	if err != nil {

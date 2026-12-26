@@ -76,12 +76,12 @@ func TestEventsListFilterCursor(t *testing.T) {
 		"8":  {Path: "/p/0"},
 		"0":  {Rule: "93012"},
 	} {
-		n, err := CountEvents(ctx, s, want)
+		rows, _, err := ListEvents(ctx, s, want, 0, 100)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fmt.Sprint(n) != f {
-			t.Errorf("filter %+v: got %d want %s", want, n, f)
+		if fmt.Sprint(len(rows)) != f {
+			t.Errorf("filter %+v: got %d want %s", want, len(rows), f)
 		}
 	}
 	if _, _, err := ListEvents(ctx, s, EventFilter{IP: "not-an-ip"}, 0, 10); err == nil {

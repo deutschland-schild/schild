@@ -24,7 +24,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
@@ -42,6 +41,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func TestGroupBlockActsOnTheOtherNode(t *testing.T) {
@@ -1149,7 +1149,7 @@ func TestUnblockOnAnotherNodeInTheMomentTheBlockStarts(t *testing.T) {
 func TestReloadWithoutTheSettingsOfTheGroupIsRefused(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{ModuleSettings: group_of_gateways.InGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, apptest.FreeAddr(t), group_of_gateways.WriteSecret(t)))})
-	_, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModules(t, caddyplugin.Modules()))
+	_, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModules(t, caddymodule.Modules()))
 	var startOnly *core.StartOnlyError
 	if !errors.As(err, &startOnly) {
 		t.Fatalf("got %v, want a StartOnlyError", err)

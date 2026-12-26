@@ -93,9 +93,6 @@ type (
 	IndexInfo = ruleset.IndexInfo
 )
 
-// ErrNoSnapshot: Reset has no image snapshot to go back to.
-var ErrNoSnapshot = ruleset.ErrNoSnapshot
-
 // Rule is one loaded rule for the rule lists.
 type Rule struct {
 	BaseID int
@@ -433,7 +430,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 	defer s.opMu.Unlock()
 	l := s.image()
 	if l == nil {
-		return ErrNoSnapshot
+		return ruleset.ErrNoSnapshot
 	}
 	off := s.cfg().State == rules.StateOff
 	if !off {

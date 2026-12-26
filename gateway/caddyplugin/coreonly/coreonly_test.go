@@ -20,17 +20,18 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // TestCoreWithWhatItNeedsAlone: the plugin without package standard brings no module. With
 // the hot path and the storage it serves the website, and nothing inspects the requests.
 // Settings of a module that the build lacks are refused.
 func TestCoreWithWhatItNeedsAlone(t *testing.T) {
-	if ids := slices.Sorted(maps.Keys(caddyplugin.Modules())); !slices.Equal(ids, []string{"schild.hot_path", "schild.storage"}) {
+	if ids := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(ids, []string{"schild.hot_path", "schild.storage"}) {
 		t.Fatalf("the build has %v, want the hot path and the storage alone", ids)
 	}
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") }))

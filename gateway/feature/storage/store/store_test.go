@@ -114,8 +114,8 @@ func TestPrivacyAndRetention(t *testing.T) {
 	if s.AllowVersion(ctx) == v0 {
 		t.Fatal("allow version not bumped")
 	}
-	if n, _ := stored_events.CountEvents(ctx, s, stored_events.EventFilter{IP: "203.0.113.42"}); n != 0 {
-		t.Fatalf("%d events still hold the address", n)
+	if left, _, err := stored_events.ListEvents(ctx, s, stored_events.EventFilter{IP: "203.0.113.42"}, 0, 100); err != nil || len(left) != 0 {
+		t.Fatalf("%d events still hold the address (%v)", len(left), err)
 	}
 	inc, _ := stored_events.GetIncident(ctx, s, decisions.IncidentOfRecord("K7QM-4XWD"))
 	if inc.IP != "203.0.113.0" {

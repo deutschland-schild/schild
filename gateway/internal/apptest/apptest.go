@@ -56,7 +56,6 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
@@ -66,6 +65,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
 )
 
@@ -238,7 +238,7 @@ func New(t testing.TB, o Options) *Harness {
 	}
 	var gw *core.Gateway
 	var err error
-	loaded := caddyplugin.Modules()
+	loaded := caddymodule.Modules()
 	if o.Listeners {
 		gw, err = h.startCaddy(ctx, path, log, o)
 		if o.StartFails {
@@ -347,7 +347,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 
 // needed are the modules that most tests of a small build use.
 func needed() map[string]modules.SchildServiceFactory {
-	all := caddyplugin.Modules()
+	all := caddymodule.Modules()
 	only := map[string]modules.SchildServiceFactory{}
 	for _, id := range []string{"schild.hot_path", "schild.audit_log", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.released_clients", "schild.storage"} {
 		only[id] = all[id]
@@ -359,7 +359,7 @@ func needed() map[string]modules.SchildServiceFactory {
 func NeededModules(t testing.TB, more ...string) core.LoadedModules {
 	factories := needed()
 	for _, id := range more {
-		factories[id] = caddyplugin.Modules()[id]
+		factories[id] = caddymodule.Modules()[id]
 	}
 	return LoadModules(t, factories)
 }

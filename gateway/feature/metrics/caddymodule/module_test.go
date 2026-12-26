@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func get(t *testing.T, url string) (status int, body string) {
@@ -71,7 +71,7 @@ func TestBuildWithoutMetrics(t *testing.T) {
 	}
 	addr := apptest.FreeAddr(t)
 	h.Settings.HealthListen = addr
-	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddyplugin.Modules()["schild.hot_path"], "schild.storage": caddyplugin.Modules()["schild.storage"], "schild.waf": caddyplugin.Modules()["schild.waf"]}
+	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddymodule.Modules()["schild.hot_path"], "schild.storage": caddymodule.Modules()["schild.storage"], "schild.waf": caddymodule.Modules()["schild.waf"]}
 	gw, err := core.NewGateway(t.Context(), core.Options{Settings: h.Settings, Modules: apptest.LoadModules(t, only)})
 	if err != nil {
 		t.Fatal(err)

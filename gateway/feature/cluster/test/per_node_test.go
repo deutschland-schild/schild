@@ -10,7 +10,6 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
-	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -23,17 +22,13 @@ import (
 func TestEveryTableIsSharedOrPerNodeOnPurpose(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	tables, err := apptest.DatabaseOf(h.Gateway).Tables(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	shared, perNode := store.SharedTables(), clusterimpl.PerNodeTables()
+	tables, perNode := tablesOf(t, h), clusterimpl.PerNodeTables()
 	for _, name := range tables {
 		_, listed := perNode[name]
 		switch {
-		case slices.Contains(shared, name) && listed:
+		case isShared(h, name) && listed:
 			t.Errorf("table %s is shared and listed as per node: decide", name)
-		case !slices.Contains(shared, name) && !listed:
+		case !isShared(h, name) && !listed:
 			t.Errorf("table %s is new to the group: share it (Shared in its table_definitions, and cluster.ProvidesSharedTables of its module) or list it in perNodeTables (feature/cluster/internal/per_node.go) with the reason why it stays on one node", name)
 		}
 	}
@@ -105,7 +100,39 @@ func TestWhatTheGatewaySharesIsWhatTheContractTakes(t *testing.T) {
 	for _, class := range []string{contract.ClassAccess, contract.ClassLogins} {
 		things = append(things, registered[class]...)
 	}
-	if len(things) != len(store.SharedTables()) {
-		t.Errorf("%d shared tables, %d things of access and logins", len(store.SharedTables()), len(things))
+	shared := slices.DeleteFunc(tablesOf(t, h), func(name string) bool { return !isShared(h, name) })
+	if len(things) != len(shared) {
+		t.Errorf("%d shared tables, %d things of access and logins", len(shared), len(things))
 	}
+}
+
+// isShared: the group shares the table row by row. Of the others the store gives no dump.
+func isShared(h *apptest.Harness, table string) bool {
+	if table == "exceptions" {
+		table = "ip_exceptions" // the name it has between gateways
+	}
+	_, err := apptest.DatabaseOf(h.Gateway).DumpShared(context.Background(), table)
+	return err == nil
+}
+
+// tablesOf are the names of the tables of schild.db.
+func tablesOf(t *testing.T, h *apptest.Harness) []string {
+	t.Helper()
+	rows, err := apptest.DatabaseOf(h.Gateway).DB().Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, name)
+	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		t.Fatalf("no tables (%v)", err)
+	}
+	return out
 }

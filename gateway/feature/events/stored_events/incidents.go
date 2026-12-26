@@ -197,36 +197,6 @@ func CountIncidents(ctx context.Context, db *store.Store, from, to time.Time, si
 	return n, err
 }
 
-// IncidentsBetween lists incidents with time in [from, to), oldest first,
-// at most max (annotations; index incidents_time or incidents_site).
-func IncidentsBetween(ctx context.Context, db *store.Store, from, to time.Time, site string, max int) ([]*Incident, error) {
-	if !hasTables(db) {
-		return nil, nil
-	}
-	q := `SELECT ` + incidentCols + ` FROM incidents WHERE time_ms >= ? AND time_ms < ?`
-	args := []any{store.Millis(from), store.Millis(to)}
-	if site != "" {
-		q += ` AND site = ?`
-		args = append(args, site)
-	}
-	q += ` ORDER BY time_ms LIMIT ?`
-	args = append(args, max)
-	rows, err := db.Querier(ctx).QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*Incident
-	for rows.Next() {
-		in, err := scanIncident(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, in)
-	}
-	return out, rows.Err()
-}
-
 // IncidentBin is one bin of N incidents of one website: Start and End
 // are the bin bounds (End clipped to the range), Last is the time of the
 // newest incident and Incident its number (the only one when N is 1).

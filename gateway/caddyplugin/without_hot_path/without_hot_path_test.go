@@ -11,13 +11,14 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
+	_ "github.com/deutschland-schild/schild/gateway/caddyplugin"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // AC-3 of RFC-0174: a load is refused with an error that names the missing module, by the
 // adapter as well as by Caddy with a config that came another way.
 func TestBuildWithoutHotPathIsRefused(t *testing.T) {
-	if n := len(caddyplugin.Modules()); n != 0 {
+	if n := len(caddymodule.Modules()); n != 0 {
 		t.Fatalf("%d modules in the build", n)
 	}
 	dir := t.TempDir()

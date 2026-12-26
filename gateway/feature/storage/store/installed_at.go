@@ -30,9 +30,5 @@ func (s *Store) NoteFirstStart(ctx context.Context, at time.Time) error {
 	if noted, err := time.Parse(time.RFC3339, string(raw)); err == nil && !noted.IsZero() {
 		return nil
 	}
-	return s.SetInstalledAt(ctx, at)
-}
-
-func (s *Store) SetInstalledAt(ctx context.Context, at time.Time) error {
 	return s.Put(ctx, installedAtKey, []byte(at.UTC().Format(time.RFC3339)))
 }

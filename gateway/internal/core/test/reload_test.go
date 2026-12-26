@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func onAllowlist(t *testing.T, h *apptest.Harness, ip string) bool {
@@ -36,7 +36,7 @@ func TestReloadOfSettings(t *testing.T) {
 	settings["storage"] = `{"retention": {"max_size_mb": 300}}`
 	settings["allowlist"] = strings.Replace(settings["allowlist"], "192.0.2.10", "192.0.2.77", 1)
 	settings["behaviour"] = `{"rate_limits": [{"id": "shop-search", "route": "/suche", "limit": 5, "per": "1m", "mode": "observe"}]}`
-	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
+	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if apptest.DatabaseOf(h.Gateway) != store || apptest.GateOf(h.Gateway) != gate || apptest.BehaviourOf(h.Gateway).Engine.EngineState != counters {
 		t.Error("the reload built new state")
 	}
-	back, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	back, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestConfigVersionOfAReload(t *testing.T) {
 	before := apptest.ConfigHashOf(h.Gateway)
 	settings := h.AllModuleSettings()
 	settings["hot_path"] = `{"waiting_page": false}`
-	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
+	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	next := h.Settings
 	next.NodeName, next.HealthListen = "other", "127.0.0.1:8790"
-	_, err := h.Gateway.CheckLoad(t.Context(), next, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	_, err := h.Gateway.CheckLoad(t.Context(), next, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), h.AllModuleSettings()))
 	var start *core.StartOnlyError
 	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"health_listen", "node_name"}) {
 		t.Fatalf("err %v", err)
@@ -106,13 +106,13 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	settings := h.AllModuleSettings()
 	settings["storage"] = `{"retention": {"raw_ip_days": 3, "max_size_mb": 300}}`
 	settings["hot_path"] = `{"waiting_page": false, "connections": {"max_open": 9000}}`
-	_, err = h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
+	_, err = h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"hot_path.connections.max_open", "storage.retention.raw_ip_days"}) {
 		t.Fatalf("err %v", err)
 	}
 	// A default written out is no change.
 	settings["hot_path"], settings["storage"] = `{"waiting_page": false, "expose_server_headers": true}`, `{"retention": {"max_size_mb": 300}}`
-	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), settings))
+	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatalf("a default written out: %v", err)
 	}

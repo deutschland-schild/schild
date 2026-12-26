@@ -256,7 +256,7 @@ func TestTablesOfAThirdParty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(SharedTables(), "notes") || SharedKeyColumns("notes") != 1 {
+	if SharedKeyColumns("notes") != 1 {
 		t.Error("the table is not shared")
 	}
 	if dump, err := s.DumpShared(t.Context(), "notes"); err != nil || !strings.Contains(string(dump), "203.0.113.8") {

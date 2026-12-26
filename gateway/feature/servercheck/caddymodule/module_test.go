@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/testkeys"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
 )
 
 // load has Caddy make the module from its JSON.
@@ -52,12 +52,12 @@ func TestSettingsFromCaddy(t *testing.T) {
 func TestAgentsAreRefused(t *testing.T) {
 	k := testkeys.Get("agent-a")
 	agents := fmt.Sprintf(`{"agents": {"keys": [{"keyid": "agent-1", "public_key": %q}]}}`, k.Public)
-	t.Setenv(config.AllowAgentsEnv, "")
+	t.Setenv(serverchecktest.AllowAgentsEnv, "")
 	t.Setenv(preflight.OverrideEnv, "")
 	if _, err := load(t, agents); err == nil || !strings.Contains(err.Error(), "not part of this version") {
 		t.Errorf("agents: %v", err)
 	}
-	t.Setenv(config.AllowAgentsEnv, "1")
+	t.Setenv(serverchecktest.AllowAgentsEnv, "1")
 	if _, err := load(t, agents); err == nil || !strings.Contains(err.Error(), "TEST ONLY key") {
 		t.Errorf("a test key: %v", err)
 	}

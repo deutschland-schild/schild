@@ -28,3 +28,6 @@ type CheckAgent = internal.Agent
 
 // CheckAgentEnrolment is the code a new agent enrols with.
 type CheckAgentEnrolment = internal.Enrolment
+
+// AllowAgentsEnv is the variable that switches app servers with schild-agent on (ADR-0012).
+const AllowAgentsEnv = "SCHILD_HOST_AGENTS"

@@ -23,6 +23,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hot_pathtest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/config_text"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // LoadedBuild is a gateway that runs, with one website that answers "app ok".
@@ -51,7 +52,7 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 		"metrics":   fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
 		"waf":       `{"crowdsec": {"auto_update": false}}`,
 	} {
-		if caddyplugin.Modules()["schild."+name] != nil {
+		if caddymodule.Modules()["schild."+name] != nil {
 			settings[name] = own
 		}
 	}

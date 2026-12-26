@@ -457,24 +457,6 @@ func Related(ctx context.Context, db *store.Store, e *EventRow, window time.Dura
 	return out, rows.Err()
 }
 
-// CountEvents counts events matching f.
-func CountEvents(ctx context.Context, db *store.Store, f EventFilter) (int, error) {
-	if !hasTables(db) {
-		return 0, nil
-	}
-	where, args, err := f.where()
-	if err != nil {
-		return 0, err
-	}
-	q := "SELECT COUNT(*) FROM events"
-	if where != "" {
-		q += " WHERE " + where
-	}
-	var n int
-	err = db.Querier(ctx).QueryRowContext(ctx, q, args...).Scan(&n)
-	return n, err
-}
-
 // EventsByIncident returns the events of one incident, oldest first (FEAT-12, FEAT-11).
 func EventsByIncident(ctx context.Context, db *store.Store, incident decisions.Incident, limit int) ([]*EventRow, error) {
 	if !hasTables(db) {

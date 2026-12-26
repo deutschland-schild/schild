@@ -11,10 +11,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
-// Modules returns the modules of Schild this Caddy was built with, by the ID
-// they have in Caddy.
-func Modules() map[string]modules.SchildServiceFactory { return caddymodule.Modules() }
-
 // loadModules has Caddy load every module of the build as a guest of the app.
 func (a *App) loadModules(ctx caddy.Context) error {
 	a.ModulesRaw = caddymodule.WithAllModules(a.ModulesRaw)

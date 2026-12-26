@@ -26,6 +26,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // testSite is a gateway in the Caddy of an operator who wrote the sites himself, with its
@@ -97,7 +98,7 @@ func settingsOf(t *testing.T, dir string) map[string]string {
 		settings[strings.TrimSuffix(filepath.Base(file), settingsFile)] = string(text)
 	}
 	for name := range settings {
-		if Modules()["schild."+name] == nil {
+		if caddymodule.Modules()["schild."+name] == nil {
 			delete(settings, name) // this test binary lacks the module
 		}
 	}
@@ -108,7 +109,7 @@ func settingsOf(t *testing.T, dir string) map[string]string {
 func modulesOfTest(t *testing.T, dir string) map[string]any {
 	t.Helper()
 	list := map[string]any{}
-	for id := range Modules() {
+	for id := range caddymodule.Modules() {
 		list[strings.TrimPrefix(id, "schild.")] = map[string]any{}
 	}
 	for name, settings := range settingsOf(t, dir) {

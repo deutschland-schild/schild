@@ -57,8 +57,8 @@ type TLSConfig struct {
 // On reports whether both files are named.
 func (t TLSConfig) On() bool { return t.CertFile != "" && t.KeyFile != "" }
 
-// DefaultListen is the listener without a setting.
-const DefaultListen = "127.0.0.1:8790"
+// defaultListen is the listener without a setting.
+const defaultListen = "127.0.0.1:8790"
 
 // Loopback reports whether the listener is on loopback.
 func (c *IntegrationAPIConfig) Loopback() bool {
@@ -68,7 +68,7 @@ func (c *IntegrationAPIConfig) Loopback() bool {
 
 // SetDefaults fills in what is not set.
 func (c *IntegrationAPIConfig) SetDefaults() {
-	config_defaults.SetIfZero(&c.Listen, DefaultListen)
+	config_defaults.SetIfZero(&c.Listen, defaultListen)
 	config_defaults.SetIfZero(&c.RequestsPerMinute, 600)
 	config_defaults.SetIfZero(&c.MaxConcurrent, 8)
 	config_defaults.SetIfZero(&c.SessionsPerMinute, 600)

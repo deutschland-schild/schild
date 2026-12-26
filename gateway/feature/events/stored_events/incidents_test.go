@@ -39,7 +39,7 @@ func TestIncidentAggregateHits(t *testing.T) {
 	if in.Count != 7 || !in.FirstSeen.Equal(t0.Add(-2*time.Second)) || !in.LastSeen.Equal(t0.Add(30*time.Second)) || !in.Time.Equal(t0) {
 		t.Fatalf("aggregated: count %d first %v last %v time %v", in.Count, in.FirstSeen, in.LastSeen, in.Time)
 	}
-	list, err := IncidentsBetween(ctx, s, t0.Add(-time.Minute), t0.Add(time.Minute), "", 10)
+	list, err := IncidentsInRange(ctx, s, t0.Add(-time.Minute), t0.Add(time.Minute), IncidentFilter{}, 0, decisions.Incident{}, 10)
 	if err != nil || len(list) != 1 || list[0].Count != 7 {
 		t.Fatalf("list: %v %+v", err, list)
 	}

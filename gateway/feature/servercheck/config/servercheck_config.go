@@ -53,10 +53,10 @@ type AgentKey struct {
 	Revoked bool `json:"revoked"`
 }
 
-// AllowAgentsEnv switches app servers with schild-agent back on (TEST ONLY: the test lab
+// allowAgentsEnv switches app servers with schild-agent back on (TEST ONLY: the test lab
 // and tests). They are not part of the first gateway version (ADR-0012). Release builds
 // never honour it, like the other test hooks.
-const AllowAgentsEnv = "SCHILD_HOST_AGENTS"
+const allowAgentsEnv = "SCHILD_HOST_AGENTS"
 
 // SetDefaults fills in what is not set.
 func (c *ServerCheckConfig) SetDefaults() {
@@ -139,14 +139,14 @@ func (c *ServerCheckConfig) CheckAgentsAllowed(getenv func(string) string) error
 }
 
 func (c *ServerCheckConfig) checkAgentsAllowed(getenv func(string) string, release bool) error {
-	hook := getenv(AllowAgentsEnv) == "1"
+	hook := getenv(allowAgentsEnv) == "1"
 	if hook && !release {
 		return nil
 	}
 	if c.Agents.Enabled || len(c.Agents.Keys) > 0 {
 		msg := "servercheck.agents: app servers with schild-agent are not part of this version; remove agents from the settings of the module servercheck, the server check of this host keeps working"
 		if hook {
-			msg += " (" + AllowAgentsEnv + " is a test lab switch and is ignored in release builds)"
+			msg += " (" + allowAgentsEnv + " is a test lab switch and is ignored in release builds)"
 		}
 		return errors.New(msg)
 	}

@@ -25,7 +25,10 @@ func TestInstalledAtIsTheFirstStart(t *testing.T) {
 		t.Fatalf("installed %v ago, want now", ago)
 	}
 	before := time.Date(2026, 9, 30, 10, 0, 0, 0, time.UTC)
-	if err := first.database.SetInstalledAt(t.Context(), before); err != nil {
+	if err := first.database.Delete(t.Context(), "installed_at_v1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.database.NoteFirstStart(t.Context(), before); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Destruct(); err != nil {

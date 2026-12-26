@@ -30,7 +30,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	servercheckconfig "github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -184,9 +183,9 @@ func (m *matrix) entries(t *testing.T, operation string, wants ...want) []auditt
 // setting that is set to what it is writes none. No secret is in the log.
 func TestAuditMatrixDashboard(t *testing.T) {
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + servercheckconfig.AllowAgentsEnv + ", which release builds ignore")
+		t.Skip("app servers with schild-agent need the test switch " + serverchecktest.AllowAgentsEnv + ", which release builds ignore")
 	}
-	t.Setenv(servercheckconfig.AllowAgentsEnv, "1")
+	t.Setenv(serverchecktest.AllowAgentsEnv, "1")
 	reports := t.TempDir()
 	settings := serverCheckWithAgents(reports, "0.0.0.0:8790")
 	settings["behaviour"] = `{"presets": ["wordpress"]}`

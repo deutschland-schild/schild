@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
@@ -18,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 const (
@@ -83,7 +83,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	with := func(crs string) (*core.ConfigChange, error) {
 		waf := strings.Replace(h.AllModuleSettings()["waf"], "{", `{"crs": `+crs+", ", 1)
-		return h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), map[string]string{"waf": waf}))
+		return h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), map[string]string{"waf": waf}))
 	}
 	if _, err := with(`{"state": "detect", "paranoia_level": 2}`); err == nil || !strings.Contains(err.Error(), "waf.crs.paranoia_level, waf.crs.state ") {
 		t.Errorf("%v, want a refusal that names both settings", err)

@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
@@ -30,7 +30,7 @@ import (
 // agents pinned and the wrong enrolments counted outlive it, and a config that
 // is refused changes no agent.
 func TestReloadOfTheServerCheck(t *testing.T) {
-	t.Setenv(config.AllowAgentsEnv, "1")
+	t.Setenv(serverchecktest.AllowAgentsEnv, "1")
 	t.Setenv(preflight.OverrideEnv, "1") // the key of the agent is TEST ONLY
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	k := testkeys.Get("agent-a")

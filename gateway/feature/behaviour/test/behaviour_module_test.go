@@ -16,7 +16,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/stored_blocks"
@@ -24,12 +23,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // reload loads the settings of h again.
 func reload(t *testing.T, h *apptest.Harness) {
 	t.Helper()
-	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddyplugin.Modules(), h.AllModuleSettings()))
+	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), h.AllModuleSettings()))
 	if err != nil {
 		t.Fatal(err)
 	}

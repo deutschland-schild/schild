@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 )
 
 // behaviourOf is the module of the gateway that runs now.
@@ -75,7 +76,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	s.modules = map[string]string{"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}, "rate_limits": [{"id": "form", "route": "/form", "limit": 3, "per": "1h", "burst": 3, "mode": "block"}]}`}
 	s.start(s.dir)
 	// The scenarios act only after the learning period.
-	if err := databaseOf(s.app).SetInstalledAt(t.Context(), time.Now().Add(-30*24*time.Hour)); err != nil {
+	if err := storagetest.MoveFirstStart(t.Context(), databaseOf(s.app), time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range s.app.RunningModules() {
