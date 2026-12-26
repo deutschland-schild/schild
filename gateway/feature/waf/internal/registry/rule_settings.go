@@ -17,6 +17,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
+// RuleOwnersKey is the row of schild.db with who set the state of each rule repository
+// (ADR-0004).
+const RuleOwnersKey = "rules_state_by_v1"
+
 // ruleSettings are the settings of the rule repositories: those of the config, with what
 // people changed since, which it stores.
 type ruleSettings struct {
@@ -49,7 +53,7 @@ type settingsInForce struct {
 func loadRuleSettings(ctx context.Context, o RuleRegistryOptions) (*ruleSettings, error) {
 	s := &ruleSettings{store: o.Store, audit: o.Audit, told: o.SettingsChanged}
 	s.base.Store(&o.Config)
-	stored, fromBefore, err := waf.StoredRuntimeConfig(ctx, o.Store)
+	stored, fromBefore, err := storedRuntimeConfig(ctx, o.Store)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +70,45 @@ func loadRuleSettings(ctx context.Context, o RuleRegistryOptions) (*ruleSettings
 	return s, nil
 }
 
+// storedRows is schild.db (store.Store), or what stands for it in a check before a start.
+type storedRows interface {
+	// GetOrNil returns the row of key, nil when there is none.
+	GetOrNil(ctx context.Context, key string) ([]byte, error)
+}
+
+// storedRuntimeConfig returns the row waf.RuntimeConfigKey, nil for no change. While there is
+// none, it is what a version before stored in the part rules of the settings overlay, and
+// fromBefore is true.
+func storedRuntimeConfig(ctx context.Context, rows storedRows) (stored json.RawMessage, fromBefore bool, err error) {
+	stored, err = rows.GetOrNil(ctx, waf.RuntimeConfigKey)
+	if err != nil {
+		return nil, false, fmt.Errorf("settings of the rules: %w", err)
+	}
+	if stored != nil {
+		return stored, false, nil
+	}
+	raw, err := rows.GetOrNil(ctx, "settings_overlay_v1")
+	if err != nil {
+		return nil, false, fmt.Errorf("settings of the rules: %w", err)
+	}
+	if raw == nil {
+		return nil, false, nil
+	}
+	var overlay struct {
+		Rules json.RawMessage `json:"rules"`
+	}
+	if json.Unmarshal(raw, &overlay) != nil {
+		return nil, false, nil // the core does not apply such an overlay either
+	}
+	return overlay.Rules, len(overlay.Rules) > 0, nil
+}
+
 const droppedMsg = "settings of the rules saved in the dashboard (states, CRS) cannot be used and are NOT applied: the config counts. " +
 	"Check the rules in the dashboard and set them again"
 
 // CheckStoredSettings says why the changes in schild.db would not be applied.
-func CheckStoredSettings(ctx context.Context, rows waf.StoredRows) error {
-	stored, _, err := waf.StoredRuntimeConfig(ctx, rows)
+func CheckStoredSettings(ctx context.Context, rows storedRows) error {
+	stored, _, err := storedRuntimeConfig(ctx, rows)
 	if err != nil {
 		return err
 	}
@@ -111,7 +148,7 @@ func (s *settingsInForce) states(repository rules.Repository) (base, changed rul
 // owners are who set the state of each repository.
 func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 	o := map[string]ruleset.Owner{}
-	if raw, err := s.store.Get(ctx, waf.RuleOwnersKey); err == nil {
+	if raw, err := s.store.Get(ctx, RuleOwnersKey); err == nil {
 		_ = json.Unmarshal(raw, &o)
 	}
 	return o
@@ -131,7 +168,7 @@ func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository
 		if err != nil {
 			return err
 		}
-		return s.store.Put(ctx, waf.RuleOwnersKey, raw)
+		return s.store.Put(ctx, RuleOwnersKey, raw)
 	})
 }
 

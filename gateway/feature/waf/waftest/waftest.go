@@ -8,6 +8,8 @@ import (
 	"log/slog"
 
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/registry"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/rule_exceptions"
 )
 
 // WAFService is the service of the module.
@@ -20,3 +22,13 @@ type HubOfGroup = internal.HubOfGroup
 func NewHubExchange(log *slog.Logger) *internal.HubExchange {
 	return internal.NewHubExchange(log)
 }
+
+// The rows of schild.db of the module.
+const (
+	// RuleOwnersStoreKey has who set the state of each rule repository.
+	RuleOwnersStoreKey = registry.RuleOwnersKey
+	// RuleExceptionsStoreKey has the grants of the rule exceptions.
+	RuleExceptionsStoreKey = rule_exceptions.RuleExceptionsKey
+	// RuleExceptionsV2StoreKey has the rule exceptions of 0.1.0-alpha.15 and before.
+	RuleExceptionsV2StoreKey = rule_exceptions.RuleExceptionsV2Key
+)

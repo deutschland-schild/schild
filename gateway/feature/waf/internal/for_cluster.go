@@ -12,6 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/registry"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/rule_exceptions"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
@@ -32,8 +34,8 @@ func (s *WAFService) SharedTables() []cluster.SharedTable {
 
 // SharedValues are what people changed of the settings, who did, and the rule exceptions.
 func (s *WAFService) SharedValues() []cluster.SharedValue {
-	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeSettingsOfGroup}, {Key: waf.RuleOwnersKey, Depth: 1},
-		{Key: waf.RuleExceptionsKey, NameItem: waf.NameExceptionGrant, Take: func(ctx context.Context, old, shared []byte) error {
+	return []cluster.SharedValue{{Key: waf.RuntimeConfigKey, Depth: 2, Take: s.takeSettingsOfGroup}, {Key: registry.RuleOwnersKey, Depth: 1},
+		{Key: rule_exceptions.RuleExceptionsKey, NameItem: rule_exceptions.NameExceptionGrant, Take: func(ctx context.Context, old, shared []byte) error {
 			return s.TakeExceptionsOfGroup(ctx, old, shared) // the exceptions are there once the rules are loaded
 		}}}
 }

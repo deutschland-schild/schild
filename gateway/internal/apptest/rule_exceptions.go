@@ -24,8 +24,8 @@ import (
 const (
 	OverlayKey          = "settings_overlay_v1"
 	RulesKey            = waf.RuntimeConfigKey
-	RuleStateByKey      = waf.RuleOwnersKey
-	RuleExceptionsKey   = waf.RuleExceptionsKey
+	RuleStateByKey      = waftest.RuleOwnersStoreKey
+	RuleExceptionsKey   = waftest.RuleExceptionsStoreKey
 	WebsiteAllowlistKey = allowlisttest.WebsiteAllowlistKey
 	WebsiteBlocksKey    = blocked_addressestest.BlockedAddressesStoreKey
 )
@@ -62,7 +62,7 @@ func RemoveWebsiteBlock(ctx context.Context, gw *core.Gateway, website, id strin
 
 // The store rows of the rule exceptions (tests).
 const (
-	RuleExceptionsV2Key = waf.RuleExceptionsV2Key
+	RuleExceptionsV2Key = waftest.RuleExceptionsV2StoreKey
 	ExceptionNumbersKey = "rule_exception_numbers_v1"
 )
 
@@ -84,7 +84,7 @@ func PortalExceptions(_ context.Context, gw *core.Gateway, website string) []con
 
 // ExceptionGrants are the grants this gateway stores.
 func ExceptionGrants(gw *core.Gateway) []contractapi.ExceptionGrant {
-	raw, _ := DatabaseOf(gw).Get(context.Background(), waf.RuleExceptionsKey) // nil without one
+	raw, _ := DatabaseOf(gw).Get(context.Background(), waftest.RuleExceptionsStoreKey) // nil without one
 	var grants []contractapi.ExceptionGrant
 	_ = json.Unmarshal(raw, &grants)
 	return grants

@@ -5,7 +5,7 @@
 // An exception is known by its key: the hash of the website, path, target
 // and repository it holds for (contractapi.ExceptionKey). The rules are
 // what it holds. The store keeps one grant per rule, and a group shares
-// each grant as an entry of its own (waf.NameExceptionGrant), so no gateway picks
+// each grant as an entry of its own (NameExceptionGrant), so no gateway picks
 // an identity: the same request on two gateways is the same entries, two
 // requests for one value add their rules, and a removal removes the rules
 // it names. Nothing here settles two exceptions against each other.
@@ -40,15 +40,18 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
-	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
 const (
-	// ruleExceptionsV2Key is the row of 0.1.0-alpha.15 and before: a list
+	// RuleExceptionsKey is the row of schild.db with the grants. A group shares it.
+	RuleExceptionsKey = "rule_exceptions_v3"
+	// RuleExceptionsV2Key is the row of 0.1.0-alpha.15 and before: a list
 	// of exceptions, each under a SecRule id its gateway picked. This build
 	// takes it over once (takeExceptionsV2) and leaves the row as it is.
-	ruleExceptionsV2Key = waf.RuleExceptionsV2Key
+	// Gateways of the older build still share it with each other. This one
+	// neither hands it over nor takes it.
+	RuleExceptionsV2Key = "rule_exceptions_v2"
 	// exceptionNumbersKey is the row of the SecRule ids, per node
 	// (contract.PerNodeSettings).
 	exceptionNumbersKey = "rule_exception_numbers_v1"
@@ -164,7 +167,7 @@ func (e *RuleExceptions) LoadExceptions(ctx context.Context) (string, error) {
 			nums = exceptionNumbers{TookV2: true}
 		}
 	}
-	rawGrants, err := get(waf.RuleExceptionsKey)
+	rawGrants, err := get(RuleExceptionsKey)
 	if err != nil {
 		return "", fmt.Errorf("rule exceptions: %w", err)
 	}
@@ -177,13 +180,13 @@ func (e *RuleExceptions) LoadExceptions(ctx context.Context) (string, error) {
 	}
 	before, took, hadV2 := len(grants), false, false
 	if !nums.TookV2 {
-		rawV2, err := get(ruleExceptionsV2Key)
+		rawV2, err := get(RuleExceptionsV2Key)
 		if err != nil {
 			return "", fmt.Errorf("rule exceptions: %w", err)
 		}
 		var skipped int
 		if grants, nums, skipped, err = takeExceptionsV2(rawV2, grants, nums); err != nil {
-			return "", fmt.Errorf("rule exceptions of %s: %w", ruleExceptionsV2Key, err)
+			return "", fmt.Errorf("rule exceptions of %s: %w", RuleExceptionsV2Key, err)
 		}
 		took, hadV2 = true, len(bytes.TrimSpace(rawV2)) > 0
 		if len(rawV2) > 0 {
@@ -198,7 +201,7 @@ func (e *RuleExceptions) LoadExceptions(ctx context.Context) (string, error) {
 	if took && (hadV2 || len(grants) > before) {
 		raw, err := json.Marshal(grants)
 		if err == nil {
-			err = e.options.Database.Put(ctx, waf.RuleExceptionsKey, raw)
+			err = e.options.Database.Put(ctx, RuleExceptionsKey, raw)
 		}
 		if err != nil {
 			return "", fmt.Errorf("rule exceptions: %w", err)
@@ -258,7 +261,7 @@ func (e *RuleExceptions) applyRuleExceptions(ctx context.Context, next []contrac
 		err = e.putNumbers(ctx, nums)
 	}
 	if err == nil {
-		err = e.options.Audit.Change(ctx, entries, func(ctx context.Context) error { return e.options.Database.Put(ctx, waf.RuleExceptionsKey, raw) })
+		err = e.options.Audit.Change(ctx, entries, func(ctx context.Context) error { return e.options.Database.Put(ctx, RuleExceptionsKey, raw) })
 	}
 	if err != nil {
 		e.keepNumbers(ctx, wrote)
