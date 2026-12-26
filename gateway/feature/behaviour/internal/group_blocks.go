@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/group_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/group_blocks"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"

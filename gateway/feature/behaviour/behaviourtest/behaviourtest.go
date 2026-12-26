@@ -3,14 +3,14 @@
 package behaviourtest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
 // EngineForHotPath is the engine with what it needs of others for a request.
-type EngineForHotPath = impl.EngineForHotPath
+type EngineForHotPath = internal.EngineForHotPath
 
 // BehaviourEngine judges the requests by the settings of one config.
 type BehaviourEngine = behaviour_engine.Engine

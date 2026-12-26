@@ -39,7 +39,7 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/hot_path/caddymodule -> internal/core/gateway_of_config":                               "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
 	"feature/servercheck/host_cli -> internal/core/gateway_settings":                                "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/setup_wizard/internal -> internal/core/gateway_settings":                               "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
-	"feature/behaviour/impl -> internal/host/nftfw":                                                 "open: the firewall runner is no contract",
+	"feature/behaviour/internal -> internal/host/nftfw":                                             "open: the firewall runner is no contract",
 	"feature/waf/impl/registry -> feature/waf_crowdsec":                                             "when the crowdsec rules are a module",
 }
 

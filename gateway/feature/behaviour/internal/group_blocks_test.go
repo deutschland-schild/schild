@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"

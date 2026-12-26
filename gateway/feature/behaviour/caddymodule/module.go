@@ -11,19 +11,19 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 func init() {
 	caddy.RegisterModule(new(BehaviourServiceFactory))
-	command_line.Register(impl.FirewallCommand)
+	command_line.Register(internal.FirewallCommand)
 	table_definitions.Register(behaviour_tables.Tables())
 }
 
-var behaviourStates = state_pool.New[*impl.BehaviourState]()
+var behaviourStates = state_pool.New[*internal.BehaviourState]()
 
 // BehaviourServiceFactory is the Caddy module schild.behaviour. Caddy makes one
 // for every config and fills in its settings, and Build makes the BehaviourService that
@@ -48,13 +48,13 @@ func (m *BehaviourServiceFactory) Validate() error { return m.Check() }
 
 // PreflightChecks is asked by commands of the host, which never build the module.
 func (m *BehaviourServiceFactory) PreflightChecks() preflight.Checks {
-	return impl.PreflightChecks(&m.BehaviourConfig)
+	return internal.PreflightChecks(&m.BehaviourConfig)
 }
 
 // Build takes over the blocks and counters of the config before.
 func (m *BehaviourServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := behaviourStates.Take(c, func() *impl.BehaviourState { return impl.NewBehaviourState(c) })
-	return impl.NewBehaviourService(m.BehaviourConfig, c, state), nil
+	state := behaviourStates.Take(c, func() *internal.BehaviourState { return internal.NewBehaviourState(c) })
+	return internal.NewBehaviourService(m.BehaviourConfig, c, state), nil
 }
 
 var (

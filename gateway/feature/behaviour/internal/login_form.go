@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/php_form"
 )
 

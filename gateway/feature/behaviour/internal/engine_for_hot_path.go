@@ -1,10 +1,10 @@
-package impl
+package internal
 
 import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 )
 

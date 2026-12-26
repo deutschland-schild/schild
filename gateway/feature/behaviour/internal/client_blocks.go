@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/stored_blocks"
 )
 
 // What the dashboard and the agent API do with the blocks of clients

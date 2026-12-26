@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"mime"
@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pathtpl"

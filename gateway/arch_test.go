@@ -62,7 +62,7 @@ var (
 	hotPathPackages = []string{
 		"feature/accesslock/internal/access_page",
 		"feature/behaviour",
-		"feature/behaviour/impl/behaviour_engine",
+		"feature/behaviour/internal/behaviour_engine",
 		"internal/lib/blockpage",
 		"internal/core/caddy_config",
 		"internal/core/caddymodule",
@@ -83,8 +83,8 @@ var (
 	// the exceptions from rules are stored there. The code of a feature also answers requests, in
 	// called_from_hot_path.go: that it asks no database there, only a review sees.
 	notHotPath = []string{
-		"feature/behaviour/impl",
-		"feature/behaviour/impl/stored_blocks",
+		"feature/behaviour/internal",
+		"feature/behaviour/internal/stored_blocks",
 		"feature/waf/impl",
 		"feature/waf/impl/registry",
 		"feature/waf/impl/rule_exceptions",

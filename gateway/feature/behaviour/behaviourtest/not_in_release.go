@@ -3,12 +3,12 @@
 package behaviourtest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 )
 
 // BehaviourService is the service of the module.
-type BehaviourService = impl.BehaviourService
+type BehaviourService = internal.BehaviourService
 
 // WarmState is one page of the counts that a node hands to another one.
 type WarmState = behaviour_engine.Warm
@@ -22,14 +22,14 @@ func SetEngineHashKey(key [16]byte) {
 }
 
 // BlockReleaseResult is the answer of the integration API to the release of a block.
-type BlockReleaseResult = impl.ReleaseResult
+type BlockReleaseResult = internal.ReleaseResult
 
 // OnBlockRuns is called right after a block of an incident began here.
-var OnBlockRuns = &impl.TestBlockRuns
+var OnBlockRuns = &internal.TestBlockRuns
 
 // OnLiftWrite is called before a lift is written to the group. Its error is that of the write.
-var OnLiftWrite = &impl.TestLiftWrite
+var OnLiftWrite = &internal.TestLiftWrite
 
 // OnClientBlocks is called before and after a release, an erasure or an unblock acts on the blocks
 // of a client.
-var OnClientBlocks = &impl.TestClientBlocks
+var OnClientBlocks = &internal.TestClientBlocks

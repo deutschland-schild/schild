@@ -1,10 +1,10 @@
-package impl
+package internal
 
 import (
 	"encoding/json"
 	"net/netip"
 
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 )
 
 func (m *BehaviourService) ShareCounts() bool {

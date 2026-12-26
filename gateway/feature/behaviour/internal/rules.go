@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"net/netip"
@@ -7,7 +7,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 )
 
 func (m *BehaviourService) Rules() behaviour.RulesInForce {
