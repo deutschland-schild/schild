@@ -446,7 +446,7 @@ Läuft der Server in einem [Cluster](03-cluster.md), aktualisierst du die Server
 
 Passwort, freigeschaltete Adressen, Ausnahmen und Einstellungen liegen in `schild.db` im Datenverzeichnis und bleiben bei einem Update erhalten. Dein Caddyfile fasst Schild nicht an.
 
-Braucht eine neue Version ein anderes Format der Datenbank, stellt Schild sie beim Start selbst um. Das macht nur `schild run`, also der Neustart des Dienstes oder Containers. Vorher legt Schild eine Sicherungskopie neben die Datenbank: `schild.db.backup-v<N>`, `<N>` ist die Nummer des alten Formats. Dafür muss ungefähr so viel Platz frei sein, wie die Datenbank groß ist. Klappt die Kopie oder die Umstellung nicht, bleibt die Datenbank unverändert, Schild startet nicht und nennt im Log den Grund. Es bleibt immer nur die Kopie des letzten Updates liegen.
+Braucht eine neue Version ein anderes Format der Datenbank, stellt Schild sie beim Start selbst um. Das macht nur `schild run`, also der Neustart des Dienstes oder Containers. Vorher legt Schild eine Sicherungskopie neben die Datenbank: `schild.db.backup-v<N>`, `<N>` ist die Nummer des alten Formats. Dafür muss ungefähr so viel Platz frei sein, wie die Datenbank groß ist. Klappt die Kopie oder die Umstellung nicht, bleibt die Datenbank unverändert, Schild startet nicht und nennt im Log den Grund. Es bleibt immer nur die Kopie des letzten Updates liegen. Die Nummer kann bei zwei Updates gleich sein, dann ersetzt die neue Kopie die alte.
 
 In zwei Fällen startet Schild nicht und schreibt nichts:
 

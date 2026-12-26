@@ -181,6 +181,7 @@ Change the image tag or replace the binary and restart. `schild run` upgrades `s
 
 - Before any change it writes a copy next to the database, `schild.db.backup-v<N>` (`N` = the old schema version). This needs about as much free space as the database. Without the copy there is no upgrade and schild does not start.
 - The upgrade is one transaction: it either completes or leaves the database as it was.
+- From schema version 6 on, the tables of each feature have a version of their own. An upgrade of a feature alone keeps the number `N`, so its copy has the name of the one before and replaces it.
 - One backup generation is kept. Delete it once the new version runs well.
 - Going back: stop schild, put the backup back as `schild.db` (remove `schild.db-wal` and `schild.db-shm`), start the old version. An older schild refuses a database of a newer one and changes nothing.
 - Only `schild run` upgrades. The other commands (`schild allow`, `schild token`, ...) refuse an older database and ask for a restart.

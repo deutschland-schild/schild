@@ -20,9 +20,11 @@
 //     changed settings of the retention still apply, and whether the disk has room for all
 //     the gateway may store.
 //   - store is the open file: transactions, values under a key, the upgrade, the clean-up.
-//     A feature describes its tables in impl/<name>_tables (table_definitions), and
-//     store makes, cleans and shares them. Tables that more than one module works with
-//     lie in store with their queries.
+//     store makes, cleans and shares the tables of every feature of the build. Tables that
+//     more than one module works with lie in store with their queries.
+//   - table_definitions.Register: how a feature brings its tables along. Its package
+//     caddymodule calls it in init, with the description from impl/<name>_tables. A module
+//     of a third party does the same.
 //   - retention has the settings that people change.
 //
 // # Implementation idea
@@ -38,6 +40,11 @@
 //
 // # Implementation details
 //
+//   - The tables of each feature have a version of their own, in the table tables_of_features
+//     of schild.db. The version of the file itself is that of the tables of the storage. A
+//     feature that is new to a file gets its tables at the next start of the gateway. A build
+//     without a feature leaves its tables and their version alone, and the clean-up still
+//     deletes there what ended or is about a client that is erased (store/feature_versions.go).
 //   - retention shortens addresses, deletes what is too old, and then the oldest rows
 //     until the file is small enough. It writes what it takes from people, such as an own
 //     IP whose time is over, into the audit log.
