@@ -6,43 +6,41 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl/audit_log_tables"
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_tables"
-	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
 )
 
 // Schema versions of schild.db (ADR-0011).
 //
-// baselineVersion is the schema of the first public release
-// (0.1.0-alpha.1): baselineSchema, created at once in a new file. Every later change is a migration in migrations, with
-// the next version number. PRAGMA user_version holds the version of a file;
-// the table schema_migrations is its history.
+// PRAGMA user_version is the version of the tables that belong to the storage, and
+// schema_migrations is its history. The tables of a feature have a version of their own
+// (feature_versions.go). Until version 5 the file had one version for all tables: 3 and 5 were
+// steps of a feature, so they are missing below.
 //
-// Rules for a migration: forward only, never edited after a release, plain
-// SQL that works on the data of every earlier version. The tables of the
-// baseline never change; a new file gets the baseline and then every migration,
-// so there is one path to the newest schema.
+// baselineVersion is the schema of the first public release (0.1.0-alpha.1): baseSchema, created
+// at once in a new file. Every later change is a migration, with the next version number.
+//
+// Rules for a migration, of the storage and of a feature: forward only, never edited after a
+// release, plain SQL that works on the data of every earlier version. The tables of a baseline
+// never change; a new file gets the baseline and then every migration, so there is one path to
+// the newest schema.
 const baselineVersion = 1
 
-// migration is one step from version-1 to version.
+// migration is one step to version.
 type migration struct {
 	version int
 	name    string
 	sql     string
 }
 
-// migrations are the steps after the baseline, in order and without gaps:
-// the first has version baselineVersion+1. Tests replace the list.
+// migrations are the steps of the storage after the baseline, in order. Tests replace the list.
 var migrations = []migration{
-	{version: 2, name: "cluster_outbox", sql: outboxMigration + behaviour_tables.WhoDecidedMigration},
-	{version: 3, name: "audit_log", sql: audit_log_tables.Tables},
+	{version: 2, name: "cluster_outbox", sql: outboxMigration},
 	{version: 4, name: "dynamic_routes", sql: dynamicRoutesMigration},
-	{version: 5, name: "incident_sources_json", sql: events_tables.SourcesAsJSONMigration},
+	{version: firstVersionWithFeatures, name: "tables_of_features", sql: tablesOfFeaturesMigration},
 }
 
 const migrationsSchema = `
@@ -65,13 +63,15 @@ func latestVersion() int {
 	return baselineVersion
 }
 
-// checkMigrations refuses a list with gaps or a wrong start (a programming
+// checkMigrations refuses a list that is out of order (a programming
 // error, found by the first test that opens a store).
 func checkMigrations() error {
-	for i, m := range migrations {
-		if m.version != baselineVersion+1+i || m.name == "" || strings.TrimSpace(m.sql) == "" {
+	last := baselineVersion
+	for _, m := range migrations {
+		if m.version <= last || m.name == "" || strings.TrimSpace(m.sql) == "" {
 			return fmt.Errorf("store: migration %d (%q) is out of order or empty", m.version, m.name)
 		}
+		last = m.version
 	}
 	return nil
 }
@@ -82,37 +82,69 @@ func backupPath(path string, from int) string {
 	return fmt.Sprintf("%s.backup-v%d", path, from)
 }
 
-// schemaState reads the schema version and whether the file has tables.
-func schemaState(q interface {
-	QueryRow(string, ...any) *sql.Row
-}) (version int, empty bool, err error) {
+// schemaState is what a file says about its tables.
+type schemaState struct {
+	version int
+	empty   bool // no tables
+	// features are the versions of the tables of the features, by name.
+	features map[string]int
+}
+
+func (s schemaState) equal(other schemaState) bool {
+	return s.version == other.version && s.empty == other.empty && maps.Equal(s.features, other.features)
+}
+
+// missing says what the file lacks for this build, "" when nothing.
+func (s schemaState) missing() string {
+	if latest := latestVersion(); s.version != latest {
+		return fmt.Sprintf("has schema version %d, this build of schild needs %d", s.version, latest)
+	}
+	for _, tables := range featuresOfBuild() {
+		switch have, latest := s.features[tables.Name], versionOf(tables); {
+		case have == 0:
+			return fmt.Sprintf("has no tables of %s, which this build of schild needs", tables.Name)
+		case have != latest:
+			return fmt.Sprintf("has version %d of the tables of %s, this build of schild needs %d", have, tables.Name, latest)
+		}
+	}
+	return ""
+}
+
+func readSchemaState(q querier) (schemaState, error) {
+	var s schemaState
+	if err := q.QueryRow(`PRAGMA user_version`).Scan(&s.version); err != nil {
+		return s, fmt.Errorf("store: schema version: %w", err)
+	}
 	var tables int
-	if err := q.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
-		return 0, false, fmt.Errorf("store: schema version: %w", err)
-	}
 	if err := q.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
-		return 0, false, fmt.Errorf("store: schema: %w", err)
+		return s, fmt.Errorf("store: schema: %w", err)
 	}
-	return version, tables == 0, nil
+	s.empty = tables == 0
+	if s.version > latestVersion() {
+		return s, nil // refused, and nobody knows how it keeps the versions of the features
+	}
+	var err error
+	s.features, err = featureVersions(q, s.version, s.empty)
+	return s, err
 }
 
 // refuse returns the error for a database this build must not touch: one of
 // a pre-release build (before the baseline) or one of a newer release. nil
-// when the version is between the baseline and the newest.
-func refuse(path string, version int, empty bool) error {
+// when every version is between the baseline and the newest.
+func refuse(path string, s schemaState) error {
 	latest := latestVersion()
 	switch {
-	case version == 0 && empty:
+	case s.version == 0 && s.empty:
 		return nil
-	case version < baselineVersion:
+	case s.version < baselineVersion:
 		return fmt.Errorf("store: %s comes from a pre-release build of schild (schema version %d, older than the first release) and cannot be upgraded: "+
-			"stop schild, move the file away (with its -wal and -shm files) and start again to create a new database", path, version)
-	case version > latest:
+			"stop schild, move the file away (with its -wal and -shm files) and start again to create a new database", path, s.version)
+	case s.version > latest:
 		return fmt.Errorf("store: %s has schema version %d, this build of schild knows versions up to %d: the database was last used by a newer schild. "+
 			"Nothing was changed. Start that newer version again, or stop schild and put back the backup it made before its upgrade (%s, as %s without -wal and -shm files)",
-			path, version, latest, backupPath(path, latest), filepath.Base(path))
+			path, s.version, latest, backupPath(path, latest), filepath.Base(path))
 	}
-	return nil
+	return refuseFeatures(path, s)
 }
 
 // Check reports whether the gateway's start can use the database at path. It
@@ -136,19 +168,25 @@ func OpenForReading(path string) (*Store, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
-	db, version, err := openReadOnly(path)
+	db, state, err := openReadOnly(path)
 	if err != nil {
 		return nil, err
 	}
-	if version != latestVersion() {
-		_ = db.Close()
-		return nil, needsUpgrade(path, version)
+	s := &Store{db: db, path: path}
+	if missing := state.missing(); missing != "" {
+		err = needsUpgrade(path, missing)
+	} else {
+		err = s.readTables()
 	}
-	return &Store{db: db, path: path}, nil
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
 }
 
 // openReadOnly opens a database that is there, and refuses one that this build cannot use.
-func openReadOnly(path string) (db *sql.DB, version int, err error) {
+func openReadOnly(path string) (db *sql.DB, state schemaState, err error) {
 	mode := "mode=ro"
 	if _, err := os.Stat(path + "-wal"); errors.Is(err, os.ErrNotExist) {
 		// Nobody has it open. Without this SQLite would leave a -wal and a
@@ -157,24 +195,24 @@ func openReadOnly(path string) (db *sql.DB, version int, err error) {
 	}
 	db, err = sql.Open("sqlite", "file:"+path+"?"+mode+"&_pragma=busy_timeout(10000)")
 	if err != nil {
-		return nil, 0, fmt.Errorf("store: %w", err)
+		return nil, state, fmt.Errorf("store: %w", err)
 	}
-	version, empty, err := schemaState(db)
+	state, err = readSchemaState(db)
 	if err != nil {
 		err = fmt.Errorf("%w (%s)", err, path)
 	} else {
-		err = refuse(path, version, empty)
+		err = refuse(path, state)
 	}
 	if err != nil {
 		_ = db.Close()
-		return nil, 0, err
+		return nil, state, err
 	}
-	return db, version, nil
+	return db, state, nil
 }
 
-func needsUpgrade(path string, version int) error {
-	return fmt.Errorf("%w: %s has schema version %d, this build of schild needs %d. Restart schild: `schild run` upgrades the database at start and keeps a backup copy next to it",
-		ErrNeedsUpgrade, path, version, latestVersion())
+func needsUpgrade(path, missing string) error {
+	return fmt.Errorf("%w: %s %s. Restart schild: `schild run` upgrades the database at start and keeps a backup copy next to it",
+		ErrNeedsUpgrade, path, missing)
 }
 
 // initSchema brings the file to the newest schema. A new or empty file gets
@@ -185,20 +223,21 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 	if err := checkMigrations(); err != nil {
 		return err
 	}
-	version, empty, err := schemaState(db)
+	state, err := readSchemaState(db)
 	if err != nil {
 		return err
 	}
-	if err := refuse(path, version, empty); err != nil {
+	if err := refuse(path, state); err != nil {
 		return err
 	}
-	latest := latestVersion()
-	if version == latest {
+	missing := state.missing()
+	if missing == "" {
 		return nil
 	}
+	version, empty, latest := state.version, state.empty, latestVersion()
 	if !empty {
 		if !migrate {
-			return needsUpgrade(path, version)
+			return needsUpgrade(path, missing)
 		}
 		// The copy is made before the write transaction. One gateway per data
 		// directory (control.Lock) keeps other writers away in between; the
@@ -207,10 +246,10 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 			return err
 		}
 		if log != nil {
-			log.Info("upgrading schild.db: backup written", "path", path, "from_version", version, "to_version", latest, "backup", backupPath(path, version))
+			log.Info("upgrading schild.db: backup written", "path", path, "why", "it "+missing, "from_version", version, "to_version", latest, "backup", backupPath(path, version))
 		}
 	}
-	applied, err := upgrade(db, path, version, empty)
+	applied, err := upgrade(db, path, state)
 	if err != nil {
 		if !empty {
 			return fmt.Errorf("%w. The database is unchanged (still schema version %d); a copy is at %s", err, version, backupPath(path, version))
@@ -228,31 +267,33 @@ func initSchema(db *sql.DB, path string, migrate bool, log *slog.Logger) error {
 }
 
 // upgrade runs in one write transaction: the baseline in an empty file,
-// then every migration above the file's version. Any error rolls all of it
+// then every migration above the file's version, then the same for the tables of
+// every feature. Any error rolls all of it
 // back. Two processes opening a new file at once create it once: the second
 // one finds the newest version inside its transaction.
-func upgrade(db *sql.DB, path string, expect int, expectEmpty bool) (applied int, err error) {
+func upgrade(db *sql.DB, path string, expect schemaState) (applied int, err error) {
 	tx, err := db.Begin()
 	if err != nil {
 		return 0, fmt.Errorf("store: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	version, empty, err := schemaState(tx)
+	state, err := readSchemaState(tx)
 	if err != nil {
 		return 0, err
 	}
-	if err := refuse(path, version, empty); err != nil {
+	if err := refuse(path, state); err != nil {
 		return 0, err
 	}
-	if version == latestVersion() {
+	if state.missing() == "" {
 		return 0, nil // another process was faster
 	}
-	if version != expect || empty != expectEmpty {
-		return 0, fmt.Errorf("store: %s changed while schild prepared its upgrade (schema version %d, was %d); start schild again", path, version, expect)
+	if !state.equal(expect) {
+		return 0, fmt.Errorf("store: %s changed while schild prepared its upgrade (schema version %d, was %d); start schild again", path, state.version, expect.version)
 	}
+	version := state.version
 	now := time.Now().UnixMilli()
-	if empty {
-		if _, err := tx.Exec(baselineSchema()); err != nil {
+	if state.empty {
+		if _, err := tx.Exec(baseSchema); err != nil {
 			return 0, fmt.Errorf("store: schema: %w", err)
 		}
 		version = baselineVersion
@@ -277,6 +318,11 @@ func upgrade(db *sql.DB, path string, expect int, expectEmpty bool) (applied int
 		version = m.version
 		applied++
 	}
+	steps, err := upgradeFeatures(tx, path, state.version, state.features, now)
+	if err != nil {
+		return 0, err
+	}
+	applied += steps
 	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, version)); err != nil {
 		return 0, fmt.Errorf("store: schema version: %w", err)
 	}

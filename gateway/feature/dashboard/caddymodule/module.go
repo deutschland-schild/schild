@@ -13,13 +13,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/config"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
 func init() {
 	caddy.RegisterModule(new(DashboardServiceFactory))
 	command_line.Register(impl.DashboardCommand)
+	table_definitions.Register(dashboard_tables.Tables())
 }
 
 // dashboardStates holds the state of each running gateway, by its database. It

@@ -9,10 +9,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/events/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 func init() {
 	caddy.RegisterModule(new(EventsServiceFactory))
+	table_definitions.Register(events_tables.Tables())
 }
 
 var eventsStates = state_pool.New[*impl.EventsState]()

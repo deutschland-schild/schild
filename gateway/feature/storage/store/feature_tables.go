@@ -6,48 +6,44 @@ import (
 	"strings"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_tables"
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard/impl/dashboard_tables"
-	"github.com/deutschland-schild/schild/gateway/feature/events/impl/events_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
-	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/waf_tables"
 )
 
-// tablesOfFeatures are the tables that a feature owns. Its package impl/<name>_tables
-// describes them, and its queries lie with it. The list names every feature, also one that a build
-// leaves out: schild.db has one version, and it is the same file in every build.
-var tablesOfFeatures = []table_definitions.TablesOfFeature{
-	{Baseline: events_tables.Tables},
-	dashboard_tables.Tables(),
-	behaviour_tables.Tables(),
-	waf_tables.Tables(),
+// HasTable reports whether schild.db has a table. A build has the tables of the features it
+// imports, and the file keeps those of a feature that an earlier build had. So a query for the
+// table of another feature asks first. It knows the tables the file had after it was opened.
+func (s *Store) HasTable(name string) bool { return s.tables[name] }
+
+// tablesOfFeatures are the tables of the features of this build, and what the file says about
+// those of the features that it lacks: their rows still end, and a client is still forgotten.
+func (s *Store) tablesOfFeatures() []table_definitions.TablesOfFeature {
+	return append(featuresOfBuild(), s.absent...)
 }
 
-// baselineSchema is every table, index and trigger of the baseline of schild.db
-// (migrate.go), created at once in a new file.
-func baselineSchema() string {
-	schema := baseSchema
-	for _, tables := range tablesOfFeatures {
-		schema += tables.Baseline
+// sharedTableOf is a table that a group shares, one of the storage or of a feature of this
+// build.
+func sharedTableOf(name string) (sharedTable, bool) {
+	if t, ok := sharedTablesOfStorage[name]; ok {
+		return t, true
 	}
-	return schema
-}
-
-// withTablesOfFeatures adds the shared tables of the features to those of the storage.
-func withTablesOfFeatures(shared map[string]sharedTable) map[string]sharedTable {
-	for _, tables := range tablesOfFeatures {
+	for _, tables := range featuresOfBuild() {
 		for _, t := range tables.Shared {
-			shared[t.Name] = sharedTable{t.Name, t.Columns, strings.Join(t.Columns[:t.KeyColumns], ", ")}
+			if t.Name == name {
+				return sharedTable{t.Name, t.Columns, strings.Join(t.Columns[:t.KeyColumns], ", ")}, true
+			}
 		}
 	}
-	return shared
+	return sharedTable{}, false
 }
 
 // deleteEnded deletes the rows of the features whose time is over, and counts them by table.
 func (s *Store) deleteEnded(ctx context.Context, now time.Time) (map[string]int, error) {
 	deleted := map[string]int{}
-	for _, tables := range tablesOfFeatures {
+	for _, tables := range s.tablesOfFeatures() {
 		for _, rows := range tables.Ending {
+			if !s.HasTable(rows.Table) {
+				continue
+			}
 			res, err := s.q(ctx).ExecContext(ctx, "DELETE FROM "+rows.Table+" WHERE "+rows.EndColumn+" < ?", Millis(now))
 			if err != nil {
 				return deleted, err
@@ -65,8 +61,11 @@ func (s *Store) deleteRowsOfClient(ctx context.Context, ip string) error {
 	if client == "" {
 		return nil
 	}
-	for _, tables := range tablesOfFeatures {
+	for _, tables := range s.tablesOfFeatures() {
 		for _, rows := range tables.OfClient {
+			if !s.HasTable(rows.Table) {
+				continue
+			}
 			if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM "+rows.Table+" WHERE "+rows.ClientColumn+" = ?", client); err != nil {
 				return err
 			}

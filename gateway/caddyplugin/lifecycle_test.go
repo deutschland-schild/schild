@@ -2,6 +2,7 @@ package caddyplugin
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -502,8 +503,6 @@ func TestProvisionChecksTheDatabase(t *testing.T) {
 	}
 	// Open in another process, as next to a gateway that runs.
 	check("a good database", "")
-	setVersion(2)
-	check("one of an older release, which the start upgrades", "")
 	setVersion(99)
 	check("one of a newer release", "newer schild")
 	if err := st.Close(); err != nil {
@@ -521,6 +520,24 @@ func TestProvisionChecksTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("a broken one", "schild.db")
+	if err := os.Remove(db); err != nil {
+		t.Fatal(err)
+	}
+	old, err := sql.Open("sqlite", "file:"+db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, err := os.ReadFile("../feature/storage/store/testdata/schild_db_v2.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(string(schema)); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check("one of an older release, which the start upgrades", "")
 }
 
 // TestStartGivesTheGateway: Provision gives the other modules nothing yet,

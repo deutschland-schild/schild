@@ -43,67 +43,15 @@ type TruncateFunc func(body []byte, short string) []byte
 // size-cap pass (ADR-0011).
 func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, trunc TruncateFunc) (*RetentionResult, error) {
 	res := &RetentionResult{}
-	ipCut := Millis(now.Add(-time.Duration(r.RawIPDays) * 24 * time.Hour))
-	for {
-		n, err := s.truncateBatch(ctx, ipCut, trunc)
-		if err != nil {
-			return res, err
-		}
-		res.Truncated += n
-		if n == 0 {
-			break
-		}
-	}
-	// Incidents keep only the truncated address after the raw-IP period too.
-	rows, err := s.q(ctx).QueryContext(ctx, "SELECT incident, ip FROM incidents WHERE time_ms < ?", ipCut)
-	if err != nil {
-		return res, err
-	}
-	type pair struct{ id, ip string }
-	var ps []pair
-	for rows.Next() {
-		var p pair
-		if err := rows.Scan(&p.id, &p.ip); err != nil {
-			rows.Close()
-			return res, err
-		}
-		ps = append(ps, p)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return res, err
-	}
-	for _, p := range ps {
-		if a, err := netip.ParseAddr(p.ip); err == nil {
-			if short := clientip.Truncate(a).String(); short != p.ip {
-				if _, err := s.q(ctx).ExecContext(ctx, "UPDATE incidents SET ip = ? WHERE incident = ?", short, p.id); err != nil {
-					return res, err
-				}
-			}
-		}
-	}
-
-	evCut := Millis(now.Add(-time.Duration(r.EventsDays) * 24 * time.Hour))
-	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM events WHERE time_ms < ?", evCut); err == nil {
-		n, _ := x.RowsAffected()
-		res.Deleted = int(n)
-	} else {
-		return res, err
-	}
-	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM incidents WHERE time_ms < ?", evCut); err != nil {
+	if err := s.cleanEvents(ctx, now, r, trunc, res); err != nil {
 		return res, err
 	}
 	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM exceptions WHERE expires_ms < ?", Millis(now)); err != nil {
 		return res, err
 	}
-	if res.Ended, err = s.deleteEnded(ctx, now); err != nil {
-		return res, err
-	}
-	sumCut := now.Add(-time.Duration(r.SummariesDays)*24*time.Hour).Unix() / 3600
-	if x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM summaries WHERE hour < ?", sumCut); err == nil {
-		n, _ := x.RowsAffected()
-		res.SummariesOld = int(n)
-	} else {
+	ended, err := s.deleteEnded(ctx, now)
+	res.Ended = ended
+	if err != nil {
 		return res, err
 	}
 	n, err := s.pruneAllow(ctx, now, r.Expired)
@@ -124,6 +72,80 @@ func (s *Store) ApplyRetention(ctx context.Context, now time.Time, r Retention, 
 	}
 	_, _ = s.q(ctx).ExecContext(ctx, "PRAGMA incremental_vacuum")
 	return res, nil
+}
+
+// cleanEvents shortens the addresses of old events and incidents, and deletes the oldest of them
+// and of the summaries. A file whose builds never had the module events lacks these tables, and
+// there is nothing to do.
+func (s *Store) cleanEvents(ctx context.Context, now time.Time, r Retention, trunc TruncateFunc, res *RetentionResult) error {
+	if !s.HasTable("events") {
+		return nil
+	}
+	ipCut := Millis(now.Add(-time.Duration(r.RawIPDays) * 24 * time.Hour))
+	for {
+		n, err := s.truncateBatch(ctx, ipCut, trunc)
+		if err != nil {
+			return err
+		}
+		res.Truncated += n
+		if n == 0 {
+			break
+		}
+	}
+	// Incidents keep only the truncated address after the raw-IP period too.
+	if err := s.truncateIncidents(ctx, ipCut); err != nil {
+		return err
+	}
+	evCut := Millis(now.Add(-time.Duration(r.EventsDays) * 24 * time.Hour))
+	x, err := s.q(ctx).ExecContext(ctx, "DELETE FROM events WHERE time_ms < ?", evCut)
+	if err != nil {
+		return err
+	}
+	n, _ := x.RowsAffected()
+	res.Deleted = int(n)
+	if _, err := s.q(ctx).ExecContext(ctx, "DELETE FROM incidents WHERE time_ms < ?", evCut); err != nil {
+		return err
+	}
+	sumCut := now.Add(-time.Duration(r.SummariesDays)*24*time.Hour).Unix() / 3600
+	if x, err = s.q(ctx).ExecContext(ctx, "DELETE FROM summaries WHERE hour < ?", sumCut); err != nil {
+		return err
+	}
+	n, _ = x.RowsAffected()
+	res.SummariesOld = int(n)
+	return nil
+}
+
+func (s *Store) truncateIncidents(ctx context.Context, before int64) error {
+	rows, err := s.q(ctx).QueryContext(ctx, "SELECT incident, ip FROM incidents WHERE time_ms < ?", before)
+	if err != nil {
+		return err
+	}
+	type pair struct{ id, ip string }
+	var ps []pair
+	for rows.Next() {
+		var p pair
+		if err := rows.Scan(&p.id, &p.ip); err != nil {
+			rows.Close()
+			return err
+		}
+		ps = append(ps, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, p := range ps {
+		a, err := netip.ParseAddr(p.ip)
+		if err != nil {
+			continue
+		}
+		if short := clientip.Truncate(a).String(); short != p.ip {
+			if _, err := s.q(ctx).ExecContext(ctx, "UPDATE incidents SET ip = ? WHERE incident = ?", short, p.id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // pruneAllow deletes stored allowlist entries whose expiry passed (config

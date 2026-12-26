@@ -17,13 +17,15 @@ type sharedTable struct {
 	order string // the columns that name a row
 }
 
-var sharedTables = withTablesOfFeatures(map[string]sharedTable{
+// sharedTablesOfStorage are the shared ones among the tables of the storage. Those of the
+// features come from their descriptions (sharedTableOf).
+var sharedTablesOfStorage = map[string]sharedTable{
 	"allowlist": {"allowlist", []string{"id", "ip", "cidr", "host", "label", "level", "expires", "created_ms", "source"}, "id"},
 	// Without the id: two nodes number their rows alone, and a row is the
 	// same exception on every node by what it says.
 	"ip_exceptions": {"exceptions", []string{"ip", "sources", "expires_ms", "incident"}, "ip, sources, expires_ms, incident"},
 	"agent_tokens":  {"agent_tokens", []string{"id", "hash", "scope", "label", "created_ms", "expires_ms", "revoked_ms"}, "id"},
-})
+}
 
 type sharedDump struct {
 	Columns []string `json:"columns"`
@@ -39,12 +41,15 @@ func quoted(cols []string) string {
 }
 
 // SharedKeyColumns is how many of the first columns of a shared table name a row.
-func SharedKeyColumns(name string) int { return 1 + strings.Count(sharedTables[name].order, ",") }
+func SharedKeyColumns(name string) int {
+	t, _ := sharedTableOf(name)
+	return 1 + strings.Count(t.order, ",")
+}
 
 // DumpShared returns the rows of a shared table as JSON, the same bytes for
 // the same rows on every node.
 func (s *Store) DumpShared(ctx context.Context, name string) ([]byte, error) {
-	t, ok := sharedTables[name]
+	t, ok := sharedTableOf(name)
 	if !ok {
 		return nil, fmt.Errorf("store: %q is no shared table", name)
 	}
@@ -86,7 +91,7 @@ func dumpShared(ctx context.Context, q Querier, t sharedTable) ([]byte, error) {
 // changes: a row written meanwhile is not lost. A dump with other columns
 // (another version of schild) is refused and nothing changes.
 func (s *Store) SwapShared(ctx context.Context, name string, old, dump []byte) error {
-	t, ok := sharedTables[name]
+	t, ok := sharedTableOf(name)
 	if !ok {
 		return fmt.Errorf("store: %q is no shared table", name)
 	}

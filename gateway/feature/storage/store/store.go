@@ -22,6 +22,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 // ErrNotFound is returned when a row does not exist.
@@ -41,6 +43,10 @@ type Store struct {
 	ownGen atomic.Int64
 	// outbox: the lifts that wait for the group (outbox.go).
 	outbox outbox
+	// tables are the names of the tables of the file, and absent the features with tables that
+	// this build lacks (feature_versions.go). Both are read once: only a start changes them.
+	tables map[string]bool
+	absent []table_definitions.TablesOfFeature
 }
 
 // baseSchema are the tables that no single feature owns, or whose owner does not have them yet.
@@ -101,11 +107,19 @@ func openDB(path string, migrate bool, log *slog.Logger) (*Store, error) {
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(8)
 	db.SetConnMaxIdleTime(5 * time.Minute)
-	if err := initSchema(db, path, migrate, log); err != nil {
+	s := &Store{db: db, path: path}
+	err = initSchema(db, path, migrate, log)
+	if err == nil && migrate {
+		err = noteCleanUps(db)
+	}
+	if err == nil {
+		err = s.readTables()
+	}
+	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, path: path}, nil
+	return s, nil
 }
 
 // ensurePrivate creates a missing database file with mode 0600 before
@@ -239,28 +253,20 @@ func (s *Store) Keys(ctx context.Context) ([]string, error) {
 
 // Tables returns the names of the tables of schild.db, sorted (tests: every
 // table is shared in a group or listed as per node).
-func (s *Store) Tables(ctx context.Context) ([]string, error) {
-	rows, err := s.q(ctx).QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			return nil, err
-		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+func (s *Store) Tables(context.Context) ([]string, error) {
+	return tableNames(s.db)
 }
 
 // SharedTables returns the tables a group shares row by row (shared.go).
 func SharedTables() []string {
-	out := make([]string, 0, len(sharedTables))
-	for _, t := range sharedTables {
+	var out []string
+	for _, t := range sharedTablesOfStorage {
 		out = append(out, t.table)
+	}
+	for _, tables := range featuresOfBuild() {
+		for _, t := range tables.Shared {
+			out = append(out, t.Name)
+		}
 	}
 	sort.Strings(out)
 	return out

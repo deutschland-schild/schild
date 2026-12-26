@@ -12,14 +12,17 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/impl/waf_tables"
 )
 
 func init() {
 	caddy.RegisterModule(new(WAFServiceFactory))
 	command_line.Register(impl.RulesCommand)
+	table_definitions.Register(waf_tables.Tables())
 }
 
 // wafStates has the rules of each running gateway. impl.WAFState says why they outlive

@@ -1,14 +1,20 @@
 // Package audit_log_tables defines the tables of the audit log in schild.db (contracts/audit.md
-// section 4). The storage makes them with all others, because the file has one version
-// (storage/store/migrate.go). The queries are in outbox: an entry goes into audit_outbox in the
+// section 4). The queries are in outbox: an entry goes into audit_outbox in the
 // transaction of its change, and the running gateway moves it to audit.db afterwards.
 package audit_log_tables
 
-// Tables is a migration of schild.db, so it never changes: a change is another migration.
+import "github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
+
+// Tables are the tables for the storage.
+func Tables() table_definitions.TablesOfFeature {
+	return table_definitions.TablesOfFeature{Name: "audit_log", Baseline: baseline}
+}
+
+// baseline never changes: a change is a migration.
 //
 // audit_state holds the name of the log and the numbers of its entries, audit_config a keyed
 // digest per key of the configuration.
-const Tables = `
+const baseline = `
 CREATE TABLE audit_outbox (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,

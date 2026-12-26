@@ -189,13 +189,17 @@ func eventSource(class string) capSource {
 	return capSource{table: "events", idCol: "id", where: "cls = ?", args: []any{classCode[class]}}
 }
 
-// capSources lists the tables of a value class.
-func capSources(class string) []capSource {
-	switch class {
-	case storage.ClassIncident:
-		return []capSource{{table: "incidents", idCol: "incident", where: "1 = 1"}}
+// capSources lists the tables of a value class. A file without the tables of the events has
+// none.
+func (s *Store) capSources(class string) []capSource {
+	source := eventSource(class)
+	if class == storage.ClassIncident {
+		source = capSource{table: "incidents", idCol: "incident", where: "1 = 1"}
 	}
-	return []capSource{eventSource(class)}
+	if !s.HasTable(source.table) {
+		return nil
+	}
+	return []capSource{source}
 }
 
 // capPass is one pass over a store (see the top of this file).
@@ -234,7 +238,7 @@ func (s *Store) SizeCap(ctx context.Context, maxSizeMB int) (*CapResult, error) 
 		if !p.over() {
 			break
 		}
-		n, err := p.trimClass(capSources(c))
+		n, err := p.trimClass(s.capSources(c))
 		res.Deleted[c] += n
 		if err != nil {
 			return res, err

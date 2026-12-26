@@ -1,7 +1,18 @@
 // Package events_tables defines the tables of the events, the incidents and the hourly summaries in
-// schild.db. The storage makes them with all others, because the file has one version
-// (storage/store/migrate.go). The queries are in stored_events, those of the summaries in impl.
+// schild.db. The queries are in stored_events, those of the summaries in impl.
 package events_tables
+
+import "github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
+
+// Tables are the tables for the storage. Its clean-up knows them by their names, because it
+// deletes by age and by size (storage/store/retention.go, capacity.go).
+func Tables() table_definitions.TablesOfFeature {
+	return table_definitions.TablesOfFeature{
+		Name:       "events",
+		Baseline:   baseline,
+		Migrations: []table_definitions.Migration{{Name: "incident_sources_json", SQL: SourcesAsJSONMigration}},
+	}
+}
 
 // AlertCondition holds for the events that are an alert. It is written as literals, so that
 // SQLite can use the partial indexes below for a query with the same condition.
@@ -13,8 +24,7 @@ const NetClassExpression = `json_extract(CAST(body AS TEXT), '$.data.client.geo.
 // WaveCondition holds for the start and the end of a distributed wave.
 const WaveCondition = `type IN ('schild.distributed.detected.v1', 'schild.distributed.ended.v1')`
 
-// Tables is part of the first version of schild.db, so it never changes: a change is a
-// migration. The website of every event and incident is in the site columns, with indexes on
+// baseline never changes: a change is a migration. The website of every event and incident is in the site columns, with indexes on
 // (site, seq) for the event lists, and on (site, time) for the alert feed and the incidents
 // (v0.5, FEAT-04).
 //
@@ -24,7 +34,7 @@ const WaveCondition = `type IN ('schild.distributed.detected.v1', 'schild.distri
 // every supported filter has an index that holds the alert events only: partial indexes on
 // events for site, country, ASN, path and net class, and event_rules (rule, site, time) for the
 // rule filter, kept by a trigger on delete.
-const Tables = `
+const baseline = `
 CREATE TABLE events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
@@ -109,7 +119,7 @@ CREATE TABLE summaries (
 `
 
 // SourcesAsJSONMigration writes the sources of an incident as a JSON array in place of
-// ",a,b,". It is version 5 of schild.db, so it never changes.
+// ",a,b,". It is a migration, so it never changes.
 const SourcesAsJSONMigration = `UPDATE incidents SET sources = CASE WHEN trim(sources, ',') = '' THEN '[]' ELSE
   '["' || replace(replace(replace(trim(sources, ','), '\', '\\'), '"', '\"'), ',', '","') || '"]' END;
 `

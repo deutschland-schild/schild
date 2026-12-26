@@ -7,6 +7,7 @@ import "github.com/deutschland-schild/schild/gateway/feature/storage/table_defin
 // Tables are the tables for the storage.
 func Tables() table_definitions.TablesOfFeature {
 	return table_definitions.TablesOfFeature{
+		Name: "dashboard",
 		Baseline: `
 CREATE TABLE users (
   name TEXT PRIMARY KEY,

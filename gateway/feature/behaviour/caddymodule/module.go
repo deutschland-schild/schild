@@ -12,12 +12,15 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_tables"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 func init() {
 	caddy.RegisterModule(new(BehaviourServiceFactory))
 	command_line.Register(impl.FirewallCommand)
+	table_definitions.Register(behaviour_tables.Tables())
 }
 
 var behaviourStates = state_pool.New[*impl.BehaviourState]()

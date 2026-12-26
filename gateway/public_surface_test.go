@@ -40,11 +40,6 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/servercheck/host_cli -> internal/core/gateway_settings":                                "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/setup_wizard/internal -> internal/core/gateway_settings":                               "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/behaviour/impl -> internal/host/nftfw":                                                 "open: the firewall runner is no contract",
-	"feature/storage/store -> feature/audit_log/impl/audit_log_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/behaviour/impl/behaviour_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/dashboard/impl/dashboard_tables":                              "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/events/impl/events_tables":                                    "when the tables lie with their owners and register with the storage (RFC-0174)",
-	"feature/storage/store -> feature/waf/impl/waf_tables":                                          "when the tables lie with their owners and register with the storage (RFC-0174)",
 	"feature/waf/impl/registry -> feature/waf_crowdsec":                                             "when the crowdsec rules are a module",
 }
 

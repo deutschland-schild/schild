@@ -283,15 +283,6 @@ func walkNonTestGoFiles(t *testing.T, root string, fn func(path, pkgRel string, 
 	}
 }
 
-// definesTables reports whether an import is one of table definitions. A feature defines its
-// tables in internal/<name>_tables (codeFolder), and the store makes the tables of all features, also of those
-// that a build leaves out: schild.db has one version. The package holds data and imports no
-// store, which the rest of the code does: so the store can read it.
-func definesTables(importer, target string) bool {
-	feature := featureOf(target)
-	return target == "feature/"+feature+"/"+codeFolder(feature)+"/"+feature+"_tables" && (importer == storePackage || featureOf(importer) == feature)
-}
-
 // legacyManagementFeatureImports freezes pre-existing files during the
 // incremental migration to feature-owned Routes() mounts. The migration is
 // complete: a management API reaches features only through
@@ -310,9 +301,6 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 				continue
 			}
 			target := strings.TrimPrefix(importPath, modulePrefix)
-			if definesTables(pkgRel, target) {
-				continue
-			}
 
 			toContract := slices.Contains(contractPackages, target)
 
@@ -343,7 +331,11 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 			//
 			// CalledFromHotPath of a feature takes what the hot path knows of a request, and that has
 			// the types of the factsOfRequests.
-			nameable := target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
+			//
+			// The queries of the stored events have the conditions of the indexes, which stand with
+			// the tables of the same feature.
+			ownTables := pkgRel == storedEventsPackage && target == "feature/events/"+codeFolder("events")+"/events_tables"
+			nameable := ownTables || target == storePackage || target == storedEventsPackage || target == auditLogPackage ||
 				target == hotPathPackage || pkgRel == hotPathPackage && slices.Contains(factsOfRequests, target)
 			if slices.Contains(contractPackages, pkgRel) && !slices.Contains(notYetModules, pkgRel) && (strings.HasPrefix(target, "feature/") && !ownContract && !nameable || target == corePackage) {
 				t.Errorf("%s: the contract %s must not import %s", path, pkgRel, target)
@@ -409,7 +401,7 @@ func TestModuleImports(t *testing.T) {
 					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
 				}
 				target, ours := strings.CutPrefix(target, modulePrefix)
-				if !ours || definesTables(pkgRel, target) {
+				if !ours {
 					continue
 				}
 				pair := pkgRel + " -> " + target

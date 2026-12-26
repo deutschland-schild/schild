@@ -12,11 +12,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/config"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/audit_log/impl/audit_log_tables"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/table_definitions"
 )
 
 func init() {
 	caddy.RegisterModule(new(AuditLogServiceFactory))
 	command_line.Register(impl.AuditCommand)
+	table_definitions.Register(audit_log_tables.Tables())
 }
 
 var auditLogStates = state_pool.New[*impl.AuditLogState]()

@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,46 +22,63 @@ func withMigrations(t *testing.T, ms ...migration) {
 	t.Cleanup(func() { migrations = old })
 }
 
-// baselineDB writes a database as the first release creates it, without
-// any later migration, and returns its path. With legacy set it has no
-// schema_migrations table, like the builds before the migration runner.
-func baselineDB(t *testing.T, legacy bool) string {
+// withLaterMigrations adds steps after the migrations of the storage for one test.
+func withLaterMigrations(t *testing.T, ms ...migration) {
 	t.Helper()
-	old := migrations
-	migrations = nil
-	defer func() { migrations = old }()
-	path := filepath.Join(t.TempDir(), "schild.db")
-	s, err := Open(path)
+	withMigrations(t, append(slices.Clone(productionMigrations), ms...)...)
+}
+
+var productionMigrations = migrations
+
+// oldFile writes a database as a release with schema version 1 to 5 made it, and returns its
+// path. testdata holds the schemas; the code that made them is gone.
+func oldFile(t *testing.T, version int) string {
+	t.Helper()
+	schema, err := os.ReadFile(fmt.Sprintf("testdata/schild_db_v%d.sql", version))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	if err := s.Put(ctx, "settings_overlay_v1", []byte(`{"mode":"autoblock"}`)); err != nil {
+	path := filepath.Join(t.TempDir(), "schild.db")
+	exec(t, path, string(schema))
+	return path
+}
+
+func exec(t *testing.T, path, sql string) {
+	t.Helper()
+	db := openRaw(t, path)
+	defer db.Close()
+	if _, err := db.Exec(sql); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateFirstUser(ctx, User{Name: "admin", Hash: "hash", Role: "admin"}); err != nil {
+}
+
+func openRaw(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB().Exec(`INSERT INTO events(id, time_ms, type, ip, body, cls) VALUES('00000000-0000-4000-8000-000000000001', ?, 'schild.request.evaluated.v1', '203.0.113.42', '{}', 0)`, Millis(time.Now())); err != nil {
-		t.Fatal(err)
-	}
+	return db
+}
+
+// baselineDB writes a database as the first release creates it, with some data, and returns its
+// path. With legacy set it has no schema_migrations table, like the builds before the migration
+// runner.
+func baselineDB(t *testing.T, legacy bool) string {
+	t.Helper()
+	path := oldFile(t, 1)
+	exec(t, path, fmt.Sprintf(`INSERT INTO kv(k, v) VALUES('settings_overlay_v1', '{"mode":"autoblock"}');
+		INSERT INTO users(name, hash, role, created_ms) VALUES('admin', 'hash', 'admin', 0);
+		INSERT INTO events(id, time_ms, type, ip, body, cls) VALUES('00000000-0000-4000-8000-000000000001', %d, 'schild.request.evaluated.v1', '203.0.113.42', '{}', 0);`, Millis(time.Now())))
 	if legacy {
-		if _, err := s.DB().Exec(`DROP TABLE schema_migrations`); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
+		exec(t, path, `DROP TABLE schema_migrations`)
 	}
 	return path
 }
 
 func userVersion(t *testing.T, path string) int {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openRaw(t, path)
 	defer db.Close()
 	var v int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
@@ -69,18 +88,18 @@ func userVersion(t *testing.T, path string) int {
 }
 
 var testMigrations = []migration{
-	{2, "kv_note", `ALTER TABLE kv ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
-	{3, "upgrade_marks", `CREATE TABLE upgrade_marks (id INTEGER PRIMARY KEY, mark TEXT NOT NULL); INSERT INTO upgrade_marks(mark) SELECT k FROM kv;`},
+	{7, "kv_note", `ALTER TABLE kv ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
+	{8, "upgrade_marks", `CREATE TABLE upgrade_marks (id INTEGER PRIMARY KEY, mark TEXT NOT NULL); INSERT INTO upgrade_marks(mark) SELECT k FROM kv;`},
 }
 
-// The production list is in order and starts right after the baseline.
+// The production list is in order.
 func TestMigrationListInOrder(t *testing.T) {
 	if err := checkMigrations(); err != nil {
 		t.Fatal(err)
 	}
-	withMigrations(t, migration{3, "gap", "SELECT 1"})
+	withLaterMigrations(t, migration{6, "again", "SELECT 1"})
 	if err := checkMigrations(); err == nil {
-		t.Fatal("a list with a gap passed")
+		t.Fatal("a list out of order passed")
 	}
 	if _, err := Open(filepath.Join(t.TempDir(), "schild.db")); err == nil {
 		t.Fatal("opened with a broken migration list")
@@ -94,15 +113,15 @@ func TestMigrateFromBaseline(t *testing.T) {
 	for _, legacy := range []bool{true, false} {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			path := baselineDB(t, legacy)
-			withMigrations(t, testMigrations...)
+			withLaterMigrations(t, testMigrations...)
 			s, err := OpenMigrate(path, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer s.Close()
 			ctx := context.Background()
-			if v := userVersion(t, path); v != 3 {
-				t.Fatalf("user_version %d, want 3", v)
+			if v := userVersion(t, path); v != 8 {
+				t.Fatalf("user_version %d, want 8", v)
 			}
 			var versions string
 			rows, err := s.DB().Query(`SELECT version, name FROM schema_migrations ORDER BY version`)
@@ -116,7 +135,7 @@ func TestMigrateFromBaseline(t *testing.T) {
 				versions += fmt.Sprintf("%d:%s ", v, n)
 			}
 			rows.Close()
-			if versions != "1:baseline 2:kv_note 3:upgrade_marks " {
+			if versions != "1:baseline 2:cluster_outbox 4:dynamic_routes 6:tables_of_features 7:kv_note 8:upgrade_marks " {
 				t.Fatalf("history %q", versions)
 			}
 			// Data of the old version is still there and the migrations saw it.
@@ -168,18 +187,18 @@ func TestMigrateFromBaseline(t *testing.T) {
 
 // A new file gets the baseline and every migration, without a backup.
 func TestMigrateNewFile(t *testing.T) {
-	withMigrations(t, testMigrations...)
+	withLaterMigrations(t, testMigrations...)
 	path := filepath.Join(t.TempDir(), "schild.db")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if v := userVersion(t, path); v != 3 {
+	if v := userVersion(t, path); v != 8 {
 		t.Fatalf("user_version %d", v)
 	}
 	var n int
-	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 3 {
+	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 6 {
 		t.Fatalf("history rows %d (%v)", n, err)
 	}
 	if m, _ := filepath.Glob(path + ".backup*"); len(m) != 0 {
@@ -191,7 +210,7 @@ func TestMigrateNewFile(t *testing.T) {
 // database with ErrNeedsUpgrade and leaves it alone.
 func TestOpenDoesNotMigrate(t *testing.T) {
 	path := baselineDB(t, true)
-	withMigrations(t, testMigrations...)
+	withLaterMigrations(t, testMigrations...)
 	s, err := Open(path)
 	if err == nil {
 		s.Close()
@@ -212,13 +231,14 @@ func TestOpenDoesNotMigrate(t *testing.T) {
 // backup stays and the old build still opens the database.
 func TestMigrateFailureRollsBack(t *testing.T) {
 	path := baselineDB(t, true)
-	withMigrations(t, testMigrations[0], migration{3, "broken", `CREATE TABLE half (id INTEGER); INSERT INTO no_such_table VALUES(1);`})
+	before := schemaOf(t, path)
+	withLaterMigrations(t, testMigrations[0], migration{8, "broken", `CREATE TABLE half (id INTEGER); INSERT INTO no_such_table VALUES(1);`})
 	s, err := OpenMigrate(path, nil)
 	if err == nil {
 		s.Close()
 		t.Fatal("opened after a failed migration")
 	}
-	for _, want := range []string{"schema version 3", "broken", "unchanged", backupPath(path, 1)} {
+	for _, want := range []string{"schema version 8", "broken", "unchanged", backupPath(path, 1)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -238,25 +258,22 @@ func TestMigrateFailureRollsBack(t *testing.T) {
 	if _, err := os.Stat(backupPath(path, 1)); err != nil {
 		t.Fatal(err)
 	}
-	withMigrations(t)
-	s, err = Open(path)
-	if err != nil {
-		t.Fatalf("the old build no longer opens the database: %v", err)
+	if after := schemaOf(t, path); !maps.Equal(after, before) {
+		t.Fatalf("the old build no longer finds its schema:\n%v\nwant\n%v", after, before)
 	}
-	s.Close()
 }
 
 // A database of a newer release is refused and not touched, by both ways
 // of opening.
 func TestNewerDatabaseRefused(t *testing.T) {
-	withMigrations(t, testMigrations...)
+	withLaterMigrations(t, testMigrations...)
 	path := filepath.Join(t.TempDir(), "schild.db")
 	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
-	withMigrations(t, testMigrations[0])
+	withLaterMigrations(t, testMigrations[0])
 	for _, migrate := range []bool{false, true} {
 		s, err := openDB(path, migrate, nil)
 		if err == nil {
@@ -264,10 +281,10 @@ func TestNewerDatabaseRefused(t *testing.T) {
 			t.Fatalf("migrate %v: a newer database opened", migrate)
 		}
 		if errors.Is(err, ErrNeedsUpgrade) || !strings.Contains(err.Error(), "newer schild") || !strings.Contains(err.Error(), path) ||
-			!strings.Contains(err.Error(), "schema version 3") {
+			!strings.Contains(err.Error(), "schema version 8") {
 			t.Fatalf("migrate %v: %v", migrate, err)
 		}
-		if v := userVersion(t, path); v != 3 {
+		if v := userVersion(t, path); v != 8 {
 			t.Fatalf("user_version %d", v)
 		}
 	}
@@ -279,7 +296,7 @@ func TestNewerDatabaseRefused(t *testing.T) {
 // Without a backup there is no upgrade.
 func TestMigrateNeedsBackup(t *testing.T) {
 	path := baselineDB(t, true)
-	withMigrations(t, testMigrations...)
+	withLaterMigrations(t, testMigrations...)
 	// A directory in the place of the backup makes the rename fail.
 	if err := os.MkdirAll(filepath.Join(backupPath(path, 1), "x"), 0o700); err != nil {
 		t.Fatal(err)
@@ -303,19 +320,19 @@ func TestMigrateNeedsBackup(t *testing.T) {
 // One backup generation: the copy of an earlier upgrade goes with the next.
 func TestMigrateKeepsOneBackup(t *testing.T) {
 	path := baselineDB(t, true)
-	withMigrations(t, testMigrations[0])
+	withLaterMigrations(t, testMigrations[0])
 	s, err := OpenMigrate(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
-	withMigrations(t, testMigrations...)
+	withLaterMigrations(t, testMigrations...)
 	if s, err = OpenMigrate(path, nil); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
 	m, _ := filepath.Glob(path + ".backup*")
-	if len(m) != 1 || m[0] != backupPath(path, 2) {
-		t.Fatalf("backups %v, want only %s", m, backupPath(path, 2))
+	if len(m) != 1 || m[0] != backupPath(path, 7) {
+		t.Fatalf("backups %v, want only %s", m, backupPath(path, 7))
 	}
 }

@@ -12,6 +12,7 @@ import (
 // the configuration are not stored.
 func Tables() table_definitions.TablesOfFeature {
 	return table_definitions.TablesOfFeature{
+		Name: "waf",
 		Baseline: `
 CREATE TABLE rule_decisions (
   repository  TEXT NOT NULL,
