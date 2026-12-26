@@ -9,14 +9,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(CrawlersServiceFactory))
 }
 
-var crawlersStates = state_pool.New[*impl.CrawlersState]()
+var crawlersStates = state_pool.New[*internal.CrawlersState]()
 
 // CrawlersServiceFactory is the Caddy module schild.crawlers. Caddy makes an empty one for
 // every config, and Build makes the CrawlersService that runs.
@@ -28,8 +28,8 @@ func (*CrawlersServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*CrawlersServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := crawlersStates.Take(c, func() *impl.CrawlersState { return impl.NewCrawlersState(nil, time.Now()) })
-	return impl.NewCrawlersService(c, state), nil
+	state := crawlersStates.Take(c, func() *internal.CrawlersState { return internal.NewCrawlersState(nil, time.Now()) })
+	return internal.NewCrawlersService(c, state), nil
 }
 
 var _ modules.SchildServiceFactory = (*CrawlersServiceFactory)(nil)

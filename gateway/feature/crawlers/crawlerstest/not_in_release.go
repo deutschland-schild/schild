@@ -3,11 +3,11 @@
 package crawlerstest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/internal"
 )
 
 // CrawlersService is the service of the module.
-type CrawlersService = impl.CrawlersService
+type CrawlersService = internal.CrawlersService
 
 // CrawlerPoliciesStoreKey is the row of schild.db with the policies.
-const CrawlerPoliciesStoreKey = impl.StoreKey
+const CrawlerPoliciesStoreKey = internal.StoreKey

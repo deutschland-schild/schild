@@ -81,7 +81,7 @@ export const packageNotes: Record<string, string> = {
   'feature/cluster/clustertest': 'Offers the tests of others what they need of the group of gateways.',
   'feature/crawlers': 'Defines how the crawler policies are changed, and what the hot path asks about a crawler.',
   'feature/crawlers/caddymodule': 'Registers the crawler control as a Caddy module.',
-  'feature/crawlers/impl': 'Stores the crawler policies, compiles them for the hot path and counts what they did.',
+  'feature/crawlers/internal': 'Stores the crawler policies, compiles them for the hot path and counts what they did.',
   'feature/crawlers/crawlerstest': 'Offers the tests of others what they need of the crawler policies.',
   'feature/dashboard': 'Says what the dashboard is, and how other modules add their part to it.',
   'feature/dashboard/caddymodule': 'Registers the dashboard as a Caddy module.',

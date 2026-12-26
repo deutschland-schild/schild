@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/internal"
 	metrics_config "github.com/deutschland-schild/schild/gateway/feature/metrics/config"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics/metricstest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -24,7 +24,7 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 	defer st.Close()
 	counters := metricstest.NewMetricsService(metrics_config.MetricsConfig{}, modules.SchildCore{}, metricstest.NewMetricsState())
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (end func(), state *impl.CrawlersState) {
+	load := func() (end func(), state *internal.CrawlersState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
 		s, err := new(CrawlersServiceFactory).Build(t.Context(), c)
@@ -34,13 +34,13 @@ func TestPoliciesLiveAsLongAsAConfig(t *testing.T) {
 		if err := test_config.Load(t, s, test_config.Storage(st), counters); err != nil {
 			t.Fatal(err)
 		}
-		return end, s.(*impl.CrawlersService).CrawlersState
+		return end, s.(*internal.CrawlersService).CrawlersState
 	}
 	// registered: the counts of c are in the metrics of the gateway.
-	registered := func(c *impl.CrawlersState) bool {
-		err := counters.Metrics().Reg.Register(impl.NewCrawlersCollector(c))
+	registered := func(c *internal.CrawlersState) bool {
+		err := counters.Metrics().Reg.Register(internal.NewCrawlersCollector(c))
 		if err == nil {
-			counters.Metrics().Reg.Unregister(impl.NewCrawlersCollector(c))
+			counters.Metrics().Reg.Unregister(internal.NewCrawlersCollector(c))
 		}
 		return err != nil
 	}

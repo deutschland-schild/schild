@@ -177,7 +177,7 @@ What a module does for a host lies in its `impl`, in a file named after the host
 3. *The guards at the end of the file of the service* are the one list of what the module can do. A test checks that a file `for_<host>.go` exists exactly when a guard names an interface of that host.
 
 ```go
-// feature/crawlers/impl/for_cluster.go
+// feature/crawlers/internal/for_cluster.go
 func (s *CrawlersService) SharedValues() []cluster.SharedValue {
     return []cluster.SharedValue{{Key: StoreKey, Depth: 2, Take: s.TakePolicies}}
 }

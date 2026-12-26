@@ -54,7 +54,6 @@ var stillNamedImpl = map[string]string{
 	"bots":           "renamed next, when tests outside use a test package of the feature",
 	"certificates":   "renamed next, when tests outside use a test package of the feature",
 	"cluster":        "renamed next, when tests outside use a test package of the feature",
-	"crawlers":       "renamed next, when tests outside use a test package of the feature",
 	"dashboard":      "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
 	"dynamic_routes": "renamed next, when tests outside use a test package of the feature",
 	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
