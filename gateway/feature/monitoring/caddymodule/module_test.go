@@ -22,8 +22,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
@@ -56,7 +56,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 			t.Errorf("%s: %d", path, resp.StatusCode)
 		}
 	}
-	module, loops := h.Module[*impl.MonitoringService](), startedLoops(h)
+	module, loops := h.Module[*internal.MonitoringService](), startedLoops(h)
 	numbers, requests := module.Numbers(), module.Requests()
 	aTick(t, numbers)
 	if n := caddymodule.References(gateway); n != 1 {
@@ -77,7 +77,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 		<-done
 		want += 3
 
-		now := h.Module[*impl.MonitoringService]()
+		now := h.Module[*internal.MonitoringService]()
 		if now == module {
 			t.Fatal("the reload kept the module of the config before")
 		}
@@ -106,7 +106,7 @@ func TestCountingOutlivesAReload(t *testing.T) {
 func TestWhatTheGatewayHandsOver(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	for _, when := range []string{"after the start", "after a reload"} {
-		m := apptest.NumbersOf(h.Gateway).(*impl.Monitor)
+		m := apptest.NumbersOf(h.Gateway).(*internal.Monitor)
 		now := time.Now()
 		m.Sample(now)
 		s, limits, retention := m.Snapshot(now).Schild, apptest.InspectorOf(h.Gateway).EvalLimits(), h.Module[storage.Storage]().Retention()
@@ -134,7 +134,7 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 // is no change.
 func TestReloadWithOtherSettings(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"monitoring": `{"keep": {"minute_hours": 24}}`}})
-	numbers := h.Module[*impl.MonitoringService]().Numbers()
+	numbers := h.Module[*internal.MonitoringService]().Numbers()
 	h.ModuleSettings["monitoring"] = `{"enabled": true, "keep": {"minute_hours": 24, "ten_minute_days": 14}}`
 	if _, err := h.Reload(); err != nil {
 		t.Fatalf("the same settings: %v", err)
@@ -149,7 +149,7 @@ func TestReloadWithOtherSettings(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal that names %s", settings, err, key)
 		}
 	}
-	m := h.Module[*impl.MonitoringService]()
+	m := h.Module[*internal.MonitoringService]()
 	if m.Numbers() != numbers || m.Settings().Keep.MinuteHours != 24 {
 		t.Errorf("a refused reload changed the monitoring: %+v", m.Settings())
 	}
@@ -160,7 +160,7 @@ func TestReloadWithOtherSettings(t *testing.T) {
 func TestFailedReloadLeavesTheCounting(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true})
 	gateway := h.Gateway.Identity
-	module, loops := h.Module[*impl.MonitoringService](), startedLoops(h)
+	module, loops := h.Module[*internal.MonitoringService](), startedLoops(h)
 	aTick(t, module.Numbers())
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -209,7 +209,7 @@ func TestRefusedConfigs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := a.(monitoring.Monitoring).Numbers().(*impl.Monitor)
+	m := a.(monitoring.Monitoring).Numbers().(*internal.Monitor)
 	read := func() error {
 		_, err := m.Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
 		return err
@@ -333,7 +333,7 @@ func core(t *testing.T) (modules.SchildCore, modules.SchildService) {
 // writes nothing.
 func aTick(t *testing.T, n monitoring.Numbers) {
 	t.Helper()
-	ticks, replay, cancel, ok := n.(*impl.Monitor).Subscribe(0)
+	ticks, replay, cancel, ok := n.(*internal.Monitor).Subscribe(0)
 	if !ok {
 		t.Fatal("no live view")
 	}
@@ -362,7 +362,7 @@ func inRing(t *testing.T, r monitoring.Requests) int {
 func counted(t *testing.T, dir string) (n int64) {
 	t.Helper()
 	now := time.Now()
-	m, err := impl.NewMonitor(impl.MonitorConfig{StoragePath: dir, Log: slog.New(slog.DiscardHandler)}, now)
+	m, err := internal.NewMonitor(internal.MonitorConfig{StoragePath: dir, Log: slog.New(slog.DiscardHandler)}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ var goroutine = regexp.MustCompile(`^goroutine (\d+) `)
 func monitoringLoops() (ids []string) {
 	buf := make([]byte, 16<<20)
 	for g := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
-		for _, f := range []string{"impl.(*Monitor).writer(", "impl.(*Monitor).samplerLoop(", "impl.(*Monitor).tickLoop(", "request_ring.(*RequestRing).run("} {
+		for _, f := range []string{"internal.(*Monitor).writer(", "internal.(*Monitor).samplerLoop(", "internal.(*Monitor).tickLoop(", "request_ring.(*RequestRing).run("} {
 			if m := goroutine.FindStringSubmatch(g); m != nil && strings.Contains(g, f) {
 				ids = append(ids, m[1])
 			}

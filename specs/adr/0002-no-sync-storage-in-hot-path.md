@@ -33,4 +33,4 @@ Schild runs inline in front of websites (Caddy ingress or reverse proxy) with em
 
 ## Notes
 
-- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. `gateway/internal/gate` is `gateway/feature/hot_path/impl/request_path`. The hot path asks each feature through its interface `CalledFromHotPath`. The background workers are `gateway/feature/events`, `gateway/feature/monitoring/impl` and its `request_ring`.
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. `gateway/internal/gate` is `gateway/feature/hot_path/impl/request_path`. The hot path asks each feature through its interface `CalledFromHotPath`. The background workers are `gateway/feature/events`, `gateway/feature/monitoring/internal` and its `request_ring`.

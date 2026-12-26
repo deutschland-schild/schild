@@ -8,7 +8,7 @@ import (
 
 // SharedRequestRing is the request ring as the group shares it. A gateway of a group
 // numbers those it serves, and the others ask for what came after the last one
-// they have (impl/for_cluster.go).
+// they have (internal/for_cluster.go).
 type SharedRequestRing interface {
 	// Tee starts the numbers, and keeps the newest max requests in memory for the
 	// others.

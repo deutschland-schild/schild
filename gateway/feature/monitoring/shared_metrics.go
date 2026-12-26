@@ -8,7 +8,7 @@ import (
 
 // SharedMetrics are the numbers of the monitoring as the group shares them, in buckets of
 // 10 s, 1 min and 10 min. Every gateway keeps those of every other one:
-// impl/metrics_exchange brings them over.
+// internal/metrics_exchange brings them over.
 type SharedMetrics interface {
 	// SetSelf names this gateway among the nodes of its group.
 	SetSelf(id, name string)

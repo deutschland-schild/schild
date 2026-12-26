@@ -11,14 +11,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/config"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(MonitoringServiceFactory))
 }
 
-var monitoringStates = state_pool.New[*impl.MonitoringState]()
+var monitoringStates = state_pool.New[*internal.MonitoringState]()
 
 // MonitoringServiceFactory is the Caddy module schild.monitoring. Caddy makes one for
 // every config and fills in its settings, and Build makes the MonitoringService that runs.
@@ -42,14 +42,14 @@ func (m *MonitoringServiceFactory) Validate() error { return m.Check() }
 
 // StorageBounds is for the disk budget, which counts before anything is built.
 func (m *MonitoringServiceFactory) StorageBounds() monitoring.StorageBounds {
-	return impl.StorageBoundsOf(m.MonitoringConfig)
+	return internal.StorageBoundsOf(m.MonitoringConfig)
 }
 
 // Build opens the files for the first config only. The next ones go on with them, and have
 // to have the same settings.
 func (m *MonitoringServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := monitoringStates.Take(c, func() *impl.MonitoringState { return impl.OpenMonitoringState(c, m.MonitoringConfig) })
-	s, err := impl.NewMonitoringService(c, m.MonitoringConfig, state)
+	state := monitoringStates.Take(c, func() *internal.MonitoringState { return internal.OpenMonitoringState(c, m.MonitoringConfig) })
+	s, err := internal.NewMonitoringService(c, m.MonitoringConfig, state)
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}

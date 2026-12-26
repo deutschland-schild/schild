@@ -17,7 +17,7 @@
 //
 // The API of this package is unstable: it can change in any release (RFC-0153).
 //
-// The hot path tells the module what became of each request (impl/for_hot_path.go). Others can
+// The hot path tells the module what became of each request (internal/for_hot_path.go). Others can
 // use:
 //
 //   - Monitor, NodeView: read the numbers, as the APIs do
