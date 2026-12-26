@@ -16,14 +16,13 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // checkOfTest has policies that are in force without a database.
 func checkOfTest(policies ...hc.Policy) *HumanCheckService {
 	inForce := NewPersistentHumanCheckState(time.Now())
 	for _, policy := range policies {
-		inForce.Entries[policy.Website] = &humancheck.StoredHumanCheckPolicy{Policy: policy}
+		inForce.Entries[policy.Website] = &StoredHumanCheckPolicy{Policy: policy}
 	}
 	s := NewHumanCheckService(modules.SchildCore{}, NewHumanCheckState())
 	s.PutInForce(inForce)

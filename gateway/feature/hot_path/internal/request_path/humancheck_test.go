@@ -20,7 +20,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -47,7 +46,7 @@ func TestHumanCheckGoodBotBypassAndChallengedCounter(t *testing.T) {
 
 	hcg := humanchecktest.NewHumanCheckState()
 	st := humanchecktest.NewPersistentHumanCheckState(time.Now())
-	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{
+	st.Entries["shop.example"] = &humanchecktest.StoredHumanCheckPolicy{
 		Policy: hc.Policy{
 			Website: "shop.example",
 			Mode:    hc.ModeAlways,

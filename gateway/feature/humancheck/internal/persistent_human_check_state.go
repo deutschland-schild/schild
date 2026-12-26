@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // PersistentHumanCheckState is what lies in schild.db: the keys, the prefix of the
@@ -14,8 +14,16 @@ import (
 // replaces the copy: a value in use is never changed, clone it.
 type PersistentHumanCheckState struct {
 	HumanCheckKeys
-	KeysRotatedAt time.Time                                     `json:"keys_rotated_at"`
-	Entries       map[string]*humancheck.StoredHumanCheckPolicy `json:"entries"`
+	KeysRotatedAt time.Time                          `json:"keys_rotated_at"`
+	Entries       map[string]*StoredHumanCheckPolicy `json:"entries"`
+}
+
+// StoredHumanCheckPolicy is the policy of one website, and who set it.
+type StoredHumanCheckPolicy struct {
+	Policy    hc.Policy   `json:"policy"`
+	UpdatedAt time.Time   `json:"updated_at"`
+	Actor     author.Kind `json:"actor"` // dashboard | agent | cli
+	User      string      `json:"user,omitempty"`
 }
 
 // HumanCheckKeys sign the tasks and the cookies. The keys before stay valid next to them.
@@ -43,7 +51,7 @@ func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 	return &PersistentHumanCheckState{
 		HumanCheckKeys: HumanCheckKeys{Prefix: hc.NewPrefix(), ChallengeKey: challengeKey, ClearanceKey: clearanceKey},
 		KeysRotatedAt:  now.UTC(),
-		Entries:        map[string]*humancheck.StoredHumanCheckPolicy{},
+		Entries:        map[string]*StoredHumanCheckPolicy{},
 	}
 }
 
@@ -59,7 +67,7 @@ func (s *PersistentHumanCheckState) clone() *PersistentHumanCheckState {
 			PrevClearanceKey: append([]byte(nil), s.PrevClearanceKey...),
 		},
 		KeysRotatedAt: s.KeysRotatedAt,
-		Entries:       make(map[string]*humancheck.StoredHumanCheckPolicy, len(s.Entries)),
+		Entries:       make(map[string]*StoredHumanCheckPolicy, len(s.Entries)),
 	}
 	for website, policy := range s.Entries {
 		copiedPolicy := *policy

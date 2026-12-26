@@ -32,3 +32,6 @@ type PersistentHumanCheckState = internal.PersistentHumanCheckState
 func NewPersistentHumanCheckState(now time.Time) *PersistentHumanCheckState {
 	return internal.NewPersistentHumanCheckState(now)
 }
+
+// StoredHumanCheckPolicy is the policy of one website, and who set it.
+type StoredHumanCheckPolicy = internal.StoredHumanCheckPolicy

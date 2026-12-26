@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // SharedValues are the policies of all websites and the keys behind the cookies. Every gateway
@@ -28,7 +27,7 @@ func (s *HumanCheckService) TakeHumanCheck(ctx context.Context, old, value []byt
 		return err
 	}
 	if shared.Entries == nil {
-		shared.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
+		shared.Entries = map[string]*StoredHumanCheckPolicy{}
 	}
 	if len(shared.ChallengeKey) == 0 || len(shared.ClearanceKey) == 0 {
 		return errors.New("browser check of the group without keys")

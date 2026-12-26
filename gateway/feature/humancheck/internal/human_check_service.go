@@ -85,7 +85,7 @@ func (s *HumanCheckService) Load(ctx context.Context) error {
 			return fmt.Errorf("human check: %w", err)
 		}
 		if stored.Entries == nil {
-			stored.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
+			stored.Entries = map[string]*StoredHumanCheckPolicy{}
 		}
 		if !hc.ValidPrefix(stored.Prefix) || len(stored.ChallengeKey) == 0 || len(stored.ClearanceKey) == 0 {
 			fresh := NewPersistentHumanCheckState(now)
@@ -133,7 +133,7 @@ func (s *HumanCheckService) HasSettings(website string) bool { return s.Lookup(w
 
 // SetPolicy is in force before it returns. A policy that is not valid is a *FieldError of
 // contract/humancheck.
-func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor author.Kind, user string) (*humancheck.StoredHumanCheckPolicy, error) {
+func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, policy hc.Policy, actor author.Kind, user string) (*StoredHumanCheckPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	if _, ok := s.core.Websites().Website(website); !ok {
@@ -148,7 +148,7 @@ func (s *HumanCheckService) SetPolicy(ctx context.Context, website string, polic
 		return nil, err
 	}
 	next := s.Current().clone()
-	stored := &humancheck.StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
+	stored := &StoredHumanCheckPolicy{Policy: policy, UpdatedAt: now, Actor: actor, User: user}
 	old := next.Entries[website]
 	next.Entries[website] = stored
 	if err := s.storeAndPutInForce(ctx, next, audit_log.One("human_check.set", website, website, auditedPolicy(old), auditedPolicy(stored))); err != nil {
@@ -182,7 +182,7 @@ func (s *HumanCheckService) storeAndPutInForce(ctx context.Context, next *Persis
 
 // auditedPolicy is what human_check.set and human_check.remove record of a
 // policy.
-func auditedPolicy(stored *humancheck.StoredHumanCheckPolicy) map[string]any {
+func auditedPolicy(stored *StoredHumanCheckPolicy) map[string]any {
 	if stored == nil {
 		return nil
 	}

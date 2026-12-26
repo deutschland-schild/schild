@@ -21,7 +21,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	humancheck_contract "github.com/deutschland-schild/schild/gateway/feature/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -342,7 +341,7 @@ func TestBotsWithoutMonitorAndModule(t *testing.T) {
 		}
 	}
 	hcg, st := humanchecktest.NewHumanCheckState(), humanchecktest.NewPersistentHumanCheckState(time.Now())
-	st.Entries["shop.example"] = &humancheck_contract.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
+	st.Entries["shop.example"] = &humanchecktest.StoredHumanCheckPolicy{Policy: hc.Policy{Website: "shop.example", Mode: hc.ModeAlways}}
 	hcg.PutInForce(st)
 	alsoUse(e.g, Modules{HumanCheck: humanCheckService(t, hcg, catalogue)})
 	for ip, want := range map[string]int{googleIP: 200, otherIP: 403} {

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	"github.com/deutschland-schild/schild/gateway/feature/humancheck"
 )
 
 // HumanCheckState holds the policies and the keys in force, and remembers the solutions. It
@@ -60,7 +59,7 @@ func (g *HumanCheckState) PutInForce(next *PersistentHumanCheckState) {
 		}
 	}
 	if next.Entries == nil {
-		next.Entries = map[string]*humancheck.StoredHumanCheckPolicy{}
+		next.Entries = map[string]*StoredHumanCheckPolicy{}
 	}
 	g.current.Store(next)
 }
@@ -70,7 +69,7 @@ func (g *HumanCheckState) Current() *PersistentHumanCheckState { return g.curren
 
 // inForce returns the policy of a website, nil without one, and the keys. Both are never
 // changed.
-func (g *HumanCheckState) inForce(website string) (*humancheck.StoredHumanCheckPolicy, *HumanCheckKeys) {
+func (g *HumanCheckState) inForce(website string) (*StoredHumanCheckPolicy, *HumanCheckKeys) {
 	current := g.current.Load()
 	return current.Entries[website], &current.HumanCheckKeys
 }
@@ -78,7 +77,7 @@ func (g *HumanCheckState) inForce(website string) (*humancheck.StoredHumanCheckP
 func (g *HumanCheckState) count(outcome humanCheckOutcome) { g.counts[outcome].Add(1) }
 
 // Lookup returns the policy of website, nil without one.
-func (g *HumanCheckState) Lookup(website string) *humancheck.StoredHumanCheckPolicy {
+func (g *HumanCheckState) Lookup(website string) *StoredHumanCheckPolicy {
 	if g == nil {
 		return nil
 	}
@@ -87,10 +86,10 @@ func (g *HumanCheckState) Lookup(website string) *humancheck.StoredHumanCheckPol
 
 // PolicyOf returns the policy of a website, with the default for what it leaves open. Without
 // one the check is off, and UpdatedAt is zero.
-func (g *HumanCheckState) PolicyOf(website string) humancheck.StoredHumanCheckPolicy {
+func (g *HumanCheckState) PolicyOf(website string) StoredHumanCheckPolicy {
 	stored := g.Lookup(website)
 	if stored == nil {
-		stored = &humancheck.StoredHumanCheckPolicy{Policy: hc.Policy{Website: website, Mode: hc.ModeOff}}
+		stored = &StoredHumanCheckPolicy{Policy: hc.Policy{Website: website, Mode: hc.ModeOff}}
 	}
 	withDefaults := *stored
 	policy := &withDefaults.Policy
@@ -106,12 +105,20 @@ func (g *HumanCheckState) PolicyOf(website string) humancheck.StoredHumanCheckPo
 	return withDefaults
 }
 
+// HumanCheckCounters count since the start of the gateway, never by visitor.
+type HumanCheckCounters struct {
+	Served  uint64 `json:"served"`
+	Passed  uint64 `json:"passed"`
+	NoJS    uint64 `json:"nojs"`
+	Invalid uint64 `json:"invalid"`
+}
+
 // Counts are those of all websites together.
-func (g *HumanCheckState) Counts() humancheck.HumanCheckCounters {
+func (g *HumanCheckState) Counts() HumanCheckCounters {
 	if g == nil {
-		return humancheck.HumanCheckCounters{}
+		return HumanCheckCounters{}
 	}
-	return humancheck.HumanCheckCounters{
+	return HumanCheckCounters{
 		Served:  g.counts[countServed].Load(),
 		Passed:  g.counts[countPassed].Load(),
 		NoJS:    g.counts[countNoJS].Load(),
