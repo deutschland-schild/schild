@@ -146,6 +146,7 @@ func firstRun(t *testing.T, h *apptest.Harness) bool {
 // gateway ends old sessions at once, needs the new code from a remote
 // client exactly once and keeps events, settings and blocks.
 func TestResetPasswordRunningGateway(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	seed(t, h)
 	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
@@ -159,7 +160,7 @@ func TestResetPasswordRunningGateway(t *testing.T) {
 	}
 	defer release()
 	controltest.Serve(t, data, h.Gateway.Control)
-	r, err := internal.ResetPassword(context.Background(), "test-node", data, "deploy")
+	r, err := internal.ResetPassword(context.Background(), "test-node", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,8 +211,8 @@ func TestResetPasswordStopped(t *testing.T) {
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SUDO_USER", "")
-	r, err := internal.ResetPassword(context.Background(), "test-node", data, "")
+	t.Setenv("SUDO_USER", "no plain account name") // the event leaves it out
+	r, err := internal.ResetPassword(context.Background(), "test-node", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func TestResetPasswordRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	_, err = internal.ResetPassword(context.Background(), "test-node", data, "deploy")
+	_, err = internal.ResetPassword(context.Background(), "test-node", data)
 	if !errors.Is(err, internal.ErrGatewayUnreachable) {
 		t.Fatalf("err %v, want refused", err)
 	}
@@ -283,7 +284,7 @@ func TestResetPasswordRefused(t *testing.T) {
 }
 
 func TestResetPasswordNoStore(t *testing.T) {
-	if _, err := internal.ResetPassword(context.Background(), "n", filepath.Join(apptest.ShortDir(t), "missing"), ""); err == nil || !strings.Contains(err.Error(), "no store") {
+	if _, err := internal.ResetPassword(context.Background(), "n", filepath.Join(apptest.ShortDir(t), "missing")); err == nil || !strings.Contains(err.Error(), "no store") {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -295,7 +296,7 @@ func TestSetupCodeCommand(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data := filepath.Dir(apptest.DatabaseOf(h.Gateway).Path())
 	// Not running (no control path): a clear error, nothing created.
-	if _, err := internal.SetupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "start schild") {
+	if _, err := internal.SetupCode(context.Background(), data); err == nil || !strings.Contains(err.Error(), "start schild") {
 		t.Fatalf("without a control path: %v", err)
 	}
 	release, err := host_commands.Lock(data)
@@ -306,7 +307,7 @@ func TestSetupCodeCommand(t *testing.T) {
 	controltest.Serve(t, data, h.Gateway.Control)
 
 	for range 2 { // asking does not use the code up
-		code, err := internal.SetupCode(context.Background(), data, "deploy")
+		code, err := internal.SetupCode(context.Background(), data)
 		if err != nil || code == "" || code != h.SetupCode {
 			t.Fatalf("setup code %q, %v; want the code of the start log", code, err)
 		}
@@ -317,15 +318,15 @@ func TestSetupCodeCommand(t *testing.T) {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	h.Login()
-	if _, err := internal.SetupCode(context.Background(), data, "deploy"); err == nil || !strings.Contains(err.Error(), "already set") {
+	if _, err := internal.SetupCode(context.Background(), data); err == nil || !strings.Contains(err.Error(), "already set") {
 		t.Fatalf("with a password set: %v", err)
 	}
-	r, err := internal.ResetPassword(context.Background(), "test-node", data, "deploy")
+	r, err := internal.ResetPassword(context.Background(), "test-node", data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The reset code is shown once and kept as a hash only.
-	if code, err := internal.SetupCode(context.Background(), data, "deploy"); err == nil || code != "" || strings.Contains(err.Error(), r.Code) {
+	if code, err := internal.SetupCode(context.Background(), data); err == nil || code != "" || strings.Contains(err.Error(), r.Code) {
 		t.Fatalf("after a reset: %q, %v", code, err)
 	}
 }
@@ -333,6 +334,7 @@ func TestSetupCodeCommand(t *testing.T) {
 // FEAT-16: `schild dashboard reset-password` and `setup-code`. The entry
 // never holds the code or its hash.
 func TestAuditDashboardCommands(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	dir := apptest.ShortDir(t)
 	h := apptest.New(t, apptest.Options{Dir: dir})
 	data, stopControl := test_commands.ServeControl(t, h)
@@ -341,7 +343,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 	var code string
 	e := test_commands.NewAuditEntry(t, data, "password.setup_code_shown", "cli:dashboard setup-code", func() {
 		var err error
-		if code, err = internal.SetupCode(ctx, data, "deploy"); err != nil {
+		if code, err = internal.SetupCode(ctx, data); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -350,14 +352,14 @@ func TestAuditDashboardCommands(t *testing.T) {
 	}
 	seed(t, h)
 	test_commands.NoAuditEntry(t, data, "setup-code with a password set", func() {
-		if _, err := internal.SetupCode(ctx, data, "deploy"); err == nil {
+		if _, err := internal.SetupCode(ctx, data); err == nil {
 			t.Fatal("a setup code although a password is set")
 		}
 	})
 	var r internal.ResetResult
 	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
 		var err error
-		if r, err = internal.ResetPassword(ctx, "test-node", data, "deploy"); err != nil {
+		if r, err = internal.ResetPassword(ctx, "test-node", data); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -377,7 +379,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 	stopControl()
 	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
 		var err error
-		if r, err = internal.ResetPassword(ctx, "test-node", data, "deploy"); err != nil {
+		if r, err = internal.ResetPassword(ctx, "test-node", data); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -386,7 +388,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 	}
 	// A reset of an access without a user replaces the code: an entry too.
 	e = test_commands.NewAuditEntry(t, data, "password.reset", "cli:dashboard reset-password", func() {
-		if _, err := internal.ResetPassword(ctx, "test-node", data, "deploy"); err != nil {
+		if _, err := internal.ResetPassword(ctx, "test-node", data); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -400,7 +402,7 @@ func TestAuditDashboardCommands(t *testing.T) {
 	}
 	defer release()
 	test_commands.NoAuditEntry(t, data, "refused reset", func() {
-		if _, err := internal.ResetPassword(ctx, "test-node", data, "deploy"); err == nil {
+		if _, err := internal.ResetPassword(ctx, "test-node", data); err == nil {
 			t.Fatal("reset although the gateway holds the lock")
 		}
 	})

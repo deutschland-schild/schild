@@ -115,12 +115,12 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		resp, err := host_commands.Call(ctx, cfg.DataDirectory(*data), host_commands.Request{Op: host_commands.OpDrain, HostUser: command_line.Account()})
+		_, err := drainOperation.Call(ctx, cfg.DataDirectory(*data), drainRequest{})
+		if errors.Is(err, host_commands.ErrRefused) {
+			return fmt.Errorf("cluster drain: %w", err)
+		}
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
-		}
-		if !resp.OK {
-			return errors.New("cluster drain: " + resp.Error)
 		}
 		host, _ := os.Hostname()
 		fmt.Fprintln(out, drainMessage(&settings, cfg.NodeName, host))

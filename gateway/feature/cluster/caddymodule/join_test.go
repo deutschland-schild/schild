@@ -104,7 +104,7 @@ func TestBuildWithoutAGroup(t *testing.T) {
 	if !alone.InService() || alone.Leaving() {
 		t.Error("a gateway alone left traffic")
 	}
-	if answer := alone.HostCommands()[0].Handler(t.Context(), host_commands.Request{}); answer.OK || !strings.Contains(answer.Error, "no node of a group") {
+	if answer := alone.HostCommands()[0].Handler(t.Context(), host_commands.Request{Body: []byte("{}")}); answer.OK || !strings.Contains(answer.Error, "no node of a group") {
 		t.Errorf("schild cluster drain on a gateway alone: %+v", answer)
 	}
 	if _, err := os.Stat(filepath.Join(core.DataDir, "cluster")); !os.IsNotExist(err) {

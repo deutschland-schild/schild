@@ -165,12 +165,12 @@ func WithOrigin(ctx context.Context, o Origin) context.Context {
 }
 
 // OriginOf returns the origin of a change, false without one. A command of the host is one by
-// itself (host_commands.WithCaller).
+// itself (host_commands.WithCaller), when it says what it is called in the audit log.
 func OriginOf(ctx context.Context) (Origin, bool) {
 	if o, ok := ctx.Value(originKey{}).(Origin); ok {
 		return o, true
 	}
-	if caller, ok := host_commands.CallerOf(ctx); ok {
+	if caller, ok := host_commands.CallerOf(ctx); ok && caller.Operation != "" {
 		return Origin{Operation: OperationThrough(author.CLI, caller.Operation), Actor: CLI(caller.HostUser)}, true
 	}
 	return Origin{}, false

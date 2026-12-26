@@ -3,10 +3,11 @@ package host_commands_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,60 +42,97 @@ func TestLockExclusive(t *testing.T) {
 	r2()
 }
 
+type (
+	resetRequest struct {
+		Note string `json:"note"`
+	}
+	resetAnswer struct {
+		SetupCode string `json:"setup_code"`
+		Note      string `json:"note"`
+	}
+)
+
+var (
+	reset = host_commands.Operation[resetRequest, resetAnswer]{Op: "reset", Audit: "dashboard reset"}
+	other = host_commands.Operation[resetRequest, resetAnswer]{Op: "other"}
+)
+
+// serve answers the given commands as the core does, and returns the server.
+func serve(t *testing.T, dir string, commands ...host_commands.Command) *httptest.Server {
+	return controltest.Serve(t, dir, func(ctx context.Context, r host_commands.Request) host_commands.Response {
+		for _, c := range commands {
+			if c.Op == r.Op {
+				return c.Handler(host_commands.WithCaller(ctx, host_commands.Caller{Operation: c.Audit, HostUser: r.HostUser}), r)
+			}
+		}
+		return host_commands.Response{Error: "unknown operation"}
+	})
+}
+
+// TestCallAndClose: the messages of a feature arrive as they were sent, with the account of the
+// host, and a refusal with its reason.
 func TestCallAndClose(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	dir := shortDir(t)
-	if _, err := host_commands.Call(context.Background(), dir, host_commands.Request{Op: host_commands.OpResetDashboard}); !errors.Is(err, host_commands.ErrUnavailable) {
+	if _, err := reset.Call(t.Context(), dir, resetRequest{}); !errors.Is(err, host_commands.ErrUnavailable) {
 		t.Fatalf("without server: %v", err)
 	}
-	s := controltest.Serve(t, dir, func(_ context.Context, r host_commands.Request) host_commands.Response {
-		if r.Op != host_commands.OpResetDashboard {
-			return host_commands.Response{Error: "unknown operation"}
+	s := serve(t, dir, reset.AnsweredBy(func(ctx context.Context, req resetRequest) (resetAnswer, error) {
+		if req.Note == "no" {
+			return resetAnswer{}, errors.New("not today")
 		}
-		return host_commands.Response{OK: true, SetupCode: "ABCD-EFGH-JKLM", UsersRemoved: 1, SessionsEnded: 2}
-	})
-	resp, err := host_commands.Call(context.Background(), dir, host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "deploy"})
-	if err != nil || !resp.OK || resp.SetupCode != "ABCD-EFGH-JKLM" || resp.SessionsEnded != 2 {
-		t.Fatalf("%+v %v", resp, err)
+		if caller, _ := host_commands.CallerOf(ctx); caller != (host_commands.Caller{Operation: "dashboard reset", HostUser: "deploy"}) {
+			t.Errorf("the caller is %+v", caller)
+		}
+		return resetAnswer{SetupCode: "ABCD-EFGH-JKLM", Note: req.Note}, nil
+	}))
+	if answer, err := reset.Call(t.Context(), dir, resetRequest{Note: "hello"}); err != nil || answer != (resetAnswer{SetupCode: "ABCD-EFGH-JKLM", Note: "hello"}) {
+		t.Fatalf("%+v %v", answer, err)
 	}
-	if resp, _ := host_commands.Call(context.Background(), dir, host_commands.Request{Op: "other"}); resp.OK {
-		t.Fatal("unknown op answered OK")
+	if _, err := reset.Call(t.Context(), dir, resetRequest{Note: "no"}); !errors.Is(err, host_commands.ErrRefused) || err.Error() != "not today" {
+		t.Fatalf("a refusal: %v", err)
+	}
+	if _, err := other.Call(t.Context(), dir, resetRequest{}); !errors.Is(err, host_commands.ErrRefused) || err.Error() != "unknown operation" {
+		t.Fatalf("unknown op: %v", err)
 	}
 	s.Close()
-	if _, err := host_commands.Call(context.Background(), dir, host_commands.Request{Op: host_commands.OpResetDashboard}); !errors.Is(err, host_commands.ErrUnavailable) {
+	if _, err := reset.Call(t.Context(), dir, resetRequest{}); !errors.Is(err, host_commands.ErrUnavailable) {
 		t.Fatalf("after close: %v", err)
 	}
 }
 
-// TestLargeAccessRoundTrip: an access lock with every list at its contract
-// maximum (32 paths and 16 exceptions of 255 bytes, 64 addresses) fits into
-// a request, and the protections of many websites into an answer.
-func TestLargeAccessRoundTrip(t *testing.T) {
+// TestOtherVersion: after an update the command is newer than the gateway until that restarts.
+// Neither side takes a message without a body for an empty one.
+func TestOtherVersion(t *testing.T) {
+	asked := false
+	command := reset.AnsweredBy(func(context.Context, resetRequest) (resetAnswer, error) { asked = true; return resetAnswer{}, nil })
+	if resp := command.Handler(t.Context(), host_commands.Request{Op: "reset"}); resp.OK || asked || !strings.Contains(resp.Error, "restart schild") {
+		t.Errorf("a request without a body: %+v, asked %v", resp, asked)
+	}
 	dir := shortDir(t)
-	controltest.Serve(t, dir, func(_ context.Context, r host_commands.Request) host_commands.Response {
-		if r.Access == nil {
-			return host_commands.Response{Error: "no access"}
-		}
-		var out []host_commands.AccessInfo
-		for i := range 100 {
-			out = append(out, host_commands.AccessInfo{Website: fmt.Sprintf("site-%d.example", i), Scope: r.Access.Scope, Paths: r.Access.Paths,
-				Except: r.Access.Except, Addresses: r.Access.Addresses, Password: true})
-		}
-		return host_commands.Response{OK: true, Access: out}
+	controltest.Serve(t, dir, func(context.Context, host_commands.Request) host_commands.Response {
+		return host_commands.Response{OK: true}
 	})
-	long := "/" + strings.Repeat("a", 250)
-	set := &host_commands.AccessSet{Scope: "paths", Message: strings.Repeat("m", 500), Password: strings.Repeat("p", 128)}
-	for i := range 32 {
-		set.Paths = append(set.Paths, fmt.Sprintf("%s%04d", long, i))
+	if _, err := reset.Call(t.Context(), dir, resetRequest{}); err == nil || errors.Is(err, host_commands.ErrRefused) || !strings.Contains(err.Error(), "restart schild") {
+		t.Errorf("an answer without a body: %v", err)
 	}
-	for i := range 16 {
-		set.Except = append(set.Except, fmt.Sprintf("%s%04d", long, i))
-	}
-	for i := range 64 {
-		set.Addresses = append(set.Addresses, fmt.Sprintf("2001:db8:ffff:ffff:ffff:ffff:ffff:%x/128", i))
-	}
-	resp, err := host_commands.Call(context.Background(), dir, host_commands.Request{Op: host_commands.OpAccessSet, Website: "shop.example", Access: set})
-	if err != nil || !resp.OK || len(resp.Access) != 100 || len(resp.Access[99].Paths) != 32 || resp.Access[99].Paths[31] != set.Paths[31] {
-		t.Fatalf("large access_set: ok=%v %q err=%v", resp.OK, resp.Error, err)
+}
+
+// TestLargeMessages: an access lock with every list at its contract maximum (32 paths and 16
+// exceptions of 255 bytes, 64 addresses) fits into a request, and the protections of many
+// websites into an answer.
+func TestLargeMessages(t *testing.T) {
+	echo := host_commands.Operation[[]string, [][]string]{Op: "echo"}
+	dir := shortDir(t)
+	serve(t, dir, echo.AnsweredBy(func(_ context.Context, lists []string) ([][]string, error) {
+		return slices.Repeat([][]string{lists}, 100), nil
+	}))
+	lists := []string{strings.Repeat("m", 500), strings.Repeat("p", 128)}
+	lists = append(lists, slices.Repeat([]string{"/" + strings.Repeat("a", 254)}, 32+16)...)
+	lists = append(lists, slices.Repeat([]string{"2001:db8:ffff:ffff:ffff:ffff:ffff:ffff/128"}, 64)...)
+	answer, err := echo.Call(t.Context(), dir, lists)
+	if err != nil || len(answer) != 100 || !slices.Equal(answer[99], lists) {
+		t.Fatalf("%d lists, %v", len(answer), err)
 	}
 }
 
@@ -109,7 +147,7 @@ func TestCallErrors(t *testing.T) {
 		}
 		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })}
 		go func() { _ = srv.Serve(ln) }()
-		_, err = host_commands.Call(t.Context(), dir, host_commands.Request{Op: host_commands.OpSetupCode})
+		_, err = reset.Call(t.Context(), dir, resetRequest{})
 		_ = srv.Close()
 		if err == nil || errors.Is(err, host_commands.ErrUnavailable) != unavailable {
 			t.Errorf("%d: %v, unavailable want %v", status, err, unavailable)

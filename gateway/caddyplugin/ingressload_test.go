@@ -21,7 +21,6 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/routes"
 	_ "github.com/deutschland-schild/schild/gateway/feature/accesslock/caddymodule" // the module schild.accesslock
 	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"   // the module schild.agentapi
@@ -150,16 +149,21 @@ func (s *ingressSite) lock(website string) {
 	lockWebsite(s.t, s.app, website)
 }
 
-// lockCommand is a command of `schild lock`.
-func lockCommand(ctx context.Context, gw *core.Gateway, req host_commands.Request) error {
-	if resp := gw.Control(ctx, req); !resp.OK {
+// lockCommand sends a command of `schild lock` to gw, with the message it has on the socket.
+func lockCommand(ctx context.Context, gw *core.Gateway, op, message string) error {
+	if resp := gw.Control(ctx, host_commands.Request{Op: op, Body: []byte(message)}); !resp.OK {
 		return errors.New(resp.Error)
 	}
 	return nil
 }
 
 func unlockWebsite(ctx context.Context, gw *core.Gateway, website string) error {
-	return lockCommand(ctx, gw, host_commands.Request{Op: host_commands.OpAccessRemove, Website: website})
+	return lockCommand(ctx, gw, "access_remove", fmt.Sprintf(`{"website": %q}`, website))
+}
+
+// lockWithPassword is `schild lock on` for a whole website.
+func lockWithPassword(ctx context.Context, gw *core.Gateway, website string) error {
+	return lockCommand(ctx, gw, "access_set", fmt.Sprintf(`{"website": %q, "scope": "site", "password": "correct horse battery"}`, website))
 }
 
 func lockWebsite(t *testing.T, gw *core.Gateway, website string) {
@@ -167,10 +171,7 @@ func lockWebsite(t *testing.T, gw *core.Gateway, website string) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() {
-		done <- lockCommand(ctx, gw, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
-			Access: &host_commands.AccessSet{Scope: access.ScopeSite, Password: "correct horse battery"}})
-	}()
+	go func() { done <- lockWithPassword(ctx, gw, website) }()
 	select {
 	case err := <-done:
 		if err != nil {

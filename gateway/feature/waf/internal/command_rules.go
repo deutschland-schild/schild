@@ -88,30 +88,29 @@ func runRulesCommand(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	account := command_line.Account()
 	if op == "reset" {
-		return resetCrowdsec(ctx, cfg.NodeName, cfg.DataDirectory(*data), account, os.Stdout)
+		return resetCrowdsec(ctx, cfg.NodeName, cfg.DataDirectory(*data), os.Stdout)
 	}
-	return syncRules(ctx, cfg.DataDirectory(*data), repo, account, os.Stdout)
+	return syncRules(ctx, cfg.DataDirectory(*data), repo, os.Stdout)
 }
 
 // syncRules asks the running gateway of the data directory dir to sync a
-// repository. The gateway writes the audit entry with account as the actor.
-func syncRules(ctx context.Context, dir string, repo rules.Repository, account string, w io.Writer) error {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesSync, Repository: repo.String(), HostUser: account})
+// repository. The gateway writes the audit entry.
+func syncRules(ctx context.Context, dir string, repo rules.Repository, w io.Writer) error {
+	answer, err := syncOperation.Call(ctx, dir, repositoryRequest{Repository: repo.String()})
 	switch {
 	case errors.Is(err, host_commands.ErrUnavailable):
 		return errors.New("rules sync: schild does not answer on its control path; nothing was changed, a stopped gateway loads its rules at its next start")
+	case errors.Is(err, host_commands.ErrRefused):
+		return fmt.Errorf("rules sync: refused, the running rules stay: %w", err)
 	case err != nil:
 		return fmt.Errorf("rules sync: %w", err)
-	case resp.Stands:
-		return fmt.Errorf("rules sync: the %s rules are synced and run (%d rules), but the change is not in the audit log: %s", repo, resp.RulesLoaded, resp.Error)
-	case !resp.OK:
-		return fmt.Errorf("rules sync: refused, the running rules stay: %s", resp.Error)
-	case resp.Unchanged:
-		fmt.Fprintf(w, "%s rules unchanged: %d rules\n", repo, resp.RulesLoaded)
+	case answer.NotInAuditLog != "":
+		return fmt.Errorf("rules sync: the %s rules are synced and run (%d rules), but the change is not in the audit log: %s", repo, answer.RulesLoaded, answer.NotInAuditLog)
+	case answer.Unchanged:
+		fmt.Fprintf(w, "%s rules unchanged: %d rules\n", repo, answer.RulesLoaded)
 	default:
-		fmt.Fprintf(w, "%s rules synced: %d rules\n", repo, resp.RulesLoaded)
+		fmt.Fprintf(w, "%s rules synced: %d rules\n", repo, answer.RulesLoaded)
 	}
 	return nil
 }
@@ -119,17 +118,17 @@ func syncRules(ctx context.Context, dir string, repo rules.Repository, account s
 // resetCrowdsec resets the crowdsec rules of the data directory dir: through
 // the running gateway's control path when one answers, else directly in the
 // store while holding the gateway lock. With a running gateway that does not
-// answer it changes nothing. The audit entry names account as the actor.
-func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) error {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpRulesReset, Repository: rules.RepoCrowdsec.String(), HostUser: account})
+// answer it changes nothing.
+func resetCrowdsec(ctx context.Context, node, dir string, w io.Writer) error {
+	answer, err := resetOperation.Call(ctx, dir, repositoryRequest{Repository: rules.RepoCrowdsec.String()})
 	switch {
-	case err == nil && resp.OK:
-		fmt.Fprintf(w, "crowdsec rules reset through the running schild: %d rules of set %s\n", resp.RulesLoaded, resp.SetSource)
-		return nil
-	case err == nil && resp.Stands:
-		return fmt.Errorf("rules reset: the crowdsec rules are reset (%d rules of set %s), but the change is not in the audit log: %s", resp.RulesLoaded, resp.SetSource, resp.Error)
+	case err == nil && answer.NotInAuditLog != "":
+		return fmt.Errorf("rules reset: the crowdsec rules are reset (%d rules of set %s), but the change is not in the audit log: %s", answer.RulesLoaded, answer.SetSource, answer.NotInAuditLog)
 	case err == nil:
-		return fmt.Errorf("rules reset: the running schild refused: %s", resp.Error)
+		fmt.Fprintf(w, "crowdsec rules reset through the running schild: %d rules of set %s\n", answer.RulesLoaded, answer.SetSource)
+		return nil
+	case errors.Is(err, host_commands.ErrRefused):
+		return fmt.Errorf("rules reset: the running schild refused: %w", err)
 	case !errors.Is(err, host_commands.ErrUnavailable):
 		return fmt.Errorf("rules reset: %w (the reset may or may not have happened; run the command again)", err)
 	}
@@ -164,7 +163,7 @@ func resetCrowdsec(ctx context.Context, node, dir, account string, w io.Writer) 
 		if err := st.Delete(ctx, crowdsec.StoreKey); err != nil {
 			return err
 		}
-		rec.Add(audit_log.AuditEntry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: audit_log.CLI(account), Subject: rules.RepoCrowdsec.String(),
+		rec.Add(audit_log.AuditEntry{Action: "rule_repository.reset", Operation: "cli:rules reset", Actor: audit_log.CLI(command_line.Account()), Subject: rules.RepoCrowdsec.String(),
 			Before: map[string]any{"set": crowdsec.SetStored}, After: map[string]any{"set": crowdsec.SetImage}})
 		return nil
 	})

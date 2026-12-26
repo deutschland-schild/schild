@@ -4,5 +4,7 @@ package internal
 var (
 	LockSpec     = lockSpec
 	ReadPassword = readPassword
-	LockCall     = lockCall
+	TurnLockOn   = turnLockOn
+	TurnLockOff  = turnLockOff
+	ShowLocks    = showLocks
 )

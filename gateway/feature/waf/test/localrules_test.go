@@ -4,6 +4,7 @@ package test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -16,13 +17,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/request_inspection"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 const (
@@ -62,8 +64,21 @@ func (r *rulesDir) status(path string) int {
 	return resp.StatusCode
 }
 
-func (r *rulesDir) reload() host_commands.Response {
-	return r.h.Gateway.Control(context.Background(), host_commands.Request{Op: host_commands.OpRulesSync, Repository: "local"})
+// syncAnswer is the answer to `schild rules sync local`.
+type syncAnswer struct {
+	OK          bool
+	Error       string
+	RulesLoaded int  `json:"rules_loaded"`
+	Unchanged   bool `json:"unchanged"`
+}
+
+func (r *rulesDir) reload() syncAnswer {
+	resp := r.h.Gateway.Control(context.Background(), host_commands.Request{Op: "rules_sync", Body: []byte(`{"repository": "local"}`)})
+	answer := syncAnswer{OK: resp.OK, Error: resp.Error}
+	if err := json.Unmarshal(resp.Body, &answer); resp.OK && err != nil {
+		r.t.Errorf("the answer to a sync: %v", err)
+	}
+	return answer
 }
 
 func (r *rulesDir) count(result string) float64 {
@@ -298,7 +313,7 @@ func TestReloadRebuildsAfterAnotherSwap(t *testing.T) {
 	apptest.Parallel(t)
 	r := newRules(t)
 	r.write("a.conf", blockRule)
-	done := make(chan host_commands.Response, 1)
+	done := make(chan syncAnswer, 1)
 	go func() { done <- r.reload() }()
 	// A swap of another source while the build runs bumps the generation.
 	for i := 0; i < 2; i++ {

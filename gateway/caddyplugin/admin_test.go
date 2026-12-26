@@ -73,7 +73,7 @@ func TestHostCommandsOnTheAdminSocket(t *testing.T) {
 	sock := filepath.Join(socketDir(t), "admin.sock")
 	listen := "unix/" + sock + "|0600"
 	defer func() { _ = caddy.Stop() }()
-	const setupCode = `{"op":"` + host_commands.OpSetupCode + `","host_user":"deploy"}`
+	const setupCode = `{"op":"dashboard_setup_code","host_user":"deploy","body":{}}`
 	for _, when := range []string{"start", "reload"} {
 		loadWithAdmin(t, listen, site.dir)
 		code, body := adminRequest(t, "unix", sock, http.MethodPost, setupCode)
@@ -81,8 +81,8 @@ func TestHostCommandsOnTheAdminSocket(t *testing.T) {
 		if err := json.Unmarshal([]byte(body), &resp); code != http.StatusOK || err != nil {
 			t.Fatalf("%s: %d %v: %s", when, code, err, body)
 		}
-		if want := setupCodeOf(t, site); !resp.OK || want == "" || resp.SetupCode != want {
-			t.Fatalf("%s: setup code %q (%s), want %q", when, resp.SetupCode, resp.Error, want)
+		if got, want := setupCodeIn(t, resp), setupCodeOf(t, site); want == "" || got != want {
+			t.Fatalf("%s: setup code %q (%s), want %q", when, got, resp.Error, want)
 		}
 	}
 	if code, body := adminRequest(t, "unix", sock, http.MethodPost, `{"op":"other"}`); code != http.StatusOK || !bytes.Contains([]byte(body), []byte("unknown operation")) {
@@ -107,7 +107,7 @@ func TestHostCommandsRefusedOnTCP(t *testing.T) {
 	addr := testport.Free(t)
 	defer func() { _ = caddy.Stop() }()
 	loadWithAdmin(t, addr, site.dir)
-	code, body := adminRequest(t, "tcp", addr, http.MethodPost, `{"op":"`+host_commands.OpSetupCode+`"}`)
+	code, body := adminRequest(t, "tcp", addr, http.MethodPost, `{"op":"dashboard_setup_code","body":{}}`)
 	if code != http.StatusForbidden {
 		t.Fatalf("%d %s, want 403", code, body)
 	}
@@ -119,5 +119,17 @@ func TestHostCommandsRefusedOnTCP(t *testing.T) {
 // setupCodeOf is the code the running gateway hands out, asked without the socket.
 func setupCodeOf(t *testing.T, site *testSite) string {
 	t.Helper()
-	return sessionOfPool(t, site.dataDir()).Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "deploy"}).SetupCode
+	return setupCodeIn(t, sessionOfPool(t, site.dataDir()).Control(t.Context(), host_commands.Request{Op: "dashboard_setup_code", HostUser: "deploy", Body: []byte("{}")}))
+}
+
+// setupCodeIn is the code in an answer, "" in a refusal.
+func setupCodeIn(t *testing.T, resp host_commands.Response) string {
+	t.Helper()
+	var answer struct {
+		SetupCode string `json:"setup_code"`
+	}
+	if err := json.Unmarshal(resp.Body, &answer); resp.OK && err != nil {
+		t.Fatal(err)
+	}
+	return answer.SetupCode
 }

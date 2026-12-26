@@ -47,8 +47,8 @@ func TestGatewayWithoutWAF(t *testing.T) {
 	if code, b := h.API("GET", "/overview", nil); code != http.StatusOK {
 		t.Errorf("overview: %d %s", code, b)
 	}
-	for _, op := range []string{host_commands.OpRulesSync, host_commands.OpRulesReset} {
-		if resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, Repository: "local"}); resp.OK || resp.Error == "" {
+	for _, op := range []string{"rules_sync", "rules_reset"} {
+		if resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, Body: []byte(`{"repository": "local"}`)}); resp.OK || resp.Error == "" {
 			t.Errorf("%s: %+v", op, resp)
 		}
 	}

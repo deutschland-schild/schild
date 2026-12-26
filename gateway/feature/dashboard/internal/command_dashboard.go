@@ -94,14 +94,14 @@ func runDashboardCommand(args []string) error {
 		if err := settings.Check(); err != nil {
 			return err
 		}
-		code, err := setupCode(ctx, cfg.DataDirectory(*data), command_line.Account())
+		code, err := setupCode(ctx, cfg.DataDirectory(*data))
 		if err != nil {
 			return err
 		}
 		printSetupCode(os.Stdout, code, settings.Listen, settings.TLS.On())
 		return nil
 	}
-	r, err := resetPassword(ctx, cfg.NodeName, cfg.DataDirectory(*data), command_line.Account())
+	r, err := resetPassword(ctx, cfg.NodeName, cfg.DataDirectory(*data))
 	if err != nil {
 		return err
 	}
@@ -111,14 +111,12 @@ func runDashboardCommand(args []string) error {
 
 // setupCode asks the running gateway of the data directory dir for the
 // setup code of its first start. The gateway changes nothing; it notes in
-// its audit log that the code was shown to account.
-func setupCode(ctx context.Context, dir, account string) (string, error) {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpSetupCode, HostUser: account})
+// its audit log which account of the host saw the code.
+func setupCode(ctx context.Context, dir string) (string, error) {
+	answer, err := setupCodeOperation.Call(ctx, dir, setupCodeRequest{})
 	switch {
-	case err == nil && resp.OK:
-		return resp.SetupCode, nil
 	case err == nil:
-		return "", fmt.Errorf("dashboard setup-code: %s", resp.Error)
+		return answer.SetupCode, nil
 	case errors.Is(err, host_commands.ErrUnavailable):
 		return "", fmt.Errorf("dashboard setup-code: no running schild answers on %s (check --config, --data or SCHILD_DATA_DIR). "+
 			"The setup code is created at every start while no password is set: start schild, then run this command again or look for setup_code in its log", host_commands.SocketPath(dir))
@@ -147,16 +145,15 @@ var errGatewayUnreachable = errors.New("dashboard reset-password: refused")
 // resetPassword resets the dashboard access of the data directory dir:
 // through the running gateway's control path when one answers, else
 // directly in the store while holding the gateway lock. With a running
-// gateway that does not answer it changes nothing. hostUser is the host
-// account as the command saw it: the event takes it when it is a plain
-// account name, the audit entry as it is.
-func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult, error) {
-	resp, err := host_commands.Call(ctx, dir, host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: hostUser})
+// gateway that does not answer it changes nothing. The event takes the host
+// account when it is a plain account name, the audit entry as it is.
+func resetPassword(ctx context.Context, node, dir string) (resetResult, error) {
+	answer, err := resetPasswordOperation.Call(ctx, dir, resetPasswordRequest{})
 	switch {
-	case err == nil && resp.OK:
-		return resetResult{Via: dashboard_access.ViaControlPath, Code: resp.SetupCode, Users: resp.UsersRemoved, Sessions: resp.SessionsEnded}, nil
 	case err == nil:
-		return resetResult{}, fmt.Errorf("dashboard reset-password: the running schild refused: %s", resp.Error)
+		return resetResult{Via: dashboard_access.ViaControlPath, Code: answer.SetupCode, Users: answer.UsersRemoved, Sessions: answer.SessionsEnded}, nil
+	case errors.Is(err, host_commands.ErrRefused):
+		return resetResult{}, fmt.Errorf("dashboard reset-password: the running schild refused: %w", err)
 	case !errors.Is(err, host_commands.ErrUnavailable):
 		return resetResult{}, fmt.Errorf("dashboard reset-password: %w (the reset may or may not have happened; run the command again)", err)
 	}
@@ -181,6 +178,7 @@ func resetPassword(ctx context.Context, node, dir, hostUser string) (resetResult
 	defer st.Close()
 	// schild is stopped: the reset, its event and its audit entry are one
 	// transaction of the store; the gateway moves the entry at its next start.
+	hostUser := command_line.Account()
 	var code string
 	var res stored_accounts.AccessReset
 	err = outbox.ForStore(ctx, st, node).Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {

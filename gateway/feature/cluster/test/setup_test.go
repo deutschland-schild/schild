@@ -4,11 +4,13 @@ package test
 
 import (
 	"context"
+	"encoding/json"
+	"testing"
+
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	"testing"
 )
 
 // A node that starts without logins generates a first-run setup code. Once
@@ -32,7 +34,7 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	})
 
 	// Reset dashboard access on web-1; web-2 receives the user removal.
-	reset := host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "operator"}
+	reset := host_commands.Request{Op: "dashboard_reset_password", HostUser: "operator", Body: []byte("{}")}
 	if resp := a.H.Gateway.Control(ctx, reset); !resp.OK {
 		t.Fatalf("reset on web-1: %s", resp.Error)
 	}
@@ -41,8 +43,8 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	})
 
 	// web-2's old startup setup code must no longer work.
-	if resp := b.H.Gateway.Control(ctx, host_commands.Request{Op: host_commands.OpSetupCode}); resp.OK {
-		t.Fatalf("web-2 control still returns a first-run setup code: %q", resp.SetupCode)
+	if resp := b.H.Gateway.Control(ctx, host_commands.Request{Op: "dashboard_setup_code", Body: []byte("{}")}); resp.OK {
+		t.Fatalf("web-2 control still returns a first-run setup code: %s", resp.Body)
 	}
 	code, body := b.H.API("POST", "/auth/setup", map[string]string{
 		"password":   "new-password-long-enough",
@@ -57,9 +59,15 @@ func TestClusterLoginsClearStartupSetupCode(t *testing.T) {
 	if !resp.OK {
 		t.Fatalf("reset on web-2: %s", resp.Error)
 	}
+	var fresh struct {
+		SetupCode string `json:"setup_code"`
+	}
+	if err := json.Unmarshal(resp.Body, &fresh); err != nil {
+		t.Fatal(err)
+	}
 	code, body = b.H.API("POST", "/auth/setup", map[string]string{
 		"password":   "local-reset-password-123",
-		"setup_code": resp.SetupCode,
+		"setup_code": fresh.SetupCode,
 	})
 	if code != 200 {
 		t.Fatalf("POST /auth/setup on web-2 with local reset code: status %d, want 200 (body: %s)", code, body)

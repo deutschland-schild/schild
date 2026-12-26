@@ -46,36 +46,36 @@ func TestRulesSyncRunningGateway(t *testing.T) {
 	}
 	var out bytes.Buffer
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:1000001,phase:1,deny"` + "\n")
-	if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
+	if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "local rules synced: 1 rules") {
 		t.Fatalf("%s", out.String())
 	}
 	out.Reset()
-	if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
+	if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "unchanged") {
 		t.Fatalf("%s", out.String())
 	}
 	write(`SecRule REQUEST_URI "@nosuchoperator x" "id:1000002,deny"` + "\n")
-	err = internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out)
+	err = internal.SyncRules(ctx, data, rules.RepoLocal, &out)
 	if err == nil || !strings.Contains(err.Error(), "the running rules stay") {
 		t.Fatalf("%v", err)
 	}
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:942100,phase:1,deny"` + "\n")
-	err = internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out)
+	err = internal.SyncRules(ctx, data, rules.RepoLocal, &out)
 	if err == nil || !strings.Contains(err.Error(), "range of crs") {
 		t.Fatalf("a local rule in the range of crs: %v", err)
 	}
-	if err := internal.SyncRules(ctx, data, rules.RepoCRS, "deploy", &out); err == nil || !strings.Contains(err.Error(), "not supported") {
+	if err := internal.SyncRules(ctx, data, rules.RepoCRS, &out); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("crs has no sync: %v", err)
 	}
 }
 
 func TestRulesSyncNoGateway(t *testing.T) {
-	err := internal.SyncRules(context.Background(), apptest.ShortDir(t), rules.RepoLocal, "deploy", &bytes.Buffer{})
+	err := internal.SyncRules(context.Background(), apptest.ShortDir(t), rules.RepoLocal, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "next start") {
 		t.Fatalf("%v", err)
 	}
@@ -96,7 +96,7 @@ func TestCrowdsecResetRunningGateway(t *testing.T) {
 	defer release()
 	controltest.Serve(t, data, h.Gateway.Control)
 	var out bytes.Buffer
-	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, "deploy", &out); err != nil {
+	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "through the running schild") || !strings.Contains(out.String(), "set image") {
@@ -118,7 +118,7 @@ func TestCrowdsecResetStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, "deploy", &out); err != nil {
+	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "schild is stopped") {
@@ -146,7 +146,7 @@ func TestCrowdsecResetRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, "deploy", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "refused") {
+	if err := internal.ResetCrowdsec(context.Background(), "test-node", data, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err %v, want refused", err)
 	}
 	if _, err := apptest.DatabaseOf(h.Gateway).Get(context.Background(), crowdsec.StoreKey); err != nil {
@@ -157,6 +157,7 @@ func TestCrowdsecResetRefused(t *testing.T) {
 // FEAT-16: `schild rules sync` and `reset`. What runs is no part of
 // schild.db, so the gateway writes the entry before it answers.
 func TestAuditRulesCommands(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data, stopControl := test_commands.ServeControl(t, h)
 	ctx := context.Background()
@@ -173,7 +174,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	var out bytes.Buffer
 	write(`SecRule REQUEST_URI "@beginsWith /x" "id:1000001,phase:1,deny"` + "\n")
 	e := test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
-		if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
+		if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -181,14 +182,14 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatalf("rules sync: %s", e.Raw)
 	}
 	test_commands.NoAuditEntry(t, data, "a sync that finds nothing new", func() {
-		if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
+		if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	// Another rule, as many as before: a change, with an entry.
 	write(`SecRule REQUEST_URI "@beginsWith /y" "id:1000002,phase:1,deny"` + "\n")
 	e = test_commands.NewAuditEntry(t, data, "rule_repository.sync", "cli:rules sync", func() {
-		if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err != nil {
+		if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -197,7 +198,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	}
 	write(`SecRule REQUEST_URI "@nosuchoperator x" "id:1000003,deny"` + "\n")
 	test_commands.NoAuditEntry(t, data, "a sync that does not build", func() {
-		if err := internal.SyncRules(ctx, data, rules.RepoLocal, "deploy", &out); err == nil {
+		if err := internal.SyncRules(ctx, data, rules.RepoLocal, &out); err == nil {
 			t.Fatal("a broken rule file synced")
 		}
 	})
@@ -206,7 +207,7 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	e = test_commands.NewAuditEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
-		if err := internal.ResetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
+		if err := internal.ResetCrowdsec(ctx, "test-node", data, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -224,7 +225,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	}
 	stopControl()
 	e = test_commands.NewAuditEntry(t, data, "rule_repository.reset", "cli:rules reset", func() {
-		if err := internal.ResetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
+		if err := internal.ResetCrowdsec(ctx, "test-node", data, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -232,7 +233,7 @@ func TestAuditRulesCommands(t *testing.T) {
 		t.Fatalf("rules reset while stopped: %s", e.Raw)
 	}
 	test_commands.NoAuditEntry(t, data, "reset while stopped without a stored set", func() {
-		if err := internal.ResetCrowdsec(ctx, "test-node", data, "deploy", &out); err != nil {
+		if err := internal.ResetCrowdsec(ctx, "test-node", data, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -242,7 +243,7 @@ func TestAuditRulesCommands(t *testing.T) {
 	}
 	defer release()
 	test_commands.NoAuditEntry(t, data, "refused reset", func() {
-		if err := internal.ResetCrowdsec(ctx, "test-node", data, "deploy", &out); err == nil {
+		if err := internal.ResetCrowdsec(ctx, "test-node", data, &out); err == nil {
 			t.Fatal("reset although the gateway holds the lock")
 		}
 	})

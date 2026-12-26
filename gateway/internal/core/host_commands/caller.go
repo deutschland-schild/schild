@@ -4,7 +4,7 @@ import "context"
 
 // Caller is who runs a command of the host, and which one.
 type Caller struct {
-	Operation string // HostCommand.Operation
+	Operation string // Operation.Audit, empty for a command without one
 	HostUser  string // the account on the host, as the command says it
 }
 

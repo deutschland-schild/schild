@@ -4,4 +4,5 @@ package internal
 var (
 	RunCluster   = runCluster
 	DrainMessage = drainMessage
+	Drain        = drainOperation
 )

@@ -4,6 +4,7 @@ package test
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -29,16 +30,26 @@ const noDashboard = "schild.dashboard"
 func TestSetupCodeForTheHost(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"dashboard": `{"enabled": false}`}})
-	code := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"})
-	if !code.OK || code.SetupCode == "" {
-		t.Errorf("schild dashboard setup-code: %+v", code)
+	// ask is a `schild dashboard` command. It returns the code of the answer.
+	ask := func(op string) (code string, ok bool) {
+		resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, HostUser: "op", Body: []byte("{}")})
+		var answer struct {
+			SetupCode string `json:"setup_code"`
+		}
+		if err := json.Unmarshal(resp.Body, &answer); resp.OK && err != nil {
+			t.Fatal(err)
+		}
+		return answer.SetupCode, resp.OK
 	}
-	reset := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpResetDashboard, HostUser: "op"})
-	if !reset.OK || reset.SetupCode == "" || reset.SetupCode == code.SetupCode {
-		t.Errorf("schild dashboard reset-password: %+v", reset)
+	code, ok := ask("dashboard_setup_code")
+	if !ok || code == "" {
+		t.Errorf("schild dashboard setup-code: %q, %v", code, ok)
 	}
-	if again := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpSetupCode, HostUser: "op"}); again.OK {
-		t.Errorf("the code of the start is still valid after a reset: %+v", again)
+	if fresh, ok := ask("dashboard_reset_password"); !ok || fresh == "" || fresh == code {
+		t.Errorf("schild dashboard reset-password: %q, %v", fresh, ok)
+	}
+	if again, ok := ask("dashboard_setup_code"); ok {
+		t.Errorf("the code of the start is still valid after a reset: %q", again)
 	}
 }
 
@@ -53,8 +64,8 @@ func TestGatewayWithoutTheDashboard(t *testing.T) {
 	h.Flush()
 
 	// `schild dashboard` is a command of the module, so nobody asks for these.
-	for _, op := range []string{host_commands.OpSetupCode, host_commands.OpResetDashboard} {
-		if resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, HostUser: "op"}); resp.OK || resp.Error != "unknown operation" {
+	for _, op := range []string{"dashboard_setup_code", "dashboard_reset_password"} {
+		if resp := h.Gateway.Control(t.Context(), host_commands.Request{Op: op, HostUser: "op", Body: []byte("{}")}); resp.OK || resp.Error != "unknown operation" {
 			t.Errorf("%s: %+v", op, resp)
 		}
 	}

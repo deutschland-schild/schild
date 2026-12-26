@@ -86,8 +86,8 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 		t.Errorf("the API answers after it was switched off: %d", resp.StatusCode)
 	}
 	// The commands and the gate ask the instance that runs.
-	if r := h.Gateway.Control(t.Context(), host_commands.Request{Op: host_commands.OpAccessList}); !r.OK || len(r.Access) == 0 {
-		t.Errorf("schild lock status after the reloads: %+v", r)
+	if r := h.Gateway.Control(t.Context(), host_commands.Request{Op: "access_list", Body: []byte("{}")}); !r.OK || !strings.Contains(string(r.Body), `"website":"b.example"`) {
+		t.Errorf("schild lock status after the reloads: %s %s", r.Error, r.Body)
 	}
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
 	if code, _ := apptest.GetHost(t, "http://"+h.IngressAddr+"/", "b.example:"+port); code != http.StatusServiceUnavailable {

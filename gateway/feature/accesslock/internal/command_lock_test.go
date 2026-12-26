@@ -18,10 +18,10 @@ import (
 )
 
 func TestLockSpec(t *testing.T) {
-	if s := internal.LockSpec(nil, nil, nil, false, ""); s.Scope != access.ScopeSite {
+	if s := internal.LockSpec("default", nil, nil, nil, false, ""); s.Scope != access.ScopeSite {
 		t.Fatalf("site: %+v", s)
 	}
-	if s := internal.LockSpec([]string{"/wp-admin/*"}, nil, nil, false, ""); s.Scope != access.ScopePaths {
+	if s := internal.LockSpec("default", []string{"/wp-admin/*"}, nil, nil, false, ""); s.Scope != access.ScopePaths {
 		t.Fatalf("paths: %+v", s)
 	}
 	if _, err := internal.ReadPassword(strings.NewReader("kurz\n")); err == nil {
@@ -45,9 +45,11 @@ func TestLockRunningGateway(t *testing.T) {
 	defer cancel()
 	controltest.Serve(t, data, h.Gateway.Control)
 	var out bytes.Buffer
-	set := internal.LockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
-	set.Password = "korrekt-pferd"
-	if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set}, &out); err != nil {
+	lock := internal.LockSpec("default", nil, nil, []string{"198.51.100.0/24"}, false, "")
+	lock.Password = "korrekt-pferd"
+	unknown := lock
+	unknown.Website = "nope.example"
+	if err := internal.TurnLockOn(ctx, data, lock, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "default: whole website") || !strings.Contains(out.String(), "needs: password and from addresses 198.51.100.0/24") {
@@ -56,19 +58,19 @@ func TestLockRunningGateway(t *testing.T) {
 	if r := h.Visit("GET", "/", "203.0.113.5", "", ""); r.StatusCode != 503 {
 		t.Fatalf("locked: %d", r.StatusCode)
 	}
-	err = internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set}, &out)
+	err = internal.TurnLockOn(ctx, data, unknown, &out)
 	if err == nil || !strings.Contains(err.Error(), "unknown website") {
 		t.Fatalf("unknown website: %v", err)
 	}
 	out.Reset()
-	if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default"}, &out); err != nil || !strings.Contains(out.String(), "access lock off for default") {
+	if err := internal.TurnLockOff(ctx, data, "default", &out); err != nil || !strings.Contains(out.String(), "access lock off for default") {
 		t.Fatalf("off: %v %s", err, out.String())
 	}
 	if r := h.Visit("GET", "/", "203.0.113.5", "", ""); r.StatusCode != 200 {
 		t.Fatalf("after off: %d", r.StatusCode)
 	}
 	out.Reset()
-	if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList}, &out); err != nil || !strings.Contains(out.String(), "no access lock in force") {
+	if err := internal.ShowLocks(ctx, data, &out); err != nil || !strings.Contains(out.String(), "no access lock in force") {
 		t.Fatalf("status: %v %s", err, out.String())
 	}
 }
@@ -76,15 +78,18 @@ func TestLockRunningGateway(t *testing.T) {
 // FEAT-16: `schild lock on` and `off` hand the host account over; the
 // gateway writes the entry in the transaction of the change.
 func TestAuditLockCommands(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	h := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	data, _ := test_commands.ServeControl(t, h)
 	ctx := context.Background()
 	var out bytes.Buffer
-	set := internal.LockSpec(nil, nil, []string{"198.51.100.0/24"}, false, "")
-	set.Password = "korrekt-pferd"
+	lock := internal.LockSpec("default", nil, nil, []string{"198.51.100.0/24"}, false, "")
+	lock.Password = "korrekt-pferd"
+	unknown := lock
+	unknown.Website = "nope.example"
 
 	e := test_commands.NewAuditEntry(t, data, "access_lock.set", "cli:lock on", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "default", Access: set, HostUser: "deploy"}, &out); err != nil {
+		if err := internal.TurnLockOn(ctx, data, lock, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -96,17 +101,17 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatalf("lock on: the password: %s", e.Raw)
 	}
 	test_commands.NoAuditEntry(t, data, "lock on an unknown website", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessSet, Website: "nope.example", Access: set, HostUser: "deploy"}, &out); err == nil {
+		if err := internal.TurnLockOn(ctx, data, unknown, &out); err == nil {
 			t.Fatal("unknown website locked")
 		}
 	})
 	test_commands.NoAuditEntry(t, data, "lock status", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessList, HostUser: "deploy"}, &out); err != nil {
+		if err := internal.ShowLocks(ctx, data, &out); err != nil {
 			t.Fatal(err)
 		}
 	})
 	e = test_commands.NewAuditEntry(t, data, "access_lock.remove", "cli:lock off", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := internal.TurnLockOff(ctx, data, "default", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -114,7 +119,7 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatalf("lock off: %s", e.Raw)
 	}
 	test_commands.NoAuditEntry(t, data, "lock off without a lock", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := internal.TurnLockOff(ctx, data, "default", &out); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -125,7 +130,7 @@ func TestAuditLockCommands(t *testing.T) {
 		t.Fatalf("maintenance mode on: %d %s", code, b)
 	}
 	e = test_commands.NewAuditEntry(t, data, "maintenance.set", "cli:lock off", func() {
-		if err := internal.LockCall(ctx, data, host_commands.Request{Op: host_commands.OpAccessRemove, Website: "default", HostUser: "deploy"}, &out); err != nil {
+		if err := internal.TurnLockOff(ctx, data, "default", &out); err != nil {
 			t.Fatal(err)
 		}
 	})

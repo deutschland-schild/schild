@@ -14,9 +14,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
 // TestSitesFromElsewhereRefused: a gateway that started with a Caddyfile from
@@ -170,10 +168,7 @@ func TestALockWaitsForTheReload(t *testing.T) {
 			}
 			set := make(chan error, 1)
 			during := func() {
-				go func() {
-					set <- lockCommand(t.Context(), s.app, host_commands.Request{Op: host_commands.OpAccessSet, Website: website,
-						Access: &host_commands.AccessSet{Scope: access.ScopeSite, Password: "correct horse battery"}})
-				}()
+				go func() { set <- lockWithPassword(t.Context(), s.app, website) }()
 				select {
 				case err := <-set:
 					t.Errorf("the lock did not wait for the reload: %v", err)

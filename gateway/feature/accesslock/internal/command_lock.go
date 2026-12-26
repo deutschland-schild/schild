@@ -89,34 +89,34 @@ func runLockCommand(args []string) error {
 	pwStdin := fs.Bool("password-stdin", false, "read the shared password as one line from stdin")
 	message := fs.String("message", "", "text of the maintenance page")
 	pos := command_line.ParseInterleaved(fs, args[1:])
-	req := host_commands.Request{HostUser: command_line.Account()}
+	var run func(ctx context.Context, dir string, w io.Writer) error
 	switch sub {
 	case "on":
 		if len(pos) != 1 {
 			fs.Usage()
 			os.Exit(2)
 		}
-		set := lockSpec(paths, except, addresses, *own, *message)
+		req := lockSpec(pos[0], paths, except, addresses, *own, *message)
 		if *pwStdin {
 			pw, err := readPassword(os.Stdin)
 			if err != nil {
 				return err
 			}
-			set.Password = pw
+			req.Password = pw
 		}
-		req.Op, req.Website, req.Access = host_commands.OpAccessSet, pos[0], set
+		run = func(ctx context.Context, dir string, w io.Writer) error { return turnLockOn(ctx, dir, req, w) }
 	case "off":
 		if len(pos) != 1 {
 			fs.Usage()
 			os.Exit(2)
 		}
-		req.Op, req.Website = host_commands.OpAccessRemove, pos[0]
+		run = func(ctx context.Context, dir string, w io.Writer) error { return turnLockOff(ctx, dir, pos[0], w) }
 	case "status":
 		if len(pos) != 0 {
 			fs.Usage()
 			os.Exit(2)
 		}
-		req.Op = host_commands.OpAccessList
+		run = showLocks
 	default:
 		fmt.Fprint(os.Stderr, lockUsage)
 		os.Exit(2)
@@ -127,16 +127,16 @@ func runLockCommand(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	return lockCall(ctx, cfg.DataDirectory(*data), req, os.Stdout)
+	return run(ctx, cfg.DataDirectory(*data), os.Stdout)
 }
 
 // lockSpec builds the protection of `schild lock on`.
-func lockSpec(paths, except, addresses []string, own bool, message string) *host_commands.AccessSet {
-	set := &host_commands.AccessSet{Scope: access.ScopeSite, Paths: paths, Except: except, Addresses: addresses, OwnNetworks: own, Message: message}
+func lockSpec(website string, paths, except, addresses []string, own bool, message string) lockOnRequest {
+	req := lockOnRequest{Website: website, Scope: access.ScopeSite, Paths: paths, Except: except, Addresses: addresses, OwnNetworks: own, Message: message}
 	if len(paths) > 0 {
-		set.Scope = access.ScopePaths
+		req.Scope = access.ScopePaths
 	}
-	return set
+	return req
 }
 
 func readPassword(r io.Reader) (string, error) {
@@ -151,32 +151,59 @@ func readPassword(r io.Reader) (string, error) {
 	return pw, nil
 }
 
-// lockCall sends one access operation to the running gateway of dir.
-func lockCall(ctx context.Context, dir string, req host_commands.Request, w io.Writer) error {
-	resp, err := host_commands.Call(ctx, dir, req)
+// turnLockOn is `schild lock on` at the running gateway of dir.
+func turnLockOn(ctx context.Context, dir string, req lockOnRequest, w io.Writer) error {
+	answer, err := lockOnOperation.Call(ctx, dir, req)
+	if err != nil {
+		return lockError(err)
+	}
+	fmt.Fprintf(w, "access lock on for %s, every login of it ended\n", req.Website)
+	printLocks(w, answer.Locks)
+	return nil
+}
+
+// turnLockOff is `schild lock off` at the running gateway of dir.
+func turnLockOff(ctx context.Context, dir, website string, w io.Writer) error {
+	answer, err := lockOffOperation.Call(ctx, dir, lockOffRequest{Website: website})
+	if err != nil {
+		return lockError(err)
+	}
+	if answer.Removed {
+		fmt.Fprintf(w, "access lock off for %s\n", website)
+	} else {
+		fmt.Fprintf(w, "%s had no access lock\n", website)
+	}
+	printLocks(w, answer.Locks)
+	return nil
+}
+
+// showLocks is `schild lock status` at the running gateway of dir.
+func showLocks(ctx context.Context, dir string, w io.Writer) error {
+	answer, err := lockStatusOperation.Call(ctx, dir, lockStatusRequest{})
+	if err != nil {
+		return lockError(err)
+	}
+	printLocks(w, answer.Locks)
+	return nil
+}
+
+// lockError says what became of the lock when the gateway did not do what the command asked.
+func lockError(err error) error {
 	switch {
 	case errors.Is(err, host_commands.ErrUnavailable):
 		return errors.New("lock: schild does not answer on its control path; nothing was changed")
-	case err != nil:
-		return fmt.Errorf("lock: %w", err)
-	case !resp.OK:
-		return fmt.Errorf("lock: refused, nothing changed: %s", resp.Error)
+	case errors.Is(err, host_commands.ErrRefused):
+		return fmt.Errorf("lock: refused, nothing changed: %w", err)
 	}
-	switch req.Op {
-	case host_commands.OpAccessSet:
-		fmt.Fprintf(w, "access lock on for %s, every login of it ended\n", req.Website)
-	case host_commands.OpAccessRemove:
-		if resp.Removed {
-			fmt.Fprintf(w, "access lock off for %s\n", req.Website)
-		} else {
-			fmt.Fprintf(w, "%s had no access lock\n", req.Website)
-		}
-	}
-	if len(resp.Access) == 0 {
+	return fmt.Errorf("lock: %w", err)
+}
+
+func printLocks(w io.Writer, locks []lockInForce) {
+	if len(locks) == 0 {
 		fmt.Fprintln(w, "no access lock in force")
-		return nil
+		return
 	}
-	for _, x := range resp.Access {
+	for _, x := range locks {
 		var from []string
 		if len(x.Addresses) > 0 {
 			from = append(from, "addresses "+strings.Join(x.Addresses, ","))
@@ -204,5 +231,4 @@ func lockCall(ctx context.Context, dir string, req host_commands.Request, w io.W
 		}
 		fmt.Fprintln(w)
 	}
-	return nil
 }

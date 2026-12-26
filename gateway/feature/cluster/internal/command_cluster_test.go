@@ -5,6 +5,7 @@ package internal_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -206,13 +207,13 @@ func TestAuditClusterRemove(t *testing.T) {
 // writes the entry before it leaves traffic. A gateway that is no node of a
 // group refuses and writes none.
 func TestAuditClusterDrain(t *testing.T) {
+	t.Setenv("SUDO_USER", "deploy")
 	alone := apptest.New(t, apptest.Options{Dir: apptest.ShortDir(t)})
 	aloneData, _ := test_commands.ServeControl(t, alone)
 	ctx := context.Background()
 	test_commands.NoAuditEntry(t, aloneData, "drain of a gateway without a group", func() {
-		resp, err := host_commands.Call(ctx, aloneData, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
-		if err != nil || resp.OK {
-			t.Fatalf("drain without a group: %+v, %v", resp, err)
+		if _, err := internal.Drain.Call(ctx, aloneData, struct{}{}); !errors.Is(err, host_commands.ErrRefused) {
+			t.Fatalf("drain without a group: %v", err)
 		}
 	})
 
@@ -226,9 +227,8 @@ func TestAuditClusterDrain(t *testing.T) {
 	}
 	data, _ := test_commands.ServeControl(t, h)
 	e := test_commands.NewAuditEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
-		resp, err := host_commands.Call(ctx, data, host_commands.Request{Op: host_commands.OpDrain, HostUser: "deploy"})
-		if err != nil || !resp.OK {
-			t.Fatalf("drain: %+v, %v", resp, err)
+		if _, err := internal.Drain.Call(ctx, data, struct{}{}); err != nil {
+			t.Fatalf("drain: %v", err)
 		}
 	})
 	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != nodeOf(h).ID() || len(e.Change.Fields) != 0 {

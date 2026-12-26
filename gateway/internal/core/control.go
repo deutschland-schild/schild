@@ -20,10 +20,7 @@ func (gw *Gateway) Control(ctx context.Context, req host_commands.Request) host_
 			if c.Op != req.Op {
 				continue
 			}
-			if c.Operation != "" {
-				ctx = host_commands.WithCaller(ctx, host_commands.Caller{Operation: c.Operation, HostUser: req.HostUser})
-			}
-			return c.Handler(ctx, req)
+			return c.Handler(host_commands.WithCaller(ctx, host_commands.Caller{Operation: c.Audit, HostUser: req.HostUser}), req)
 		}
 	}
 	return host_commands.Response{Error: "unknown operation"}
