@@ -1,4 +1,4 @@
-package impl
+package internal
 
 // What the tests of `schild portal` need.
 var (

@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl_test
+package internal_test
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -28,7 +28,7 @@ func TestPortalCLI(t *testing.T) {
 	now := time.Now()
 	run := func(args ...string) (string, error) {
 		var out bytes.Buffer
-		err := impl.RunPortal(append(args, "-config", cfg, "-data", data), &out, func() time.Time { return now })
+		err := internal.RunPortal(append(args, "-config", cfg, "-data", data), &out, func() time.Time { return now })
 		return out.String(), err
 	}
 	for name, args := range map[string][]string{

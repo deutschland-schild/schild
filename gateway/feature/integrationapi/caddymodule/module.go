@@ -11,16 +11,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/config"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(IntegrationAPIServiceFactory))
-	command_line.Register(impl.PortalCommand)
+	command_line.Register(internal.PortalCommand)
 }
 
 // integrationAPIStates holds what was counted of the limits: a reload gives nobody a new one.
-var integrationAPIStates = state_pool.New[*impl.IntegrationAPIState]()
+var integrationAPIStates = state_pool.New[*internal.IntegrationAPIState]()
 
 // IntegrationAPIServiceFactory is the Caddy module schild.integrationapi. Caddy makes one
 // for every config and fills in its settings, and Build makes the IntegrationAPIService
@@ -52,7 +52,7 @@ func (m *IntegrationAPIServiceFactory) OwnListener() modules.OwnListener {
 }
 
 func (m *IntegrationAPIServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewIntegrationAPIService(m.IntegrationAPIConfig, c, integrationAPIStates.Take(c, impl.NewIntegrationAPIState)), nil
+	return internal.NewIntegrationAPIService(m.IntegrationAPIConfig, c, integrationAPIStates.Take(c, internal.NewIntegrationAPIState)), nil
 }
 
 var (

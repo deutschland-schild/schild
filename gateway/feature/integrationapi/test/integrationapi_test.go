@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
-	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	integrationapi "github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"

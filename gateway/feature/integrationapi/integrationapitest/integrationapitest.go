@@ -5,20 +5,20 @@
 package integrationapitest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/internal"
 )
 
 // IntegrationAPIService is the service of the module.
-type IntegrationAPIService = impl.IntegrationAPIService
+type IntegrationAPIService = internal.IntegrationAPIService
 
 // PortalSession is the answer to an opened session.
-type PortalSession = impl.Session
+type PortalSession = internal.Session
 
 // OperationOpenSession opens a session with a portal key.
-const OperationOpenSession = impl.OpOpenSession
+const OperationOpenSession = internal.OpOpenSession
 
 // OperationGetWebsite shows the website of a session.
-const OperationGetWebsite = impl.OpGetWebsite
+const OperationGetWebsite = internal.OpGetWebsite
 
 // OperationGetReport shows the report of a website.
-const OperationGetReport = impl.OpGetReport
+const OperationGetReport = internal.OpGetReport

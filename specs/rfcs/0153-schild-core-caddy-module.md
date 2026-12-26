@@ -199,7 +199,7 @@ gateway/
     // feature/accesslock/internal: the contribution, made in for_integration_api.go
     var _ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
 
-    // feature/integrationapi/impl: collects before it opens its port
+    // feature/integrationapi/internal: collects before it opens its port
     for _, m := range modules.All[integrationapi.ProvidesIntegrationEndpoints](core.Services()) { … }
     ```
 
