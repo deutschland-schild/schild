@@ -35,7 +35,8 @@ Caddy starts everything. `caddyplugin` holds the app module `schild`, which chec
 `Provision`, starts `internal/core` in `Start`, keeps it across reloads in a pool keyed by the
 data directory, and hands the module `schild.hot_path` to the handlers of the config. The
 `schild` binary is Caddy's command line with this module and those of `caddyplugin/standard`
-compiled in.
+compiled in. An own build can take single modules, and modules from other repositories
+([caddyplugin/README.md](caddyplugin/README.md#single-modules)).
 
 **The core imports no feature.** It asks the modules only what any module could answer, through
 small interfaces in `core/modules`, and does not know who does. What only one feature can do,
@@ -451,6 +452,13 @@ without a prefix.
   (`TestPublicContractsSayHowStableTheyAre`).
 - **Our features use only what a third party could** (`TestFeaturesUseOnlyWhatAThirdPartyCould`),
   but for what the lists there name.
+- **They show no internal type** (`TestPublicPackagesShowNoInternalType` in
+  [public_exposure_test.go](public_exposure_test.go)): a third party could not name it.
+  `internalTypesInPublicPackages` has those that still do.
+- **It works from outside** ([caddyplugin/from_outside](caddyplugin/from_outside/single_modules_test.go)):
+  a Go module outside of this repository builds the core with one module at a time, and each build
+  starts. It also builds and runs [examples/slow_requests](examples/slow_requests/README.md), the
+  example of a module that somebody else wrote.
 - **Test packages are for tests** (`TestTestPackagesAreForTests` in `arch_test.go`), and the code of a
   feature lies in `internal` (`TestCodeOfAFeatureIsInternal` in `feature_shape_test.go`).
 

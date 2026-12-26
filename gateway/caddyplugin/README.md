@@ -22,6 +22,42 @@ of the other modules does not have what
 that module does, and schild does not warn about it: a stored access lock, for example, is
 not enforced without `schild.accesslock`.
 
+### Single modules
+
+Take the core, the two modules it needs, and those you want:
+
+```sh
+schild=github.com/deutschland-schild/schild/gateway
+xcaddy build \
+  --with $schild/caddyplugin \
+  --with $schild/feature/storage/caddymodule \
+  --with $schild/feature/hot_path/caddymodule \
+  --with $schild/feature/waf/caddymodule
+```
+
+For now this needs a checkout: `gateway/go.mod` names a version of `contract` that is too old for
+the gateway. Add `--replace` for `gateway` and `contract` as in
+[examples/slow_requests](../examples/slow_requests/README.md).
+
+Every module builds and starts without the others
+([from_outside](from_outside/single_modules_test.go) tests each one). It then does without what the
+others know. `caddy list-modules` shows what a binary has.
+
+The data directory has to exist before the first start with `--adapter schild`: the admin socket
+lies in it, and only the `schild` binary makes the directory itself.
+
+### A module of your own
+
+A module can live in your repository. Write it against the public packages, `gateway/core/*` and
+`gateway/feature/<name>`, and add it with one more `--with`. Go refuses an import of
+`gateway/internal`. [examples/slow_requests](../examples/slow_requests/README.md) is a small one to
+start from: a setting in the Caddyfile, a counter, and a look at every finished request.
+
+The API of these packages is unstable: it can change in any release. Build against one version of
+the gateway, and read the changes before you take the next.
+
+### What you get
+
 The resulting `caddy` binary serves your sites, terminates TLS/ACME and
 hands every request of a site with the `schild` directive to the Schild gate.
 You keep your Caddyfile; nothing else changes.
@@ -169,4 +205,5 @@ directory. Every Caddy config that uses the directory holds one reference:
 `go test ./caddyplugin/` runs the directive parsing, the UsagePool
 share/reload/stop lifecycle, a `caddy.Load` → serve → reload → stop cycle
 and every way to load a Caddyfile (see `directive_test.go`,
-`lifecycle_test.go`, `e2e_test.go`).
+`lifecycle_test.go`, `e2e_test.go`). `go test ./caddyplugin/from_outside/` builds Caddys from a Go
+module outside of this repository and starts them.
