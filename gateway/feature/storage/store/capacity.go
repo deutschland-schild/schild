@@ -20,7 +20,7 @@ import (
 // (cls, time_ms, id) without reading bodies or sorting. The writers of events and incidents count the bytes they
 // hand to SQLite (row payload and index keys, estimated per row), so the
 // caller can run a pass as soon as a tenth of the cap was written
-// (storage.CheckDue, CapScheduler).
+// (storage.CheckDue, internal/cap_scheduler.go).
 //
 // A pass follows storage.CapPass: used = (page_count - freelist_count) *
 // page_size + the WAL left after the starting checkpoint; nothing happens
@@ -365,38 +365,4 @@ func (p *capPass) trimClass(srcs []capSource) (int, error) {
 		p.remeasure()
 	}
 	return deleted, nil
-}
-
-// CapScheduler decides when a size-cap pass is due (storage.CheckDue): at
-// the first call, every storage.CheckIntervalS seconds, and as soon as the
-// writers wrote a tenth of the cap since the last pass.
-type CapScheduler struct {
-	s        *Store
-	last     time.Time
-	lastSeen int64
-	started  bool
-}
-
-// NewCapScheduler returns a scheduler for s.
-func NewCapScheduler(s *Store) *CapScheduler { return &CapScheduler{s: s} }
-
-// Due reports whether a pass is due at now.
-func (c *CapScheduler) Due(now time.Time, maxSizeMB int) bool {
-	if !c.started {
-		return true
-	}
-	return storage.CheckDue(int64(maxSizeMB), c.s.Written()-c.lastSeen, int64(now.Sub(c.last)/time.Second))
-}
-
-// Full reports whether the timer part is due (first call or
-// storage.CheckIntervalS since the last pass): the caller then runs the
-// whole retention, not only the size cap.
-func (c *CapScheduler) Full(now time.Time) bool {
-	return !c.started || int64(now.Sub(c.last)/time.Second) >= storage.CheckIntervalS
-}
-
-// Ran notes a pass that started at now (call it before the pass, so bytes
-// written during the pass count towards the next one).
-func (c *CapScheduler) Ran(now time.Time) {
-	c.started, c.last, c.lastSeen = true, now, c.s.Written()
 }

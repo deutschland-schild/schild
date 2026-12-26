@@ -191,7 +191,7 @@ export const packageNotes: Record<string, string> = {
   'feature/storage/config': 'Holds the settings of the storage with their defaults and checks.',
   'feature/storage/internal/diskbudget': 'Keeps gateway storage within its configured disk budget.',
   'feature/storage/internal': 'Opens and upgrades the database, deletes old data and watches the space on the disk.',
-  'feature/storage/retention': 'Deletes stored data once it is older or larger than the settings allow.',
+  'feature/storage/retention': 'How long data is kept, by the config and by what people change in the dashboard.',
   'feature/storage/store': 'Persists gateway data in a local SQLite database.',
   'feature/storage/table_definitions': 'Takes the descriptions of the tables that the features of a build register for the storage.',
   'feature/storage/storagetest': 'Offers the tests of others what they need of the storage.',

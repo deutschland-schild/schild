@@ -23,7 +23,7 @@ type StorageState struct {
 
 	// instantiated
 	database  *store.Store
-	retention *retention.Retention
+	retention *retentionJob
 	// changedRetention is what people changed of its settings.
 	changedRetention *retention.RuntimeConfigStore
 	// regularWork has a loop each, by name.
@@ -60,7 +60,7 @@ func OpenStorageState(core modules.SchildCore) (*StorageState, error) {
 	s := &StorageState{core: core, database: database,
 		changedRetention: retention.LoadRuntimeConfig(context.Background(), database, core.Log),
 		loops:            background_loops.BackgroundLoops{Log: core.Log}}
-	s.retention = retention.NewRetention(database, func() retention.RetentionInForce { return s.latest.Load().Retention() }, core.Log)
+	s.retention = newRetentionJob(database, func() retention.RetentionInForce { return s.latest.Load().Retention() }, core.Log)
 	s.regularWork = map[string]func(context.Context){"retention": s.retention.Run, "storage-budget": s.checkDiskBudgetRegularly}
 	return s, nil
 }

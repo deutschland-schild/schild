@@ -1,3 +1,7 @@
+// Package retention is how long data is kept: what the config sets, what people change in the
+// dashboard, and what counts of both. internal/retention_job.go deletes by it.
+//
+// The API of this package is unstable: it can change in any release (RFC-0153).
 package retention
 
 import (

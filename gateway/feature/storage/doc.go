@@ -45,7 +45,7 @@
 //     feature that is new to a file gets its tables at the next start of the gateway. A build
 //     without a feature leaves its tables and their version alone, and the clean-up still
 //     deletes there what ended or is about a client that is erased (store/feature_versions.go).
-//   - retention shortens addresses, deletes what is too old, and then the oldest rows
+//   - retentionJob shortens addresses, deletes what is too old, and then the oldest rows
 //     until the file is small enough. It writes what it takes from people, such as an own
 //     IP whose time is over, into the audit log.
 //   - What people change of the retention counts where the config says nothing, and is shared with the group. retention.RuntimeConfigStore keeps it.

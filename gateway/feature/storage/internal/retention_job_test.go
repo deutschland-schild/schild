@@ -1,4 +1,4 @@
-package retention
+package internal
 
 import (
 	"bytes"
@@ -15,7 +15,7 @@ import (
 func TestSizeCapWarnsOncePerHour(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	ret := NewRetention(nil, nil, slog.New(slog.NewTextHandler(&buf, nil)))
+	ret := newRetentionJob(nil, nil, slog.New(slog.NewTextHandler(&buf, nil)))
 	now := time.Now()
 	r := &store.CapResult{CapBytes: 10 << 20, UsedAfter: 12 << 20, Unreachable: true}
 	ret.noteSizeCap(r, now)
