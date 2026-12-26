@@ -1,4 +1,4 @@
-package impl
+package preflight
 
 import (
 	"cmp"
@@ -6,7 +6,7 @@ import (
 	"log/slog"
 
 	contract "github.com/deutschland-schild/schild/contract/preflight"
-	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	preflight_contract "github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
@@ -40,7 +40,7 @@ func BeforeRun(path string, log *slog.Logger) (dataDir string, err error) {
 }
 
 // checkDiskSpace refuses a config that lets the gateway store more than the disk has.
-func checkDiskSpace(out io.Writer, modules []preflight.Checks, path, dataDir string) (refused error) {
+func checkDiskSpace(out io.Writer, modules []preflight_contract.Checks, path, dataDir string) (refused error) {
 	for _, m := range modules {
 		if m.DiskSpace != nil {
 			refused = cmp.Or(refused, m.DiskSpace(out, path, dataDir))
@@ -51,7 +51,7 @@ func checkDiskSpace(out io.Writer, modules []preflight.Checks, path, dataDir str
 
 // checkKeys looks for keys and certificates of the test lab in the config at path. An
 // error says that a module would refuse its settings.
-func checkKeys(modules []preflight.Checks, path string) (*contract.Report, error) {
+func checkKeys(modules []preflight_contract.Checks, path string) (*contract.Report, error) {
 	report := contract.Gateway()
 	for _, m := range modules {
 		if m.Keys == nil {

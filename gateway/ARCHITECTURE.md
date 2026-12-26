@@ -139,8 +139,8 @@ have.
 **Every module has the same parts.** The folder is its contract, or only a package comment when
 it has none, `internal/` holds the code, and `caddymodule/` registers it. A module with settings has
 `config/` as well, and `<name>test/` when the tests of others need something of its code. Go keeps
-`internal/` closed for everybody else; `preflight` still has `impl/` in its place
-(`stillNamedImpl` in `feature_shape_test.go`). What a module does for one host lies in one file, `internal/for_<host>.go`:
+`internal/` closed for everybody else. `preflight` is a contract only: `cmd/schild/preflight` asks
+for the checks, because they are part of the `schild` program and of no Caddy with the plugin. What a module does for one host lies in one file, `internal/for_<host>.go`:
 `for_dashboard_api.go`, `for_cluster.go`, `for_preflight.go`. An interface that only one feature
 asks lies in the folder of that feature, also when the hot path asks it.
 

@@ -29,7 +29,7 @@ mise run check:specs              # validate specs/ frontmatter & structure
 
 ### Navigating `gateway/`
 
-`gateway/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. `core/` and `feature/` hold what a module of a third party can import; the code of a feature lies in its `internal/` (a few still have `impl/`), and what tests of others need of it in `<name>test/`. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
+`gateway/` is laid out by what a package is for: a core that is mechanism only, and features that a build can leave out. `core/` and `feature/` hold what a module of a third party can import; the code of a feature lies in its `internal/`, and what tests of others need of it in `<name>test/`. The import boundaries are enforced by [gateway/arch_test.go](gateway/arch_test.go), the shape of a feature by [gateway/feature_shape_test.go](gateway/feature_shape_test.go):
 
 | Layer | Path | Responsibility |
 | --- | --- | --- |

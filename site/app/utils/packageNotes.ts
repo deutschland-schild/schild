@@ -164,8 +164,6 @@ export const packageNotes: Record<string, string> = {
   'feature/monitoring/caddymodule': 'Registers the monitoring as a Caddy module.',
   'feature/monitoring/monitoringtest': 'Offers the tests of others what they need of the monitoring.',
   'feature/preflight': 'Defines what a module checks before a start.',
-  'feature/preflight/caddymodule': 'Registers schild preflight as a command.',
-  'feature/preflight/impl': 'Finds what would keep the gateway from starting, for schild preflight and schild run.',
   'feature/released_clients': 'Defines what others can ask about the clients the operator released.',
   'feature/released_clients/caddymodule': 'Registers the released clients as a Caddy module.',
   'feature/released_clients/internal': 'Holds the clients the operator released for a time.',

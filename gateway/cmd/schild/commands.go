@@ -3,8 +3,8 @@ package main
 import (
 	"log/slog"
 
+	"github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	_ "github.com/deutschland-schild/schild/gateway/feature/preflight/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/setup_wizard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/status_command/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config/ingress_command"
@@ -37,6 +37,7 @@ SCHILD_HOST_AGENTS=1, SCHILD_EVENTS_NDJSON_DIR, SCHILD_CROWDSEC_HUB_URL.`
 
 // hostCommands are the commands schild adds to those of Caddy.
 var hostCommands = []command_line.Command{
+	preflight.PreflightCommand,
 	ingress_command.IngressCommand,
 	proxy_command.ProxyCommand,
 	front_command.FrontCommand,

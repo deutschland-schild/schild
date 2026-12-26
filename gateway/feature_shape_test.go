@@ -39,25 +39,6 @@ var exportsMoreThanNeeded = []string{
 	"feature/servercheck/internal/host_setup",
 }
 
-// stillNamedImpl are the features whose code lies in a folder impl and not in internal, each with
-// the reason. Go refuses an import of internal from outside the feature, in a test as well: so a
-// feature is renamed when nothing outside imports its code any more.
-//
-// TEMPORARY: a feature leaves the list when its folder is renamed (RFC-0153, "Modules of third
-// parties"). TestCodeOfAFeatureIsInternal fails for one that is renamed and still listed, and for
-// an impl that is not listed, so the list only shrinks.
-var stillNamedImpl = map[string]string{
-	"preflight": "cmd/schild makes the checks of preflight before Caddy starts",
-}
-
-// codeFolder is the folder below feature/<name> that holds its code.
-func codeFolder(feature string) string {
-	if stillNamedImpl[feature] != "" {
-		return "impl"
-	}
-	return "internal"
-}
-
 // otherCaddyModules are types a feature registers besides its factory, because Caddy
 // itself loads them.
 var otherCaddyModules = map[string]string{
@@ -67,7 +48,6 @@ var otherCaddyModules = map[string]string{
 // commandsOnly are features without a part in the running gateway: caddymodule registers
 // their commands, and there is no service.
 var commandsOnly = []string{
-	"preflight",
 	"setup_wizard",
 	"status_command",
 }
@@ -103,30 +83,22 @@ func TestFeatureShape(t *testing.T) {
 	}
 }
 
-// TestCodeOfAFeatureIsInternal: the code of a feature lies in internal, or in impl while the
-// feature is on the list stillNamedImpl, and never in both.
+// TestCodeOfAFeatureIsInternal: the code of a feature lies in internal, and there is no folder impl.
+// A feature on the list contractsOnly has no code.
 func TestCodeOfAFeatureIsInternal(t *testing.T) {
-	var names []string
 	for _, folder := range featureFolders(t) {
-		name := filepath.Base(folder)
-		names = append(names, name)
-		if slices.Contains(notYetModules, "feature/"+name) {
+		if slices.Contains(notYetModules, filepath.ToSlash(folder)) {
 			continue
 		}
-		want, other := codeFolder(name), "impl"
-		if want == "impl" {
-			other = "internal"
+		files, _ := filepath.Glob(filepath.Join(folder, "internal", "*.go"))
+		switch contractOnly := slices.Contains(contractsOnly, filepath.ToSlash(folder)); {
+		case contractOnly && len(files) > 0:
+			t.Errorf("%s has code in internal: take it off the list contractsOnly", folder)
+		case !contractOnly && len(files) == 0:
+			t.Errorf("%s: there is no code in internal", folder)
 		}
-		if files, _ := filepath.Glob(filepath.Join(folder, want, "*.go")); len(files) == 0 {
-			t.Errorf("%s: there is no code in %s: is stillNamedImpl right?", folder, want)
-		}
-		if _, err := os.Stat(filepath.Join(folder, other)); err == nil {
-			t.Errorf("%s has a folder %s, and its code belongs into %s (CODING_GUIDELINES.md, section 8)", folder, other, want)
-		}
-	}
-	for name := range stillNamedImpl {
-		if !slices.Contains(names, name) {
-			t.Errorf("stillNamedImpl names %s, and there is no such feature", name)
+		if _, err := os.Stat(filepath.Join(folder, "impl")); err == nil {
+			t.Errorf("%s has a folder impl, and its code belongs into internal (CODING_GUIDELINES.md, section 8)", folder)
 		}
 	}
 }
@@ -514,19 +486,26 @@ func (s *gatewaySource) code(folder string, deep bool) []*sourceFile {
 func (s *gatewaySource) featureProblems(name string) []string {
 	folder := "feature/" + name
 	var problems []string
-	for _, part := range []string{folder, folder + "/" + codeFolder(name), folder + "/caddymodule"} {
+	contractOnly := slices.Contains(contractsOnly, folder)
+	parts := []string{folder, folder + "/internal", folder + "/caddymodule"}
+	if contractOnly {
+		parts = parts[:1]
+	}
+	for _, part := range parts {
 		if len(s.code(part, false)) == 0 {
 			problems = append(problems, "there is no package "+part)
 		}
 	}
-	problems = append(problems, s.packageCommentProblems(name, folder)...)
+	problems = append(problems, s.packageCommentProblems(folder)...)
 	problems = append(problems, s.hostFileProblems(name, folder)...)
 	problems = append(problems, s.calledFromHotPathProblems(name, folder)...)
-	if slices.Contains(commandsOnly, name) {
+	switch {
+	case contractOnly:
+	case slices.Contains(commandsOnly, name):
 		if !s.registersCommand(folder + "/caddymodule") {
 			problems = append(problems, "caddymodule registers no command")
 		}
-	} else {
+	default:
 		problems = append(problems, s.factoryAndServiceProblems(name, folder)...)
 	}
 	tolerated := map[string]int{}
@@ -553,7 +532,7 @@ func (s *gatewaySource) featureProblems(name string) []string {
 
 // packageCommentProblems: a feature has one package comment, in the doc.go at its top. That
 // of caddymodule only says under which name the module is registered.
-func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
+func (s *gatewaySource) packageCommentProblems(folder string) []string {
 	var problems []string
 	commented := func(part string) (files []string) {
 		for _, file := range s.code(part, false) {
@@ -566,11 +545,11 @@ func (s *gatewaySource) packageCommentProblems(name, folder string) []string {
 	if files := commented(folder); !slices.Equal(files, []string{folder + "/doc.go"}) {
 		problems = append(problems, fmt.Sprintf("the package comment lies in %q, it has to be doc.go alone", files))
 	}
-	if len(commented(folder+"/caddymodule")) == 0 {
+	if !slices.Contains(contractsOnly, folder) && len(commented(folder+"/caddymodule")) == 0 {
 		problems = append(problems, "no package comment in "+folder+"/caddymodule")
 	}
-	if code := codeFolder(name); len(commented(folder+"/"+code)) > 0 {
-		problems = append(problems, code+" has a package comment, it belongs into the doc.go of the feature")
+	if len(commented(folder+"/internal")) > 0 {
+		problems = append(problems, "internal has a package comment, it belongs into the doc.go of the feature")
 	}
 	return problems
 }
@@ -593,7 +572,7 @@ var aboutCaddyConfig = []string{"ChangesCaddyConfig", "ChecksCaddyConfig", "Chec
 // is there exactly when a guard names an interface of that host. for_ is the name of a file only,
 // never of a folder (RFC-0174, 3.5).
 func (s *gatewaySource) hostFileProblems(name, folder string) []string {
-	code := codeFolder(name)
+	const code = "internal"
 	var problems []string
 	guarded := map[string]string{} // by host, an interface of it
 	for _, guard := range s.guardsOfModule(folder) {
@@ -658,7 +637,7 @@ func (g moduleGuard) String() string { return filepath.Base(g.folder) + "." + g.
 // the gateway. Those of Caddy, and those of the types behind a service, are left out.
 func (s *gatewaySource) guardsOfModule(folder string) []moduleGuard {
 	var guards []moduleGuard
-	for _, file := range slices.Concat(s.code(folder+"/"+codeFolder(filepath.Base(folder)), false), s.code(folder+"/caddymodule", false)) {
+	for _, file := range slices.Concat(s.code(folder+"/internal", false), s.code(folder+"/caddymodule", false)) {
 		imported := file.importedFolders()
 		for _, decl := range file.syntax.Decls {
 			for _, spec := range guardsOf(decl) {
@@ -748,7 +727,7 @@ func (s *gatewaySource) registersCommand(folder string) (found bool) {
 }
 
 func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string {
-	code := codeFolder(name)
+	const code = "internal"
 	var registered []string
 	var id, factoryGuard bool
 	built := map[string]bool{} // what Build calls of code

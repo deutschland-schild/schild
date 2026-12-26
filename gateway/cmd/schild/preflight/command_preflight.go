@@ -1,4 +1,4 @@
-package impl
+package preflight
 
 import (
 	"cmp"
@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/feature/preflight"
+	preflight_contract "github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -76,7 +76,7 @@ func printStoredSettings(dataDir, configPath string) {
 		return
 	}
 	defer st.Close()
-	for _, n := range preflight.DroppedSettings(context.Background(), st, caddymodule.Modules(), configPath) {
+	for _, n := range preflight_contract.DroppedSettings(context.Background(), st, caddymodule.Modules(), configPath) {
 		fmt.Fprintf(os.Stdout, "  WARN      %s\n", n)
 	}
 }

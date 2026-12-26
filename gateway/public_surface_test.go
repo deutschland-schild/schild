@@ -141,7 +141,7 @@ const unstableAPI = "The API of this package is unstable: it can change in any r
 
 // publicContracts are the packages that a module of a third party is written against.
 func publicContracts() []string {
-	return slices.Concat(publicCorePackages, modulePackages, publicConfigPackages, publicStoragePackages)
+	return slices.Concat(publicCorePackages, modulePackages, contractsOnly, publicConfigPackages, publicStoragePackages)
 }
 
 // TestPublicPackagesAreAFixedList: what lies below core or feature and in no folder internal can be
@@ -177,14 +177,9 @@ func TestPublicPackagesAreAFixedList(t *testing.T) {
 	}
 }
 
-// isNotPublic reports whether Go refuses an import of pkg from outside, or will when the feature
-// has left stillNamedImpl.
+// isNotPublic reports whether Go refuses an import of pkg from outside.
 func isNotPublic(pkg string) bool {
-	if slices.Contains(strings.Split(pkg, "/"), "internal") {
-		return true
-	}
-	feature := featureOf(pkg)
-	return stillNamedImpl[feature] != "" && strings.HasPrefix(pkg+"/", "feature/"+feature+"/impl/")
+	return slices.Contains(strings.Split(pkg, "/"), "internal")
 }
 
 // TestPublicContractsSayHowStableTheyAre: whoever writes a module against a contract reads in its

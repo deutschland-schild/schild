@@ -157,13 +157,17 @@ var (
 		"feature/jobs",
 		"feature/metrics",
 		"feature/monitoring",
-		"feature/preflight",
 		"feature/released_clients",
 		"feature/servercheck",
 		"feature/setup_wizard",
 		"feature/status_command",
 		"feature/storage",
 		"feature/waf",
+	}
+	// contractsOnly are contracts between modules without a module: what asks for them is no
+	// feature. The checks of feature/preflight are asked for by cmd/schild/preflight.
+	contractsOnly = []string{
+		"feature/preflight",
 	}
 	// notYetModules lie in feature and keep no import rule yet.
 	// TEMPORARY: a package leaves the list when it becomes a module
@@ -366,8 +370,6 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // when it goes.
 var moduleImportsForNow = map[string]string{
 	"cmd/schild-agent -> feature/servercheck/host_cli":      "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
-	"cmd/schild -> feature/preflight/caddymodule":           "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
-	"cmd/schild -> feature/preflight/impl":                  "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
 	"cmd/schild -> feature/setup_wizard/caddymodule":        "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"cmd/schild -> feature/status_command/caddymodule":      "never: the commands are those of the schild binary, a Caddy with the plugin has none",
 	"feature/waf/internal/registry -> feature/waf_crowdsec": "when the crowdsec rules are a module",
@@ -503,7 +505,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 				continue
 			}
 			if feature := featureOf(strings.TrimPrefix(target, modulePrefix)); !slices.Contains(notShared, feature) {
-				t.Errorf("%s: imports %s; let %s bring it in feature/%s/%s/for_cluster.go", path, target, feature, feature, codeFolder(feature))
+				t.Errorf("%s: imports %s; let %s bring it in feature/%s/internal/for_cluster.go", path, target, feature, feature)
 			}
 		}
 	})

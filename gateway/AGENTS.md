@@ -61,8 +61,8 @@ Decision table — pick the row before creating a file:
 | What the core does with any module | `internal/core` | `modules.go` (the steps), `reload.go`, `run.go` (the end) |
 
 Of another feature only the contract may be imported, its top package, and never its `internal` or
-`internal/core` itself. `preflight` still has `impl` in place of `internal` (`stillNamedImpl` in
-`feature_shape_test.go`). What the tests of others need of a feature lies in `feature/<name>/<name>test`. The core imports no feature. A hot-path package never imports `store` or a
+`internal/core` itself. `preflight` is a contract only,
+and its code lies in `cmd/schild/preflight`. What the tests of others need of a feature lies in `feature/<name>/<name>test`. The core imports no feature. A hot-path package never imports `store` or a
 management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]Endpoint`, never

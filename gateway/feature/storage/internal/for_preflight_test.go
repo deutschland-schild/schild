@@ -7,10 +7,10 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/storage"
+	preflight "github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule" // it says what it may store
-	preflight "github.com/deutschland-schild/schild/gateway/feature/preflight/impl"
-	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule" // it brings the check
+	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"    // it brings the check
 	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/internal/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"

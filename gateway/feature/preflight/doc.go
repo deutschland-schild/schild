@@ -12,13 +12,14 @@
 //
 // The API of this package is unstable: it can change in any release (RFC-0153).
 //
-//   - `schild preflight`: prints what it finds. Exit 1 when schild would refuse to start
-//   - ProvidesPreflightChecks: a module says with it what it checks (in its impl/for_preflight.go)
+//   - ProvidesPreflightChecks: a module says with it what it checks (in its internal/for_preflight.go)
 //   - DroppedSettings: settings of the dashboard that a start would not apply, also for
 //     `schild status`
 //
-// `schild run` makes the same checks before Caddy starts, and prints nothing but the reason
-// it refuses for.
+// The package is the contract only. cmd/schild/preflight asks for the checks, because they are
+// part of the program schild and of no Caddy with the plugin: `schild preflight` prints what it
+// finds, with exit 1 when schild would refuse to start. `schild run` makes the same checks before
+// Caddy starts, and prints nothing but the reason it refuses for.
 //
 // # Implementation idea
 //

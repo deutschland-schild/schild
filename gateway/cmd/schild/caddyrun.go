@@ -9,8 +9,9 @@ import (
 	"strings"
 
 	"github.com/caddyserver/caddy/v2"
+
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
-	"github.com/deutschland-schild/schild/gateway/feature/preflight/impl"
+	"github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"
@@ -116,7 +117,7 @@ var unlock func()
 // that directory first, and would take the place of the socket of a gateway
 // that runs there.
 func prepareRun(path string) error {
-	dir, err := impl.BeforeRun(path, logger())
+	dir, err := preflight.BeforeRun(path, logger())
 	if err != nil {
 		return err
 	}
