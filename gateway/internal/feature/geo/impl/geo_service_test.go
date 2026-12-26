@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -60,18 +62,47 @@ func (r *reloads) load(cfg config.GeoConfig) *GeoService {
 	return s
 }
 
+// oneDownloadAtOnce fails the test when a download begins before the one before has ended. It
+// counts where the updater does, from the request to the closed body: the server hears only later
+// that a client has gone, when the next download may rightly run already.
+type oneDownloadAtOnce struct {
+	t         *testing.T
+	transport http.RoundTripper
+	running   atomic.Int64
+}
+
+func (o *oneDownloadAtOnce) RoundTrip(req *http.Request) (*http.Response, error) {
+	if o.running.Add(1) > 1 {
+		o.t.Error("two updaters download at once")
+	}
+	ended := sync.OnceFunc(func() { o.running.Add(-1) })
+	resp, err := o.transport.RoundTrip(req)
+	if err != nil {
+		ended()
+		return nil, err
+	}
+	resp.Body = &downloadBody{ReadCloser: resp.Body, ended: ended}
+	return resp, nil
+}
+
+type downloadBody struct {
+	io.ReadCloser
+	ended func()
+}
+
+func (b *downloadBody) Close() error {
+	defer b.ended()
+	return b.ReadCloser.Close()
+}
+
 // TestUpdatersTakeTurns: in a reload the new instance starts before the old one
 // stops. Its updater waits for the old one: it neither downloads at the same
 // time nor deletes the file the old one is writing. A download the reload
 // stopped is no failure of the provider, so the new instance starts at once.
 func TestUpdatersTakeTurns(t *testing.T) {
 	db := test_databases.IPInfoLite(t, test_databases.BuiltAt, nil)
-	var requests, running atomic.Int64
+	var requests atomic.Int64
 	r := newReloads(t, func(w http.ResponseWriter, req *http.Request) {
-		if running.Add(1) > 1 {
-			t.Error("two updaters download at once")
-		}
-		defer running.Add(-1)
 		if requests.Add(1) > 1 {
 			_, _ = w.Write(db)
 			return
@@ -80,6 +111,7 @@ func TestUpdatersTakeTurns(t *testing.T) {
 		w.(http.Flusher).Flush()
 		<-req.Context().Done() // the first download hangs
 	})
+	r.srv.Client().Transport = &oneDownloadAtOnce{t: t, transport: r.srv.Client().Transport}
 	temps := func() int {
 		found, _ := filepath.Glob(filepath.Join(downloadDirectory(r.cfg), ".*"+temporaryFileMarker+"*"))
 		return len(found)
