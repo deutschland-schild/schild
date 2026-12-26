@@ -1,7 +1,10 @@
 package internal
 
 import (
+	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -138,20 +141,45 @@ func (nothingFound) BodyBytes() int64                      { return 0 }
 func (nothingFound) Duration() time.Duration               { return 0 }
 func (nothingFound) Close() error                          { return nil }
 
-// TestNobodyInspectsAndNobodyKnows: a build without rules where nobody says that the operator
-// wants none passes no request.
-func TestNobodyInspectsAndNobodyKnows(t *testing.T) {
-	resolver, _ := clientip.New(nil, nil)
-	g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
-	s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics()}, resolver)
-	if err := s.Connect(nil); err != nil {
-		t.Fatal(err)
-	}
-	s.TakeOver()
-	w := httptest.NewRecorder()
-	g.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("the request reached the website") })).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
-	if w.Code != http.StatusServiceUnavailable || s.Loaded() {
-		t.Errorf("status %d, loaded %v", w.Code, s.Loaded())
+type clusterWithRules struct {
+	groupModule
+	value string
+	err   error
+}
+
+func (m clusterWithRules) ValueInCluster(string) (json.RawMessage, error) {
+	return json.RawMessage(m.value), m.err
+}
+
+// TestWithoutRulesInTheBuild: a build without the module waf passes requests, unless its cluster
+// has rules switched on, or it cannot tell.
+func TestWithoutRulesInTheBuild(t *testing.T) {
+	for name, tc := range map[string]struct {
+		builtModules modules.BuiltModules
+		passes       bool
+	}{
+		"alone":               {nil, true},
+		"nobody set anything": {modules.BuiltModules{clusterWithRules{}}, true},
+		"rules off":           {modules.BuiltModules{clusterWithRules{value: `{"crs":{"state":"off"}}`}}, true},
+		"rules on":            {modules.BuiltModules{clusterWithRules{value: `{"crs":{"state":"detect"}}`}}, false},
+		"not known":           {modules.BuiltModules{clusterWithRules{err: errors.New("disk")}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolver, _ := clientip.New(nil, nil)
+			g := request_path.New(request_path.Settings{Mode: decide.ModeAutoblock, Resolver: resolver})
+			s := NewHotPathService(config.HotPathConfig{}, &HotPathState{Gate: g, metrics: metrics.NoMetrics.Metrics(), log: slog.New(slog.DiscardHandler)}, resolver)
+			if err := s.Connect(tc.builtModules); err != nil {
+				t.Fatal(err)
+			}
+			s.TakeOver()
+			g.SetReady(true)
+			passed := false
+			w := httptest.NewRecorder()
+			g.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { passed = true })).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+			if passed != tc.passes || s.Loaded() != tc.passes || (w.Code == http.StatusServiceUnavailable) == tc.passes {
+				t.Errorf("passed %v, status %d, loaded %v", passed, w.Code, s.Loaded())
+			}
+		})
 	}
 }
 

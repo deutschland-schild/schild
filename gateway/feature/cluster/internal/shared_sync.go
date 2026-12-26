@@ -597,6 +597,7 @@ func (s *ClusterState) publishLocalSets(t sharedThing, name string, local map[st
 			s.sharedDue.Store(true)
 			break
 		}
+		s.noteValueInCluster(t.class, contract.EntryID(t.id, k))
 		s.setMark(t, k, v)
 		changed = true
 		sent++
@@ -634,6 +635,7 @@ func (s *ClusterState) publishLocalRemovals(t sharedThing, name string, local ma
 			s.sharedDue.Store(true)
 			break
 		}
+		s.noteValueInCluster(t.class, contract.EntryID(t.id, k))
 		s.dropMark(t, k)
 		changed = true
 		sent++

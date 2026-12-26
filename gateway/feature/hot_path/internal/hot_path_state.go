@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/config"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/admission/connlimit"
@@ -63,8 +63,11 @@ func NewHotPathState(c modules.SchildCore, settings config.HotPathConfig, resolv
 
 // connect is called by every config. Both are the same in each, and requests already use them
 // after the first.
-func (s *HotPathState) connect(m *metrics.Metrics, rules hot_path.RulesSwitch) {
-	s.connected.Do(func() { s.metrics, s.Gate.Metrics, s.Gate.RulesOff = m, m, rules.RulesOff })
+func (s *HotPathState) connect(m *metrics.Metrics, values cluster.ValuesInCluster) {
+	s.connected.Do(func() {
+		s.metrics, s.Gate.Metrics = m, m
+		s.Gate.RulesOff = (&rulesInCluster{values: values, log: s.log}).Off
+	})
 }
 
 // Destruct has nothing to close: the last stop ended the background work.

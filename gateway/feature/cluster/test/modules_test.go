@@ -5,6 +5,7 @@ package test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )
@@ -397,4 +399,44 @@ func TestTheDashboardNamesAMissingModule(t *testing.T) {
 			return slices.Contains(group_of_gateways.StateOf(g.H).Reasons(), "cluster_modules_differ")
 		})
 	}
+}
+
+// web-2 is a build without schild.waf. While the cluster has rules switched on it refuses every
+// request, because an attacker would get past them there. It needs no other gateway to know.
+func TestWithoutWAFRequestsAreRefusedWhileTheClusterHasRules(t *testing.T) {
+	nodes := group_of_gateways.NewGroup(t, "web-1", "web-2")
+	a, b := nodes[0], nodes[1]
+	b.Without = "schild.waf"
+	a.Start(t)
+	b.Start(t)
+	group_of_gateways.InService(t, a, b)
+	status := func() int {
+		resp := b.H.Visit(http.MethodGet, "/", "198.51.100.7", "", "")
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	answers := func(when string, want int) {
+		t.Helper()
+		b.H.WaitFor(fmt.Sprintf("%s: web-2 answers %d", when, want), func() bool { return status() == want })
+		if ready := b.H.Module[hot_path.HotPath]().Loaded(); ready != (want == http.StatusOK) {
+			t.Errorf("%s: web-2 says of itself that it can inspect requests: %v", when, ready)
+		}
+	}
+	answers("no rules", http.StatusOK)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"detect"}}`)
+	answers("rules on", http.StatusServiceUnavailable)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"off"}}`)
+	answers("rules off again", http.StatusOK)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"block"}}`)
+	answers("rules on again", http.StatusServiceUnavailable)
+
+	if err := a.H.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	restart(t, b, "schild.waf")
+	if got := status(); got != http.StatusServiceUnavailable {
+		t.Errorf("restarted with nobody reachable: web-2 answers %d", got)
+	}
+	restart(t, b, "")
+	b.H.WaitFor("web-2 has the module again and serves", func() bool { return status() == http.StatusOK })
 }

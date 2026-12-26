@@ -162,4 +162,5 @@ var (
 	_ host_commands.ProvidesHostCommands = (*ClusterService)(nil)
 	_ group.ProvidesJobsOfGroup          = (*ClusterService)(nil)
 	_ group.CalledFromHotPath            = (*ClusterService)(nil)
+	_ group.ValuesInCluster              = (*ClusterService)(nil)
 )

@@ -286,7 +286,6 @@ column one module that has it.
 | --- | --- | --- | --- |
 | `CalledFromHotPath` | service | What a feature does with a request, in the file `called_from_hot_path.go` of its top package. Found in `Connect`, called with every request | `accesslock` |
 | `hot_path.ProvidesFinishedStage` | service | Listens to the end of every request. The stage is taken in `Connect`, and called after each answer | `monitoring` |
-| `hot_path.RulesSwitch` | service | Says without the module `waf` whether the operator wants no rules. Found in `Connect`, called with every request in such a build | `storage` |
 
 ### Asked by `cluster`
 
@@ -342,6 +341,7 @@ without a prefix.
 | `audit_log.AuditLog` | service | Says who changed what. Every module with changes by people | `audit_log` |
 | `audit_log.SharedEntries` | service | The entries for the other gateways of the group. `cluster` asks | `audit_log` |
 | `cluster.Cluster` | service | Who this gateway is in its group, and the group | `cluster` |
+| `cluster.ValuesInCluster` | service | What the cluster agreed on for a key, also for a module the build lacks. `hot_path` asks without the module `waf` whether rules are switched on | `cluster` |
 | `cluster.ProvidesJobsOfGroup` | service | Where the group keeps the notes about its jobs and who may work. `jobs` asks | `cluster` |
 | `monitoring.Monitoring` | service | The numbers, the single requests and their settings. The APIs, `bots` and `storage` ask | `monitoring` |
 | `monitoring.PlansStorage` | factory | How much space the numbers may take. `storage` asks in its preflight check, before any `Build` | `monitoring` |

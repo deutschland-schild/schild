@@ -110,7 +110,8 @@ type ClusterState struct {
 	// alone (tests: parallel warm-start tests on slow CI runners).
 	firstSyncWaitNS atomic.Int64
 	// testClocks stands in for the clocks of the members in reach (tests).
-	testClocks atomic.Pointer[func() []time.Duration]
+	testClocks      atomic.Pointer[func() []time.Duration]
+	valuesInCluster valuesInCluster
 	// shared are the whole values the group shares (shared.go);
 	// sharedMu around taking and publishing them.
 	shared   []sharedThing

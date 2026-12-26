@@ -484,7 +484,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one. RFC-0174 answers it: the order is code in the module `hot_path`, which knows every stage by name
 - [x] Every module of the build runs, also when the config does not name it. The core no longer checks whether a missing module would be needed
-- [x] The gate refused requests in a build without `waf` when the group switched a rule repository on. Since 2026-12-26 such a build no longer hears of the rules of its group: requests pass without inspection, and the dashboard names the missing module. `hot_path.RulesSwitch` and `Gate.RulesOff` still exist and go with the work on the hot path
+- [x] The gate refuses requests in a build without `waf` while the group has a rule repository switched on. Since 2026-12-26 the hot path asks `cluster.ValuesInCluster` for that, which reads the records the node keeps. `hot_path.RulesSwitch`, which `storage` answered, is gone
 - [x] `allowlist`, `bots`, `crawlers`, `humancheck`, `geo`, `export`, `servercheck`, `dynamic_routes`
 - [x] `waf`: contract, `impl/` and `schild.waf`
 - [ ] `waf`: the rule exceptions out of `internal/app`; `waf_crs`, `waf_crowdsec` and `waf_local` as modules

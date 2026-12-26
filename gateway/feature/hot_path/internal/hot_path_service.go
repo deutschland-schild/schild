@@ -89,11 +89,11 @@ func (s *HotPathService) Connect(builtModules modules.BuiltModules) error {
 	if err != nil {
 		return err
 	}
-	rules, err := builtModules.FindOrAbsent(hot_path.NoRulesSwitch)
+	values, err := builtModules.FindOrAbsent(cluster.NoValuesInCluster)
 	if err != nil {
 		return err
 	}
-	s.state.connect(with.Metrics(), rules)
+	s.state.connect(with.Metrics(), values)
 	return nil
 }
 

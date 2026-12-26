@@ -283,6 +283,7 @@ func (s *ClusterState) startSharedState(ctx context.Context) {
 	for _, class := range []string{contract.ClassSettings, contract.ClassAccess, contract.ClassLogins} {
 		s.node.On(class, s.noteShared)
 	}
+	s.node.On(contract.ClassSettings, func(rec *contract.Record) { s.noteValueInCluster(rec.Class, rec.ID) })
 	s.node.On(contract.ClassErasure, func(rec *contract.Record) { s.takeErasure(context.Background(), rec) })
 	s.node.On(contract.ClassRoutes, s.takeGroupRoute)
 	// Before the mesh runs: see lookAtModules and migrateMarks.
