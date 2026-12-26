@@ -29,7 +29,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/humancheck/caddymodule"                // schild.humancheck
 	_ "github.com/deutschland-schild/schild/gateway/feature/integrationapi/caddymodule"            // schild.integrationapi
 	_ "github.com/deutschland-schild/schild/gateway/feature/jobs/caddymodule"                      // schild.jobs
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/caddymodule"          // schild.metrics
+	_ "github.com/deutschland-schild/schild/gateway/feature/metrics/caddymodule"                   // schild.metrics
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule"       // schild.monitoring
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/released_clients/caddymodule" // schild.released_clients
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/caddymodule"      // schild.servercheck

@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
 )
 
 // MetricsState holds the counters of the gateway. It outlives a reload, or they would

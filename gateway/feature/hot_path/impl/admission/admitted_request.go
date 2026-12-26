@@ -6,7 +6,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )
 

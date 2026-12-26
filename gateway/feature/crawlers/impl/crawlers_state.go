@@ -12,7 +12,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 )
 
 // CrawlersState has the policies in force and counts what they did. It outlives a reload:

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 )
 
 // AccessLockState holds the protections in force, and the wrong passwords it has counted. It

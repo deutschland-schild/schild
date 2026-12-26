@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
 )
 
 // Every metric of body-limits.md section 6 is on the metrics port, also

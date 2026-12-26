@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 )
 
 // An address beyond this host is served, and the log warns: everybody who reaches it reads

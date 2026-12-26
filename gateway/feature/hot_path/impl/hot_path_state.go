@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/connlimit"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/admission/memlimit"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/impl/request_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )

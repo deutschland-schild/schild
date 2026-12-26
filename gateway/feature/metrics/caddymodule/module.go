@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 
