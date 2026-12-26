@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
 )
 
 // SharedValues are the policies of all websites. Each website is an entry of its own, so two
@@ -24,7 +23,7 @@ func (s *CrawlersService) TakePolicies(ctx context.Context, old, shared []byte) 
 		}
 	}
 	if policies.Entries == nil {
-		policies.Entries = map[string]*crawlers.StoredPolicy{}
+		policies.Entries = map[string]*StoredPolicy{}
 	}
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()

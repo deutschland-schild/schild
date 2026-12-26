@@ -9,6 +9,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
@@ -46,7 +47,17 @@ type policiesInForce struct {
 // is written to schild.db first, then it replaces the copy: a value in use is never
 // changed, clone it.
 type PersistentCrawlersState struct {
-	Entries map[string]*crawlers.StoredPolicy `json:"entries"`
+	Entries map[string]*StoredPolicy `json:"entries"`
+}
+
+// StoredPolicy is the policy of one website, and who set it last.
+type StoredPolicy struct {
+	Policy     cc.Policy   `json:"policy"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+	Actor      author.Kind `json:"actor"` // dashboard | agent
+	User       string      `json:"user,omitempty"`
+	TokenID    string      `json:"token_id,omitempty"`
+	TokenLabel string      `json:"token_label,omitempty"`
 }
 
 // StoreKey is the schild.db row of the policies.
@@ -61,7 +72,7 @@ func NewCrawlersState(botCatalogue bots.Bots, now time.Time) *CrawlersState {
 }
 
 func NewPersistentCrawlersState() *PersistentCrawlersState {
-	return &PersistentCrawlersState{Entries: map[string]*crawlers.StoredPolicy{}}
+	return &PersistentCrawlersState{Entries: map[string]*StoredPolicy{}}
 }
 
 // Destruct takes the counts out of the metrics, when no config uses them any more.
@@ -118,7 +129,7 @@ func (c *CrawlersState) IsKnownBot(id string) bool {
 func (c *CrawlersState) CurrentPolicies() *PersistentCrawlersState { return c.inForce.Load().policies }
 
 // StoredPolicyOf returns nil for a website without a policy.
-func (c *CrawlersState) StoredPolicyOf(website string) *crawlers.StoredPolicy {
+func (c *CrawlersState) StoredPolicyOf(website string) *StoredPolicy {
 	return c.CurrentPolicies().Entries[website]
 }
 
@@ -307,7 +318,7 @@ func (c *CrawlersState) totalOutcomes() []BotOutcomeCounts {
 
 // clone copies deep enough to change entries.
 func (s *PersistentCrawlersState) clone() *PersistentCrawlersState {
-	copied := &PersistentCrawlersState{Entries: make(map[string]*crawlers.StoredPolicy, len(s.Entries))}
+	copied := &PersistentCrawlersState{Entries: make(map[string]*StoredPolicy, len(s.Entries))}
 	for website, stored := range s.Entries {
 		copiedPolicy := *stored
 		copiedPolicy.Policy = stored.Policy.Clone()

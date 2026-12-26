@@ -15,7 +15,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
-	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/dynamic_routestest"
 	"github.com/deutschland-schild/schild/gateway/feature/events"
@@ -122,7 +121,7 @@ func CrawlersOf(t testing.TB, gw *core.Gateway) *crawlerstest.CrawlersService {
 
 func BlockTraining(t *testing.T, s *crawlerstest.CrawlersService, website string) {
 	t.Helper()
-	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
+	if _, err := s.SetPolicy(t.Context(), website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlerstest.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 }

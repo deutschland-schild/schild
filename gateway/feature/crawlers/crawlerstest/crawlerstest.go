@@ -24,3 +24,6 @@ type PersistentCrawlersState = internal.PersistentCrawlersState
 func NewPersistentCrawlersState() *PersistentCrawlersState {
 	return internal.NewPersistentCrawlersState()
 }
+
+// StoredPolicy is the policy of one website, and who set it last.
+type StoredPolicy = internal.StoredPolicy

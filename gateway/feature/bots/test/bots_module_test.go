@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/internal"
-	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -52,7 +52,7 @@ func TestReloadOfBots(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
 	website := h.Gateway.Websites().Websites[0].ID
-	if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
+	if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(t.Context(), website, cc.Input{Impersonators: cc.Block}.Next, crawlerstest.PolicyChange{Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	// A client that says it is Googlebot: an impersonator by the address ranges,

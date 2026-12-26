@@ -65,7 +65,7 @@ func crawlerEnv(t *testing.T, mode string, p *cc.Policy) (*tenv, *crawlerstest.C
 	c := crawlerstest.NewCrawlersState(&botstest.BotsService{BotDetector: eng}, time.Now())
 	if p != nil {
 		st := crawlerstest.NewPersistentCrawlersState()
-		st.Entries["shop.example"] = &crawlers_contract.StoredPolicy{Policy: *p, Actor: author.Dashboard}
+		st.Entries["shop.example"] = &crawlerstest.StoredPolicy{Policy: *p, Actor: author.Dashboard}
 		if unk := c.ReplacePolicies(st); len(unk) > 0 {
 			t.Fatalf("unknown bots %v", unk)
 		}
@@ -374,7 +374,7 @@ func BenchmarkCrawlerCheck(b *testing.B) {
 	c := crawlerstest.NewCrawlersState(&botstest.BotsService{BotDetector: eng}, time.Now())
 	st := crawlerstest.NewPersistentCrawlersState()
 	for _, w := range []string{"shop.example", "blog.example", "verein.example"} {
-		st.Entries[w] = &crawlers_contract.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
+		st.Entries[w] = &crawlerstest.StoredPolicy{Policy: cc.Policy{Categories: map[string]string{"ai_training": cc.Block}, Impersonators: cc.Block}}
 	}
 	c.ReplacePolicies(st)
 	a := netip.MustParseAddr(otherIP)

@@ -14,7 +14,6 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
-	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -129,7 +128,7 @@ func TestGroupSharesCrawlerPolicies(t *testing.T) {
 	const key = crawlerstest.CrawlerPoliciesStoreKey
 	set := func(g *group_of_gateways.GroupNode, categories map[string]string) {
 		t.Helper()
-		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard, User: "admin"}); err != nil {
+		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: categories}.Next, crawlerstest.PolicyChange{Actor: author.Dashboard, User: "admin"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -219,7 +218,7 @@ func TestGroupKeepsWebsiteMapsOfANodeThatJoinsOneWithEmptyMaps(t *testing.T) {
 	fill := func(h *apptest.Harness) string {
 		t.Helper()
 		website := h.Gateway.Websites().Websites[0].ID
-		if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
+		if _, err := apptest.CrawlersOf(t, h.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlerstest.PolicyChange{Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(ctx, website, accesslocktest.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {

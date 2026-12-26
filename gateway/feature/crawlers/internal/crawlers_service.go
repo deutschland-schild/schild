@@ -86,7 +86,7 @@ func (s *CrawlersService) Load(ctx context.Context) error {
 			return fmt.Errorf("crawler policies: %w", err)
 		}
 		if policies.Entries == nil {
-			policies.Entries = map[string]*crawlers.StoredPolicy{}
+			policies.Entries = map[string]*StoredPolicy{}
 		}
 	}
 	s.ReplacePolicies(policies)
@@ -116,16 +116,19 @@ func (s *CrawlersService) Stop() {}
 // behind. One that blocks nothing does not count: nobody would miss it.
 func (s *CrawlersService) HasSettings(website string) bool { return s.CompiledPolicyOf(website) != nil }
 
+// errUnknownWebsite: this gateway has no such website.
+var errUnknownWebsite = errors.New("unknown website")
+
 // SetPolicy changes the policy of a website. next gets the stored policy and returns the new
 // one, which is in force before SetPolicy returns. A validation error is a *FieldError of
 // contract/crawlers; its Field "website" means that not every request of the website runs
 // through schild.
-func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change crawlers.PolicyChange) (*crawlers.StoredPolicy, error) {
+func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next func(current cc.Policy) (cc.Policy, error), change PolicyChange) (*StoredPolicy, error) {
 	s.changeLock.Lock()
 	defer s.changeLock.Unlock()
 	known, ok := s.core.Websites().Website(website)
 	if !ok {
-		return nil, crawlers.ErrUnknownWebsite
+		return nil, errUnknownWebsite
 	}
 	if known.Protection != websites.Protected {
 		return nil, &cc.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
@@ -145,7 +148,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 	policy = policy.Normalize()
 	now := time.Now().UTC()
 	changed := current.clone()
-	stored := &crawlers.StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
+	stored := &StoredPolicy{Policy: policy, UpdatedAt: now, Actor: change.Actor, User: change.User, TokenID: change.TokenID, TokenLabel: change.TokenLabel}
 	changed.Entries[website] = stored
 	if err := s.storePolicies(ctx, changed, website, old, policy, change); err != nil {
 		return nil, fmt.Errorf("crawler policy not stored: %w", err)
@@ -161,7 +164,7 @@ func (s *CrawlersService) SetPolicy(ctx context.Context, website string, next fu
 
 // storePolicies writes policies, in which the one of website went from old to policy, with its
 // audit entry crawlers.set: the policy as the API shows it, and the preset it came from.
-func (s *CrawlersService) storePolicies(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change crawlers.PolicyChange) error {
+func (s *CrawlersService) storePolicies(ctx context.Context, policies *PersistentCrawlersState, website string, old, policy cc.Policy, change PolicyChange) error {
 	value, err := json.Marshal(policies)
 	if err != nil {
 		return err
