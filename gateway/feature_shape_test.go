@@ -48,14 +48,13 @@ var exportsMoreThanNeeded = []string{
 // parties"). TestCodeOfAFeatureIsInternal fails for one that is renamed and still listed, and for
 // an impl that is not listed, so the list only shrinks.
 var stillNamedImpl = map[string]string{
-	"audit_log":      "storage/store imports audit_log_tables, until the tables lie with their owners (RFC-0174)",
-	"behaviour":      "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",
-	"dashboard":      "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
-	"events":         "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
-	"hot_path":       "renamed next, when tests outside use a test package of the feature",
-	"preflight":      "cmd/schild makes the checks of preflight before Caddy starts",
-	"status_command": "renamed next, when tests outside use a test package of the feature",
-	"waf":            "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
+	"audit_log": "storage/store imports audit_log_tables, until the tables lie with their owners (RFC-0174)",
+	"behaviour": "storage/store imports behaviour_tables, until the tables lie with their owners (RFC-0174)",
+	"dashboard": "storage/store imports dashboard_tables, until the tables lie with their owners (RFC-0174)",
+	"events":    "storage/store imports events_tables, until the tables lie with their owners (RFC-0174)",
+	"hot_path":  "renamed next, when tests outside use a test package of the feature",
+	"preflight": "cmd/schild makes the checks of preflight before Caddy starts",
+	"waf":       "storage/store imports waf_tables, until the tables lie with their owners (RFC-0174)",
 }
 
 // codeFolder is the folder below feature/<name> that holds its code.

@@ -4,10 +4,10 @@ package caddymodule
 
 import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
-	"github.com/deutschland-schild/schild/gateway/feature/status_command/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/status_command/internal"
 )
 
 func init() {
-	command_line.Register(impl.StatusCommand)
-	command_line.Register(impl.HealthCommand)
+	command_line.Register(internal.StatusCommand)
+	command_line.Register(internal.HealthCommand)
 }

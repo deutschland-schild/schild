@@ -182,7 +182,7 @@ export const packageNotes: Record<string, string> = {
   'feature/setup_wizard/internal': 'Writes the first Caddyfile of a server and prints the next steps.',
   'feature/status_command': 'Says what schild status and schild health answer.',
   'feature/status_command/caddymodule': 'Registers schild status and schild health as commands.',
-  'feature/status_command/impl': 'Says on the host how the gateway is doing.',
+  'feature/status_command/internal': 'Says on the host how the gateway is doing.',
   'feature/storage': 'Hands the open database of the gateway to the other modules, and opens it for reading.',
   'feature/storage/caddymodule': 'Registers the storage as a Caddy module.',
   'feature/storage/config': 'Holds the settings of the storage with their defaults and checks.',
