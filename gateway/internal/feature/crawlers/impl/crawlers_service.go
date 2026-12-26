@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"

@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"

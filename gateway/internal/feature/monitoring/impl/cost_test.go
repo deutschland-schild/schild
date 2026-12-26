@@ -12,7 +12,7 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 

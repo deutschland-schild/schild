@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 )
 
 // Two configs at the same time, as during a reload, share what the gateway

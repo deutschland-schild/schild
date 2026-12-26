@@ -9,9 +9,9 @@ import (
 
 	contractbots "github.com/deutschland-schild/schild/contract/bots"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	bots_contract "github.com/deutschland-schild/schild/gateway/internal/feature/bots"
-	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
+	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
+	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 )
 

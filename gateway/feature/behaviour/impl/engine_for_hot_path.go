@@ -5,7 +5,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 )
 
 // EngineForHotPath is the engine with what it needs of others for a request.

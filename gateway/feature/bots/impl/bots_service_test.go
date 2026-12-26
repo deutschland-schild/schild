@@ -15,8 +15,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
+	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/impl/published_ranges"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 

@@ -6,7 +6,7 @@ import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 )
 
 // What the tests of a gateway and of a group ask the module. A release build

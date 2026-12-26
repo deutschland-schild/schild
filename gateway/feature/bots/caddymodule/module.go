@@ -8,8 +8,8 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 )
 
 func init() {

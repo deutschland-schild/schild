@@ -6,7 +6,7 @@ import (
 
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 )
 
 // CompiledPolicy is the policy of one website, made for the gate: the check of a request

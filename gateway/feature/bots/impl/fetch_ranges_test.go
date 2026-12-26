@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/msg"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl/published_ranges"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/impl/published_ranges"
 )
 
 // The optional range fetch swaps in fresh snapshots that pass the contract

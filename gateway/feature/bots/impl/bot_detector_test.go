@@ -20,7 +20,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/vectors"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
 )
 
 func boolp(b bool) *bool { return &b }
@@ -163,7 +163,7 @@ func engineResult(t testing.TB, e *BotDetector, ua string, a netip.Addr, fcName 
 // Every valid bot-match vector gives the expected result through the
 // detector, and the same as the contract.
 func TestBotMatchVectors(t *testing.T) {
-	files, _ := filepath.Glob("../../../../../contracts/vectors/bot-match/valid/*.json")
+	files, _ := filepath.Glob("../../../../contracts/vectors/bot-match/valid/*.json")
 	if len(files) == 0 {
 		t.Skip("vectors not present")
 	}
@@ -312,7 +312,7 @@ func sameMatch(t *testing.T, e *BotDetector, c *bots.Catalogue, ua string) {
 func TestMatchEqualsContract(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
 	cats := []*bots.Catalogue{shipped(t)}
-	files, _ := filepath.Glob("../../../../../contracts/vectors/bot-match/valid/*.json")
+	files, _ := filepath.Glob("../../../../contracts/vectors/bot-match/valid/*.json")
 	if len(files) > 0 {
 		v, err := vectors.Load(files[0])
 		if err != nil {

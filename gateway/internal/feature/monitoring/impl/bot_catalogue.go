@@ -4,7 +4,7 @@ import (
 	"net/netip"
 
 	"github.com/deutschland-schild/schild/contract/requests"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 

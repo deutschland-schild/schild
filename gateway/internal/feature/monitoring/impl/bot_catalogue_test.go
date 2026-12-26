@@ -8,8 +8,8 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
-	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
+	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
+	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/uaclass"
 )
 
