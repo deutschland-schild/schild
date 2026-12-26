@@ -69,7 +69,6 @@ var stillNamedImpl = map[string]string{
 	"metrics":           "renamed next, when tests outside use a test package of the feature",
 	"monitoring":        "renamed next, when tests outside use a test package of the feature",
 	"preflight":         "cmd/schild makes the checks of preflight before Caddy starts",
-	"released_clients":  "renamed next, when tests outside use a test package of the feature",
 	"servercheck":       "renamed next, when tests outside use a test package of the feature",
 	"setup_wizard":      "renamed next, when tests outside use a test package of the feature",
 	"status_command":    "renamed next, when tests outside use a test package of the feature",

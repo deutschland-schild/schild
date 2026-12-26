@@ -8,14 +8,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/released_clients/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(ReleasedClientsServiceFactory))
 }
 
-var releasedClientsStates = state_pool.New[*impl.ReleasedClientsState]()
+var releasedClientsStates = state_pool.New[*internal.ReleasedClientsState]()
 
 // ReleasedClientsServiceFactory is the Caddy module schild.released_clients. Caddy makes one
 // for every config, and Build makes the ReleasedClientsService that runs. It has no settings.
@@ -27,7 +27,7 @@ func (*ReleasedClientsServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*ReleasedClientsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewReleasedClientsService(c, releasedClientsStates.Take(c, impl.NewReleasedClientsState)), nil
+	return internal.NewReleasedClientsService(c, releasedClientsStates.Take(c, internal.NewReleasedClientsState)), nil
 }
 
 var _ modules.SchildServiceFactory = (*ReleasedClientsServiceFactory)(nil)

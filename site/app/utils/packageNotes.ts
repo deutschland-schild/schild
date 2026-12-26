@@ -166,7 +166,7 @@ export const packageNotes: Record<string, string> = {
   'feature/preflight/impl': 'Finds what would keep the gateway from starting, for schild preflight and schild run.',
   'feature/released_clients': 'Defines what others can ask about the clients the operator released.',
   'feature/released_clients/caddymodule': 'Registers the released clients as a Caddy module.',
-  'feature/released_clients/impl': 'Holds the clients the operator released for a time.',
+  'feature/released_clients/internal': 'Holds the clients the operator released for a time.',
   'feature/released_clients/released_clientstest': 'Offers the tests of others what they need of the released clients.',
   'feature/servercheck': 'Defines what others can ask the server check.',
   'feature/servercheck/caddymodule': 'Registers the server check as a Caddy module.',

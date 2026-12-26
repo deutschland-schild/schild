@@ -3,13 +3,13 @@
 package released_clientstest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/released_clients/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients/internal"
 )
 
 // ReleasedClientsState holds the released clients, and outlives a reload.
-type ReleasedClientsState = impl.ReleasedClientsState
+type ReleasedClientsState = internal.ReleasedClientsState
 
 // NewReleasedClientsState has no client yet.
 func NewReleasedClientsState() *ReleasedClientsState {
-	return impl.NewReleasedClientsState()
+	return internal.NewReleasedClientsState()
 }
