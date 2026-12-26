@@ -8,7 +8,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes"
 )
 
 // DashboardEndpoints are the operations on routes. The reads answer 503 when the gateway does not
@@ -88,9 +87,9 @@ func (s *DynamicRoutesService) deleteRoute(w http.ResponseWriter, r *http.Reques
 //     load.
 func routeProblem(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, dynamic_routes.ErrHostTaken):
+	case errors.Is(err, ErrHostTaken):
 		dashboard.WriteProblem(w, http.StatusConflict, "conflict", err.Error(), nil)
-	case errors.Is(err, dynamic_routes.ErrNotStored), errors.Is(err, dynamic_routes.ErrUnreadable):
+	case errors.Is(err, ErrNotStored), errors.Is(err, ErrUnreadable):
 		dashboard.WriteProblem(w, http.StatusServiceUnavailable, "route_not_stored", err.Error(), nil)
 	default:
 		dashboard.WriteProblem(w, http.StatusBadRequest, "route_rejected", err.Error(), nil)

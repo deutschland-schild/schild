@@ -11,7 +11,6 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 	"github.com/deutschland-schild/schild/contract/routes"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/dynamic_routes"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -117,7 +116,7 @@ func (m *DynamicRoutesState) sharedHostLocked(r routes.Route) error {
 	for _, id := range ids {
 		for _, h := range m.view[id].Hosts {
 			if hosts[h] {
-				return &routeError{refusal: dynamic_routes.ErrHostTaken, cause: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
+				return &routeError{refusal: ErrHostTaken, cause: fmt.Errorf("host %q is claimed by both route %q and %q; a host belongs to one route", h, id, r.ID)}
 			}
 		}
 	}

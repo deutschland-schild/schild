@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/routes"
-	dynamic_routes_contract "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes"
 	dynamic_routes "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/internal"
 )
 
@@ -336,9 +335,9 @@ func FakeRouteLoads(dataDir string) *RouteLoads {
 
 // The errors of a refused call.
 var (
-	RouteHostTaken  = dynamic_routes_contract.ErrHostTaken
-	RouteNotStored  = dynamic_routes_contract.ErrNotStored
-	RouteUnreadable = dynamic_routes_contract.ErrUnreadable
+	RouteHostTaken  = dynamic_routes.ErrHostTaken
+	RouteNotStored  = dynamic_routes.ErrNotStored
+	RouteUnreadable = dynamic_routes.ErrUnreadable
 )
 
 // RouteCode is which of them err is, nil for none.
