@@ -1,7 +1,7 @@
-package impl
+package internal
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 

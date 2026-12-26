@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"compress/gzip"
@@ -20,7 +20,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	metrics_config "github.com/deutschland-schild/schild/gateway/feature/metrics/config"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics/metricstest"

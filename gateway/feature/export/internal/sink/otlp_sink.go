@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
 )
 
 // OTLPSink sends each batch as one HTTP request (OTLP logs, JSON, gzip). It works with:

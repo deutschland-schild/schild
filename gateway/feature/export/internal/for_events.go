@@ -1,8 +1,8 @@
-package impl
+package internal
 
 import (
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
 )
 
 // OnEventsStored queues events. It never waits for a sink: what does not fit into a

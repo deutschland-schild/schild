@@ -8,7 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/feature/export/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/export/internal"
 )
 
 func init() {
@@ -36,7 +36,7 @@ func (m *ExportServiceFactory) Provision(caddy.Context) error {
 func (m *ExportServiceFactory) Validate() error { return m.Check() }
 
 func (m *ExportServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	e, err := impl.NewExportService(m.ExportConfig, c.NodeName, c.Log)
+	e, err := internal.NewExportService(m.ExportConfig, c.NodeName, c.Log)
 	if err != nil {
 		return nil, err // not e: a nil pointer is no nil interface
 	}
