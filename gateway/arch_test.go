@@ -533,6 +533,34 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 	})
 }
 
+// isTestPackage reports whether pkg is what a feature offers the tests of others:
+// feature/<name>/<name>test, and audittest of the audit log.
+func isTestPackage(pkg string) bool {
+	feature := featureOf(pkg)
+	return feature != "" && (pkg == "feature/"+feature+"/"+feature+"test" || pkg == "feature/audit_log/audittest")
+}
+
+// TestTestPackagesAreForTests: what a feature offers the tests of others is imported by tests, by
+// their harness, by another such package and by the programs for the build. So no gateway has it.
+func TestTestPackagesAreForTests(t *testing.T) {
+	imported := 0
+	for _, file := range parseGateway(t).files {
+		for _, spec := range file.syntax.Imports {
+			target, ours := strings.CutPrefix(strings.Trim(spec.Path.Value, `"`), modulePrefix)
+			if !ours || !isTestPackage(target) {
+				continue
+			}
+			imported++
+			if !file.isTest && !isTestPackage(file.folder) && !strings.HasPrefix(file.folder+"/", "internal/apptest/") && !strings.HasPrefix(file.folder, "internal/tools/") {
+				t.Errorf("%s: %s is for tests only", file.position(spec), target)
+			}
+		}
+	}
+	if imported == 0 {
+		t.Error("nothing imports a test package of a feature: the test does not see them any more")
+	}
+}
+
 // TestNoInitInFeaturesOrApp enforces explicit wiring instead of hidden init()
 // registration magic in the app, the featurePackages and the contracts between modules.
 func TestNoInitInFeaturesOrApp(t *testing.T) {
