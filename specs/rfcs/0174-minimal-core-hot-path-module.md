@@ -370,7 +370,7 @@ status.example {
   | Findings about the host | their owners, through `preflight` |
 
 - **Dynamic routes** go the same way. They are a table in `schild.db`; the file `routes.json` goes. The factory of `dynamic_routes` opens the table for reading, makes site blocks from it and gives them in step 2. A changed route triggers a reload.
-- **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/internal/reload_socket`.
+- **A reload loses no request:** the listening socket stays the same over every change of the config. The code lies in `feature/hot_path/internal/reload_socket`. This holds on Linux, the target system. On a Mac single connections can break under load, which is accepted (decided on 2026-12-26).
 - **Open WebSockets outlive a reload.** Schild sets `stream_close_delay` to 5 minutes in every `reverse_proxy` that has none. A value of the operator always wins. It holds for every site block, because a reload replaces the whole config: a changed dynamic route would otherwise end the WebSockets of the operator's websites. The rule lies in `hot_path/internal/for_caddy_config.go`.
   - Caddy has no metric for it. The hot path counts itself, because it holds every request until its stream ends: open streams per website, how many of them on a replaced config, and streams a reload ended.
   - A stop of the process does not wait for this delay and cuts the streams.
