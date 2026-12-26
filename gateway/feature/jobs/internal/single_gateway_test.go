@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl_test
+package internal_test
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/jobs"
-	"github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -30,14 +30,14 @@ func (c *testClock) add(d time.Duration) {
 
 // oncePerPeriod runs a job besides those of the modules of h.
 func oncePerPeriod(ctx context.Context, h *apptest.Harness, name string, schedule func() jobs.Schedule, run func(context.Context, *jobs.Run) error) {
-	h.Module[*impl.JobsService]().OncePerPeriod(ctx, cluster.NoJobsOfGroup, jobs.GroupJob{Name: name, Schedule: schedule, Run: run})
+	h.Module[*internal.JobsService]().OncePerPeriod(ctx, cluster.NoJobsOfGroup, jobs.GroupJob{Name: name, Schedule: schedule, Run: run})
 }
 
 // A single gateway runs a task once per period, also across a restart: when
 // it last ran is in schild.db.
 func TestSingleGatewayRunsATaskOncePerPeriodAcrossARestart(t *testing.T) {
 	clock := &testClock{t: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
-	t.Cleanup(impl.SetClock(clock.now, 5*time.Millisecond))
+	t.Cleanup(internal.SetClock(clock.now, 5*time.Millisecond))
 	var runs atomic.Int32
 	sched := func() jobs.Schedule { return jobs.Schedule{Every: time.Hour} }
 	run := func(context.Context, *jobs.Run) error { runs.Add(1); return nil }
@@ -78,7 +78,7 @@ func TestSingleGatewayTakesUpAFailedRunWhereItStopped(t *testing.T) {
 	// days after the period (a fixed date fails from then on), and the test
 	// must not run into the next period.
 	clock := &testClock{t: time.Now().UTC().Truncate(24 * time.Hour).Add(10 * time.Hour)}
-	t.Cleanup(impl.SetClock(clock.now, 5*time.Millisecond))
+	t.Cleanup(internal.SetClock(clock.now, 5*time.Millisecond))
 	h := apptest.New(t, apptest.Options{})
 	var mu sync.Mutex
 	sent := map[string]int{}

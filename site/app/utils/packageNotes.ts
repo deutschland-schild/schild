@@ -145,7 +145,7 @@ export const packageNotes: Record<string, string> = {
   'feature/integrationapi/integrationapitest': 'Offers the tests of others what they need of the integration API.',
   'feature/jobs': 'Defines work that is done once per period, also in a group.',
   'feature/jobs/caddymodule': 'Registers the jobs as a Caddy module.',
-  'feature/jobs/impl': 'Schedules recurring work on standalone gateways and in clusters.',
+  'feature/jobs/internal': 'Schedules recurring work on standalone gateways and in clusters.',
   'feature/jobs/jobstest': 'Offers the tests of others what they need of the jobs of a group.',
   'feature/metrics': 'Holds the counters of the gateway in Prometheus format.',
   'feature/metrics/caddymodule': 'Registers the metrics as a Caddy module.',

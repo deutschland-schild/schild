@@ -8,14 +8,14 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/jobs/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/jobs/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(JobsServiceFactory))
 }
 
-var jobsStates = state_pool.New[*impl.JobsState]()
+var jobsStates = state_pool.New[*internal.JobsState]()
 
 // JobsServiceFactory is the Caddy module schild.jobs. Caddy makes an empty one for every
 // config, and Build makes the JobsService that runs.
@@ -27,7 +27,7 @@ func (*JobsServiceFactory) CaddyModule() caddy.ModuleInfo {
 }
 
 func (*JobsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewJobsService(jobsStates.Take(c, func() *impl.JobsState { return impl.NewJobsState(c) })), nil
+	return internal.NewJobsService(jobsStates.Take(c, func() *internal.JobsState { return internal.NewJobsState(c) })), nil
 }
 
 var _ modules.SchildServiceFactory = (*JobsServiceFactory)(nil)

@@ -35,7 +35,7 @@
 //   - While a run works it says so. When it is silent for Schedule.Grace, it broke off, and
 //     whoever leads then takes it up again.
 //   - In a group whose nodes cannot reach each other a job may run on both sides.
-//   - A reload does not break off a run (impl.JobsState). Each look asks the module of the
+//   - A reload does not break off a run (internal.JobsState). Each look asks the module of the
 //     config that runs.
 //   - The jobs start after the node of the group and end before it: it keeps their notes.
 //   - A build without this module does no such work. The keys of humancheck then change only
