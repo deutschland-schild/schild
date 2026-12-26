@@ -20,7 +20,7 @@ Installing a released gateway is described for users in [docs/gateway/00-install
 Most bug fixes and feature changes need no Docker testlab:
 
 ```sh
-mise run //gateway:test:unit      # fast Go unit tests across gateway/internal/..., without whole gateways (< 15 s)
+mise run //gateway:test:unit      # fast Go unit tests across gateway/internal/... and the architecture tests of gateway/, without whole gateways (< 15 s)
 cd gateway && go test .           # architecture, shape & quality guardrails (quality budgets: 0/0/0)
 mise run //contract:test:vectors  # verify 2,520+ Go <-> Python contract vectors
 mise run //dashboard:check        # dashboard typecheck, lint, unit tests, build
