@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
 )
 
 // GeoService is the geo database of one config:

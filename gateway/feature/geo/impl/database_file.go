@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
 )
 
 // FindDatabaseFile returns the country database that is opened for path: the file itself or

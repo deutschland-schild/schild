@@ -25,7 +25,7 @@ import (
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
 	events_impl "github.com/deutschland-schild/schild/gateway/feature/events/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
+	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"

@@ -3,7 +3,7 @@ package impl
 import (
 	"encoding/json"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
 )
 
 // overviewGeoDB describes the geo database (v0.5: provider and download state;

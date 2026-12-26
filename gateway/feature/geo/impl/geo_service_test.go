@@ -16,10 +16,10 @@ import (
 	"time"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/database_record"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/test_databases"
 )
 
 func waitFor(t *testing.T, what string, ok func() bool) {

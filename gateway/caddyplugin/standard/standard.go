@@ -24,7 +24,7 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/dynamic_routes/caddymodule"            // schild.dynamic_routes
 	_ "github.com/deutschland-schild/schild/gateway/feature/events/caddymodule"                    // schild.events
 	_ "github.com/deutschland-schild/schild/gateway/feature/export/caddymodule"                    // schild.export
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/geo/caddymodule"              // schild.geo
+	_ "github.com/deutschland-schild/schild/gateway/feature/geo/caddymodule"                       // schild.geo
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"         // schild.hot_path
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/caddymodule"       // schild.humancheck
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/integrationapi/caddymodule"   // schild.integrationapi

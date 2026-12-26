@@ -9,7 +9,7 @@ import (
 	"time"
 
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
 )
 
 // TestGeoDBMatchesContract: every geo source state is a valid

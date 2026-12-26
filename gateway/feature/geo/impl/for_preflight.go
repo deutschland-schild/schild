@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/preflight"
 )
 

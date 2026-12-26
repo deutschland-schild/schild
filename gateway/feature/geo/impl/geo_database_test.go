@@ -8,8 +8,8 @@ import (
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/test_databases"
 )
 
 func TestFixtureLookup(t *testing.T) {

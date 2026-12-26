@@ -62,11 +62,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
+	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // Harness is a running schild with a test backend.

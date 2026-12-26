@@ -14,8 +14,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
+	geo "github.com/deutschland-schild/schild/gateway/feature/geo/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	geo "github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl"
 )
 
 // FEAT-05 end to end through the gate, the app and the dashboard API:

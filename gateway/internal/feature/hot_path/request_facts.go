@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
 )
 
 // RequestFacts is what the hot path knows of a request before anybody checks it. Only the

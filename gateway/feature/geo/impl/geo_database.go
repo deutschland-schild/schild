@@ -12,8 +12,8 @@ import (
 	"time"
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/database_record"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/database_record"
 	"github.com/oschwald/maxminddb-golang/v2"
 )
 

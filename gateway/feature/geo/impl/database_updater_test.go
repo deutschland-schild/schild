@@ -21,9 +21,9 @@ import (
 
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/impl/test_databases"
+	"github.com/deutschland-schild/schild/gateway/feature/geo"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/impl/test_databases"
 	"github.com/maxmind/mmdbwriter/mmdbtype"
 )
 

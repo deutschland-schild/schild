@@ -44,7 +44,7 @@ var (
 		"feature/dynamic_routes",
 		"feature/events",
 		"feature/export",
-		"internal/feature/geo",
+		"feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/jobs",
@@ -68,7 +68,7 @@ var (
 		"internal/lib/clientip",
 		"internal/lib/decide",
 		"internal/host/failopen",
-		"internal/feature/geo",
+		"feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/humancheck/impl/interstitial_page",
 		"internal/feature/metrics",
@@ -113,7 +113,7 @@ var (
 		"feature/dynamic_routes",
 		"feature/events",
 		"feature/events/stored_events",
-		"internal/feature/geo",
+		"feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/hot_path/hard_limits",
 		"internal/feature/humancheck",
@@ -150,7 +150,7 @@ var (
 		"feature/dynamic_routes",
 		"feature/events",
 		"feature/export",
-		"internal/feature/geo",
+		"feature/geo",
 		"internal/feature/hot_path",
 		"internal/feature/humancheck",
 		"internal/feature/integrationapi",
@@ -428,7 +428,7 @@ func TestModuleImports(t *testing.T) {
 // of the hot path names them, and they need nothing of the hot path (RFC-0174, 3.6).
 var factsOfRequests = []string{
 	"feature/allowlist",
-	"internal/feature/geo",
+	"feature/geo",
 }
 
 // TestHotPathImportsContractsOnly: of every other feature the hot path imports only the top

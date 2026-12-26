@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/geo/config"
+	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
 )
 
 func TestDownloadLines(t *testing.T) {
