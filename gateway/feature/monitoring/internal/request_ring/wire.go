@@ -1,9 +1,11 @@
-package reqring
+package request_ring
 
 import (
 	"encoding/binary"
 	"errors"
 	"net/netip"
+
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
 // The compact form in which the nodes of a group hand each other the
@@ -39,8 +41,8 @@ const (
 
 // Bounds of a block the decoder takes.
 const (
-	// WireMaxText is the longest text of an entry.
-	WireMaxText = 4096
+	// wireMaxText is the longest text of an entry.
+	wireMaxText = 4096
 	wireMaxDict = 1 << 16
 )
 
@@ -65,7 +67,7 @@ func (d *wireDict) put(dst []byte, s string) []byte {
 
 // AppendEntries appends rows as a block to dst. An entry without a valid
 // address is left out (an erased one is never handed on).
-func AppendEntries(dst []byte, rows []RequestEntry) []byte {
+func AppendEntries(dst []byte, rows []reqring.RequestEntry) []byte {
 	n := 0
 	for i := range rows {
 		if rows[i].Client.IsValid() {
@@ -208,7 +210,7 @@ func (r *wireReader) byte() byte {
 
 func (r *wireReader) text() string {
 	n := r.uvarint()
-	if n > WireMaxText {
+	if n > wireMaxText {
 		r.bad = true
 		return ""
 	}
@@ -234,14 +236,14 @@ func (r *wireReader) ref() string {
 // ReadEntries reads a block of at most max entries from b. It returns
 // errWire for a block that is cut short, holds more entries, or breaks a
 // bound; nothing of such a block is returned.
-func ReadEntries(b []byte, max int) ([]RequestEntry, error) {
+func ReadEntries(b []byte, max int) ([]reqring.RequestEntry, error) {
 	r := wireReader{s: string(b)}
 	n := r.uvarint()
 	// An entry is at least 30 bytes: a count the block cannot hold is a lie.
 	if r.bad || n > uint64(max) || n > uint64(len(b)/30+1) {
 		return nil, errWire
 	}
-	rows := make([]RequestEntry, n)
+	rows := make([]reqring.RequestEntry, n)
 	var t int64
 	var seq uint64
 	for i := range rows {
@@ -262,7 +264,7 @@ func ReadEntries(b []byte, max int) ([]RequestEntry, error) {
 		e.Site, e.Host, e.Template = r.ref(), r.ref(), r.ref()
 		if pl := r.uvarint(); pl == 0 {
 			e.RawPath = e.Template
-		} else if pl-1 > WireMaxText {
+		} else if pl-1 > wireMaxText {
 			r.bad = true
 		} else {
 			e.RawPath = r.bytes(int(pl - 1))

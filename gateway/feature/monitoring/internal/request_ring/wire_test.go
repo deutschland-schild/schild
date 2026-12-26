@@ -57,8 +57,8 @@ func TestWireKeepsEveryField(t *testing.T) {
 	rows[0] = reqring.RequestEntry{T: 5, Seq: 9, Client: netip.MustParseAddr("192.0.2.7"), Site: "s", Host: "h", RawPath: "/p", Template: "/t", Referrer: "r", UA: "u", EventID: "e",
 		Rules: [3]string{"1", "2", "3"}, NRules: 3, Score: 65535, Status: 599, BytesOut: 1<<32 - 1, ASN: 1<<32 - 1, Country: [2]byte{'A', 'T'}, Method: 9, Outcome: 7, WBReason: 3, NetClass: 10,
 		UAClass: 4, Browser: 5, OS: 6, Device: 7, BotCat: 8, Verif: 4, Bot: 65535, Dur: 255, PageView: true, Crawler: true, Pin: true}
-	b := reqring.AppendEntries(nil, rows)
-	got, err := reqring.ReadEntries(b, len(rows))
+	b := AppendEntries(nil, rows)
+	got, err := ReadEntries(b, len(rows))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestWireKeepsEveryField(t *testing.T) {
 func TestWireLeavesOutAnErasedEntry(t *testing.T) {
 	rows := wireSample(10)
 	rows[4].Client = netip.Addr{}
-	got, err := reqring.ReadEntries(reqring.AppendEntries(nil, rows), 10)
+	got, err := ReadEntries(AppendEntries(nil, rows), 10)
 	if err != nil || len(got) != 9 {
 		t.Fatalf("got %d entries, err %v; want 9", len(got), err)
 	}
@@ -87,20 +87,20 @@ func TestWireLeavesOutAnErasedEntry(t *testing.T) {
 // makes the reader panic or read on.
 func TestWireRefusesABadBlock(t *testing.T) {
 	rows := wireSample(50)
-	b := reqring.AppendEntries(nil, rows)
-	if _, err := reqring.ReadEntries(b, 49); err == nil {
+	b := AppendEntries(nil, rows)
+	if _, err := ReadEntries(b, 49); err == nil {
 		t.Error("a block with more entries than asked for was taken")
 	}
 	for cut := 0; cut < len(b); cut++ {
-		if _, err := reqring.ReadEntries(b[:cut], 50); err == nil {
+		if _, err := ReadEntries(b[:cut], 50); err == nil {
 			t.Fatalf("a block cut at %d of %d bytes was taken", cut, len(b))
 		}
 	}
-	if _, err := reqring.ReadEntries(append(append([]byte(nil), b...), 0), 50); err == nil {
+	if _, err := ReadEntries(append(append([]byte(nil), b...), 0), 50); err == nil {
 		t.Error("a block with a byte after its end was taken")
 	}
 	// A count the bytes cannot hold must not make the reader allocate for it.
-	if _, err := reqring.ReadEntries([]byte{0xff, 0xff, 0xff, 0xff, 0x07}, 1<<30); err == nil {
+	if _, err := ReadEntries([]byte{0xff, 0xff, 0xff, 0xff, 0x07}, 1<<30); err == nil {
 		t.Error("a block that claims more entries than it has bytes was taken")
 	}
 	rnd := rand.New(rand.NewSource(1))
@@ -109,11 +109,11 @@ func TestWireRefusesABadBlock(t *testing.T) {
 		for j := 0; j < 1+rnd.Intn(4); j++ {
 			c[rnd.Intn(len(c))] = byte(rnd.Intn(256))
 		}
-		got, err := reqring.ReadEntries(c, 50)
+		got, err := ReadEntries(c, 50)
 		if err == nil {
 			for k := range got {
 				e := &got[k]
-				if len(e.Host) > reqring.WireMaxText || len(e.RawPath) > reqring.WireMaxText || len(e.UA) > reqring.WireMaxText || int(e.NRules) > len(e.Rules) {
+				if len(e.Host) > wireMaxText || len(e.RawPath) > wireMaxText || len(e.UA) > wireMaxText || int(e.NRules) > len(e.Rules) {
 					t.Fatalf("a changed block gave an entry outside the bounds: %+v", e)
 				}
 			}
@@ -206,9 +206,9 @@ func BenchmarkTransfer(b *testing.B) {
 						after = next
 					} else {
 						part, _, next := src.Served(after, 4096, 2<<20)
-						raw := reqring.AppendEntries(nil, part)
+						raw := AppendEntries(nil, part)
 						wire += int64(len(raw))
-						got, _ = reqring.ReadEntries(raw, 4096)
+						got, _ = ReadEntries(raw, 4096)
 						after = next
 					}
 					if len(got) == 0 {
@@ -230,7 +230,7 @@ func BenchmarkTransfer(b *testing.B) {
 func BenchmarkWire(b *testing.B) {
 	rows := wireSample(2000)
 	js, _ := json.Marshal(rows)
-	blk := reqring.AppendEntries(nil, rows)
+	blk := AppendEntries(nil, rows)
 	b.Run("encode/json", func(b *testing.B) {
 		b.ReportAllocs()
 		b.SetBytes(int64(len(js)))
@@ -245,7 +245,7 @@ func BenchmarkWire(b *testing.B) {
 		b.SetBytes(int64(len(blk)))
 		buf := make([]byte, 0, len(blk))
 		for i := 0; i < b.N; i++ {
-			buf = reqring.AppendEntries(buf[:0], rows)
+			buf = AppendEntries(buf[:0], rows)
 		}
 		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(len(rows)), "ns/request")
 		b.ReportMetric(float64(len(blk))/float64(len(rows)), "bytes/request")
@@ -261,7 +261,7 @@ func BenchmarkWire(b *testing.B) {
 	b.Run("decode/block", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			_, _ = reqring.ReadEntries(blk, len(rows))
+			_, _ = ReadEntries(blk, len(rows))
 		}
 		b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/float64(len(rows)), "ns/request")
 	})

@@ -276,7 +276,7 @@ func (rc *recorder) addToRequestRing(q *countedRequest, ep, path, siteID, refKey
 		Referrer: refKey, EventID: q.EventID, Rules: q.RingRules, NRules: q.NRingRules, Status: uint16(min(max(q.Status, 0), 999)),
 		ASN: q.ASN, Method: uint8(mi), NetClass: uint8(nc), UAClass: uint8(ua.Class), Browser: uint8(ua.Browser), OS: uint8(ua.OS),
 		Device: uint8(ua.Device), BotCat: bot.Category, Bot: bot.ID, Verif: bot.Verification, PageView: pageView, Pin: q.Pin, Dur: uint8(cm.BucketOf(milliseconds(q.Total))),
-		Score: uint16(min(max(q.Score, 0), 10000)), BytesOut: uint32(min(max(q.BytesOut, 0), math.MaxUint32)), WBReason: reqring.WouldBlockReasonIndex(q.WBReason),
+		Score: uint16(min(max(q.Score, 0), 10000)), BytesOut: uint32(min(max(q.BytesOut, 0), math.MaxUint32)), WBReason: request_ring.WouldBlockReasonIndex(q.WBReason),
 		Outcome: q.ringOutcome(), Crawler: q.Crawler}
 	if ci < nCountries-1 {
 		e.Country = [2]byte{byte('A' + ci/26), byte('A' + ci%26)}

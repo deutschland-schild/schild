@@ -33,15 +33,15 @@ type Monitor interface {
 	// nil on a single gateway, where Site has it.
 	GroupSitesNow(now time.Time) map[string]*TrafficNow
 
-	// ServeRoutes registers the operations of Paths under prefix.
+	// ServeRoutes registers the operations of the monitoring under prefix.
 	ServeRoutes(handle func(pattern string, h http.HandlerFunc), prefix string)
 	// FilterUnavailableText explains ErrFilterUnavailable to a person.
 	FilterUnavailableText() string
 }
 
-// Paths are the operations of the monitoring, the same in the dashboard API and
+// paths are the operations of the monitoring, the same in the dashboard API and
 // the agent API.
-var Paths = []string{"/monitoring/now", "/monitoring/stream", "/monitoring/series", "/monitoring/traffic/breakdown", "/monitoring/server",
+var paths = []string{"/monitoring/now", "/monitoring/stream", "/monitoring/series", "/monitoring/traffic/breakdown", "/monitoring/server",
 	"/monitoring/catalogue", "/monitoring/buckets"}
 
 // Routes registers the operations under prefix ("/api/v0" or "/agent/v0"); the
@@ -51,7 +51,7 @@ func Routes(m Monitor, handle func(pattern string, h http.HandlerFunc), prefix s
 		m.ServeRoutes(handle, prefix)
 		return
 	}
-	for _, path := range Paths {
+	for _, path := range paths {
 		handle("GET "+prefix+path, func(w http.ResponseWriter, _ *http.Request) {
 			problem.Write(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false).")
 		})

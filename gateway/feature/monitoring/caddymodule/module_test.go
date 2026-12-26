@@ -281,7 +281,7 @@ func TestCleanupInAnyOrder(t *testing.T) {
 				return ring.AddForeignWait(ctx, []reqring.RequestEntry{{T: time.Now().UnixMilli(), Client: netip.MustParseAddr(visitor), Site: "default", Host: "shop.example", RawPath: "/", Template: "/", Status: 200}})
 			}
 			read := func() error {
-				_, err := m.Numbers().Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
+				_, err := m.Numbers().(*internal.Monitor).Buckets("1m", time.Now().Add(-time.Hour), "", 1, time.Now())
 				return err
 			}
 			if cleanupFirst {

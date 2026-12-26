@@ -3,7 +3,6 @@ package reqring
 import (
 	"net/netip"
 
-	"github.com/deutschland-schild/schild/contract/events"
 	cr "github.com/deutschland-schild/schild/contract/requests"
 )
 
@@ -76,13 +75,3 @@ const (
 	VerificationMismatch
 	VerificationUnknownStale
 )
-
-// WouldBlockReasonIndex returns the RequestEntry.WBReason of a would_block reason.
-func WouldBlockReasonIndex(s string) uint8 {
-	for i, r := range events.WouldBlockReasons {
-		if r == s {
-			return uint8(i + 1)
-		}
-	}
-	return 0
-}

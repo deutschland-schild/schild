@@ -6,7 +6,4 @@
 //   - which pages and visitors the alerts of a rule are about
 //   - which bots came
 //   - the requests of an address, and their erasure
-//
-// The gateways of a group exchange requests, so the form on the wire (wire.go) belongs
-// to it too.
 package reqring

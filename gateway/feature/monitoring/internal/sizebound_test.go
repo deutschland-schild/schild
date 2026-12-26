@@ -142,7 +142,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bound := monitoring.MetricsBoundBytes(m.rings, 32)
+		bound := fullLists(m.rings).MetricsBoundBytes(32)
 		if os.Getenv("SCHILD_PRINT_SIZES") != "" {
 			t.Logf("every slot written with the largest bucket: file %.1f MiB, bound %.1f MiB", float64(st.Size())/(1<<20), float64(bound)/(1<<20))
 		}
@@ -151,6 +151,31 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 		}
 	}
 	return r10s, r1m, r10m
+}
+
+// documentedRows are the row sizes of the formula at StorageBounds.MetricsBoundBytes, in bytes.
+var documentedRows = map[cm.Resolution]struct{ gateway, website int64 }{
+	cm.Res10s: {6 << 10, 192},
+	cm.Res1m:  {20 << 10, 384},
+	cm.Res10m: {22 << 10, 5 << 10},
+}
+
+// The bound counts with the row sizes that TestMetricsSizeBound measures.
+func TestMetricsBoundGoesByTheDocumentedRows(t *testing.T) {
+	for _, ring := range cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays) {
+		row, slots := documentedRows[ring.Resolution], int64(ring.Slots())
+		for _, w := range []int64{0, 1, 32} {
+			want := slots*row.gateway*140/100 + w*slots*row.website*115/100
+			if got := fullLists([]cm.Ring{ring}).MetricsBoundBytes(w); got != want {
+				t.Errorf("%s with %d websites: %d bytes, the documented formula has %d", ring.Resolution, w, got, want)
+			}
+		}
+	}
+}
+
+// fullLists is a monitoring with these rings and all top lists of each website.
+func fullLists(rings []cm.Ring) monitoring.StorageBounds {
+	return monitoring.StorageBounds{Rings: rings, WebsiteTopK: cm.SiteTopK}
 }
 
 // TestMetricsSizeBound: the stored rows of the worst case stay within the
@@ -166,14 +191,16 @@ func TestMetricsSizeBound(t *testing.T) {
 			t.Logf("websites %d: row bytes 10 s %d, 1 min %d, 10 min %d", n, a, b, c)
 		}
 		w := int64(n)
-		if a > monitoring.RowBound10s(w) || b > monitoring.RowBound1m(w) || c > monitoring.RowBound10m(w) {
-			t.Errorf("websites %d: rows %d/%d/%d exceed the bound %d/%d/%d", n, a, b, c, monitoring.RowBound10s(w), monitoring.RowBound1m(w), monitoring.RowBound10m(w))
+		for resolution, row := range map[cm.Resolution]int64{cm.Res10s: a, cm.Res1m: b, cm.Res10m: c} {
+			if max := documentedRows[resolution]; row > max.gateway+w*max.website {
+				t.Errorf("websites %d: a row of %s has %d bytes, more than %d + %d for each website", n, resolution, row, max.gateway, max.website)
+			}
 		}
 	}
 	rings := cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
 	if os.Getenv("SCHILD_PRINT_SIZES") != "" {
 		for _, n := range []int64{0, 1, 4, 32} {
-			t.Logf("bound with %d websites: %.1f MiB", n, float64(monitoring.MetricsBoundBytes(rings, n))/(1<<20))
+			t.Logf("bound with %d websites: %.1f MiB", n, float64(fullLists(rings).MetricsBoundBytes(n))/(1<<20))
 		}
 	}
 }

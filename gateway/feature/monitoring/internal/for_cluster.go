@@ -8,6 +8,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
@@ -88,7 +89,7 @@ func (x *RequestExchange) RequestsAfter(number uint64, limit, maxBytes int, comp
 	rows, first, next := x.ring.Served(number, limit, maxBytes)
 	served := cluster.ServedRequests{Count: len(rows), First: first, Next: next}
 	if compact {
-		served.Rows = reqring.AppendEntries(make([]byte, 0, 16+len(rows)*72), rows)
+		served.Rows = request_ring.AppendEntries(make([]byte, 0, 16+len(rows)*72), rows)
 		return served, nil
 	}
 	if rows == nil {
@@ -104,7 +105,7 @@ func (x *RequestExchange) ReadRequests(raw []byte, compact bool, max int) (clust
 	var err error
 	switch {
 	case compact:
-		received.Rows, err = reqring.ReadEntries(raw, max)
+		received.Rows, err = request_ring.ReadEntries(raw, max)
 	case len(raw) > 0: // a JSON answer can lack the field
 		err = json.Unmarshal(raw, &received.Rows)
 	}

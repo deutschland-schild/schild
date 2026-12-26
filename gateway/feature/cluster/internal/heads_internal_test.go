@@ -2,12 +2,13 @@ package internal
 
 import (
 	"encoding/json"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"net/netip"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
 func headsOnly() *groupData {
@@ -93,7 +94,7 @@ func TestAnswerWithRequestsInBothForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compact := reqring.AppendEntries(nil, rows)
+	compact := monitoringtest.AppendEntries(nil, rows)
 	read := func(raw []byte, max int) (*requestsAnswer, []reqring.RequestEntry, error) {
 		ans, err := decodeRequestsAnswer(raw)
 		if err != nil {

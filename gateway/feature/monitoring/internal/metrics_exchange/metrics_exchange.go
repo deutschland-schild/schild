@@ -12,7 +12,6 @@ import (
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -54,6 +53,23 @@ type metricsAnswer struct {
 	Next int64 `json:"next,omitempty"`
 }
 
+// sharedMetrics are the numbers of the monitoring as the group shares them, in buckets of
+// 10 s, 1 min and 10 min. The Monitor has them.
+type sharedMetrics interface {
+	// SetSelf names this gateway among the nodes of its group.
+	SetSelf(id, name string)
+	// OpenNodes opens the history of the members, id to name, and removes that of
+	// every other gateway.
+	OpenNodes(members map[string]string)
+	// Buckets returns the buckets this gateway counted itself, from a time on or
+	// from the cursor of the page before. OwnGen moves with each of them.
+	Buckets(resolution string, from time.Time, cursor string, limit int, now time.Time) (cm.MetricBucketPage, error)
+	OwnGen() uint64
+	// PutNodeBuckets stores those of another gateway and returns the start of the
+	// newest one it took.
+	PutNodeBuckets(id, name string, res cm.Resolution, items []cm.MetricBucket, now time.Time) (newest time.Time, err error)
+}
+
 // MetricsExchange makes the counters and charts those of the group (ADR-0010,
 // contracts/cluster.md section 9a). Every gateway keeps the metric buckets of every other
 // gateway, so each dashboard shows the sum of the group and any one node,
@@ -64,7 +80,7 @@ type metricsAnswer struct {
 // It outlives a reload with the numbers: a cursor is written down every ten minutes only.
 type MetricsExchange struct {
 	// dependencies
-	numbers monitoring.SharedMetrics
+	numbers sharedMetrics
 	log     *slog.Logger
 
 	// state
@@ -84,7 +100,7 @@ type MetricsExchange struct {
 	answersGen uint64
 }
 
-func NewMetricsExchange(numbers monitoring.SharedMetrics, log *slog.Logger) *MetricsExchange {
+func NewMetricsExchange(numbers sharedMetrics, log *slog.Logger) *MetricsExchange {
 	return &MetricsExchange{numbers: numbers, log: log, seen: map[string][sha256.Size]byte{}, cur: map[string]int64{}, saved: map[string]time.Time{}}
 }
 

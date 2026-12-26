@@ -78,16 +78,9 @@ const (
 	siteOverhead    = 115
 )
 
-// RowBound10s, RowBound1m and RowBound10m are the largest row of each ring
-// with w tracked websites.
-func RowBound10s(w int64) int64 { return rowGateway10s + w*rowSite10s }
-
-func RowBound1m(w int64) int64 { return rowGateway1m + w*rowSite1m }
-
-func RowBound10m(w int64) int64 { return rowGateway10m + w*rowSite10m }
-
-// MetricsBoundBytes is the documented bound of metrics.db for the given
-// rings and w tracked websites (at most websites.MaxTracked, plus _other):
+// MetricsBoundBytes is the documented bound of metrics.db with w tracked websites (at most
+// MaxTrackedWebsites, plus _other) and the settings of monitoring.websites, 0 while the
+// monitoring is off. With full top lists for every website it is:
 //
 //	gateway  = slots10s*6 KiB + slots1m*20 KiB + slots10m*22 KiB
 //	websites = w * (slots10s*192 B + slots1m*384 B + slots10m*5 KiB)
@@ -98,12 +91,6 @@ func RowBound10m(w int64) int64 { return rowGateway10m + w*rowSite10m }
 // of the ring tables) 1.40, the website parts (a few KiB each, full
 // overflow pages) 1.15. The file stops growing once every slot was
 // written; traffic and key cardinality do not change it beyond this.
-func MetricsBoundBytes(rings []cm.Ring, w int64) int64 {
-	return StorageBounds{Rings: rings, WebsiteTopK: cm.SiteTopK}.MetricsBoundBytes(w)
-}
-
-// MetricsBoundBytes is the documented bound of metrics.db with w tracked websites and the
-// settings of monitoring.websites, 0 while the monitoring is off.
 func (b StorageBounds) MetricsBoundBytes(w int64) int64 {
 	maxTracked := int64(b.MaxTrackedWebsites)
 	if maxTracked <= 0 {

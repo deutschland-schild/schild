@@ -93,7 +93,7 @@ func TestRoundTripAndQuery(t *testing.T) {
 	r, c := newTestRing(t, RequestRingConfig{})
 	ev := msg.NewID()
 	e := entry(c, "203.0.113.9", "/login")
-	e.EventID, e.Outcome, e.Score, e.Rules, e.NRules, e.Status, e.WBReason = ev, reqring.OutcomeWouldBlock, 8, [3]string{"942100", "941100", ""}, 2, 302, reqring.WouldBlockReasonIndex("gateway_observe")
+	e.EventID, e.Outcome, e.Score, e.Rules, e.NRules, e.Status, e.WBReason = ev, reqring.OutcomeWouldBlock, 8, [3]string{"942100", "941100", ""}, 2, 302, WouldBlockReasonIndex("gateway_observe")
 	r.Add(&e)
 	c.add(time.Second)
 	e2 := entry(c, "198.51.100.7", "/")

@@ -338,13 +338,14 @@ func TestMonitorCountsExactlyAndServesTheContract(t *testing.T) {
 	}
 }
 
-// Without the module the routes answer monitoring_off: the contract names every
-// path that the monitor serves.
+// Without a monitor the same routes answer monitoring_off.
 func TestPathsAreTheRoutesOfTheMonitor(t *testing.T) {
 	var got []string
 	(*Monitor)(nil).ServeRoutes(func(p string, _ http.HandlerFunc) { got = append(got, strings.TrimPrefix(p, "GET ")) }, "")
-	if !slices.Equal(got, monitoring.Paths) {
-		t.Errorf("the monitor serves %q, the contract names %q", got, monitoring.Paths)
+	var off []string
+	monitoring.Routes(nil, func(p string, _ http.HandlerFunc) { off = append(off, strings.TrimPrefix(p, "GET ")) }, "")
+	if !slices.Equal(got, off) {
+		t.Errorf("the monitor serves %q, without it the routes are %q", got, off)
 	}
 }
 

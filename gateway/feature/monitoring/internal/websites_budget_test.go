@@ -7,14 +7,13 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/config"
 )
 
 func TestMetricsBoundBytesForWebsitesConfig(t *testing.T) {
 	rings := cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
 
-	full32 := monitoring.MetricsBoundBytes(rings, 32)
+	full32 := fullLists(rings).MetricsBoundBytes(32)
 	full32For := StorageBoundsOf(config.MonitoringConfig{}).MetricsBoundBytes(32)
 	if full32 != full32For {
 		t.Fatalf("default StorageBoundsOf(...).MetricsBoundBytes = %d, want %d", full32For, full32)

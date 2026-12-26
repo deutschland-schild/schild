@@ -31,7 +31,7 @@ var both = monitoring.StorageBounds{Rings: cm.Rings(6, 48, 14), WebsiteTopK: cm.
 
 func TestBudgetSum(t *testing.T) {
 	in := Input(0, 100, both, 1)
-	if want := monitoring.MetricsBoundBytes(both.Rings, 1); in.MetricsBoundBytes != want || want == 0 {
+	if want := both.MetricsBoundBytes(1); in.MetricsBoundBytes != want || want == 0 {
 		t.Errorf("metrics bound %d, want %d", in.MetricsBoundBytes, want)
 	}
 	if in.RequestsMaxSizeMB != 512 || in.MaxSizeMB != 100 {

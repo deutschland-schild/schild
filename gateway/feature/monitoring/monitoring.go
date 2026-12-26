@@ -54,7 +54,6 @@ func (noMonitoring) StorageBounds() StorageBounds { return StorageBounds{} }
 // Numbers are the counted requests and the samples of the server.
 type Numbers interface {
 	Monitor
-	SharedMetrics
 	// SetStorageBudget hands over the last check of the disk budget (ADR-0011),
 	// which the monitoring shows as a hint.
 	SetStorageBudget(b StorageBudget)

@@ -8,6 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
 // Monitor counts the requests and samples the server, and outlives a reload.
@@ -38,6 +39,11 @@ type RequestExchange = internal.RequestExchange
 // NewRequestExchange hands on what ring has. keep is how long a request may be stored, 0 for ever.
 func NewRequestExchange(ring monitoring.SharedRequestRing, keep func() time.Duration) *RequestExchange {
 	return internal.NewRequestExchange(ring, keep)
+}
+
+// AppendEntries appends the compact form of rows to dst.
+func AppendEntries(dst []byte, rows []reqring.RequestEntry) []byte {
+	return request_ring.AppendEntries(dst, rows)
 }
 
 // ReceivedRequests are the requests of one answer of another node.
