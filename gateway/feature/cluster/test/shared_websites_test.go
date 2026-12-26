@@ -14,7 +14,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
@@ -48,7 +47,7 @@ func TestGroupKeepsPoliciesOfTwoWebsitesSetAtTheSameMoment(t *testing.T) {
 		if _, err := apptest.CrawlersOf(t, g.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
+		if _, err := apptest.AccessLockOf(t, g.H.Gateway).SetAccess(ctx, website, accesslocktest.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := apptest.HumanCheckOf(t, g.H.Gateway).SetPolicy(ctx, website, hc.Policy{Mode: hc.ModeAlways}, author.Dashboard, "admin"); err != nil {
@@ -140,7 +139,7 @@ func TestGroupNodePublishesOnlyTheEntryItChanged(t *testing.T) {
 	ctx := context.Background()
 	website := a.H.Gateway.Websites().Websites[0].ID
 	pw := "korrekt-pferd-batterie"
-	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetAccess(ctx, website, accesslock_contract.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
+	if _, err := apptest.AccessLockOf(t, a.H.Gateway).SetAccess(ctx, website, accesslocktest.AccessLockChange{Protection: access.Protection{Scope: access.ScopeSite}, Password: &pw, Actor: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := apptest.CrawlersOf(t, a.H.Gateway).SetPolicy(ctx, website, cc.Input{Categories: map[string]string{"ai_training": cc.Block}}.Next, crawlers_contract.PolicyChange{Actor: author.Dashboard}); err != nil {

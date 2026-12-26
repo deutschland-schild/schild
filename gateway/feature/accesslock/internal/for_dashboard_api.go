@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 )
 
@@ -77,7 +77,7 @@ func (a *AccessLockService) setAccessForDashboard(w http.ResponseWriter, r *http
 	if !dashboard.Decode(w, r, &in) {
 		return
 	}
-	stored, err := a.SetAccess(r.Context(), c.Website.ID, accesslock.AccessLockChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
+	stored, err := a.SetAccess(r.Context(), c.Website.ID, AccessLockChange{Protection: access.Protection{Scope: in.Scope, Paths: in.Paths, Except: in.Except,
 		Addresses: in.Addresses, OwnNetworks: in.OwnNetworks, Message: in.Message},
 		Password: in.Password, RemovePassword: in.RemovePassword, Actor: author.Dashboard, User: c.User})
 	if err != nil {
@@ -121,7 +121,7 @@ func (a *AccessLockService) refuseForDashboard(w http.ResponseWriter, err error,
 	}
 }
 
-func (a *AccessLockService) websiteAccessOf(website string, stored *accesslock.StoredAccessProtection) WebsiteAccess {
+func (a *AccessLockService) websiteAccessOf(website string, stored *access_page.StoredAccessProtection) WebsiteAccess {
 	view := WebsiteAccess{Website: website}
 	if maintenance := a.MaintenanceOf(website); maintenance != nil {
 		view.Maintenance = MaintenanceMode{On: true, Message: maintenance.Message, UpdatedAt: formatTime(maintenance.UpdatedAt), Actor: maintenance.Actor}

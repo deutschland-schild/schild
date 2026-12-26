@@ -9,6 +9,9 @@ import (
 // AccessLockService is the service of the module.
 type AccessLockService = internal.AccessLockService
 
+// AccessLockChange is one change of the access lock of a website.
+type AccessLockChange = internal.AccessLockChange
+
 // WebsiteAccess is the lock and the maintenance mode of a website, as the dashboard API answers.
 type WebsiteAccess = internal.WebsiteAccess
 

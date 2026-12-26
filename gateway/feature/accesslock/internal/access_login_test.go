@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/passhash"
@@ -22,7 +21,7 @@ import (
 func TestLoginFormReadEnds(t *testing.T) {
 	defer func(d time.Duration) { formWait = d }(formWait)
 	formWait = 200 * time.Millisecond
-	l := locksOfTest(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{
+	l := locksOfTest(&PersistentAccessLockState{Entries: map[string]*access_page.StoredAccessProtection{
 		"a": {Protection: access.Protection{Website: "a", Scope: access.ScopeSite, Password: true}, Hash: passhash.Hash("secret")}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		l.answerLogin(w, r, hot_path.RequestFacts{Website: "a", Client: netip.MustParseAddr("192.0.2.1"), Start: time.Now()})

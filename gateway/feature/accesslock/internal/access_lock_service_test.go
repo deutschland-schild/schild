@@ -9,7 +9,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
@@ -28,7 +27,7 @@ func TestChangesOfALockWaitWhilePaused(t *testing.T) {
 		before, after int // the status a visitor gets
 	}{
 		{"set an access lock", func() error {
-			_, err := locks.SetAccess(t.Context(), website, accesslock.AccessLockChange{
+			_, err := locks.SetAccess(t.Context(), website, internal.AccessLockChange{
 				Protection: access.Protection{Scope: access.ScopeSite}, Password: &password, Actor: author.CLI})
 			return err
 		}, http.StatusOK, http.StatusServiceUnavailable},

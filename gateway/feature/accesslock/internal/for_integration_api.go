@@ -8,7 +8,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 )
 
@@ -81,7 +81,7 @@ func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Re
 		OwnNetworks: req.OwnNetworks,
 		Message:     req.Message,
 	}
-	stored, err := a.SetAccess(ctx, c.Website, accesslock.AccessLockChange{Protection: protection, Password: req.Password, RemovePassword: req.RemovePassword,
+	stored, err := a.SetAccess(ctx, c.Website, AccessLockChange{Protection: protection, Password: req.Password, RemovePassword: req.RemovePassword,
 		Actor: author.Integration, User: c.Actor})
 	if err != nil {
 		var fieldError *access.FieldError
@@ -140,7 +140,7 @@ func (a *AccessLockService) setMaintenanceForPortal(w http.ResponseWriter, r *ht
 	integrationapi.WriteJSON(w, maintenanceSettings{Enabled: true, Message: contractapi.Sanitize(maintenance.Message, 300)})
 }
 
-func accessSettingsOf(stored *accesslock.StoredAccessProtection, maintenance *accesslock.StoredMaintenance) accessSettings {
+func accessSettingsOf(stored *access_page.StoredAccessProtection, maintenance *StoredMaintenance) accessSettings {
 	view := accessSettings{}
 	if stored != nil {
 		paths := stored.Protection.Paths

@@ -16,7 +16,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -142,7 +142,7 @@ http://open.example:{port} {
 `})
 	pw := "korrekt-pferd-batterie"
 	for _, w := range []string{"secret.example", "_.kunden.example"} {
-		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(context.Background(), w, accesslock.AccessLockChange{
+		if _, err := apptest.AccessLockOf(t, h.Gateway).SetAccess(context.Background(), w, accesslocktest.AccessLockChange{
 			Protection: access.Protection{Website: w, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 			t.Fatalf("lock %s: %v", w, err)
 		}

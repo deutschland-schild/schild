@@ -42,6 +42,9 @@ const AccessLoginPath = access_page.LoginPath
 // AccessDecision says whether a request passes, and why not.
 type AccessDecision = access_page.AccessDecision
 
+// StoredAccessProtection is the access lock of one website, and who set it.
+type StoredAccessProtection = access_page.StoredAccessProtection
+
 // WriteAccessPage answers a request that does not pass.
 func WriteAccessPage(w http.ResponseWriter, r *http.Request, decision AccessDecision, note string, now time.Time) {
 	access_page.WriteAccessPage(w, r, decision, note, now)

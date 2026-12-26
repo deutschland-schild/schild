@@ -9,7 +9,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
-	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
@@ -26,7 +25,7 @@ func lockEnv(t *testing.T, p access.Protection) (*tenv, *accesslocktest.AccessLo
 	l := accesslocktest.NewAccessLockState()
 	st := accesslocktest.NewPersistentAccessLockState()
 	p.Website = "shop.example"
-	en := &accesslock_contract.StoredAccessProtection{Protection: p, Epoch: 1, Actor: author.CLI}
+	en := &accesslocktest.StoredAccessProtection{Protection: p, Epoch: 1, Actor: author.CLI}
 	if p.Password {
 		en.Hash = passhash.Hash(lockPassword)
 	}

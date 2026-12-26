@@ -10,7 +10,6 @@ import (
 	"unicode"
 
 	"github.com/deutschland-schild/schild/contract/access"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/pagekit"
 )
@@ -22,7 +21,7 @@ const LoginPath = "/.schild/access/login"
 // AccessDecision says whether a request to a website passes, and why not.
 type AccessDecision struct {
 	access.Result
-	Stored *accesslock.StoredAccessProtection
+	Stored *StoredAccessProtection
 }
 
 // accessPage is what the maintenance, login and "Kein Zugriff" page shows.

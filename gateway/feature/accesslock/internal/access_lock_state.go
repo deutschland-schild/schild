@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 )
 
@@ -43,7 +44,7 @@ const (
 // has one as well: it costs one map lookup per request.
 func NewAccessLockState() *AccessLockState {
 	state := &AccessLockState{wrongPasswords: newWrongPasswordLimiter(), hashSlots: make(chan struct{}, maxHashesAtOnce), hashWait: defaultHashWait}
-	state.current.Store(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{}})
+	state.current.Store(&PersistentAccessLockState{Entries: map[string]*access_page.StoredAccessProtection{}})
 	return state
 }
 
@@ -61,7 +62,8 @@ func (l *AccessLockState) PutInForce(s *PersistentAccessLockState) { l.current.S
 // Current returns the copy in force. Do not change it.
 func (l *AccessLockState) Current() *PersistentAccessLockState { return l.current.Load() }
 
-func (l *AccessLockState) Lookup(website string) *accesslock.StoredAccessProtection {
+// Lookup returns the access lock of website, nil without one.
+func (l *AccessLockState) Lookup(website string) *access_page.StoredAccessProtection {
 	if l == nil {
 		return nil
 	}
@@ -72,7 +74,8 @@ func (l *AccessLockState) Lookup(website string) *accesslock.StoredAccessProtect
 	return s.Entries[website]
 }
 
-func (l *AccessLockState) MaintenanceOf(website string) *accesslock.StoredMaintenance {
+// MaintenanceOf returns the maintenance mode of website, nil when it is off.
+func (l *AccessLockState) MaintenanceOf(website string) *StoredMaintenance {
 	if l == nil {
 		return nil
 	}

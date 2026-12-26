@@ -16,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
@@ -123,7 +124,21 @@ func (a *AccessLockService) PauseChanges() { a.changeLock.Lock() }
 
 func (a *AccessLockService) ResumeChanges() { a.changeLock.Unlock() }
 
-func (a *AccessLockService) SetAccess(ctx context.Context, website string, change accesslock.AccessLockChange) (*accesslock.StoredAccessProtection, error) {
+// AccessLockChange is one change of the access lock of a website (FEAT-09).
+type AccessLockChange struct {
+	Protection access.Protection
+	// Password: a new shared password; nil keeps the stored one.
+	Password       *string
+	RemovePassword bool
+	Actor          author.Kind
+	User           string
+}
+
+// SetAccess sets or changes the access lock of a website, and ends all its sessions. The change
+// is stored and in force before the call returns, and is in the audit log. An *access.FieldError
+// says which value was refused; its field is "website" when not every request of the website runs
+// through this gateway.
+func (a *AccessLockService) SetAccess(ctx context.Context, website string, change AccessLockChange) (*access_page.StoredAccessProtection, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	site, ok := a.core.Websites().Website(website)
@@ -153,7 +168,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 		return nil, err
 	}
 	next := current.Clone()
-	stored := &accesslock.StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
+	stored := &access_page.StoredAccessProtection{Protection: protection, Hash: hash, Epoch: newEpoch(old), UpdatedAt: now, Actor: change.Actor, User: change.User}
 	next.Entries[website] = stored
 	if err := a.storeAndPutInForce(ctx, next, audit_log.One("access_lock.set", website, website, auditedProtection(old), auditedProtection(stored))); err != nil {
 		return nil, err
@@ -165,6 +180,7 @@ func (a *AccessLockService) SetAccess(ctx context.Context, website string, chang
 	return stored, nil
 }
 
+// RemoveAccess ends the access lock of a website; false when there was none.
 func (a *AccessLockService) RemoveAccess(ctx context.Context, website string, actor author.Kind, user string) (bool, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
@@ -188,7 +204,10 @@ func (a *AccessLockService) removeAccess(ctx context.Context, website string, ac
 	return true, nil
 }
 
-func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message string, actor author.Kind, user string) (*accesslock.StoredMaintenance, error) {
+// SetMaintenance switches the maintenance mode of a website on (or changes its text) or off, and
+// leaves its access lock as it is. It returns nil when the mode is off. Its errors are those of
+// SetAccess.
+func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, on bool, message string, actor author.Kind, user string) (*StoredMaintenance, error) {
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
 	current := a.AccessLockState.Current()
@@ -215,14 +234,14 @@ func (a *AccessLockService) SetMaintenance(ctx context.Context, website string, 
 	if site.Protection != websites.Protected {
 		return nil, &access.FieldError{Field: "website", Msg: "not every request of this website runs through schild"}
 	}
-	maintenance := &accesslock.StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
+	maintenance := &StoredMaintenance{Message: message, UpdatedAt: now, Actor: actor, User: user}
 	protection := maintenance.AsProtection(website)
 	if err := protection.CheckShape(); err != nil {
 		return nil, err
 	}
 	next := current.Clone()
 	if next.Maintenance == nil {
-		next.Maintenance = map[string]*accesslock.StoredMaintenance{}
+		next.Maintenance = map[string]*StoredMaintenance{}
 	}
 	next.Maintenance[website] = maintenance
 	if err := a.storeAndPutInForce(ctx, next, audit_log.One("maintenance.set", website, website, auditedMaintenance(old), auditedMaintenance(maintenance))); err != nil {
@@ -264,7 +283,7 @@ func writeActiveProtections(core modules.SchildCore, inForce *PersistentAccessLo
 }
 
 // newEpoch returns a random epoch other than the one of old.
-func newEpoch(old *accesslock.StoredAccessProtection) uint64 {
+func newEpoch(old *access_page.StoredAccessProtection) uint64 {
 	var random [8]byte
 	for {
 		_, _ = rand.Read(random[:])
@@ -278,7 +297,7 @@ func newEpoch(old *accesslock.StoredAccessProtection) uint64 {
 // auditedProtection is what access_lock.set and access_lock.remove record of a
 // protection. The password stands there by its hash, which the audit log
 // never records: it shows that the password changed, not what it is.
-func auditedProtection(stored *accesslock.StoredAccessProtection) map[string]any {
+func auditedProtection(stored *access_page.StoredAccessProtection) map[string]any {
 	if stored == nil {
 		return nil
 	}
@@ -292,7 +311,7 @@ func auditedProtection(stored *accesslock.StoredAccessProtection) map[string]any
 }
 
 // auditedMaintenance is what maintenance.set records.
-func auditedMaintenance(maintenance *accesslock.StoredMaintenance) map[string]any {
+func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
 	if maintenance == nil {
 		return map[string]any{"on": false}
 	}
@@ -308,7 +327,6 @@ var (
 	_ modules.ConnectsToOthers                    = (*AccessLockService)(nil)
 	_ modules.LoadsStoredState                    = (*AccessLockService)(nil)
 	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
-	_ accesslock.AccessLocks                      = (*AccessLockService)(nil)
 	_ accesslock.CalledFromHotPath                = (*AccessLockService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
 	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)

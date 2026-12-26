@@ -6,7 +6,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -25,7 +24,7 @@ func (a *AccessLockService) lockOn(ctx context.Context, req host_commands.Reques
 		return host_commands.Response{Error: "no protection given"}
 	}
 	requested := req.Access
-	change := accesslock.AccessLockChange{Protection: access.Protection{Scope: requested.Scope, Paths: requested.Paths, Except: requested.Except, Addresses: requested.Addresses,
+	change := AccessLockChange{Protection: access.Protection{Scope: requested.Scope, Paths: requested.Paths, Except: requested.Except, Addresses: requested.Addresses,
 		OwnNetworks: requested.OwnNetworks, Message: requested.Message}, Actor: author.CLI, User: req.HostUser}
 	if requested.Password != "" {
 		change.Password = &requested.Password

@@ -23,7 +23,7 @@ import (
 	_ "github.com/caddy-dns/hetzner/v2"
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
@@ -264,7 +264,7 @@ func firstHTTPBlock(t *testing.T, servers, otherHTTP3 string) {
 func TestIngressReloadKeepsAccessLock(t *testing.T) {
 	b := newReloadBench(t, block("intern.example", "www.intern.example")+block("shop.example"))
 	pw := "korrekt-pferd-batterie"
-	if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), "intern.example", accesslock.AccessLockChange{
+	if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), "intern.example", accesslocktest.AccessLockChange{
 		Protection: access.Protection{Website: "intern.example", Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestIngressReloadKeepsLockOfWildcard(t *testing.T) {
 	lock := func(b *reload_bench.ReloadBench, id string) {
 		t.Helper()
 		pw := "korrekt-pferd-batterie"
-		if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
+		if _, err := apptest.AccessLockOf(t, b.Gateway).SetAccess(context.Background(), id, accesslocktest.AccessLockChange{
 			Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 			t.Fatal(err)
 		}

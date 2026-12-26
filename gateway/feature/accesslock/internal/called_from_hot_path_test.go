@@ -10,7 +10,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
@@ -28,7 +27,7 @@ func locksOfTest(inForce *PersistentAccessLockState) *AccessLockState {
 
 func TestWebsiteDoesNotGetTheSessionCookie(t *testing.T) {
 	now := time.Now()
-	l := locksOfTest(&PersistentAccessLockState{Entries: map[string]*accesslock.StoredAccessProtection{
+	l := locksOfTest(&PersistentAccessLockState{Entries: map[string]*access_page.StoredAccessProtection{
 		site: {Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}}})
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("Cookie", "a=1; "+access.CookieName+"="+access.SessionValue(l.SessionKey(), site, 1, now.Add(time.Hour)))
@@ -43,8 +42,8 @@ func TestWebsiteDoesNotGetTheSessionCookie(t *testing.T) {
 // The login form is closed in maintenance mode too, except from own networks.
 func TestMaintenanceBeforeLogin(t *testing.T) {
 	l := locksOfTest(&PersistentAccessLockState{
-		Maintenance: map[string]*accesslock.StoredMaintenance{site: {}},
-		Entries: map[string]*accesslock.StoredAccessProtection{
+		Maintenance: map[string]*StoredMaintenance{site: {}},
+		Entries: map[string]*access_page.StoredAccessProtection{
 			site: {Protection: access.Protection{Website: site, Scope: access.ScopeSite, Password: true}, Epoch: 1}},
 	})
 	for own, want := range map[allow.Level]decisions.Source{{}: decisions.NewSource("access", access.AnswerMaintenance), allow.NoBlock: decisions.NewSource("access", "login")} {

@@ -23,7 +23,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/author"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/reload_bench"
 )
@@ -109,7 +109,7 @@ func (b *tlsBench) waitCert(host string, certs ...tls.Certificate) {
 func (b *tlsBench) lock(id string) {
 	b.T.Helper()
 	pw := "korrekt-pferd-batterie"
-	if _, err := apptest.AccessLockOf(b.T, b.Gateway).SetAccess(context.Background(), id, accesslock.AccessLockChange{
+	if _, err := apptest.AccessLockOf(b.T, b.Gateway).SetAccess(context.Background(), id, accesslocktest.AccessLockChange{
 		Protection: access.Protection{Website: id, Scope: access.ScopeSite, Password: true}, Password: &pw, Actor: author.CLI}); err != nil {
 		b.T.Fatal(err)
 	}

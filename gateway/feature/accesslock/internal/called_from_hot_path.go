@@ -7,7 +7,6 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/access"
 	"github.com/deutschland-schild/schild/contract/decisions"
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
@@ -46,7 +45,7 @@ func (l *AccessLockState) decideMaintenance(r *http.Request, facts hot_path.Requ
 	if maintenance == nil {
 		return access_page.AccessDecision{}, false
 	}
-	stored := &accesslock.StoredAccessProtection{Protection: maintenance.AsProtection(facts.Website)}
+	stored := &access_page.StoredAccessProtection{Protection: maintenance.AsProtection(facts.Website)}
 	in := access.Input{Protection: stored.Protection, Client: facts.Client, Allowlisted: facts.FromOwnAddress(), Session: access.SessionNone}
 	for _, path := range requestPaths(r) {
 		in.Path = path

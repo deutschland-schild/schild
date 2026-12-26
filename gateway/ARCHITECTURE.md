@@ -362,7 +362,6 @@ without a prefix.
 | `allowlist.WebsiteEntries` | service | The own addresses of one website. Its own endpoints of the integration API ask | `allowlist` |
 | `allowlist.CountsConfigEntries` | factory | How many own addresses the config has. `schild status` asks, before any `Build` | `allowlist` |
 | `released_clients.EditsReleasedClients` | service | Whom the operator let in again. The dashboard changes them, `waf`, `behaviour` and the agent API read | `released_clients` |
-| `accesslock.AccessLocks` | service | The access locks and maintenance modes. Its own endpoints and commands ask | `accesslock` |
 | `blocked_addresses.BlockedAddresses` | service | The blocks for one website. Its own endpoints of the integration API ask | `blocked_addresses` |
 | `servercheck.Servers` | service | The summary of the servers. The overview of the dashboard asks | `servercheck` |
 | `agentapi.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agentapi` |

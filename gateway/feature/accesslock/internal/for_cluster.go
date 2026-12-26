@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/deutschland-schild/schild/gateway/feature/accesslock"
+	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
@@ -24,7 +24,7 @@ func (a *AccessLockService) TakeLocks(ctx context.Context, old, value []byte) er
 		}
 	}
 	if shared.Entries == nil {
-		shared.Entries = map[string]*accesslock.StoredAccessProtection{}
+		shared.Entries = map[string]*access_page.StoredAccessProtection{}
 	}
 	a.changeLock.Lock()
 	defer a.changeLock.Unlock()
