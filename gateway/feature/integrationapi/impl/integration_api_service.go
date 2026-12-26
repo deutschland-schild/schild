@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/config"
 	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/portal_api_keys"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"

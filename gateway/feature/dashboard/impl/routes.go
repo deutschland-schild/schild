@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/webui"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 const apiPrefix = "/api/v0"

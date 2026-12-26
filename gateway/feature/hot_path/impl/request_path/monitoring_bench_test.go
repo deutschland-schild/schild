@@ -11,8 +11,8 @@ import (
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )

@@ -30,8 +30,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/feature/humancheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 	servercheck "github.com/deutschland-schild/schild/gateway/internal/feature/servercheck/impl"
 )
 

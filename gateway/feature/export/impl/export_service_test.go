@@ -24,8 +24,8 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	metrics_config "github.com/deutschland-schild/schild/gateway/feature/metrics/config"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // The payload as a collector reads it, written down once more, so that a changed

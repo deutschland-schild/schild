@@ -15,7 +15,7 @@ import (
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 // The answers of this package are types of this API with a closed list of

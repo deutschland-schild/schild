@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage"
 	storage_config "github.com/deutschland-schild/schild/gateway/internal/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"

@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/feature/export/impl/sink"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 

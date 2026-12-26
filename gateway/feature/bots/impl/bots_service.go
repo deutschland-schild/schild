@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 // BotsService is the bot catalogue of one config, and the robots.txt of its websites:

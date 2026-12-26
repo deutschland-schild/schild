@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	bots_config "github.com/deutschland-schild/schild/gateway/feature/bots/config"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/impl/published_ranges"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 // A real search engine stays verified in a reload, by its name and by fetched

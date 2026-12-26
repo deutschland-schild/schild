@@ -2,7 +2,7 @@ package impl
 
 import (
 	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 // ObservesRequests reports whether served requests are sent at all, that is, whether

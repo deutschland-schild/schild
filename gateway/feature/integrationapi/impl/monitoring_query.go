@@ -10,7 +10,7 @@ import (
 	"time"
 
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 )
 
 var rangePattern = regexp.MustCompile(`^([1-9][0-9]{0,2})(h|d)$`)

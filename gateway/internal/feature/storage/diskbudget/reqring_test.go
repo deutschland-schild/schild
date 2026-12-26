@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 )
 
 // The request ring (FEAT-11) segments count as used bytes of the budget.

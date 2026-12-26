@@ -16,10 +16,10 @@ import (
 
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/impl/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl/request_ring"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 )
 
 func rangeQ(from, to time.Time) string {

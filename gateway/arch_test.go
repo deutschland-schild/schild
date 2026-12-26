@@ -72,7 +72,7 @@ var (
 		"feature/hot_path",
 		"feature/humancheck/impl/interstitial_page",
 		"feature/metrics",
-		"internal/feature/monitoring",
+		"feature/monitoring",
 		"internal/lib/pagekit",
 		"internal/feature/waf",
 	}
@@ -121,8 +121,8 @@ var (
 		"feature/integrationapi/portal_api_keys",
 		"feature/jobs",
 		"feature/metrics",
-		"internal/feature/monitoring",
-		"internal/feature/monitoring/reqring",
+		"feature/monitoring",
+		"feature/monitoring/reqring",
 		"internal/feature/preflight",
 		"internal/feature/released_clients",
 		"internal/feature/servercheck",
@@ -156,7 +156,7 @@ var (
 		"feature/integrationapi",
 		"feature/jobs",
 		"feature/metrics",
-		"internal/feature/monitoring",
+		"feature/monitoring",
 		"internal/feature/preflight",
 		"internal/feature/released_clients",
 		"internal/feature/servercheck",
@@ -511,7 +511,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 // know of the server (monitoring.ProvidesOperatingSystemSource), and servercheck answers in
 // impl/for_monitoring.go (RFC-0174, 3.11).
 func TestMonitoringNamesNoServerCheck(t *testing.T) {
-	walkNonTestGoFiles(t, "internal/feature/monitoring", func(path, _ string, file *ast.File) {
+	walkNonTestGoFiles(t, "feature/monitoring", func(path, _ string, file *ast.File) {
 		for _, imp := range file.Imports {
 			target, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {

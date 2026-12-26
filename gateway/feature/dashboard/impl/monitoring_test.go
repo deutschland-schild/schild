@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 
 // TestMonitoringThroughTheGate: requests through the proxy show up in

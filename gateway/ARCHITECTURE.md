@@ -475,7 +475,7 @@ processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` whil
 | Request pipeline | [feature/hot_path/impl/request_path/gate.go](feature/hot_path/impl/request_path/gate.go) |
 | The gate and its features in one config | [feature/hot_path/impl/hot_path_service.go](feature/hot_path/impl/hot_path_service.go) |
 | What a feature can do with a request | [feature/hot_path/answer.go](feature/hot_path/answer.go), [inspection.go](feature/hot_path/inspection.go), [finished_request.go](feature/hot_path/finished_request.go) |
-| What becomes of a finished request | [internal/feature/monitoring/impl/for_hot_path.go](internal/feature/monitoring/impl/for_hot_path.go), [feature/events/impl/for_hot_path.go](feature/events/impl/for_hot_path.go) |
+| What becomes of a finished request | [feature/monitoring/impl/for_hot_path.go](feature/monitoring/impl/for_hot_path.go), [feature/events/impl/for_hot_path.go](feature/events/impl/for_hot_path.go) |
 | How many requests and bodies at once | [feature/hot_path/impl/admission/admission.go](feature/hot_path/impl/admission/admission.go) |
 | What the rules do with a request | [internal/feature/waf/impl/request_inspection/inspector.go](internal/feature/waf/impl/request_inspection/inspector.go) |
 | What the gate asks its modules | [feature/hot_path/impl/request_path/model.go](feature/hot_path/impl/request_path/model.go) (`Modules`) |

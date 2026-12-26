@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/caddymodule" // it says what it may store
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule" // it says what it may store
 )
 
 // TestMonitoringBounds: before a gateway runs, the budget counts what the monitoring of the
