@@ -86,7 +86,8 @@ func newEnv(t *testing.T, mode string) *tenv {
 	e.cancel = cancel
 	e.ev = events_impl.NewLog(st, "test-node", nil, quiet)
 	e.ev.Validate = true
-	go e.ev.Run(ctx)
+	var background sync.WaitGroup
+	background.Go(func() { e.ev.Run(ctx) })
 	res, _ := clientip.New([]string{"127.0.0.1/32", "::1/128"}, nil)
 	g := New(Settings{Mode: mode, Limits: hard_limits.Limits{Body: 64 << 10, Args: 100, JSONDepth: 16}, Resolver: res, EventsPerSecond: 1000})
 	useEngine(g, crsInstance(t))
@@ -97,7 +98,7 @@ func newEnv(t *testing.T, mode string) *tenv {
 	alsoUse(g, Modules{Allowlist: e.allow, Geo: db, Events: e.ev, Finished: []hot_path.FinishedStage{e.ev}})
 	g.Log = quiet
 	g.SetReady(true)
-	go e.ev.RunIncidents(ctx)
+	background.Go(func() { e.ev.RunIncidents(ctx) })
 	e.g = g
 	target := e.backend.URL
 	proxy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +121,10 @@ func newEnv(t *testing.T, mode string) *tenv {
 	t.Cleanup(func() {
 		e.srv.Close()
 		e.backend.Close()
+		// Both loops finish their last write after cancel, and SQLite would create files again in
+		// the folder that the test is removing.
 		cancel()
+		background.Wait()
 		st.Close()
 	})
 	return e
