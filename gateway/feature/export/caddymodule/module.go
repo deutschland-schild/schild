@@ -7,8 +7,8 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/export/config"
+	"github.com/deutschland-schild/schild/gateway/feature/export/impl"
 )
 
 func init() {

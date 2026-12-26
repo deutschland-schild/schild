@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/config"
+	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
 )
 
 func TestOTLPSinkRefusesRedirect(t *testing.T) {

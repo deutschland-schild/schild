@@ -5,7 +5,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
+	"github.com/deutschland-schild/schild/gateway/feature/export/config"
 )
 
 func TestShortEventType(t *testing.T) {

@@ -486,5 +486,5 @@ processes (see [mise/lib/go-test.sh](mise/lib/go-test.sh)). Use `test:unit` whil
 | Config of Caddy for one application | [internal/core/caddymodule/caddymod.go](internal/core/caddymodule/caddymod.go) |
 | Caddyfile of the operator | [internal/core/caddy_config/doc.go](internal/core/caddy_config/doc.go) |
 | WAF engine and rule sets | [internal/feature/waf/impl/engine/instance.go](internal/feature/waf/impl/engine/instance.go) |
-| One feature, start to finish | [internal/feature/export/doc.go](internal/feature/export/doc.go) |
+| One feature, start to finish | [feature/export/doc.go](feature/export/doc.go) |
 | Boundaries and ratchets | [arch_test.go](arch_test.go), [feature_shape_test.go](feature_shape_test.go), [module_interfaces_test.go](module_interfaces_test.go), [quality_test.go](quality_test.go) |

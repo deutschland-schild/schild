@@ -13,7 +13,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
 )
 
 // ExportSink is one target, such as an OTLP endpoint or a NATS server.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
+	"github.com/deutschland-schild/schild/gateway/feature/export/config"
 )
 
 // Caddy fills the module from its JSON, with the defaults for what is not set.

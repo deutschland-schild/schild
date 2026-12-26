@@ -19,8 +19,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/export/impl/export_record"
+	"github.com/deutschland-schild/schild/gateway/feature/export/config"
+	"github.com/deutschland-schild/schild/gateway/feature/export/impl/export_record"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring"
 )
 

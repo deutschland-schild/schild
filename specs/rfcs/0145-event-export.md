@@ -16,12 +16,12 @@ summary: Adds opt-in, non-blocking, cluster-safe export of local gateway securit
 
 Operators running central observability and alerting stacks (VictoriaLogs, Grafana Loki, OTel Collector, SIEMs, or NATS-backed pipelines) want Schild security events and optionally access records alongside Prometheus metrics. Today events stay in local SQLite (`events.db`) and request records in `reqring`, and the embedded Caddy runtime does not ship third-party log-writer plugins.
 
-This RFC adds an optional, **off-by-default** `export:` module (`gateway/internal/feature/export/`, Caddy module `schild.export`) delivering local events and optional request records over vendor-neutral **OTLP/HTTP JSON (gzip)** and **NATS (Core & JetStream)** with zero impact on request handling or SQLite writes.
+This RFC adds an optional, **off-by-default** `export:` module (`gateway/feature/export/`, Caddy module `schild.export`) delivering local events and optional request records over vendor-neutral **OTLP/HTTP JSON (gzip)** and **NATS (Core & JetStream)** with zero impact on request handling or SQLite writes.
 
 ## 2. Scope & Non-Goals
 
 - **In scope:**
-  - Block `export` of the global option `schild` in the Caddyfile, with strict semantic validation in `gateway/internal/feature/export/config` (file-based secrets only; no inline credentials or `Authorization`/`Cookie` headers).
+  - Block `export` of the global option `schild` in the Caddyfile, with strict semantic validation in `gateway/feature/export/config` (file-based secrets only; no inline credentials or `Authorization`/`Cookie` headers).
   - Non-blocking `ExportService`, told of events as an `events.EventLogObserver` (local batches only) and of requests as a `monitoring.RequestObserver` (local requests only; peer-replicated cluster records are never re-exported).
   - `otlp` sink (gzip-compressed OTLP/HTTP `ExportLogsServiceRequest` JSON using Go stdlib only) and `nats` sink (Core NATS & optional JetStream via `nats.go` with async connect and file-based TLS/auth).
   - `ip_mode: truncated | full | none` (default `truncated`: IPv4 `/24`, IPv6 `/48`).
@@ -34,7 +34,7 @@ This RFC adds an optional, **off-by-default** `export:` module (`gateway/interna
 ## 3. Proposed Behavior & Interfaces
 
 - **Affected Feature Spec(s):** `specs/features/monitoring-and-request-ring.md` (`FEAT-11`)
-- **Contracts / Schemas / OpenAPI:** none; the settings are checked in `gateway/internal/feature/export/config`
+- **Contracts / Schemas / OpenAPI:** none; the settings are checked in `gateway/feature/export/config`
 - **CLI / Config / UI:** Caddyfile, block `export` of the global option `schild` (`ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `streams.{events,requests}`, `otlp.*`, `nats.*`); operator documentation in `docs/gateway/02-betrieb.md` and `docs/gateway/03-cluster.md`.
 
 ## 4. Acceptance Criteria
@@ -56,7 +56,7 @@ This RFC adds an optional, **off-by-default** `export:` module (`gateway/interna
 
 - **Test levels:**
   - [x] Contract golden vectors (`mise run //contract:test:vectors`)
-  - [x] Go unit + race tests (`go test -race -short ./gateway/internal/feature/export/...`)
+  - [x] Go unit + race tests (`go test -race -short ./gateway/feature/export/...`)
   - [ ] Full gateway CI suite (`go`, `go-race`, `go-vulnerabilities`)
 - **Living Feature Spec(s) to update:** `specs/features/monitoring-and-request-ring.md` (`FEAT-11`)
 - **German user docs to update:** `docs/gateway/02-betrieb.md`, `docs/gateway/03-cluster.md`
