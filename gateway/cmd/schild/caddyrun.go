@@ -11,7 +11,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter schild
-	"github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
+	"github.com/deutschland-schild/schild/gateway/cmd/schild/internal/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/proxy_command"

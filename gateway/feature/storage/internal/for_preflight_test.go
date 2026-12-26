@@ -2,26 +2,26 @@ package internal_test
 
 import (
 	"errors"
-	"log/slog"
+	"io"
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/storage"
-	preflight "github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	_ "github.com/deutschland-schild/schild/gateway/feature/monitoring/caddymodule" // it says what it may store
-	_ "github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"    // it brings the check
+	"github.com/deutschland-schild/schild/gateway/feature/storage/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/internal/diskbudget"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 )
 
-// TestPreflightStorageBudget: schild preflight and schild run refuse a
-// budget larger than the file system of data_dir (ADR-0011).
+// TestPreflightStorageBudget: the check before a start refuses a budget larger than the file
+// system of data_dir (ADR-0011).
 func TestPreflightStorageBudget(t *testing.T) {
 	good := test_commands.WriteStandalone(t, "(schild) {\n\tschild\n}\nhttp://shop.example.de:18080 {\n\timport schild\n\treverse_proxy 127.0.0.1:9\n}\n")
 	data := t.TempDir()
-	if err := preflight.PreflightCommand.Run([]string{"-config", good, "-data", data}); err != nil {
+	check := new(caddymodule.StorageServiceFactory).PreflightChecks().DiskSpace
+	if err := check(io.Discard, good, data); err != nil {
 		t.Fatalf("default budget refused: %v", err)
 	}
 	prev := *internal.BudgetCheck
@@ -34,16 +34,9 @@ func TestPreflightStorageBudget(t *testing.T) {
 		in.FSTotalBytes, in.FSAvailBytes = 20_000_000_000, 15_000_000_000
 		return diskbudget.Figures{Path: dir, TotalBytes: in.FSTotalBytes, AvailBytes: in.FSAvailBytes, BudgetResult: storage.Budget(in)}, nil
 	}
-	t.Setenv("SCHILD_DATA_DIR", data)
-	for name, check := range map[string]func() error{
-		"preflight": func() error { return preflight.PreflightCommand.Run([]string{"-config", good, "-data", data}) },
-		"run":       func() error { _, err := preflight.BeforeRun(good, slog.Default()); return err },
-	} {
-		err := check()
-		var ce *contract.Error
-		if !errors.As(err, &ce) || ce.Code != contract.CodeConfig || ce.Pointer != "/retention/max_size_mb" {
-			t.Errorf("%s: %v", name, err)
-		}
+	var refused *contract.Error
+	if err := check(io.Discard, good, data); !errors.As(err, &refused) || refused.Code != contract.CodeConfig || refused.Pointer != "/retention/max_size_mb" {
+		t.Errorf("a budget larger than the disk: %v", err)
 	}
 	if gotWebsites != 1 {
 		t.Errorf("websites %d, want 1", gotWebsites)

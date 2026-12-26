@@ -3,7 +3,7 @@ package main
 import (
 	"log/slog"
 
-	"github.com/deutschland-schild/schild/gateway/cmd/schild/preflight"
+	"github.com/deutschland-schild/schild/gateway/cmd/schild/internal/preflight"
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	_ "github.com/deutschland-schild/schild/gateway/feature/setup_wizard/caddymodule"
 	_ "github.com/deutschland-schild/schild/gateway/feature/status_command/caddymodule"

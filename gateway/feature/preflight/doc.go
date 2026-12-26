@@ -16,7 +16,7 @@
 //   - DroppedSettings: settings of the dashboard that a start would not apply, also for
 //     `schild status`
 //
-// The package is the contract only. cmd/schild/preflight asks for the checks, because they are
+// The package is the contract only. cmd/schild/internal/preflight asks for the checks, because they are
 // part of the program schild and of no Caddy with the plugin: `schild preflight` prints what it
 // finds, with exit 1 when schild would refuse to start. `schild run` makes the same checks before
 // Caddy starts, and prints nothing but the reason it refuses for.

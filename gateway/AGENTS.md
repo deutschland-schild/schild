@@ -62,7 +62,7 @@ Decision table — pick the row before creating a file:
 
 Of another feature only the contract may be imported, its top package, and never its `internal` or
 `internal/core` itself. `preflight` is a contract only,
-and its code lies in `cmd/schild/preflight`. What the tests of others need of a feature lies in `feature/<name>/<name>test`. The core imports no feature. A hot-path package never imports `store` or a
+and its code lies in `cmd/schild/internal/preflight`. What the tests of others need of a feature lies in `feature/<name>/<name>test`. The core imports no feature. A hot-path package never imports `store` or a
 management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]Endpoint`, never

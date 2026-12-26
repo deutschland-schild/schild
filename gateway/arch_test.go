@@ -165,7 +165,7 @@ var (
 		"feature/waf",
 	}
 	// contractsOnly are contracts between modules without a module: what asks for them is no
-	// feature. The checks of feature/preflight are asked for by cmd/schild/preflight.
+	// feature. The checks of feature/preflight are asked for by cmd/schild/internal/preflight.
 	contractsOnly = []string{
 		"feature/preflight",
 	}
