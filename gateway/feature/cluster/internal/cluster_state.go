@@ -145,6 +145,8 @@ type ClusterState struct {
 	sharedNotesDone              bool
 	sharedReturnedAt             time.Time
 	sharedReturnFailed           time.Time
+	// sharedRows are the rows at the last look, of the things whose rows stay deleted (settleLives).
+	sharedRows map[string]map[string]rowSeen
 }
 
 func newClusterState(core modules.SchildCore, settings config.ClusterConfig) *ClusterState {

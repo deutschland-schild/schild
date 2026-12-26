@@ -93,6 +93,7 @@ func (s *ClusterState) syncShared(ctx context.Context) {
 
 // syncThing is syncShared for one thing. Called with sharedMu held.
 func (s *ClusterState) syncThing(ctx context.Context, t sharedThing, synced bool) {
+	readAt := time.Now()
 	blob, err := t.read(ctx)
 	if err != nil {
 		s.sharedDue.Store(true) // read again with the next look
@@ -121,6 +122,9 @@ func (s *ClusterState) syncThing(ctx context.Context, t sharedThing, synced bool
 	deferred := map[string]bool{} // entries that wait for the next round
 	s.reconcilePending(t, local, marks, pending, deferred)
 	t.dropPendingAlreadyMarked(marks, pending)
+	if blob, local, pending, stop = s.settleLives(ctx, t, blob, local, marks, pending, deferred); stop {
+		return
+	}
 	if len(pending) > 0 {
 		s.addRemovalParents(t, local, pending)
 	}
@@ -141,7 +145,7 @@ func (s *ClusterState) syncThing(ctx context.Context, t sharedThing, synced bool
 		sent, published, baseSaved := s.publishLocalSets(t, name, local, marks, base, deferred)
 		changed = changed || published
 		savedBase = savedBase || baseSaved
-		if s.publishLocalRemovals(t, name, local, marks, deferred, sent) {
+		if s.publishLocalRemovals(t, name, local, marks, deferred, sent, readAt) {
 			changed = true
 		}
 	}
@@ -585,7 +589,10 @@ func (s *ClusterState) publishLocalSets(t sharedThing, name string, local map[st
 			changed = true
 			continue
 		}
-		if _, err := s.node.Publish(t.class, contract.EntryID(t.id, k), contract.NewValue(k, v, name), false, time.Time{}); err != nil {
+		if _, err := s.node.Publish(t.class, contract.EntryID(t.id, k), contract.NewValue(k, v, name), false, time.Time{}); errors.Is(err, mesh.ErrOutlived) {
+			s.sharedDue.Store(true) // the record came since: the next round takes it (settleLives)
+			continue
+		} else if err != nil {
 			ratelog.Warn(s.core.Log, "cluster: change not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
 			s.sharedDue.Store(true)
 			break
@@ -610,7 +617,7 @@ func (s *ClusterState) localMatchesRecord(t sharedThing, k string, v []byte) boo
 
 // publishLocalRemovals hands tombstones for entries that are gone on this node
 // to the group.
-func (s *ClusterState) publishLocalRemovals(t sharedThing, name string, local map[string][]byte, marks map[string]string, deferred map[string]bool, sent int) bool {
+func (s *ClusterState) publishLocalRemovals(t sharedThing, name string, local map[string][]byte, marks map[string]string, deferred map[string]bool, sent int, readAt time.Time) bool {
 	changed := false
 	for k := range marks {
 		if _, ok := local[k]; ok || deferred[k] {
@@ -621,7 +628,8 @@ func (s *ClusterState) publishLocalRemovals(t sharedThing, name string, local ma
 			break
 		}
 		// Gone on this node: a tombstone, so it is gone on every node.
-		if _, err := s.node.Publish(t.class, contract.EntryID(t.id, k), &contract.Value{K: k, Node: name}, true, time.Now().Add(entryTombstoneKeep)); err != nil {
+		_, err := s.node.Publish(t.class, contract.EntryID(t.id, k), &contract.Value{K: k, Node: name}, true, s.removalExpires(t, k, readAt))
+		if err != nil && !errors.Is(err, mesh.ErrOutlived) { // or the group removed it later
 			ratelog.Warn(s.core.Log, "cluster: removal not handed to the group (it holds on this node)", "thing", t.key(), "err", err)
 			s.sharedDue.Store(true)
 			break

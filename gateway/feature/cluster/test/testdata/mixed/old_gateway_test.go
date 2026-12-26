@@ -178,3 +178,63 @@ func TestMixedOldPolicy(t *testing.T) {
 	}
 	t.Fatal("the other process did not finish")
 }
+
+// An account is deleted on the gateway that was upgraded, and changed later on web-2, which
+// still runs the earlier release and knew nothing of it.
+// TestMixedVersionDeletedAccountStaysDeleted runs this.
+func TestMixedOldAccount(t *testing.T) {
+	dir := os.Getenv("MIXED_DIR")
+	if dir == "" {
+		t.Skip("run by TestMixedVersionDeletedAccountStaysDeleted")
+	}
+	peers := strings.Split(os.Getenv("MIXED_PEERS"), ",")
+	node := func(i int) *groupNode {
+		return &groupNode{name: []string{"web-1", "web-2"}[i], dir: filepath.Join(dir, []string{"a", "b"}[i]), addr: peers[i], secretFile: os.Getenv("MIXED_SECRET"), peers: peers}
+	}
+	file := func(name string) string { return filepath.Join(dir, name) }
+	accounts := func(g *groupNode) string {
+		var n string
+		if err := g.h.App.Store.DB().QueryRow(`SELECT count(*) FROM users`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	a, b := node(0), node(1)
+	a.start(t)
+	a.h.WaitFor("the mesh of web-1 listens", func() bool { return a.h.App.Cluster.Addr() != "" })
+	b.start(t)
+	inService(t, a, b)
+	if _, err := a.h.App.Store.DB().Exec(`INSERT INTO users(name, hash, role, created_ms) VALUES('admin', 'first', 'admin', 1000)`); err != nil {
+		t.Fatal(err)
+	}
+	b.h.WaitFor("web-2 has the account", func() bool { return accounts(b) == "1" })
+	for _, g := range []*groupNode{a, b} {
+		if err := g.h.Stop(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(file("ready"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(file("deleted")); err == nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	b.start(t)
+	if _, err := b.h.App.Cluster.Publish(contract.ClassLogins, contract.EntryID("users", `["admin"]`), contract.NewValue(`["admin"]`, []byte(`["admin","second","admin",1000]`), b.name), false, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file("changed"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b.h.WaitFor("the upgraded gateway is done", func() bool {
+		_, err := os.Stat(file("finish"))
+		return err == nil
+	})
+	if err := os.WriteFile(file("result"), []byte(accounts(b)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

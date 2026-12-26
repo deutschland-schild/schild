@@ -18,7 +18,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/cluster"
 )
 
-const EntryTombstoneKeep = 30 * 24 * time.Hour
+const EntryTombstoneKeep = contract.EntryTombstoneKeep
 
 // markInStepAt is the note of when the node was last in step with its group
 // (unix ms). A mark, so a move to a new group carries it.

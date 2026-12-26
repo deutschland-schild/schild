@@ -274,6 +274,24 @@ func (s *state) publishIf(class, id string, data any, deleted bool, expires time
 			return nil, err
 		}
 	}
+	rec, err := s.write(tx, class, id, deleted, func(rec *contract.Record) error {
+		if keep > 0 {
+			expires = contract.HLCTime(rec.HLC).Add(keep)
+		}
+		if !expires.IsZero() {
+			rec.Expires = contract.TimeText(expires)
+		}
+		return rec.Sign(s.key, data)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return rec, tx.Commit()
+}
+
+// write makes a record of this node the state of (class, id), in tx and with wmu held: the next
+// sequence number and a clock value later than everything held. sign completes it.
+func (s *state) write(tx *sql.Tx, class, id string, deleted bool, sign func(*contract.Record) error) (*contract.Record, error) {
 	var seq int64
 	if err := tx.QueryRow(`SELECT seq FROM vector WHERE origin = ?`, s.id).Scan(&seq); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -290,14 +308,14 @@ func (s *state) publishIf(class, id string, data any, deleted bool, expires time
 	s.clock.Observe(uint64(last))
 	s.clock.Observe(uint64(held))
 	rec := &contract.Record{V: contract.Version, Group: s.group, Class: class, ID: id, Origin: s.id, Seq: uint64(seq) + 1, HLC: s.clock.Next(s.now()), Deleted: deleted}
-	if keep > 0 {
-		expires = contract.HLCTime(rec.HLC).Add(keep)
-	}
-	if !expires.IsZero() {
-		rec.Expires = contract.TimeText(expires)
-	}
-	if err := rec.Sign(s.key, data); err != nil {
+	if err := sign(rec); err != nil {
 		return nil, err
+	}
+	switch before, err := heldRow(tx, rec); {
+	case err != nil:
+		return nil, err
+	case before != nil && contract.Outlives(before, rec):
+		return nil, fmt.Errorf("%w (%s %s)", ErrOutlived, class, id)
 	}
 	raw, err := json.Marshal(rec)
 	if err != nil {
@@ -313,10 +331,7 @@ func (s *state) publishIf(class, id string, data any, deleted bool, expires time
 	if err := raiseVector(tx, s.id, rec.Seq); err != nil {
 		return nil, err
 	}
-	if err := setMeta(tx, "hlc", []byte(fmt.Sprint(rec.HLC))); err != nil {
-		return nil, err
-	}
-	return rec, tx.Commit()
+	return rec, setMeta(tx, "hlc", []byte(fmt.Sprint(rec.HLC)))
 }
 
 // holdsRecord returns ErrHeld when the store holds a record that is the

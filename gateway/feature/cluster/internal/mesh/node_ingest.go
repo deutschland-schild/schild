@@ -192,9 +192,16 @@ func (n *Node) applyItems(items []*wireItem, have map[string]uint64, again, memb
 			if n.refusedRecord(refused, rec) {
 				continue
 			}
-			ok, err := n.storeTook(rec, raw)
+			ok, again, err := n.storeTook(rec, raw)
 			if err != nil {
 				return applied, heldFrom, err
+			}
+			if again != nil {
+				applied++
+				n.Applied.Add(1)
+				*won = append(*won, again)
+				n.log.Warn("cluster: another gateway changed something that was deleted before, or created again since; the deletion stands", "thing", again.ID, "deleted", again.Deleted)
+				continue
 			}
 			if !ok {
 				continue
@@ -232,22 +239,36 @@ func (n *Node) refusedRecord(refused map[string]func(*contract.Record) bool, rec
 
 // storeTook writes a record that passed every check and reports whether it
 // became the state of its (class, id) here. The clock of this node is
-// moved past the record's clock.
-func (n *Node) storeTook(rec *contract.Record, raw []byte) (bool, error) {
+// moved past the record's clock. again is the record this node wrote after
+// it, because what lost has to stand (writeAgain).
+func (n *Node) storeTook(rec *contract.Record, raw []byte) (ok bool, again *contract.Record, err error) {
 	tx, err := n.db.Begin()
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	ok, err := put(tx, rec, raw)
+	defer tx.Rollback()
+	held, err := heldRow(tx, rec)
 	if err != nil {
-		tx.Rollback()
-		return false, err
+		return false, nil, err
+	}
+	if ok, err = put(tx, rec, raw); err != nil {
+		return false, nil, err
+	}
+	switch {
+	case held == nil:
+	case ok:
+		again, err = n.writeAgain(tx, rec, held)
+	default:
+		again, err = n.writeAgain(tx, held, rec)
+	}
+	if err != nil {
+		return false, nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	n.clock.Observe(rec.HLC)
-	return ok, nil
+	return ok, again, nil
 }
 
 // noteTook counts a record that became the state here, puts it into the
