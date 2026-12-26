@@ -22,11 +22,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	wafconfig "github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 func hubYAML(name, value string) string {

@@ -12,7 +12,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 )
 
 func gz(t *testing.T, raw []byte) []byte {

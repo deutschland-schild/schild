@@ -21,11 +21,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // RuleRegistry holds the repositories, answers what a rule does now and is the
@@ -75,7 +75,7 @@ type RuleRegistryOptions struct {
 	Hub waf_crowdsec.Options
 }
 
-// crowdsecDecisions are the decisions as internal/feature/waf_crowdsec reads them.
+// crowdsecDecisions are the decisions as feature/waf_crowdsec reads them.
 type crowdsecDecisions struct{ registry *RuleRegistry }
 
 // NewRuleRegistry loads the decisions and the repositories. rules.d is read here: a file

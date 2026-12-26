@@ -23,7 +23,7 @@ It takes about 15 seconds. It needs Go, Docker and Python 3 with PyYAML (`mise r
 
 ## Differences that are explained
 
-- schild does not load a rule. The reasons are in `gateway/internal/feature/waf_crowdsec/snapshot.NOTICE`.
+- schild does not load a rule. The reasons are in `gateway/feature/waf_crowdsec/snapshot.NOTICE`.
 - A rule on `RAW_BODY` does not see XML and multipart bodies in schild (section 3 of the contract).
 - schild also reads `application/vnd.api+json` and `APPLICATION/JSON` as JSON, the engine does not.
 - The engine stops at the first rule that matches, schild names all of them. That counts as the same answer.

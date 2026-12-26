@@ -23,8 +23,8 @@ import cases
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "../../../.."))
-SNAPSHOT = os.path.join(REPO, "gateway/internal/feature/waf_crowdsec/snapshot.json")
-NOTICE = os.path.join(REPO, "gateway/internal/feature/waf_crowdsec/snapshot.NOTICE")
+SNAPSHOT = os.path.join(REPO, "gateway/feature/waf_crowdsec/snapshot.json")
+NOTICE = os.path.join(REPO, "gateway/feature/waf_crowdsec/snapshot.NOTICE")
 IMAGE = "crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42"
 COLLECTION = "crowdsecurity/appsec-virtual-patching"
 APPSEC_CONFIG = "crowdsecurity/virtual-patching"

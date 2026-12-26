@@ -5,13 +5,13 @@ import (
 	"strconv"
 
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // crowdsecRepository is the repository crowdsec: the CrowdSec Hub virtual patches
-// of internal/feature/waf_crowdsec, an image snapshot plus updates fetched while the gateway
+// of feature/waf_crowdsec, an image snapshot plus updates fetched while the gateway
 // runs. Its rules reach the WAF through the composer's hub builder.
 type crowdsecRepository struct {
 	registry *RuleRegistry
@@ -46,7 +46,7 @@ func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, state rules.Sta
 	v.Crowdsec = &info
 }
 
-// Apply leaves the crowdsec rules to internal/feature/waf_crowdsec: they load, update and
+// Apply leaves the crowdsec rules to feature/waf_crowdsec: they load, update and
 // unload through the composer's hub builder.
 func (c *crowdsecRepository) Apply(*engine.Config, rules.State, []int) {}
 

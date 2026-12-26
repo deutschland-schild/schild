@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // noCost is a cost check that always passes: these tests are about the rest.
@@ -64,7 +64,7 @@ func hostileRule(rng *rand.Rand, name, zones string, i int) string {
 // shippedRules converts the snapshot of the image into YAML by name.
 func shippedRules(t *testing.T) (raw []byte, rules map[string]string) {
 	t.Helper()
-	raw, err := os.ReadFile("../../../waf_crowdsec/snapshot.json")
+	raw, err := os.ReadFile("../../../../../feature/waf_crowdsec/snapshot.json")
 	if err != nil {
 		t.Fatal(err)
 	}

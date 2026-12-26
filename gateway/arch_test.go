@@ -169,7 +169,7 @@ var (
 	// TEMPORARY: a package leaves the list when it becomes a module
 	// (RFC-0153, phase 4).
 	notYetModules = []string{
-		"internal/feature/waf_crowdsec",
+		"feature/waf_crowdsec",
 	}
 )
 
@@ -363,12 +363,12 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> feature/servercheck/host_cli":                    "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
-	"cmd/schild -> feature/preflight/caddymodule":                         "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
-	"cmd/schild -> feature/preflight/impl":                                "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
-	"cmd/schild -> feature/setup_wizard/caddymodule":                      "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
-	"cmd/schild -> feature/status_command/caddymodule":                    "never: the commands are those of the schild binary, a Caddy with the plugin has none",
-	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
+	"cmd/schild-agent -> feature/servercheck/host_cli":           "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild -> feature/preflight/caddymodule":                "never: `schild preflight` checks for `schild run`, a Caddy with the plugin has neither",
+	"cmd/schild -> feature/preflight/impl":                       "never: `schild run` makes the checks before Caddy starts, and takes the lock after them",
+	"cmd/schild -> feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
+	"cmd/schild -> feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
+	"internal/feature/waf/impl/registry -> feature/waf_crowdsec": "when the crowdsec rules are a module",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it

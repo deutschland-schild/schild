@@ -9,10 +9,10 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
+	"github.com/deutschland-schild/schild/gateway/feature/waf_crowdsec"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf_crowdsec"
 )
 
 // Composer owns the running WAF configuration of every repository. Every
@@ -36,7 +36,7 @@ type Composer struct {
 	metrics *metrics.Metrics // nil until UseMetrics
 }
 
-// hubBuilder is the composer as internal/feature/waf_crowdsec sees it: the crowdsec rules
+// hubBuilder is the composer as feature/waf_crowdsec sees it: the crowdsec rules
 // enter the WAF through the same build and swap as every other change.
 type hubBuilder struct{ composer *Composer }
 
@@ -168,7 +168,7 @@ func (c *Composer) UseMetrics(m *metrics.Metrics) {
 	c.metrics = m
 }
 
-// HubBuilder returns the composer as the builder of internal/feature/waf_crowdsec.
+// HubBuilder returns the composer as the builder of feature/waf_crowdsec.
 func (c *Composer) HubBuilder() waf_crowdsec.Builder { return hubBuilder{c} }
 
 func (b hubBuilder) SetHub(h []waf.HubRule) { b.composer.changeFirstConfig(setHub(h)) }
