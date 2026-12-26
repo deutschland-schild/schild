@@ -327,7 +327,7 @@ gateway/
     - **Public of the core:** `modules`, `state_pool` and `command_line`. `gateway_of_config` and `gateway_settings` stay internal. Open: `host_commands`, which names the operations of four features, `caddy_config`, of which features use two functions in commands, and `caddymodule`.
     - **Public of a feature** is its contract. The packages below `storage` may be public. Open: the other packages below a feature that the others import (`outbox`, `stored_events`, `ruleset`, `hard_limits`, `reqring`, `portal_api_keys`).
     - **`lib/` is not opened as a whole.** A package of it becomes public when it belongs to how a module of Schild behaves.
-    - **No feature imports the `impl` of another one.** Today `storage/store` imports the tables of five features and `waf_crowdsec` the engine of `waf`; both go before the move.
+    - **No feature imports the `impl` of another one.** Today `storage/store` imports the tables of five features; that goes before the move. `waf_crowdsec` no longer imports the engine of `waf`.
     - **The public packages are a fixed list that a test checks,** so that nothing becomes public by accident. Each one says in its `doc.go` how stable it is. For now the whole API of the modules is unstable, and it stays so after Schild 1.0 until it is decided otherwise.
     - **Tests hold it:** `TestFeaturesUseOnlyWhatAThirdPartyCould` (`gateway/public_surface_test.go`) lists what stands in the way today, and the lists only shrink. To come: a build outside this repository with the core and one module at a time, and a small module of a third party in a Go module of its own that a gateway loads.
     - **The order:** the imports of a foreign `impl` in the code; `core/modules` without `gateway_settings`; the three packages of the core move; the features move, one per commit; the two tests to come; then the open lists.
@@ -477,7 +477,7 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] `geo` brings its lines of `schild preflight` (`modules.HasPreflightLines`)
 - [ ] `integrationapi`: what `internal/core` still does for it (`core/modules/for_now.go`), with each feature that becomes a module
 - [x] Every module in the shape of `export` (`gateway/CODING_GUIDELINES.md`, section 8), one commit for each
-- [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It knows the engine of `waf` and has to be cut from it first
+- [ ] `waf_crowdsec` in the shape of `export`, the last one in the list `notYetInShape` in `gateway/feature_shape_test.go`. It no longer knows the engine of `waf`
 - [x] `modules.Find` and `modules.All`; `dashboard` and `integrationapi` split into contract and `impl/` (a move)
 - [x] `accesslock`: its logic out of `internal/app`; its routes, commands and cluster part; the gate takes it through an interface; `schild.accesslock`
 - [ ] The order of the guards, when a second module answers requests itself. Today the gate asks them in the order of their module names, and there is one. RFC-0174 answers it: the order is code in the module `hot_path`, which knows every stage by name

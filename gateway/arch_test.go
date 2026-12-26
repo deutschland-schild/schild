@@ -369,7 +369,6 @@ var moduleImportsForNow = map[string]string{
 	"cmd/schild -> internal/feature/setup_wizard/caddymodule":             "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"cmd/schild -> internal/feature/status_command/caddymodule":           "never: the commands are those of the schild binary, a Caddy with the plugin has none",
 	"internal/feature/waf/impl/registry -> internal/feature/waf_crowdsec": "when the crowdsec rules are a module",
-	"internal/feature/waf_crowdsec -> internal/feature/waf/impl/engine":   "when the crowdsec rules are a module",
 }
 
 // TestModuleImports: a module can be left out of a build. Nobody imports it

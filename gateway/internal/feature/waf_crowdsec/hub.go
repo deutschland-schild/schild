@@ -22,7 +22,6 @@ import (
 	event_log "github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
 )
 
@@ -37,12 +36,23 @@ const maxListItems = 16
 var imageSnapshot []byte
 
 // Builder puts hub rules into the running WAF (the composer of
-// internal/feature/waf/impl/registry). PrepareHub runs outside every lock of the request path.
+// internal/feature/waf/impl/registry).
 type Builder interface {
 	SetHub(hub []waf.HubRule)
 	HubLoaded() int
-	PrepareHub(hub []waf.HubRule) (*engine.Instance, uint64, error)
-	CommitHub(inst *engine.Instance, gen uint64, hub []waf.HubRule) bool
+	// PrepareHub builds a WAF with these rules, outside every lock of the request path. The
+	// running one stays until Commit.
+	PrepareHub(hub []waf.HubRule) (PreparedRules, error)
+}
+
+// PreparedRules are rules in a WAF that is built and does not run yet. Whoever gets them
+// calls either Commit or Close.
+type PreparedRules interface {
+	// Commit puts them in force. false: the WAF has changed since PrepareHub, they are
+	// released, and the caller prepares again, or it would undo that change.
+	Commit() bool
+	// Close releases them without putting them in force.
+	Close()
 }
 
 // Options of a Source.
@@ -58,12 +68,13 @@ type Options struct {
 	Decisions Decisions
 	// Image is the snapshot of the image (nil: the embedded one).
 	Image []byte
+	// Check compiles rules alone, without the running WAF. Required.
+	Check func([]waf.HubRule) error
+	// Cost measures a candidate against the snapshot. Required.
+	Cost func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error)
 	// Tests only.
 	Client         *http.Client
 	CompileTimeout time.Duration
-	Check          func([]waf.HubRule) error
-	// Cost measures a candidate against the snapshot (nil: engine.MeasureHubCost).
-	Cost func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error)
 }
 
 // Decisions are the disabled rules of the repository crowdsec, by base id as
@@ -194,19 +205,10 @@ func New(o Options) *Source {
 	if o.Image == nil {
 		o.Image = imageSnapshot
 	}
-	s := &Source{o: o, sem: make(chan struct{}, 1), wake: make(chan struct{}, 1), timeout: o.CompileTimeout, check: o.Check,
+	s := &Source{o: o, sem: make(chan struct{}, 1), wake: make(chan struct{}, 1), timeout: o.CompileTimeout, check: o.Check, cost: o.Cost,
 		seen: map[int]bool{}, release: map[string]string{}}
 	if s.timeout <= 0 {
 		s.timeout = crowdsec.CompileTimeoutS * time.Second
-	}
-	if s.check == nil {
-		s.check = engine.CheckHub
-	}
-	s.cost = o.Cost
-	if s.cost == nil {
-		s.cost = func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error) {
-			return engine.MeasureHubCost(ctx, reference, candidate, crowdsec.CostBudgetS*time.Second)
-		}
 	}
 	return s
 }

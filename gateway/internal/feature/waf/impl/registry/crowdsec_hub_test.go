@@ -1,4 +1,4 @@
-package waf_crowdsec_test
+package registry_test
 
 import (
 	"bytes"
@@ -105,12 +105,18 @@ type countingBuilder struct {
 	delay    time.Duration
 }
 
-func (c *countingBuilder) PrepareHub(h []waf.HubRule) (*engine.Instance, uint64, error) {
+func (c *countingBuilder) PrepareHub(h []waf.HubRule) (waf_crowdsec.PreparedRules, error) {
 	c.prepared.Add(1)
 	if c.delay > 0 {
 		time.Sleep(c.delay)
 	}
 	return c.Builder.PrepareHub(h)
+}
+
+// newSource is a source with the checks of the registry, but for those the test sets.
+func newSource(o waf_crowdsec.Options) *waf_crowdsec.Source {
+	registry.SetHubChecks(&o)
+	return waf_crowdsec.New(o)
 }
 
 // decisions are the decisions of people and agents in a test.
@@ -222,7 +228,7 @@ func newEnv(t *testing.T, o setup) *env {
 	if o.noImage {
 		image = []byte{}
 	}
-	e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.src = newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Decisions: e.dec, Image: image, Client: e.srv.Client(), Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 	e.src.Prepare(ctx)
 	if err := e.mgr.Start(); err != nil {
@@ -490,7 +496,7 @@ func TestSlowHubIsAbandoned(t *testing.T) {
 	defer close(release)
 	client := *e.srv.Client()
 	client.Timeout = 100 * time.Millisecond
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Client: &client, Image: []byte{}})
+	src := newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Client: &client, Image: []byte{}})
 	src.Check(context.Background())
 	if st := statusOf(src, rules.StateDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
 		t.Fatalf("%+v", st.LastRefusal)
@@ -503,7 +509,7 @@ func TestRedirectAwayIsRefused(t *testing.T) {
 	defer other.Close()
 	e := newEnv(t, setup{auto: true})
 	e.srv.Config.Handler = http.RedirectHandler(other.URL, http.StatusFound)
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Image: []byte{}})
+	src := newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Image: []byte{}})
 	src.Check(context.Background())
 	if foreign.Load() != 0 {
 		t.Fatal("redirect followed")
@@ -641,7 +647,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 			_, _ = rec.Write(*b)
 			return rec.Result(), nil
 		})}
-		e.src = waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+		e.src = newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Events: e.ev, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 			Decisions: e.dec, Image: image, Client: client, Check: o.check, Cost: o.cost, CompileTimeout: o.timeout})
 		e.src.Prepare(ctx)
 		if err := e.mgr.Start(); err != nil {
@@ -835,7 +841,7 @@ func TestUpdatesOff(t *testing.T) {
 
 func TestShippedSnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false})
-	src := waf_crowdsec.New(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
+	src := newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
 	src.Prepare(context.Background())
 	st := statusOf(src, rules.StateDetect, *e.now.Load())
 	if st.SetSource != crowdsec.SetImage || st.RulesLoaded < 150 || st.HubCommit == "" || st.SnapshotAt == nil {

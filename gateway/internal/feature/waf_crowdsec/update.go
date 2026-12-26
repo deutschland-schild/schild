@@ -441,16 +441,16 @@ func (s *Source) swap(rules []waf.HubRule) string {
 			<-s.sem
 		}()
 		for range 3 {
-			inst, gen, err := s.o.Builder.PrepareHub(rules)
+			prepared, err := s.o.Builder.PrepareHub(rules)
 			if err != nil {
 				done <- err
 				return
 			}
 			if !decided.CompareAndSwap(0, 1) {
-				inst.Close()
+				prepared.Close()
 				return
 			}
-			if s.o.Builder.CommitHub(inst, gen, rules) {
+			if prepared.Commit() {
 				done <- nil
 				return
 			}

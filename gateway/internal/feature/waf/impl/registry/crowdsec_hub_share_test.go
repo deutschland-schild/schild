@@ -1,4 +1,4 @@
-package waf_crowdsec_test
+package registry_test
 
 import (
 	"bytes"

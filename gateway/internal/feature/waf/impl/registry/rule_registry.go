@@ -14,12 +14,14 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/contract/crowdsec"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/impl/engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/ruleset"
@@ -69,7 +71,7 @@ type RuleRegistryOptions struct {
 	// id of the website (FEAT-02, FEAT-04).
 	OwnStates func() map[string]rules.WebsiteStates
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
-	// Log, Now, Builder and Decisions are set here.
+	// Log, Now, Builder and Decisions are set here, Check and Cost when they are nil.
 	Hub waf_crowdsec.Options
 }
 
@@ -107,9 +109,22 @@ func NewRuleRegistry(ctx context.Context, o RuleRegistryOptions) (*RuleRegistry,
 	ho := o.Hub
 	ho.Store, ho.Settings, ho.Events, ho.Log, ho.Now = o.Store, r.crowdsecSettings, o.Events, o.Log, o.Now
 	ho.Builder, ho.Decisions = o.Composer.HubBuilder(), crowdsecDecisions{r}
+	setHubChecks(&ho)
 	r.crowdsec = &crowdsecRepository{registry: r, source: waf_crowdsec.New(ho)}
 	r.repositories = []Repository{r.crs, r.crowdsec, r.local}
 	return r, nil
+}
+
+// setHubChecks has the engine try out new crowdsec rules, unless a test brings its own checks.
+func setHubChecks(o *waf_crowdsec.Options) {
+	if o.Check == nil {
+		o.Check = engine.CheckHub
+	}
+	if o.Cost == nil {
+		o.Cost = func(ctx context.Context, reference, candidate []waf.HubRule) (crowdsec.CostSample, error) {
+			return engine.MeasureHubCost(ctx, reference, candidate, crowdsec.CostBudgetS*time.Second)
+		}
+	}
 }
 
 // UseMetrics counts the reloads of rules.d in m, and shows there whether the CRS runs.

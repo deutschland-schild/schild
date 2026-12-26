@@ -55,12 +55,12 @@ func TestRebuildAfterAnotherSwap(t *testing.T) {
 	c.afterBuild = func() {
 		builds++
 		if builds == 1 {
-			inst, gen, err := b.PrepareHub(hubRules)
+			prepared, err := b.PrepareHub(hubRules)
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			if !b.CommitHub(inst, gen, hubRules) {
+			if !prepared.Commit() {
 				t.Error("hub commit refused")
 			}
 		}
@@ -85,14 +85,14 @@ func TestRebuildAfterAnotherSwap(t *testing.T) {
 func TestHubAfterRebuild(t *testing.T) {
 	c, _ := newComposer(t)
 	b := c.HubBuilder()
-	inst, gen, err := b.PrepareHub(hubRules)
+	prepared, err := b.PrepareHub(hubRules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.rebuild(setLocal(localBlock)); err != nil {
 		t.Fatal(err)
 	}
-	if b.CommitHub(inst, gen, hubRules) {
+	if prepared.Commit() {
 		t.Fatal("a stale hub build took the local rules away")
 	}
 	if c.Config().LocalRules != localBlock {

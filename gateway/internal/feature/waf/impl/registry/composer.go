@@ -40,6 +40,14 @@ type Composer struct {
 // enter the WAF through the same build and swap as every other change.
 type hubBuilder struct{ composer *Composer }
 
+// preparedHub is an instance of prepare with crowdsec rules, and what commit needs with it.
+type preparedHub struct {
+	composer   *Composer
+	instance   *engine.Instance
+	generation uint64
+	rules      []waf.HubRule
+}
+
 // Id ranges of the repositories (ADR-0004). local takes everything else.
 const (
 	crsMin, crsMax         = 900000, 999999
@@ -167,13 +175,19 @@ func (b hubBuilder) SetHub(h []waf.HubRule) { b.composer.changeFirstConfig(setHu
 
 func (b hubBuilder) HubLoaded() int { return len(b.composer.Config().Hub) }
 
-func (b hubBuilder) PrepareHub(h []waf.HubRule) (*engine.Instance, uint64, error) {
-	return b.composer.prepare(setHub(h))
+func (b hubBuilder) PrepareHub(h []waf.HubRule) (waf_crowdsec.PreparedRules, error) {
+	inst, gen, err := b.composer.prepare(setHub(h))
+	if err != nil {
+		return nil, err
+	}
+	return preparedHub{composer: b.composer, instance: inst, generation: gen, rules: h}, nil
 }
 
-func (b hubBuilder) CommitHub(inst *engine.Instance, gen uint64, h []waf.HubRule) bool {
-	return b.composer.commit(inst, gen, setHub(h))
+func (p preparedHub) Commit() bool {
+	return p.composer.commit(p.instance, p.generation, setHub(p.rules))
 }
+
+func (p preparedHub) Close() { p.instance.Close() }
 
 func setHub(h []waf.HubRule) func(*engine.Config) { return func(cfg *engine.Config) { cfg.Hub = h } }
 
@@ -224,4 +238,7 @@ func rangeOf(id int) string {
 	return ""
 }
 
-var _ waf_crowdsec.Builder = hubBuilder{}
+var (
+	_ waf_crowdsec.Builder       = hubBuilder{}
+	_ waf_crowdsec.PreparedRules = preparedHub{}
+)

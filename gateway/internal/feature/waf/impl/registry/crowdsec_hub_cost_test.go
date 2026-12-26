@@ -1,4 +1,4 @@
-package waf_crowdsec_test
+package registry_test
 
 import (
 	"context"
@@ -64,7 +64,7 @@ func hostileRule(rng *rand.Rand, name, zones string, i int) string {
 // shippedRules converts the snapshot of the image into YAML by name.
 func shippedRules(t *testing.T) (raw []byte, rules map[string]string) {
 	t.Helper()
-	raw, err := os.ReadFile("snapshot.json")
+	raw, err := os.ReadFile("../../../waf_crowdsec/snapshot.json")
 	if err != nil {
 		t.Fatal(err)
 	}
