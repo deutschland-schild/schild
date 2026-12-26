@@ -86,12 +86,17 @@ func (a *StoredAccounts) CreateSession(ctx context.Context, se Session) error {
 	return err
 }
 
-// GetSession loads an unexpired session.
+// clocksApart is how far the clocks of two gateways of a group may differ, on both sides.
+const clocksApart = 2 * time.Minute
+
+// GetSession loads an unexpired session. One of a user who was deleted is none, also when the
+// name was given to a new user since: a login on a gateway that was cut off from its group
+// reaches this one after the deletion.
 func (a *StoredAccounts) GetSession(ctx context.Context, tokenHash string, now time.Time) (*Session, error) {
 	var se Session
 	var c, e int64
-	err := a.database.Querier(ctx).QueryRowContext(ctx, "SELECT token_hash, user, csrf, created_ms, expires_ms FROM sessions WHERE token_hash = ? AND expires_ms > ?",
-		tokenHash, store.Millis(now)).Scan(&se.TokenHash, &se.User, &se.CSRF, &c, &e)
+	err := a.database.Querier(ctx).QueryRowContext(ctx, "SELECT token_hash, user, csrf, created_ms, expires_ms FROM sessions WHERE token_hash = ? AND expires_ms > ? AND EXISTS (SELECT 1 FROM users WHERE users.name = sessions.user AND users.created_ms <= sessions.created_ms + ?)",
+		tokenHash, store.Millis(now), clocksApart.Milliseconds()).Scan(&se.TokenHash, &se.User, &se.CSRF, &c, &e)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, store.ErrNotFound
 	}
