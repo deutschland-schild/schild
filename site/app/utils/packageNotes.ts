@@ -150,7 +150,7 @@ export const packageNotes: Record<string, string> = {
   'feature/metrics': 'Holds the counters of the gateway in Prometheus format.',
   'feature/metrics/caddymodule': 'Registers the metrics as a Caddy module.',
   'feature/metrics/config': 'Holds the address of the metrics listener, with its default and check.',
-  'feature/metrics/impl': 'Keeps the counters through a reload and answers the scrapes of Prometheus on a listener of its own.',
+  'feature/metrics/internal': 'Keeps the counters through a reload and answers the scrapes of Prometheus on a listener of its own.',
   'feature/metrics/metricstest': 'Offers the tests of others what they need of the metrics.',
   'feature/monitoring': 'Defines what others can ask the monitoring.',
   'feature/monitoring/config': 'Holds the settings of the monitoring with their defaults and checks.',

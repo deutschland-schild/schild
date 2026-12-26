@@ -1,4 +1,4 @@
-package impl_test
+package internal_test
 
 import (
 	"context"
@@ -10,13 +10,13 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/internal"
 )
 
 // Every metric of body-limits.md section 6 is on the metrics port, also
 // too_slow before the first abort.
 func TestBodyMetricNames(t *testing.T) {
-	service := impl.NewMetricsService(config.MetricsConfig{}, modules.SchildCore{}, impl.NewMetricsState())
+	service := internal.NewMetricsService(config.MetricsConfig{}, modules.SchildCore{}, internal.NewMetricsState())
 	m := service.Metrics()
 	m.BodyRate.Observe(1)
 	m.BodyReadSeconds.Observe(1)

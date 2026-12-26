@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 )
 
@@ -17,7 +17,7 @@ func init() {
 	caddy.RegisterModule(new(MetricsServiceFactory))
 }
 
-var metricsStates = state_pool.New[*impl.MetricsState]()
+var metricsStates = state_pool.New[*internal.MetricsState]()
 
 // MetricsServiceFactory is the Caddy module schild.metrics. Caddy makes one for every config
 // and fills in its settings, and Build makes the MetricsService that runs.
@@ -43,12 +43,12 @@ func (m *MetricsServiceFactory) OwnListener() modules.OwnListener {
 	return modules.OwnListener{Setting: "metrics.listen", Address: m.Listen, Opens: true}
 }
 
-func (m *MetricsServiceFactory) CheckOwnListener() error { return impl.CheckListener(m.Listen) }
+func (m *MetricsServiceFactory) CheckOwnListener() error { return internal.CheckListener(m.Listen) }
 
-func (*MetricsServiceFactory) PreflightChecks() preflight.Checks { return impl.PreflightChecks() }
+func (*MetricsServiceFactory) PreflightChecks() preflight.Checks { return internal.PreflightChecks() }
 
 func (m *MetricsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	return impl.NewMetricsService(m.MetricsConfig, c, metricsStates.Take(c, impl.NewMetricsState)), nil
+	return internal.NewMetricsService(m.MetricsConfig, c, metricsStates.Take(c, internal.NewMetricsState)), nil
 }
 
 var (

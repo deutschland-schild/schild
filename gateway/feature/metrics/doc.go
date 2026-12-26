@@ -26,7 +26,7 @@
 //
 // # Implementation details
 //
-//   - The counters outlive a reload (impl.MetricsState). A counter that starts again at
+//   - The counters outlive a reload (internal.MetricsState). A counter that starts again at
 //     zero looks like a restart to Prometheus.
 //   - A state that outlives a reload takes the counters from its first config only: they
 //     are the same in every other one, and requests already use them.

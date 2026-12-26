@@ -1,4 +1,4 @@
-package impl_test
+package internal_test
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics/config"
-	"github.com/deutschland-schild/schild/gateway/feature/metrics/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/metrics/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 )
 
@@ -22,7 +22,7 @@ func TestListenerWarnsBeyondLoopback(t *testing.T) {
 		var log bytes.Buffer
 		var atEnd []func() error
 		core := modules.SchildCore{Log: slog.New(slog.NewTextHandler(&log, nil)), AtConfigEnd: func(f func() error) { atEnd = append(atEnd, f) }}
-		s := impl.NewMetricsService(config.MetricsConfig{Listen: net.JoinHostPort(host, port)}, core, impl.NewMetricsState())
+		s := internal.NewMetricsService(config.MetricsConfig{Listen: net.JoinHostPort(host, port)}, core, internal.NewMetricsState())
 		if err := s.Load(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestCheckListener(t *testing.T) {
 	for _, env := range []string{"", "1"} {
 		t.Setenv(name, env)
 		for addr, everywhere := range map[string]bool{"0.0.0.0:9101": true, ":9101": true, "[::]:9101": true, "127.0.0.1:9101": false, "192.0.2.1:9101": false} {
-			err := impl.CheckListener(addr)
+			err := internal.CheckListener(addr)
 			if refused := everywhere && env == ""; (err != nil) != refused || refused && !(strings.Contains(err.Error(), "127.0.0.1") && strings.Contains(err.Error(), name+"=1")) {
 				t.Errorf("%s with %q: %v", addr, env, err)
 			}
