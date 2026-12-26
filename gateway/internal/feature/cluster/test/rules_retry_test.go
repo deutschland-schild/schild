@@ -29,8 +29,10 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.H.WaitFor("settings arrived", func() bool { return b.H.Module[*impl.WAFService]().State(rules.RepoCRS) == rules.StateOff })
-	if !apptest.SharedRuleRetry(target, false) || !b.H.Module[*impl.WAFService]().Composer.Config().CRS || testutil.ToFloat64(apptest.MetricsOf(target).BaselineProtection) != 1 {
-		t.Fatal("expected a pending retry with the previous rules still active")
+	// The state is in force before the rules are built with it.
+	b.H.WaitFor("the build failed and has a retry pending", func() bool { return apptest.SharedRuleRetry(target, false) })
+	if !b.H.Module[*impl.WAFService]().Composer.Config().CRS || testutil.ToFloat64(apptest.MetricsOf(target).BaselineProtection) != 1 {
+		t.Fatal("expected the previous rules still active")
 	}
 	if _, err := db.Exec("ALTER TABLE unavailable_decisions RENAME TO rule_decisions"); err != nil {
 		t.Fatal(err)
