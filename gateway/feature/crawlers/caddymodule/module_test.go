@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	metrics_config "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/config"
 	metricsimpl "github.com/deutschland-schild/schild/gateway/internal/feature/metrics/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"

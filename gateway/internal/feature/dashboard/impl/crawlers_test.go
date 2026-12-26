@@ -14,8 +14,8 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/events"
+	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 

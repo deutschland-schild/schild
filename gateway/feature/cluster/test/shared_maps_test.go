@@ -15,10 +15,10 @@ import (
 	accesslock_contract "github.com/deutschland-schild/schild/gateway/feature/accesslock"
 	accesslock "github.com/deutschland-schild/schild/gateway/feature/accesslock/impl"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/impl"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
+	crawlers "github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
-	crawlers "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
 	humancheck "github.com/deutschland-schild/schild/gateway/internal/feature/humancheck/impl"
 )
 

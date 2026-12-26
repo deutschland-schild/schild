@@ -9,7 +9,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers/impl"
 )
 
 func init() {

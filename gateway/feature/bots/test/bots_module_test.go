@@ -20,10 +20,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
 	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
-	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 )

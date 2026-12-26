@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"
+	"github.com/deutschland-schild/schild/gateway/feature/crawlers"
 )
 
 // SharedValues are the policies of all websites. Each website is an entry of its own, so two
