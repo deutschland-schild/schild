@@ -175,7 +175,7 @@ export const packageNotes: Record<string, string> = {
   'feature/servercheck/host_check': 'Inspects server settings and software without changing them.',
   'feature/servercheck/host_cli': 'Parses command-line options for server checks.',
   'feature/servercheck/host_setup': 'Installs and removes the server check service.',
-  'feature/servercheck/impl': 'Receives and manages server check reports on the gateway.',
+  'feature/servercheck/internal': 'Receives and manages server check reports on the gateway.',
   'feature/servercheck/serverchecktest': 'Offers the tests of others what they need of the server check.',
   'feature/setup_wizard': 'Says what the setup of a new server does. It has no contract.',
   'feature/setup_wizard/caddymodule': 'Registers the command schild init.',

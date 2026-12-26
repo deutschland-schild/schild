@@ -527,7 +527,7 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 				continue
 			}
 			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "servercheck" {
-				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/impl/for_monitoring.go", path, target)
+				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/internal/for_monitoring.go", path, target)
 			}
 		}
 	})

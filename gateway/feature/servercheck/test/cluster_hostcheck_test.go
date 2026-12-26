@@ -13,7 +13,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/host_check"
-	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
+	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
 )

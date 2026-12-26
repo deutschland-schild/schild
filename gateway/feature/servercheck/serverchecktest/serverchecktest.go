@@ -5,26 +5,26 @@
 package serverchecktest
 
 import (
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal"
 )
 
 // ServerCheckService is the service of the module.
-type ServerCheckService = impl.ServerCheckService
+type ServerCheckService = internal.ServerCheckService
 
 // CheckedHostPage is the list of the servers as the dashboard API answers.
-type CheckedHostPage = impl.HostPage
+type CheckedHostPage = internal.HostPage
 
 // CheckedHostDetail is one server with its report as the dashboard API answers.
-type CheckedHostDetail = impl.HostDetail
+type CheckedHostDetail = internal.HostDetail
 
 // LocalCheckRun is the answer of the dashboard API to a check of this server.
-type LocalCheckRun = impl.LocalCheckRun
+type LocalCheckRun = internal.LocalCheckRun
 
 // CheckAgentPage is the list of the agents as the dashboard API answers.
-type CheckAgentPage = impl.AgentPage
+type CheckAgentPage = internal.AgentPage
 
 // CheckAgent is one agent as the dashboard API answers.
-type CheckAgent = impl.Agent
+type CheckAgent = internal.Agent
 
 // CheckAgentEnrolment is the code a new agent enrols with.
-type CheckAgentEnrolment = impl.Enrolment
+type CheckAgentEnrolment = internal.Enrolment

@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl
+package internal
 
 // Independent review probes of the FEAT-16 kill criterion "an unenrolled
 // agent's report is accepted" (and the enrolment code rules). Each probe

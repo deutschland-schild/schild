@@ -12,16 +12,16 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/config"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(ServerCheckServiceFactory))
-	command_line.Register(impl.CheckCommand)
+	command_line.Register(internal.CheckCommand)
 }
 
 // serverCheckStates outlive a reload, so it gives no sender of the agent listener new limits.
-var serverCheckStates = state_pool.New[*impl.ServerCheckState]()
+var serverCheckStates = state_pool.New[*internal.ServerCheckState]()
 
 // ServerCheckServiceFactory is the Caddy module schild.servercheck. Caddy makes one for every
 // config and fills in its settings, and Build makes the ServerCheckService that runs.
@@ -61,14 +61,14 @@ func (m *ServerCheckServiceFactory) Validate() error {
 
 // CheckCaddyConfig warns about log files that Caddy does not rotate itself.
 func (*ServerCheckServiceFactory) CheckCaddyConfig(next, running []byte, _ modules.CaddyConfigFor) ([]string, error) {
-	return impl.CheckCaddyConfig(next, running), nil
+	return internal.CheckCaddyConfig(next, running), nil
 }
 
 func (m *ServerCheckServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := serverCheckStates.Take(c, func() *impl.ServerCheckState {
-		return impl.NewServerCheckState(impl.DefaultLimits)
+	state := serverCheckStates.Take(c, func() *internal.ServerCheckState {
+		return internal.NewServerCheckState(internal.DefaultLimits)
 	})
-	return impl.NewServerCheckService(m.ServerCheckConfig, c, state), nil
+	return internal.NewServerCheckService(m.ServerCheckConfig, c, state), nil
 }
 
 var (

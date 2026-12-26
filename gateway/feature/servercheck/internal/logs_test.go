@@ -1,6 +1,6 @@
 //go:build !release
 
-package impl
+package internal
 
 import (
 	"context"
