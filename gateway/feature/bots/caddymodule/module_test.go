@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
-	"github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
 )
 
@@ -15,14 +15,14 @@ import (
 // learned over the network; when the last one is gone, so is that.
 func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
-	load := func() (end func(), state *impl.BotsState) {
+	load := func() (end func(), state *internal.BotsState) {
 		t.Helper()
 		c, end := test_config.New(t, core)
 		s, err := new(BotsServiceFactory).Build(t.Context(), c)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return end, s.(*impl.BotsService).State()
+		return end, s.(*internal.BotsService).State()
 	}
 	endFirst, a := load()
 	endSecond, b := load()
@@ -45,10 +45,10 @@ func TestLearnedLivesAsLongAsAConfig(t *testing.T) {
 
 // The catalogue and its contract number the results of Verify alike.
 func TestSameVerification(t *testing.T) {
-	for own, contract := range map[uint8]uint8{impl.VerificationNone: bots.BotNone, impl.VerificationVerified: bots.BotVerified, impl.VerificationClaimed: bots.BotClaimed,
-		impl.VerificationMismatch: bots.BotMismatch, impl.VerificationUnknownStale: bots.BotUnknownStale} {
+	for own, contract := range map[uint8]uint8{internal.VerificationNone: bots.BotNone, internal.VerificationVerified: bots.BotVerified, internal.VerificationClaimed: bots.BotClaimed,
+		internal.VerificationMismatch: bots.BotMismatch, internal.VerificationUnknownStale: bots.BotUnknownStale} {
 		if own != contract {
-			t.Errorf("%s is %d, and %d in core/modules", impl.VerificationName(own), own, contract)
+			t.Errorf("%s is %d, and %d in core/modules", internal.VerificationName(own), own, contract)
 		}
 	}
 }

@@ -2,4 +2,4 @@
 #MISE description="Get the bot catalogue again from the network"
 set -euo pipefail
 
-go run ./feature/bots/gen -out feature/bots/impl/catalogue.json
+go run ./feature/bots/gen -out feature/bots/internal/catalogue.json

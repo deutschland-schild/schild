@@ -19,7 +19,7 @@ import (
 	cr "github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/caddyplugin"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
-	bots "github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	bots "github.com/deutschland-schild/schild/gateway/feature/bots/internal"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/feature/crawlers"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"

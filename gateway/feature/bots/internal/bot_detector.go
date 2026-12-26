@@ -1,4 +1,4 @@
-package impl
+package internal
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/requests"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/feature/bots/impl/published_ranges"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/internal/published_ranges"
 )
 
 // BotDetector tells which bot of the catalogue a user agent names, and whether the address

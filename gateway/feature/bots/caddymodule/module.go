@@ -9,14 +9,14 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
 	"github.com/deutschland-schild/schild/gateway/feature/bots/config"
-	"github.com/deutschland-schild/schild/gateway/feature/bots/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/internal"
 )
 
 func init() {
 	caddy.RegisterModule(new(BotsServiceFactory))
 }
 
-var botsStates = state_pool.New[*impl.BotsState]()
+var botsStates = state_pool.New[*internal.BotsState]()
 
 // BotsServiceFactory is the Caddy module schild.bots. Caddy makes one for every config and
 // fills in its settings, and Build makes the BotsService that runs.
@@ -39,8 +39,8 @@ func (m *BotsServiceFactory) Provision(caddy.Context) error {
 func (m *BotsServiceFactory) Validate() error { return m.Check() }
 
 func (m *BotsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := botsStates.Take(c, func() *impl.BotsState { return impl.NewBotsState(c.BotsNow) })
-	s, err := impl.NewBotsService(m.BotsConfig, c.Websites, c.BotsNow, c.Log, state)
+	state := botsStates.Take(c, func() *internal.BotsState { return internal.NewBotsState(c.BotsNow) })
+	s, err := internal.NewBotsService(m.BotsConfig, c.Websites, c.BotsNow, c.Log, state)
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}
