@@ -27,11 +27,11 @@ import (
 	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"   // the module schild.agentapi
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	_ "github.com/deutschland-schild/schild/gateway/feature/audit_log/caddymodule" // the module schild.audit_log
+	_ "github.com/deutschland-schild/schild/gateway/feature/behaviour/caddymodule" // the module schild.behaviour
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule" // the module schild.behaviour
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule"   // the module schild.cluster
+	_ "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/caddymodule" // the module schild.cluster
 	"github.com/deutschland-schild/schild/gateway/internal/feature/dashboard"
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/caddymodule"      // the module schild.dashboard
 	_ "github.com/deutschland-schild/schild/gateway/internal/feature/dynamic_routes/caddymodule" // the module schild.dynamic_routes

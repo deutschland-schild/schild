@@ -11,10 +11,10 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
-	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/caddymodule"
 	hot_path "github.com/deutschland-schild/schild/gateway/internal/feature/hot_path/caddymodule"
 	storage "github.com/deutschland-schild/schild/gateway/internal/feature/storage/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/waf/caddymodule"

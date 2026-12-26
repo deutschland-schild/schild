@@ -17,10 +17,10 @@ import (
 	agentapi "github.com/deutschland-schild/schild/gateway/feature/agentapi/impl"
 	allowlist_config "github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
 )

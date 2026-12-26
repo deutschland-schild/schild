@@ -18,8 +18,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	dashboard "github.com/deutschland-schild/schild/gateway/internal/feature/dashboard/impl"
 )
 

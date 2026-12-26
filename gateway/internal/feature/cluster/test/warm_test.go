@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 

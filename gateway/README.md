@@ -346,7 +346,7 @@ Feature spec: [FEAT-16](../specs/features/audit-log-and-server-check.md) (includ
 
 Tests: `internal/feature/servercheck/host_setup` (rendered units per mode, refused arguments, dry run, uninstall, embedded units equal to docs/ops/systemd), `internal/feature/servercheck/host_check` (fixtures of Debian 9/11/12, Ubuntu 22.04/24.04, Rocky 9, Alma 9, CentOS 7 in `testdata/hosts/` with an expectation for every result; area logs in `logs_test.go` on fixture roots of Debian 12, Ubuntu 24.04 and Alma 9 default installs (no finding above info) and every seeded fault, the bounded walk with 10 000 files, and a read-only proof (no command, only the listed config files opened, fixture tree unchanged); parsers; read-only command list; privilege downgrade; atomic write and pruning; concurrent runs), `internal/feature/servercheck/impl` (all agent-report and agent-enrolment golden vectors through the gateway, enrolment over pinned TLS, replay, unknown and revoked keys, pending agents, one-time codes, gateway down with backoff, retention, silent, config agents, local reports and "Jetzt prüfen", concurrent ingest under `-race`), `internal/feature/servercheck/host_agent` (pinning, no redirects, URL checks), `internal/feature/dashboard` (API against the OpenAPI schemas, re-authentication, egress).
 
-## Behaviour and rate limits (internal/feature/behaviour)
+## Behaviour and rate limits (feature/behaviour)
 
 Spec FEAT-05. Settings: the block `behaviour` (`feature/behaviour/config`); what it leaves out can be set in the dashboard. Local events `schild.behaviour.triggered.v1` and `schild.ratelimit.exceeded.v1`, dashboard section "Verhalten & Limits". Everything stays on the server.
 
@@ -361,7 +361,7 @@ Spec FEAT-05. Settings: the block `behaviour` (`feature/behaviour/config`); what
 - **Memory:** sharded fixed-capacity tables with random eviction: 65536 client keys, 65536 rate-limit buckets, 16384 blocks, 256 sites; idle entries are swept every minute. A flood of one million distinct addresses grows the heap by about 30 MiB and keeps clean requests fast (`TestFloodBoundedMemory`).
 - **Dry run** (`POST /behaviour/rate-limits/dry-run`): replays the stored request events of the last 24 h; unremarkable requests are stored as a sample, so the counts are a lower bound (`sampled: true`).
 
-## Distributed attacks (internal/feature/behaviour)
+## Distributed attacks (feature/behaviour)
 
 Spec FEAT-06. Settings: `behaviour.distributed` in the Caddy config. Events `schild.distributed.detected.v1` / `.ended.v1`, dashboard tab "Wellen" under "Regeln › Szenarien und Limits". Attacks through residential proxies rotate IP and user agent, so they are counted by target, request shape and client fingerprint and answered per route or account, never by address. Wave events carry no address, user name or account key.
 

@@ -15,11 +15,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	behaviourimpl "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	behaviourimpl "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/stored_blocks"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/events/stored_events"
 )
 

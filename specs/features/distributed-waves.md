@@ -49,7 +49,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/feature/behaviour/impl/behaviour_engine/{distributed,distributed_waves,shared_dist}.go` (module `schild.behaviour`), `gateway/internal/feature/behaviour/impl/{called_from_hot_path,fingerprint,login_form}.go` (fingerprint, shape and user name of a request)
+- **Implementation:** `gateway/feature/behaviour/impl/behaviour_engine/{distributed,distributed_waves,shared_dist}.go` (module `schild.behaviour`), `gateway/feature/behaviour/impl/{called_from_hot_path,fingerprint,login_form}.go` (fingerprint, shape and user name of a request)
 - **Contracts:** `contract/events/`, `contract/config/`
-- **Tests:** `gateway/internal/feature/behaviour/impl/behaviour_engine/distributed_test.go`, `gateway/internal/feature/behaviour/test/behaviour_module_test.go`
+- **Tests:** `gateway/feature/behaviour/impl/behaviour_engine/distributed_test.go`, `gateway/feature/behaviour/test/behaviour_module_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

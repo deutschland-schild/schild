@@ -16,9 +16,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/config"
 	allowlist_contract "github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	allowlist "github.com/deutschland-schild/schild/gateway/feature/allowlist/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
 )
 
 // The rule exceptions (rule_exceptions_v3): the first one of a group, a

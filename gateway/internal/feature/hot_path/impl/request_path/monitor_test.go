@@ -9,8 +9,8 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
-	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/feature/monitoring/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"

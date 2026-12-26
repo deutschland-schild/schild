@@ -14,7 +14,7 @@ import (
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	hc "github.com/deutschland-schild/schild/contract/humancheck"
-	behaviour "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	behaviour "github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
 	bots_config "github.com/deutschland-schild/schild/gateway/internal/feature/bots/config"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	crawlers_contract "github.com/deutschland-schild/schild/gateway/internal/feature/crawlers"

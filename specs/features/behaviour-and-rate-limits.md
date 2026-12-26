@@ -30,7 +30,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { behaviour { … } }`):** `scenarios.*`, `presets`, `preset_limits`, `preset_limit_modes`, `rate_limits`, `distributed.*` (`distributed.learning_days` default `14`). A value in the Caddyfile is fixed: the dashboard shows it and answers a change with 409 `config_limit`. The settings with their defaults and checks are `BehaviourConfig` in `gateway/internal/feature/behaviour/config`.
+- **Config (Caddyfile, `schild { behaviour { … } }`):** `scenarios.*`, `presets`, `preset_limits`, `preset_limit_modes`, `rate_limits`, `distributed.*` (`distributed.learning_days` default `14`). A value in the Caddyfile is fixed: the dashboard shows it and answers a change with 409 `config_limit`. The settings with their defaults and checks are `BehaviourConfig` in `gateway/feature/behaviour/config`.
 - **Changed at run time:** the dashboard changes scenarios, thresholds, preset limits, detectors and its own rate limits (`BehaviourRuntimeConfig`). A mode or threshold set in the Caddyfile is fixed: the API names it in `fixed` and answers 409 `config_limit` to a change. `preset_limits` is no such value, it is the mode of every preset limit nobody chose one for. Rate limits come after those of the config. The module keeps them in `schild.db` (`behaviour_runtime_config_v1`, `behaviour_rate_limits_v1`) and shares them with the group itself. What an older version kept in `settings_overlay_v1` it takes over once, at its first start.
 - **Without the module:** the module runs in every build that has it, also when the config does not name it. A build without `schild.behaviour` applies no rule, no rate limit and no block of a client, whatever is stored.
 - **APIs:** Dashboard `/api/v0/behaviour/*`, `/api/v0/settings`; events `schild.behaviour.triggered.v1`, `schild.ratelimit.exceeded.v1`.
@@ -45,13 +45,13 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 5. Known Gaps & Non-Goals
 
-- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`Limit.matches` in `gateway/internal/feature/behaviour/impl/behaviour_engine/rate.go`), requiring duplicate rules for multi-host websites.
+- Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`Limit.matches` in `gateway/feature/behaviour/impl/behaviour_engine/rate.go`), requiring duplicate rules for multi-host websites.
 - The counts of a rate limit lie under its position in the list. When limits are added or removed, a client's count can go on under another limit (RFC-0153, "Older bugs").
 - Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `observe` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.behaviour` in `gateway/internal/feature/behaviour/` (`impl/` for what is stored and shared, and for the answers to a request, `impl/behaviour_engine/` for the engine, `caddymodule/`; the root folder is the contract for other features).
+- **Implementation:** the module `schild.behaviour` in `gateway/feature/behaviour/` (`impl/` for what is stored and shared, and for the answers to a request, `impl/behaviour_engine/` for the engine, `caddymodule/`; the root folder is the contract for other features).
 - **Contracts:** `contract/config/`, `contract/events/`
-- **Tests:** `gateway/internal/feature/behaviour/**/*_test.go`, `gateway/internal/feature/behaviour/test/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/internal/feature/hot_path/impl/request_path/monitor_test.go`
+- **Tests:** `gateway/feature/behaviour/**/*_test.go`, `gateway/feature/behaviour/test/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/internal/feature/hot_path/impl/request_path/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)

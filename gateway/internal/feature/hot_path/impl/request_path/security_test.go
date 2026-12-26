@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/config"
-	behaviourconfig "github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/config"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	bots "github.com/deutschland-schild/schild/gateway/internal/feature/bots/impl"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )

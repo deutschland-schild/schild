@@ -17,8 +17,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl"
 )
 
 // behaviourOf is the module of the gateway that runs now.

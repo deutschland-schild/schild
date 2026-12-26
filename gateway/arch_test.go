@@ -35,7 +35,7 @@ var (
 		"feature/accesslock",
 		"feature/allowlist",
 		"feature/audit_log",
-		"internal/feature/behaviour",
+		"feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/certificates",
@@ -60,8 +60,8 @@ var (
 	// below them neither.
 	hotPathPackages = []string{
 		"feature/accesslock/impl/access_page",
-		"internal/feature/behaviour",
-		"internal/feature/behaviour/impl/behaviour_engine",
+		"feature/behaviour",
+		"feature/behaviour/impl/behaviour_engine",
 		"internal/lib/blockpage",
 		"internal/core/caddy_config",
 		"internal/core/caddymodule",
@@ -82,8 +82,8 @@ var (
 	// the exceptions from rules are stored there. An impl also answers requests, in
 	// called_from_hot_path.go: that it asks no database there, only a review sees.
 	notHotPath = []string{
-		"internal/feature/behaviour/impl",
-		"internal/feature/behaviour/impl/stored_blocks",
+		"feature/behaviour/impl",
+		"feature/behaviour/impl/stored_blocks",
 		"internal/feature/waf/impl",
 		"internal/feature/waf/impl/registry",
 		"internal/feature/waf/impl/rule_exceptions",
@@ -104,7 +104,7 @@ var (
 		"feature/allowlist",
 		"feature/audit_log",
 		"feature/audit_log/outbox",
-		"internal/feature/behaviour",
+		"feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/cluster",
@@ -140,7 +140,7 @@ var (
 		"feature/agentapi",
 		"feature/allowlist",
 		"feature/audit_log",
-		"internal/feature/behaviour",
+		"feature/behaviour",
 		"internal/feature/blocked_addresses",
 		"internal/feature/bots",
 		"internal/feature/certificates",

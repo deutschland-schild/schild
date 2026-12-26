@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/events"
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 )
 
 // limitsInForce are the rate limits, nil without the module.

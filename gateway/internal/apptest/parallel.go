@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/deutschland-schild/schild/gateway/internal/feature/behaviour/impl/behaviour_engine"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/impl/behaviour_engine"
 	cluster "github.com/deutschland-schild/schild/gateway/internal/feature/cluster/impl"
 )
 

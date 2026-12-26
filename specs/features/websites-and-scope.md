@@ -26,7 +26,7 @@ Organizes observability, access protection, crawler policies, browser verificati
   2. **Gateway manual blocks** (operator dashboard or agent blocks)
   3. **Website own IPs** (website-scoped allowlist, capped at `no_block`, max 50 via Integration API)
   4. **Website manual blocks** (`website_blocks_v1`, scoped to this website only, never reaches host nftables)
-  5. **Automatic blocks, scenarios, and rate limits** (`gateway/internal/feature/behaviour`)
+  5. **Automatic blocks, scenarios, and rate limits** (`gateway/feature/behaviour`)
 - **Currently supported per-website settings:**
   - Caddyfile: `rules { crs detect }` in the `schild { … }` of the site block sets the state of `crs`, `crowdsec` or `local` for that website (overrides the gateway state; cannot turn on a globally `off` repository). Two site blocks of one website that name different states are refused.
   - Runtime / APIs: access lock & maintenance, crawler policy, browser verification (`human-check`), rule exceptions, website own IPs, website manual blocks (the last two via Integration API).

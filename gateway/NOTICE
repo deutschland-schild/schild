@@ -36,7 +36,7 @@ IP geolocation data by DB-IP (https://db-ip.com) under CC BY 4.0, named in
 ------------------------------------------------------------------------------
 
 This product contains default thresholds for its behaviour scenarios
-(gateway/internal/feature/behaviour, spec MVP-17: login_bruteforce, path_probing,
+(gateway/feature/behaviour, spec MVP-17: login_bruteforce, path_probing,
 aggressive_crawl) that were adapted from scenarios of the CrowdSec Hub
 (https://github.com/crowdsecurity/hub), namely crowdsecurity/http-bf-wordpress_bf,
 crowdsecurity/http-generic-bf, crowdsecurity/http-probing and

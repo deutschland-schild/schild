@@ -6,7 +6,7 @@ import (
 
 // The scenarios, detectors and rate limits as the dashboard, the agent API and the
 // records of a group name them. The settings of a gateway lie with its module
-// (gateway/internal/feature/behaviour/config).
+// (gateway/feature/behaviour/config).
 
 // DistributedDetectors holds the five fixed detectors.
 type DistributedDetectors struct {
