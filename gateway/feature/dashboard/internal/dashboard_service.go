@@ -204,7 +204,7 @@ func (s *DashboardService) Start() {
 	if listener == nil {
 		return
 	}
-	s.Listener().WarnExposed(s.log)
+	warnExposed(s.Listener(), s.log)
 	listener.server = &http.Server{Addr: s.listenAddress, Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		err := listener.server.Serve(listener.bound)

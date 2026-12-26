@@ -82,18 +82,18 @@ func TestListenDashboard(t *testing.T) {
 		{
 			name:    "unspecified 0.0.0.0 without switch refuses",
 			addr:    func() string { return "0.0.0.0:" + freePort() },
-			wantErr: []string{"127.0.0.1", "dashboard.tls", dashboard.AnyInterfaceEnv + "=1"},
+			wantErr: []string{"127.0.0.1", "dashboard.tls", anyInterfaceEnv + "=1"},
 		},
 		{
 			name:    "unspecified empty host without switch refuses",
 			addr:    func() string { return ":" + freePort() },
-			wantErr: []string{"127.0.0.1", "dashboard.tls", dashboard.AnyInterfaceEnv + "=1"},
+			wantErr: []string{"127.0.0.1", "dashboard.tls", anyInterfaceEnv + "=1"},
 		},
 		{
 			name:     "unspecified with switch opens and warns",
 			addr:     func() string { return "0.0.0.0:" + freePort() },
 			env:      "1",
-			wantWarn: dashboard.AnyInterfaceEnv + "=1",
+			wantWarn: anyInterfaceEnv + "=1",
 		},
 		{
 			name:     "unspecified with TLS opens without switch",
@@ -108,7 +108,7 @@ func TestListenDashboard(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv(dashboard.AnyInterfaceEnv, tc.env)
+			t.Setenv(anyInterfaceEnv, tc.env)
 			addr := tc.addr()
 			tc.listener.Address = addr
 			_, port, _ := net.SplitHostPort(addr)

@@ -25,7 +25,7 @@ type dashboardListener struct {
 // (0.0.0.0 / [::] / :port) requires SCHILD_DASHBOARD_ANY_INTERFACE=1 both inside
 // and outside a container (ADR-0007).
 func listenDashboard(l dashboard.Listener, log *slog.Logger) (*dashboardListener, error) {
-	if err := l.CheckAddress(); err != nil {
+	if err := checkAddress(l); err != nil {
 		return nil, err
 	}
 	plain, err := own_listener.Listen(l.Address)

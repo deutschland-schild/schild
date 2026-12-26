@@ -18,7 +18,7 @@ func PreflightChecks(settings dashboard.ReadsListener) preflight.Checks {
 			if err != nil {
 				return err
 			}
-			report.ServingCert(dashboard.CertFileKey, listener.CertFile)
+			report.ServingCert(certFileKey, listener.CertFile)
 			return nil
 		},
 		Addresses: func(configPath string) ([]string, error) {
@@ -36,9 +36,9 @@ func exposedLine(listener dashboard.Listener) string {
 	if !listener.Enabled {
 		return ""
 	}
-	msg := dashboard.ExposedMsg
+	msg := exposedMsg
 	if listener.TLS() {
-		msg = dashboard.ExposedTLSMsg
+		msg = exposedTLSMsg
 	}
 	return fmt.Sprintf("WARN      dashboard on %s: %s", listener.Address, msg)
 }

@@ -9,7 +9,6 @@ import (
 
 	"github.com/caddyserver/caddy/v2/caddyconfig"
 
-	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
 )
 
@@ -111,10 +110,10 @@ func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 func TestDashboardAddressRefusedAtTheLoad(t *testing.T) {
 	site := writeSite(t)
 	agent := agentAddr(t, site.dir)
-	t.Setenv(dashboard.AnyInterfaceEnv, "")
+	t.Setenv("SCHILD_DASHBOARD_ANY_INTERFACE", "")
 	for addr, want := range map[string]string{
 		agent:          "dashboard.listen " + agent + " equals agentapi.listen",
-		"0.0.0.0:8788": dashboard.AnyInterfaceEnv,
+		"0.0.0.0:8788": "SCHILD_DASHBOARD_ANY_INTERFACE",
 		"10.8.0.1:1":   "needs dashboard.tls",
 	} {
 		dashboardAt(t, site.dir, addr)

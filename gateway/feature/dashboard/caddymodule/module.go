@@ -79,7 +79,9 @@ func (m *DashboardServiceFactory) OwnListener() modules.OwnListener {
 }
 
 // CheckOwnListener refuses an address and a certificate the dashboard could not open.
-func (m *DashboardServiceFactory) CheckOwnListener() error { return m.Listener().Check() }
+func (m *DashboardServiceFactory) CheckOwnListener() error {
+	return internal.CheckListener(m.Listener())
+}
 
 // Build makes the dashboard of one config. It has its address from here on, and
 // serves it from Start on.

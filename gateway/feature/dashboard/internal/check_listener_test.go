@@ -1,4 +1,4 @@
-package dashboard
+package internal
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
+	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 )
 
 func TestWarnExposed(t *testing.T) {
@@ -35,11 +36,11 @@ func TestWarnExposed(t *testing.T) {
 		{"0.0.0.0:8788", false, false, false, ""},
 	} {
 		var b bytes.Buffer
-		l := Listener{Address: c.listen, Enabled: c.enabled}
+		l := dashboard.Listener{Address: c.listen, Enabled: c.enabled}
 		if c.tls {
 			l.CertFile, l.KeyFile = "/etc/schild/dash.crt", "/etc/schild/dash.key"
 		}
-		l.WarnExposed(slog.New(slog.NewTextHandler(&b, nil)))
+		warnExposed(l, slog.New(slog.NewTextHandler(&b, nil)))
 		if strings.Contains(b.String(), "not on loopback") != c.warns {
 			t.Errorf("%+v: %q", c, b.String())
 		}
@@ -73,8 +74,8 @@ func TestCertificateOfTheTestLabRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, on := range []bool{true, false} {
-		err := Listener{Enabled: on, Address: "127.0.0.1:8788", CertFile: certFile, KeyFile: "/missing.key"}.Check()
-		if err == nil || !strings.Contains(err.Error(), CertFileKey) || !strings.Contains(err.Error(), "refusing to start") {
+		err := CheckListener(dashboard.Listener{Enabled: on, Address: "127.0.0.1:8788", CertFile: certFile, KeyFile: "/missing.key"})
+		if err == nil || !strings.Contains(err.Error(), certFileKey) || !strings.Contains(err.Error(), "refusing to start") {
 			t.Errorf("dashboard on %v: %v", on, err)
 		}
 	}
