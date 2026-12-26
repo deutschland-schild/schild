@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	_ "github.com/caddy-dns/hetzner/v2"
+	_ "github.com/deutschland-schild/schild/gateway/feature/certificates/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
-	_ "github.com/deutschland-schild/schild/gateway/internal/feature/certificates/caddymodule"
 )
 
 // A DNS provider without a token passes Caddy's provisioning; `schild ingress
