@@ -51,7 +51,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.behaviour` in `gateway/feature/behaviour/` (`impl/` for what is stored and shared, and for the answers to a request, `impl/behaviour_engine/` for the engine, `caddymodule/`; the root folder is the contract for other features).
+- **Implementation:** the module `schild.behaviour` in `gateway/feature/behaviour/` (`internal/` for what is stored and shared, and for the answers to a request, `internal/behaviour_engine/` for the engine, `caddymodule/`; the root folder is the contract for other features).
 - **Contracts:** `contract/config/`, `contract/events/`
 - **Tests:** `gateway/feature/behaviour/**/*_test.go`, `gateway/feature/behaviour/test/behaviour_module_test.go`, `gateway/caddyplugin/behaviour_reload_test.go`, `gateway/feature/hot_path/internal/request_path/monitor_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0004`](../adr/0004-unified-rule-repositories.md)
