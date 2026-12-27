@@ -225,7 +225,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
   the missing module when two gateways have the same version.
 - *Leaving the traffic.* When the process is about to end, the core calls `modules.LeavesTraffic`
   before Caddy stops its apps, and the stop goes on when it returns. `cluster` answers the
-  balancer with 503 from then on and serves on for `cluster.drain.delay_s`. A reload calls nobody.
+  balancer with 503 from then on and serves on for `shutdown_delay`. A reload calls nobody.
 
 ### No `init()` magic
 

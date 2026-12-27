@@ -96,7 +96,7 @@ type groupVersions struct {
 
 // notComparedSettings are the settings that differ from node to node by design.
 var notComparedSettings = []string{"node_name", "data_dir", "health",
-	"modules.bots.robots_upstream", "modules.metrics.listen", "modules.cluster.name", "modules.cluster.name_from_host", "modules.cluster.listen",
+	"modules.bots.robots_upstream", "modules.metrics.listen", "modules.cluster.listen",
 	"modules.cluster.advertise", "modules.cluster.allow_public_listen"}
 
 // notComparedModules are the modules whose settings the nodes of a group do not compare: they
@@ -214,14 +214,10 @@ func (s *ClusterState) tellVersions(ctx context.Context) {
 	node.Tell(ctx, tellConfig, body)
 }
 
-// waitForBalancer waits for cluster.drain.delay_s. The balancer sees the readiness in that
+// waitForBalancer waits for delay. The balancer sees the readiness in that
 // time and sends new connections elsewhere, before a single one is refused.
-func (s *ClusterState) waitForBalancer() {
-	delay := s.settings.Drain.Delay()
-	if delay <= 0 {
-		return
-	}
-	s.core.Log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", delay.String(), "grace", s.settings.Drain.Grace().String())
+func (s *ClusterState) waitForBalancer(delay time.Duration) {
+	s.core.Log.Info("cluster: this node left traffic (readiness 503), it stops when the balancer had time to see it", "delay", delay.String())
 	<-time.After(delay)
 }
 

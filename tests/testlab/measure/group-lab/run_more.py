@@ -328,7 +328,7 @@ def s10(lab):
     hosts = {n.name: n.hostname() for n in nodes}
     ids = {n.name: d1.member(n.ip).get("id") for n in nodes}
     names = {x.node.name: sorted(m.get("name") for m in x.group().get("members", [])) for x in d}
-    R.check(S, "10.01", "GET /group on every node names the three gateways by their host names (name_from_host, one node_name in the one file)",
+    R.check(S, "10.01", "GET /group on every node names the three gateways by their host names (no node_name in the one file)",
             all(v == sorted(hosts.values()) for v in names.values()) and len(set(hosts.values())) == 3, {"host_names": hosts, "names_per_node": names})
     time.sleep(22)                       # a quiet stretch, so the window of the counters starts on empty buckets
 

@@ -3,15 +3,7 @@ package cluster
 import (
 	"context"
 	"net/netip"
-	"time"
 )
-
-// Membership is what a group changes in the config of Caddy, which is made before the
-// gateway joined.
-type Membership struct {
-	// DrainGrace is how long running requests may take at the end of the process.
-	DrainGrace time.Duration
-}
 
 // Cluster is the service of the module: who this gateway is in its group, and the group.
 type Cluster interface {

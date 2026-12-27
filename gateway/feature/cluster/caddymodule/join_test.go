@@ -24,7 +24,7 @@ import (
 func gatewayWith(t *testing.T) modules.SchildCore {
 	t.Helper()
 	return modules.SchildCore{Gateway: new(modules.GatewayIdentity), DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Started: time.Now(),
-		NodeName: "schild"}
+		NodeName: "web-1"}
 }
 
 // settingsWithSecret are the settings of a node, with a secret file of its own.
@@ -34,7 +34,7 @@ func settingsWithSecret(t *testing.T, listen string) string {
 	if err := os.WriteFile(file, []byte("TEST ONLY a secret of the test group, long enough"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return fmt.Sprintf(`{"enabled": true, "name": "web-1", "listen": %q, "advertise": "127.0.0.1:8790", "secret_file": %q}`, listen, file)
+	return fmt.Sprintf(`{"enabled": true, "listen": %q, "advertise": "127.0.0.1:8790", "secret_file": %q}`, listen, file)
 }
 
 func build(t *testing.T, core modules.SchildCore, raw string) (*internal.ClusterService, error) {
@@ -90,7 +90,7 @@ func TestBuildWithoutAGroup(t *testing.T) {
 	core := gatewayWith(t)
 	config, end := test_config.New(t, core)
 	defer end()
-	if _, err := build(t, config, `{"enabled": true, "name": "web-1", "listen": "127.0.0.1:8790", "secret_file": "/no/such/file"}`); err == nil {
+	if _, err := build(t, config, `{"enabled": true, "listen": "127.0.0.1:8790", "secret_file": "/no/such/file"}`); err == nil {
 		t.Error("a gateway without the secret of its group was not refused")
 	}
 	alone, err := build(t, config, `{}`)
@@ -112,7 +112,7 @@ func TestBuildWithoutAGroup(t *testing.T) {
 	}
 }
 
-// TestLeaveTraffic: the node is out of service at once, and goes on for cluster.drain.delay_s,
+// TestLeaveTraffic: the node is out of service at once, and goes on for the shutdown_delay,
 // so that the balancer sees it before a connection is refused.
 func TestLeaveTraffic(t *testing.T) {
 	core := gatewayWith(t)
@@ -125,7 +125,7 @@ func TestLeaveTraffic(t *testing.T) {
 	core.OwnSites = true // no certificates to share
 	config, end := test_config.New(t, core)
 	defer end()
-	settings := strings.TrimSuffix(settingsWithSecret(t, testport.Free(t)), "}") + `, "drain": {"delay_s": 1}}`
+	settings := strings.TrimSuffix(settingsWithSecret(t, testport.Free(t)), "}") + `, "shutdown_delay": "1s"}`
 	service, err := build(t, config, settings)
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestLeaveTraffic(t *testing.T) {
 	begun := time.Now()
 	service.LeaveTraffic()
 	if waited := time.Since(begun); waited < time.Second {
-		t.Errorf("the stop goes on after %s, before cluster.drain.delay_s", waited)
+		t.Errorf("the stop goes on after %s, before the shutdown_delay", waited)
 	}
 	if service.InService() || !service.Leaving() {
 		t.Errorf("in service %v, leaving %v", service.InService(), service.Leaving())

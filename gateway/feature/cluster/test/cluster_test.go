@@ -372,10 +372,11 @@ func eventsOf(t *testing.T, g *group_of_gateways.GroupNode, ip string) int {
 // A node of a group answers the balancer's health check with 503 while it
 // drains, and still serves the requests that reach it; then it stops.
 func TestGroupNodeDrains(t *testing.T) {
+	const caddyfile = "{\n\tauto_https off\n\tshutdown_delay 2s\n\tgrace_period 5s\n}\n\nhttp://:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	addr := apptest.FreeAddr(t)
-	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: group_of_gateways.InGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "drain": {"delay_s": 2, "grace_s": 5}}`, addr, group_of_gateways.WriteSecret(t)))})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: caddyfile, ModuleSettings: group_of_gateways.InGroup(fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, addr, group_of_gateways.WriteSecret(t)))})
 	ready := func() int {
-		resp, err := http.Get("http://" + h.ProxyAddr + "/.schild/readyz")
+		resp, err := http.Get("http://" + h.IngressAddr + "/.schild/readyz")
 		if err != nil {
 			return 0
 		}
@@ -383,7 +384,7 @@ func TestGroupNodeDrains(t *testing.T) {
 		return resp.StatusCode
 	}
 	page := func() int {
-		req, _ := http.NewRequest("GET", "http://"+h.ProxyAddr+"/", nil)
+		req, _ := http.NewRequest("GET", "http://"+h.IngressAddr+"/", nil)
 		req.Host = "shop.example"
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -395,7 +396,7 @@ func TestGroupNodeDrains(t *testing.T) {
 	h.WaitFor("the node is in service", func() bool { return ready() == 200 })
 	// Before the stop an answer leaves the connection open, as usual.
 	closes := func() bool {
-		req, _ := http.NewRequest("GET", "http://"+h.ProxyAddr+"/", nil)
+		req, _ := http.NewRequest("GET", "http://"+h.IngressAddr+"/", nil)
 		req.Host = "shop.example"
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -429,7 +430,7 @@ func TestGroupNodeDrains(t *testing.T) {
 	var reused bool
 	var sinceConn time.Duration
 	for cut == "" {
-		req, _ := http.NewRequest("GET", "http://"+h.ProxyAddr+"/", nil)
+		req, _ := http.NewRequest("GET", "http://"+h.IngressAddr+"/", nil)
 		req.Host = "shop.example"
 		var got httptrace.GotConnInfo
 		var gotAt time.Time
@@ -461,7 +462,7 @@ func TestGroupNodeDrains(t *testing.T) {
 		// behind a balancer no new connection comes at that moment, the
 		// node left its pool a delay ago. A connection the client had kept,
 		// or one the node held for a while, must never end this way.
-		next, _ := http.NewRequest("GET", "http://"+h.ProxyAddr+"/", nil)
+		next, _ := http.NewRequest("GET", "http://"+h.IngressAddr+"/", nil)
 		next.Host = "shop.example"
 		_, nerr := kept.Do(next)
 		atClose := !reused && sinceConn < 500*time.Millisecond && nerr != nil && strings.Contains(nerr.Error(), "connection refused")

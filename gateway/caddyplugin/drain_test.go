@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -19,16 +20,18 @@ import (
 )
 
 // TestSIGTERMDrainsANode: a node of a group that gets SIGTERM answers the
-// balancer 503 and serves on for cluster.drain.delay_s, before Caddy closes
-// its ports. It needs a process of its own, because Caddy ends it.
+// balancer 503 and serves on for the shutdown_delay, before Caddy closes
+// its ports. It waits once: Caddy does not add its own delay. The test needs a process of its own, because Caddy ends it.
 func TestSIGTERMDrainsANode(t *testing.T) {
 	if path := os.Getenv("SCHILD_TEST_NODE"); path != "" {
 		runNode(t, path)
 	}
+	const delay = 3 * time.Second
 	s := writeIngress(t, "a.example.test")
+	s.write(s.caddyfile, strings.Replace(s.text("a.example.test"), "auto_https off\n", "auto_https off\n\tshutdown_delay 3s\n\tgrace_period 5s\n", 1))
 	secret := filepath.Join(s.dir, "secret")
 	s.write(secret, base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n")
-	s.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "drain": {"delay_s": 3, "grace_s": 5}}`, testport.Free(t), secret)}
+	s.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, testport.Free(t), secret)}
 	cfg, err := s.adapt()
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +69,7 @@ func TestSIGTERMDrainsANode(t *testing.T) {
 			t.Fatalf("the node is not in service: %d", status("/.schild/readyz"))
 		}
 	}
+	stopped := time.Now()
 	if err := node.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +81,9 @@ func TestSIGTERMDrainsANode(t *testing.T) {
 	case err := <-ended:
 		if err != nil {
 			t.Fatalf("exit: %v", err)
+		}
+		if took := time.Since(stopped); took < delay || took >= 2*delay {
+			t.Errorf("the node ended after %s, want one shutdown_delay of %s", took, delay)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the node does not end")

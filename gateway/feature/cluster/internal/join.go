@@ -3,7 +3,6 @@ package internal
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
@@ -37,8 +36,7 @@ var testHashKey *[16]byte
 // join writes nothing when the node is in this group already, with this name and address.
 func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Identity, err error) {
 	dir := mesh.Dir(core.DataDir)
-	host, _ := os.Hostname()
-	who.Name = settings.MemberName(core.NodeName, host)
+	who.Name = core.NodeName
 	if settings.SecretFile != "" {
 		// The same files were deployed to every node.
 		secret, err := mesh.ReadSecret(settings.SecretFile)

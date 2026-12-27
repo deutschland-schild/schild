@@ -8,7 +8,6 @@ import (
 	"time"
 
 	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
-	clusterconfig "github.com/deutschland-schild/schild/gateway/feature/cluster/config"
 	clusterimpl "github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -30,8 +29,8 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	for name, same := range map[string][]byte{
 		"another node": settings(`"health": "10.0.0.2:8789", "profile": "production", "node_name": "web-2"`,
 			`"advertise": "10.0.0.2:8790", "listen": "0.0.0.0:8790", "peers": ["10.0.0.2:8790", "10.0.0.1:8790"]`, ""),
-		"name_from_host and allow_public_listen": settings(`"profile": "production"`, `"name_from_host": true, "allow_public_listen": true, `+members, ""),
-		"data_dir":                               settings(`"profile": "production", "data_dir": "/srv/schild"`, members, ""),
+		"allow_public_listen": settings(`"profile": "production"`, `"allow_public_listen": true, `+members, ""),
+		"data_dir":            settings(`"profile": "production", "data_dir": "/srv/schild"`, members, ""),
 		// Management and APIs may be on one node only.
 		"modules of one node": settings(`"profile": "production"`, members, `, "agentapi": {"enabled": false}, "integrationapi": {"enabled": true},
 			"dashboard": {"listen": "127.0.0.1:1"}, "export": {}, "audit_log": {"keep": "9d"}, "servercheck": {}, "metrics": {"listen": "127.0.0.1:2"}`),
@@ -115,29 +114,4 @@ func TestGroupStatusShowsHowEveryGatewayIsDoing(t *testing.T) {
 		}
 		return false
 	})
-}
-
-// With cluster.name_from_host a node takes its host name in the group, so
-// the nodes differ in the dashboard although the same Caddyfile, with one
-// node_name, lies on all of them; cluster.name wins, and without either
-// node_name stays, also when a deployment gives every node its own.
-func TestMemberNameOfANode(t *testing.T) {
-	apptest.Parallel(t)
-	for _, c := range []struct {
-		name     string
-		fromHost bool
-		host     string
-		want     string
-	}{
-		{"", true, "Web-3.example.net", "web-3"},
-		{"", true, "not a name", "schild-1"},
-		{"", true, "", "schild-1"},
-		{"", false, "web-3", "schild-1"},
-		{"gw-a", false, "web-3", "gw-a"},
-	} {
-		settings := clusterconfig.ClusterConfig{Name: c.name, NameFromHost: c.fromHost}
-		if got := settings.MemberName("schild-1", c.host); got != c.want {
-			t.Errorf("MemberName(name %q, from host %v, host %q) = %q, want %q", c.name, c.fromHost, c.host, got, c.want)
-		}
-	}
 }

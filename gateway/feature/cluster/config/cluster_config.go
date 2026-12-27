@@ -11,11 +11,13 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
 )
 
 // ClusterConfig makes this gateway one node of a group that shares its state from node
@@ -25,14 +27,9 @@ import (
 //	apps.schild.modules.cluster
 //
 // A change needs a restart: the node joins its group
-// once, at the start.
+// once, at the start. Its name there is the node_name of the gateway.
 type ClusterConfig struct {
 	Enabled bool `json:"enabled" caddyfile:"switch"`
-	// Name is the name of this node in its group (see MemberName).
-	Name string `json:"name"`
-	// NameFromHost names the node after its host, for a deployment that writes the
-	// same settings to every node.
-	NameFromHost bool `json:"name_from_host"`
 	// Listen is IP:port of the mesh listener.
 	Listen string `json:"listen" caddyfile:"argument"`
 	// Advertise is IP:port under which the other nodes reach it; empty: Listen.
@@ -44,33 +41,14 @@ type ClusterConfig struct {
 	// Peers are the mesh addresses of the nodes, where a node that knows no member yet
 	// finds the group. The own address may be among them.
 	Peers []string `json:"peers"`
-	// Drain is how a node leaves traffic when it stops.
-	Drain DrainConfig `json:"drain"`
+	// ShutdownDelay is how long a node that stops answers the balancer 503 and serves on.
+	// In the Caddyfile it is Caddy's global option shutdown_delay, which the module takes from
+	// there (ChangeCaddyConfig): Caddy itself would also wait at a reload that closes a listener.
+	// 0 is the default. A reload changes it.
+	ShutdownDelay caddy.Duration `json:"shutdown_delay,omitempty" caddyfile:"-"`
 }
 
-// DrainConfig: the readiness answer turns to 503, the node serves on for DelayS, then
-// lets running requests finish within GraceS. Pointers, because 0 is a valid delay.
-type DrainConfig struct {
-	DelayS *int `json:"delay_s"`
-	GraceS *int `json:"grace_s"`
-}
-
-// Defaults of what is not set.
-const (
-	defaultDelayS = 15
-	defaultGraceS = 30
-)
-
-func (d DrainConfig) Delay() time.Duration { return seconds(d.DelayS, defaultDelayS) }
-
-func (d DrainConfig) Grace() time.Duration { return seconds(d.GraceS, defaultGraceS) }
-
-func seconds(set *int, unset int) time.Duration {
-	if set == nil {
-		return time.Duration(unset) * time.Second
-	}
-	return time.Duration(*set) * time.Second
-}
+const defaultShutdownDelay = caddy.Duration(15 * time.Second)
 
 // Address is what the other nodes dial: Advertise, else Listen.
 func (c *ClusterConfig) Address() string {
@@ -80,24 +58,8 @@ func (c *ClusterConfig) Address() string {
 	return c.Listen
 }
 
-// MemberName is the name a node takes in its group: Name when set; with NameFromHost the
-// first label of the host name in lower case when that is a valid name; in every other
-// case nodeName, which is node_name.
-func (c *ClusterConfig) MemberName(nodeName, hostname string) string {
-	if c.Name != "" {
-		return c.Name
-	}
-	if c.NameFromHost {
-		h, _, _ := strings.Cut(strings.ToLower(hostname), ".")
-		if memberName.MatchString(h) {
-			return h
-		}
-	}
-	return nodeName
-}
-
-// ChangedKeys are the keys in which c differs from other, sorted, such as
-// cluster.drain.delay_s. Call it after SetDefaults and Check on both: a default that is
+// ChangedKeys are the keys in which c differs from other and that need a restart, sorted, such
+// as cluster.listen. Call it after SetDefaults and Check on both: a default that is
 // written out is no change, nor is another spelling of a peer.
 func (c *ClusterConfig) ChangedKeys(other *ClusterConfig) []string {
 	mine, others := c.values(), other.values()
@@ -111,29 +73,18 @@ func (c *ClusterConfig) ChangedKeys(other *ClusterConfig) []string {
 	return keys
 }
 
-// values are the settings by their key. Through JSON, so that a new field is not forgotten.
+// values are the settings that need a restart, by their key. Through JSON, so that a new field is not forgotten.
 func (c *ClusterConfig) values() map[string]any {
 	raw, _ := json.Marshal(c) // plain fields only, it cannot fail
 	values := map[string]any{}
 	_ = json.Unmarshal(raw, &values)
-	drain, _ := values["drain"].(map[string]any)
-	delete(values, "drain")
-	for key, value := range drain {
-		values["drain."+key] = value
-	}
+	delete(values, "shutdown_delay")
 	return values
 }
 
 // SetDefaults fills in what is not set.
 func (c *ClusterConfig) SetDefaults() {
-	if c.Drain.DelayS == nil {
-		delay := defaultDelayS
-		c.Drain.DelayS = &delay
-	}
-	if c.Drain.GraceS == nil {
-		grace := defaultGraceS
-		c.Drain.GraceS = &grace
-	}
+	config_defaults.SetIfZero(&c.ShutdownDelay, defaultShutdownDelay)
 }
 
 // Check refuses settings that no node can run with. Call it after SetDefaults.
@@ -150,9 +101,6 @@ func (c *ClusterConfig) Check() error {
 	}
 	if c.SecretFile == "" {
 		return contract.Errf(contract.CodeConfig, "cluster needs cluster.secret_file: the group secret lets a node into its group (schild cluster secret makes one)")
-	}
-	if c.Name != "" && c.NameFromHost {
-		return contract.Errf(contract.CodeConfig, "cluster.name and cluster.name_from_host: set one of them")
 	}
 	every := ap.Addr().IsUnspecified()
 	if every && c.Advertise == "" {
@@ -184,9 +132,6 @@ func (c *ClusterConfig) Check() error {
 
 // checkLimits checks each value on its own, also those of a group that is switched off.
 func (c *ClusterConfig) checkLimits() error {
-	if c.Name != "" && !memberName.MatchString(c.Name) {
-		return invalid("name", "%q is not a name of lower case letters, digits and -, at most 63 characters", c.Name)
-	}
 	for _, a := range []struct{ key, value string }{{"listen", c.Listen}, {"advertise", c.Advertise}} {
 		if a.value != "" && !addressAndPort.MatchString(a.value) {
 			return invalid(a.key, "%q is not IP:port", a.value)
@@ -203,25 +148,10 @@ func (c *ClusterConfig) checkLimits() error {
 			return invalid("peers", "%q is not IP:port, or twice in the list", p)
 		}
 	}
-	for _, n := range []struct {
-		key      string
-		value    *int
-		min, max int
-	}{
-		{"drain.delay_s", c.Drain.DelayS, 0, 300},
-		{"drain.grace_s", c.Drain.GraceS, 1, 600},
-	} {
-		if n.value != nil && (*n.value < n.min || *n.value > n.max) {
-			return invalid(n.key, "%d is not between %d and %d", *n.value, n.min, n.max)
-		}
-	}
 	return nil
 }
 
-var (
-	memberName     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	addressAndPort = regexp.MustCompile(`^([0-9]{1,3}(\.[0-9]{1,3}){3}|\[[0-9A-Fa-f:]+\]):[0-9]{1,5}$`)
-)
+var addressAndPort = regexp.MustCompile(`^([0-9]{1,3}(\.[0-9]{1,3}){3}|\[[0-9A-Fa-f:]+\]):[0-9]{1,5}$`)
 
 // sharedAddressSpace is 100.64.0.0/10 (RFC 6598): carrier-grade NAT, and the addresses
 // overlay networks hand out (Tailscale, NetBird). The mesh may lie there as on a private

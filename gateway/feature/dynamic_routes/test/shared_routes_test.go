@@ -28,9 +28,7 @@ func TestGroupSharesRoutes(t *testing.T) {
 	// Not parallel: the harness sets the environment for a Caddyfile.
 	nodes := group_of_gateways.NewGroup(t, "web-1", "web-2")
 	a, b := nodes[0], nodes[1]
-	// Without the delay a gateway of a group waits before it stops.
-	noDrain := strings.TrimSuffix(a.ClusterJSON(), "}") + `, "drain": {"delay_s": 0, "grace_s": 1}}`
-	a.H = apptest.New(t, apptest.Options{Dir: a.Dir, Listeners: true, Caddyfile: reload_bench.GroupCaddyfile, ModuleSettings: group_of_gateways.InGroup(noDrain)})
+	a.H = apptest.New(t, apptest.Options{Dir: a.Dir, NodeName: a.Name, Listeners: true, Caddyfile: reload_bench.GroupCaddyfile, ModuleSettings: a.ModuleSettings()})
 	a.H.WaitFor("the mesh of web-1 listens", func() bool { return group_of_gateways.NodeOf(a.H).Addr() != "" })
 	b.StartIngress(t)
 	group_of_gateways.InService(t, nodes...)

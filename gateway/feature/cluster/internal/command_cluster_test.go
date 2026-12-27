@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal/mesh"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -137,19 +136,6 @@ func TestClusterSecret(t *testing.T) {
 	}
 }
 
-// drain names the node as the group does: cluster.name, or with
-// cluster.name_from_host its host, before node_name.
-func TestDrainNamesTheMember(t *testing.T) {
-	settings := &config.ClusterConfig{Name: "web-3"}
-	if got := internal.DrainMessage(settings, "schild", "ignored"); !strings.HasPrefix(got, "web-3 left traffic") {
-		t.Errorf("with cluster.name: %q", got)
-	}
-	settings.Name, settings.NameFromHost = "", true
-	if got := internal.DrainMessage(settings, "schild", "web-4.example.net"); !strings.HasPrefix(got, "web-4 left traffic") {
-		t.Errorf("with cluster.name_from_host: %q", got)
-	}
-}
-
 // FEAT-16: `schild cluster remove` changes the roster, which is no part of
 // schild.db: its entry is written before the command reports.
 func TestAuditClusterRemove(t *testing.T) {
@@ -227,8 +213,9 @@ func TestAuditClusterDrain(t *testing.T) {
 	}
 	data, _ := test_commands.ServeControl(t, h)
 	e := test_commands.NewAuditEntry(t, data, "cluster.drain", "cli:cluster drain", func() {
-		if _, err := internal.Drain.Call(ctx, data, struct{}{}); err != nil {
-			t.Fatalf("drain: %v", err)
+		answer, err := internal.Drain.Call(ctx, data, struct{}{})
+		if err != nil || answer.ServesOn != "15s" {
+			t.Fatalf("drain: %+v, %v", answer, err)
 		}
 	})
 	if e.Class != "change" || e.Subject.Kind != "node" || e.Subject.ID != nodeOf(h).ID() || len(e.Change.Fields) != 0 {

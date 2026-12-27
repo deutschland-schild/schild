@@ -44,6 +44,7 @@
 //   - dashboard: people can change the setting in the dashboard. Its value can be the word
 //     dashboard, which says that it is chosen there: `mode dashboard`. It is the same as
 //     leaving the line out: the setting is not in the result.
+//   - "-", alone: the setting is in the JSON only, and a Caddyfile has it elsewhere.
 //
 // A length of time has the type caddy.Duration and is written as in Caddy: 10s, 1h30m or 7d.
 //
@@ -436,7 +437,7 @@ func allFields(t reflect.Type) iter.Seq[reflect.StructField] {
 // settingOf reads the tags of a field. ok is false for one that is no setting.
 func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
 	name, _, _ = strings.Cut(f.Tag.Get("json"), ",")
-	if name == "" || name == "-" || !f.IsExported() {
+	if name == "" || name == "-" || !f.IsExported() || f.Tag.Get("caddyfile") == "-" {
 		return "", setting{}, false
 	}
 	s.typ, s.json = f.Type, name

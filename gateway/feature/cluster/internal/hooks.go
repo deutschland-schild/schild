@@ -446,7 +446,7 @@ func (s *ClusterState) BetweenRounds(f func()) {
 // modules (tests).
 func StateWithoutNode(core modules.SchildCore, builtModules modules.BuiltModules) (*ClusterState, error) {
 	state := newClusterState(core, config.ClusterConfig{})
-	service := NewClusterService(false, state)
+	service := NewClusterService(config.ClusterConfig{}, state)
 	if err := service.Connect(builtModules); err != nil {
 		return nil, err
 	}

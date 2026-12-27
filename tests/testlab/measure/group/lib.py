@@ -173,7 +173,7 @@ class Dash:
 class Node:
     """One `schild run` process with its own ports, config and data directory."""
 
-    DRAIN_S = (4, 5)  # cluster.drain: delay_s and grace_s when a node names none
+    DRAIN_S = (4, 5)  # seconds of shutdown_delay and grace_period when a node names none
 
     def __init__(self, lab, name, idx, cluster=None, modules=None):
         """modules: settings of modules on top of those every node of the harness gets."""
@@ -206,11 +206,15 @@ class Node:
         if c is not None:
             m["cluster"] = {
                 "enabled": True, "listen": "127.0.0.1:%d" % self.mesh, "secret_file": c["secret_file"], "peers": c["peers"],
-                "drain": {"delay_s": c.get("delay_s", self.DRAIN_S[0]), "grace_s": c.get("grace_s", self.DRAIN_S[1])},
             }
             if c.get("advertise"):
                 m["cluster"]["advertise"] = c["advertise"]
         return {**m, **self.more}
+
+    def drain(self):
+        """The seconds of shutdown_delay and grace_period, None for a gateway alone."""
+        c = self.cluster
+        return None if c is None else (c.get("delay_s", self.DRAIN_S[0]), c.get("grace_s", self.DRAIN_S[1]))
 
     def write_config(self):
         """Writes the config for self.binary, names it in self.cfg and answers the arguments that start schild with it."""
@@ -221,10 +225,14 @@ class Node:
                 self.cfg = os.path.join(self.dir, "schild.yaml")
                 site = {"upstream": {"url": backend}, "listen": {"proxy": "127.0.0.1:%d" % self.proxy}}
                 with open(self.cfg, "w") as f:
-                    f.write(old_schild_yaml(self.gateway(), self.modules(), site))
+                    modules = self.modules()
+                    if self.drain():
+                        modules["cluster"]["drain"] = dict(zip(("delay_s", "grace_s"), self.drain()))
+                    f.write(old_schild_yaml(self.gateway(), modules, site))
                 return ["run", "-config", self.cfg]
         self.cfg = os.path.join(self.dir, "Caddyfile")
-        lines = ["{", "\tauto_https off", "\tservers {", "\t\ttrusted_proxies static 127.0.0.1/32 ::1/128", "\t}",
+        drain = ["\tshutdown_delay %ds" % self.drain()[0], "\tgrace_period %ds" % self.drain()[1]] if self.drain() else []
+        lines = ["{", "\tauto_https off", *drain, "\tservers {", "\t\ttrusted_proxies static 127.0.0.1/32 ::1/128", "\t}",
                  *schild_option(self.gateway(), self.modules()), "}", "",
                  "http://:%d {" % self.proxy, "\tbind 127.0.0.1", "\tschild", "\treverse_proxy %s" % backend, "}"]
         with open(self.cfg, "w") as f:

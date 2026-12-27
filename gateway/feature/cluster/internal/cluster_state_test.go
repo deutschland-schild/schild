@@ -25,7 +25,7 @@ func TestDestructLeavesARunningNode(t *testing.T) {
 	if err := os.WriteFile(secretFile, []byte(secret), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	settings := config.ClusterConfig{Enabled: true, Name: "web-1", Listen: "127.0.0.1:0", SecretFile: secretFile}
+	settings := config.ClusterConfig{Enabled: true, Listen: "127.0.0.1:0", SecretFile: secretFile}
 	for _, running := range []bool{false, true} {
 		core := modules.SchildCore{DataDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 			NodeName: "schild"}

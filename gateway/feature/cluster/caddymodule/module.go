@@ -8,7 +8,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/core/command_line"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/core/state_pool"
-	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 )
@@ -40,15 +39,7 @@ func (m *ClusterServiceFactory) Provision(caddy.Context) error {
 
 func (m *ClusterServiceFactory) Validate() error { return m.Check() }
 
-// Membership is nil without the block cluster: this gateway runs alone.
-func (m *ClusterServiceFactory) Membership() *cluster.Membership {
-	if !m.Enabled {
-		return nil
-	}
-	return &cluster.Membership{DrainGrace: m.Drain.Grace()}
-}
-
-// StartOnlyChanges are all changes: a node joins its group once.
+// StartOnlyChanges are all changes but the shutdown_delay: a node joins its group once.
 func (m *ClusterServiceFactory) StartOnlyChanges(running modules.SchildServiceFactory) []string {
 	before, ok := running.(*ClusterServiceFactory)
 	if !ok {
@@ -66,11 +57,21 @@ func (m *ClusterServiceFactory) OwnListener() modules.OwnListener {
 }
 
 func (m *ClusterServiceFactory) ChangeCaddyConfig(next map[string]any, _ modules.CaddyConfigFor) error {
-	return internal.ChangeCaddyConfig(next, m.Membership())
+	if !m.Enabled {
+		return nil
+	}
+	delay, err := internal.ChangeCaddyConfig(next)
+	if delay > 0 {
+		m.ShutdownDelay = caddy.Duration(delay) // for Build
+	}
+	return err
 }
 
 func (m *ClusterServiceFactory) CheckCaddyConfig(next, _ []byte, _ modules.CaddyConfigFor) ([]string, error) {
-	return nil, internal.CheckCaddyConfig(next, m.Membership())
+	if !m.Enabled {
+		return nil, nil
+	}
+	return nil, internal.CheckCaddyConfig(next)
 }
 
 // Build joins the group with the first config. Every other one gets the gateway as the
@@ -80,7 +81,7 @@ func (m *ClusterServiceFactory) Build(_ context.Context, c modules.SchildCore) (
 	if err != nil {
 		return nil, err
 	}
-	return internal.NewClusterService(m.Enabled, state), nil
+	return internal.NewClusterService(m.ClusterConfig, state), nil
 }
 
 var (

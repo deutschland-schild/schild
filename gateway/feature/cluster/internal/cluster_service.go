@@ -3,10 +3,12 @@ package internal
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	group "github.com/deutschland-schild/schild/gateway/feature/cluster"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster/config"
 	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
@@ -17,8 +19,9 @@ import (
 // on through a reload (ClusterState says why).
 type ClusterService struct {
 	// dependencies
-	state   *ClusterState
-	enabled bool // the block cluster
+	state         *ClusterState
+	enabled       bool // the block cluster
+	shutdownDelay time.Duration
 
 	// state
 	started bool
@@ -43,8 +46,8 @@ type connectedModules struct {
 	forgets      []group.ForgetsErasedClients
 }
 
-func NewClusterService(enabled bool, state *ClusterState) *ClusterService {
-	return &ClusterService{state: state, enabled: enabled}
+func NewClusterService(settings config.ClusterConfig, state *ClusterState) *ClusterService {
+	return &ClusterService{state: state, enabled: settings.Enabled, shutdownDelay: time.Duration(settings.ShutdownDelay)}
 }
 
 func (s *ClusterService) Connect(builtModules modules.BuiltModules) error {
@@ -135,12 +138,12 @@ func (s *ClusterService) Start() {
 }
 
 // LeaveTraffic takes this gateway out of service, and lets it serve on until the balancer had
-// time to see it. Caddy then ends idle connections and lets running requests finish within
-// cluster.drain.grace_s.
+// time to see it (shutdown_delay). Caddy then ends idle connections and lets running requests
+// finish within its grace_period.
 func (s *ClusterService) LeaveTraffic() {
 	if s.enabled {
 		s.state.Leave()
-		s.state.waitForBalancer()
+		s.state.waitForBalancer(s.shutdownDelay)
 	}
 }
 

@@ -35,6 +35,7 @@ package apptest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -113,6 +114,8 @@ type Options struct {
 	// (ADR-0004); "" and autoblock are every other gateway.
 	Mode    string
 	Profile string // "" or test
+	// NodeName is the node_name, "test-node" unless set.
+	NodeName string
 	// Rules are the settings of the module waf as YAML lines (two spaces deep), e.g.
 	// "  crs: {mode: detect}\n". The harness adds local.dir <dir>/rules.d
 	// and crowdsec.auto_update false unless they name local or crowdsec;
@@ -225,7 +228,7 @@ func New(t testing.TB, o Options) *Harness {
 		t.Fatal(err)
 	}
 	h.setModuleSettings(o, geoDatabase)
-	h.Settings = gateway_settings.GatewaySettings{Profile: o.Profile, NodeName: "test-node", DataDir: filepath.Join(h.Dir, "data")}
+	h.Settings = gateway_settings.GatewaySettings{Profile: o.Profile, NodeName: cmp.Or(o.NodeName, "test-node"), DataDir: filepath.Join(h.Dir, "data")}
 	h.Settings.SetDefaults()
 	path := h.writeFirstCaddyfile(o)
 	ctx, cancel := context.WithCancel(context.Background())

@@ -40,7 +40,7 @@ Edges, joining by code and `schild cluster pause`/`resume` were removed on 2026-
 
 | | What | VMs |
 | --- | --- | --- |
-| `s1` | a pair behind HAProxy, set up as the guide says (one `node_name` with `name_from_host`, the guide's HAProxy example): names, failover, planned stop with clients that honour and that ignore `Connection: close`, blocks and logins across nodes, spoofed addresses | n1, n2 |
+| `s1` | a pair behind HAProxy, set up as the guide says (no `node_name`, the guide's HAProxy example): names, failover, planned stop with clients that honour and that ignore `Connection: close`, blocks and logins across nodes, spoofed addresses | n1, n2 |
 | `s2` | network faults between node VMs: delay 50 and 200 ms, loss, full partition, one-way cut, a hanging node, a killed node | n1 to n3 |
 | `s3` | clocks: one node 30 s and 90 s ahead, 30 s and 90 s behind, a start 90 s behind, and 3, 7 and 12 s for the hints (`clock_skew_ms`, `schild cluster status`, the overview, the log) | n1 to n3 |
 | `s4` | the edge role on the balancer VM with real nftables | n1 to n3, lb |

@@ -36,13 +36,13 @@ const clusterUsage = `schild cluster secret                  print a new group s
 schild cluster status                  members, last contact, records held
 schild cluster remove NODE             end the membership of a node (name or id); no member talks to it afterwards
 schild cluster drain                   take this node out of traffic and stop it: the readiness answer turns to
-                                       503, it stops after cluster.drain.delay_s (as on systemctl stop)
+                                       503, it stops after the shutdown_delay of the Caddyfile, 15s
+                                       unless set (as on systemctl stop)
 Common flags: --config FILE (the Caddyfile that schild runs with), --data DIR
 
 A group shares address blocks, the settings made in the dashboard, logins,
 certificates, counts, events and requests between its gateways (MVP-27). The
-node's name is cluster.name, with cluster.name_from_host its host name, else
-node_name; its address is cluster.advertise or cluster.listen. All
+node's name is node_name, without it the first part of its host name; its address is cluster.advertise or cluster.listen. All
 cluster settings lie in the Caddyfile: the block cluster { ... } in the global option schild.
 
 A group is set up by configuration: the same cluster.secret_file and cluster.peers on every
@@ -115,15 +115,14 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err := drainOperation.Call(ctx, cfg.DataDirectory(*data), drainRequest{})
+		answer, err := drainOperation.Call(ctx, cfg.DataDirectory(*data), drainRequest{})
 		if errors.Is(err, host_commands.ErrRefused) {
 			return fmt.Errorf("cluster drain: %w", err)
 		}
 		if err != nil {
 			return fmt.Errorf("cluster drain: %w (does schild run here?)", err)
 		}
-		host, _ := os.Hostname()
-		fmt.Fprintln(out, drainMessage(&settings, cfg.NodeName, host))
+		fmt.Fprintf(out, "%s left traffic: /.schild/readyz answers 503. It serves on for %s, then running requests get the grace_period of the Caddyfile to finish.\n", cfg.NodeName, answer.ServesOn)
 	case "status":
 		st, err := mesh.ReadStatus(dir, now)
 		if err != nil {
@@ -134,12 +133,6 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 		return fmt.Errorf("cluster: unknown command %q\n%s", sub, clusterUsage)
 	}
 	return nil
-}
-
-// drainMessage is what `schild cluster drain` prints: the node by its name
-// in the group, as the dashboard and `schild cluster status` name it.
-func drainMessage(settings *config.ClusterConfig, nodeName, hostname string) string {
-	return fmt.Sprintf("%s left traffic: /.schild/readyz answers 503. It stops in %s, running requests get %s to finish.", settings.MemberName(nodeName, hostname), settings.Drain.Delay(), settings.Drain.Grace())
 }
 
 func printClusterStatus(out io.Writer, st *mesh.Status, enabled bool, now time.Time) {

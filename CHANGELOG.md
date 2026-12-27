@@ -52,7 +52,8 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `behaviour` | the same name, with one block for each scenario, limit and detector: see "Breaking: one block for each scenario, limit and detector" |
   | `bots` | the same name. `ranges_fetch` is `auto_update` |
   | `geo` | the same name. `db_path` is `database_file`, `database` is `databases`, `refresh_hours: 24` is `auto_update_interval 24h` |
-  | `cluster`, `dashboard`, `export`, `monitoring` | the same name |
+  | `cluster` | the same name. `name` and `name_from_host` are gone, `node_name` counts. `drain.delay_s: 15` and `drain.grace_s: 30` are Caddy's options `shutdown_delay 15s` and `grace_period 30s` |
+  | `dashboard`, `export`, `monitoring` | the same name |
   | `mode`, `config_version`, `upstream.site_hosts` | nowhere. If `mode` said `observe`, set each rule repository that must not block to `detect` |
 
 - Before, `schild.yaml`:
@@ -147,6 +148,24 @@ schild {
 - **Breaking:** `geo.db_path` is `database_file`, and `geo.database` is `databases`.
 - **Breaking:** `bots.ranges_fetch` is `auto_update`, also in the overview of the bots in both APIs.
 
+### Breaking: a cluster takes the name and the times from the gateway and from Caddy
+
+```caddyfile
+{
+	shutdown_delay 15s
+	grace_period 30s
+	schild {
+		cluster 10.0.0.2:8790 {
+			secret_file /etc/schild/cluster.secret
+			peers 10.0.0.1:8790 10.0.0.2:8790
+		}
+	}
+}
+```
+
+- **Breaking:** `cluster.name` and `cluster.name_from_host` are gone. A gateway is called by its `node_name`, and without one by the first part of its host name. If one file with a `node_name` lies on every server, remove that line.
+- **Breaking:** `cluster.drain` is gone. How long a gateway serves on for the balancer is Caddy's `shutdown_delay` (15 s unless set), and how long running requests may take is `grace_period` (30 s unless set). Caddy reads a `0` as not set; `1ms` is no delay. A reload does not wait, and a changed `shutdown_delay` needs no restart.
+
 ### Breaking: one block for each scenario, limit and detector
 
 ```caddyfile
@@ -227,7 +246,7 @@ behaviour {
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.
-- A stop ends after 30 seconds at the latest, also outside a cluster. Before, a single gateway waited without limit for running requests, such as a long download. In a cluster `cluster.drain.grace_s` counts as before, and a `grace_period` of your own in the Caddyfile wins. After a reload, requests over HTTP/3 have the same time to finish.
+- A stop ends after 30 seconds at the latest, also outside a cluster. Before, a single gateway waited without limit for running requests, such as a long download. A `grace_period` of your own in the Caddyfile wins. After a reload, requests over HTTP/3 have the same time to finish.
 - A website on an address that schild opens for itself (dashboard, metrics, health, agent API, integration API, cluster) is refused at start, reload and `schild validate`, and the error names both. Before, the start ended with "address already in use".
 - Fixed: after the first website set over `/api/v0/routes`, a change of the Caddyfile was not served any more, and `schild reload` reported success. A start and a reload now always read the Caddyfile and add these websites to it, without a moment in which they are not served.
 - Fixed: when the own IPs or the blocks of the websites could not be read from the database, the next entry added over the integration API could have replaced all others.

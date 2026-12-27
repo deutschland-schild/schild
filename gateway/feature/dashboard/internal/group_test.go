@@ -58,8 +58,8 @@ func (m *member) clusterDir() string { return clustertest.MeshDir(filepath.Join(
 
 func (m *member) start(t *testing.T) {
 	t.Helper()
-	m.h = apptest.New(t, apptest.Options{Dir: m.dir, ModuleSettings: map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "name": %q, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`,
-		m.name, m.addr, m.secretFile, m.peers[0], m.peers[1])}})
+	m.h = apptest.New(t, apptest.Options{Dir: m.dir, NodeName: m.name, ModuleSettings: map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q, %q]}`,
+		m.addr, m.secretFile, m.peers[0], m.peers[1])}})
 	if nodeOf(m.h) == nil {
 		t.Fatalf("%s: no cluster node", m.name)
 	}

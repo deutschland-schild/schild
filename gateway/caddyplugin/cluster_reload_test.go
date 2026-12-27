@@ -52,7 +52,7 @@ func startGroupOfTwo(t *testing.T) *groupOfTwo {
 		t.Fatal(err)
 	}
 	mine, others := testport.Free(t), testport.Free(t)
-	g.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "name": "web-1", "listen": %q, "secret_file": %q, "peers": [%q], "drain": {"delay_s": 0}}`, mine, secretFile, others)}
+	g.modules = map[string]string{"cluster": fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%q]}`, mine, secretFile, others)}
 	dir := clustertest.MeshDir(t.TempDir())
 	if _, _, err := clustertest.ConfigureMeshNode(dir, "web-2", others, key, nil); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestRefusedReloadKeepsTheGroup(t *testing.T) {
 	g.undisturbed(func() { refusedWith(t, cfg, func() {}) })
 
 	before := g.modules["cluster"]
-	for _, change := range [][2]string{{`"name": "web-1"`, `"name": "web-9"`}, {`"enabled": true`, `"enabled": false`}} {
+	for _, change := range [][2]string{{`"peers": [`, `"allow_public_listen": true, "peers": [`}, {`"enabled": true`, `"enabled": false`}} {
 		g.modules["cluster"] = strings.Replace(before, change[0], change[1], 1)
 		g.undisturbed(func() {
 			if err := g.reload(); err == nil || !strings.Contains(err.Error(), "cluster") {
@@ -234,6 +234,34 @@ func TestRefusedReloadKeepsTheGroup(t *testing.T) {
 	}
 	g.modules["cluster"] = before
 	g.share("test_after_v1")
+}
+
+// TestReloadOfAGroupDoesNotWait: the shutdown_delay is for the end of the process. Caddy alone
+// waits for it at a reload too, when the new Caddyfile has no website on a port any more.
+func TestReloadOfAGroupDoesNotWait(t *testing.T) {
+	g := startGroupOfTwo(t)
+	_, port, err := net.SplitHostPort(testport.Free(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := g.addr
+	text := strings.Replace(g.text("a.example.test"), "auto_https off\n", "auto_https off\n\tshutdown_delay 10s\n", 1)
+	g.write(g.caddyfile, text)
+	if err := g.reload(); err != nil {
+		t.Fatal(err)
+	}
+	g.write(g.caddyfile, strings.ReplaceAll(text, ":"+g.port+" ", ":"+port+" "))
+	begun := time.Now()
+	if err := g.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(begun); took > 8*time.Second {
+		t.Errorf("the reload took %s", took)
+	}
+	if connection, err := net.DialTimeout("tcp", old, time.Second); err == nil {
+		_ = connection.Close()
+		t.Error("the old port is still open, so the reload closed no listener")
+	}
 }
 
 // TestLastConfigEndsTheGroup: when Caddy ends, the port of the mesh is free, cluster.db
@@ -300,7 +328,7 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	}
 	secretFile := filepath.Join(s.dir, "secret")
 	s.write(secretFile, secret+"\n")
-	settings := fmt.Sprintf(`{"enabled":true,"listen":%q,"secret_file":%q,"drain":{"delay_s":0,"grace_s":7}}`, testport.Free(t), secretFile)
+	settings := fmt.Sprintf(`{"enabled":true,"listen":%q,"secret_file":%q}`, testport.Free(t), secretFile)
 	edited := editSettings(t, alone, map[string]string{"cluster": settings})
 
 	t.Cleanup(func() { _ = caddy.Stop() })
@@ -330,7 +358,7 @@ func TestAdapterMakesTheConfigOfAGroup(t *testing.T) {
 	if err := json.Unmarshal(cfg, &made); err != nil {
 		t.Fatal(err)
 	}
-	if made.Storage.Module != "schild_cluster" || made.Apps.HTTP.GracePeriod != "7s" {
+	if made.Storage.Module != "schild_cluster" || made.Apps.HTTP.GracePeriod != "30s" {
 		t.Errorf("storage %q, grace period %q", made.Storage.Module, made.Apps.HTTP.GracePeriod)
 	}
 	var kept, put any

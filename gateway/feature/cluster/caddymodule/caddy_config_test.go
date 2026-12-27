@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
@@ -106,27 +109,32 @@ func TestClusterIngressSharesStorageAndTicketKeys(t *testing.T) {
 	}
 }
 
-// A stop of a gateway in a group ends within cluster.drain.grace_s, unless the Caddyfile says
-// otherwise.
-func TestGracePeriodOfAGroup(t *testing.T) {
-	member := new(ClusterServiceFactory)
-	member.Enabled = true
-	member.SetDefaults()
+// The module takes the shutdown_delay of Caddy: Caddy knows no readiness, and it would wait a
+// second time. A gateway that runs alone leaves it to Caddy.
+func TestShutdownDelayOfAGroup(t *testing.T) {
 	for name, c := range map[string]struct {
-		module        *ClusterServiceFactory
-		http          map[string]any
-		grace, stored any
+		inGroup       bool
+		inCaddy, left any
+		want          time.Duration
+		stored        string
 	}{
-		"Caddyfile":                 {member, map[string]any{}, "30s", "schild_cluster"},
-		"Caddyfile with its own":    {member, map[string]any{"grace_period": "5s"}, "5s", "schild_cluster"},
-		"a gateway that runs alone": {new(ClusterServiceFactory), map[string]any{}, nil, "file_system"},
+		"set":                       {true, 3e9, nil, 3 * time.Second, "schild_cluster"},
+		"not set":                   {true, nil, nil, 15 * time.Second, "schild_cluster"},
+		"a gateway that runs alone": {false, 3e9, 3e9, 15 * time.Second, "file_system"},
 	} {
-		next := map[string]any{"storage": map[string]any{"module": "file_system", "root": "/x"}, "apps": map[string]any{"http": c.http}}
-		if err := c.module.ChangeCaddyConfig(next, modules.CaddyConfigFor{}); err != nil {
+		m := new(ClusterServiceFactory)
+		m.Enabled = c.inGroup
+		m.SetDefaults()
+		http := map[string]any{}
+		if c.inCaddy != nil {
+			http["shutdown_delay"] = c.inCaddy
+		}
+		next := map[string]any{"storage": map[string]any{"module": "file_system", "root": "/x"}, "apps": map[string]any{"http": http}}
+		if err := m.ChangeCaddyConfig(next, modules.CaddyConfigFor{}); err != nil {
 			t.Fatal(err)
 		}
-		if c.http["grace_period"] != c.grace || next["storage"].(map[string]any)["module"] != c.stored {
-			t.Errorf("%s: %v", name, next)
+		if http["shutdown_delay"] != c.left || m.ShutdownDelay != caddy.Duration(c.want) || next["storage"].(map[string]any)["module"] != c.stored {
+			t.Errorf("%s: %s, %v", name, time.Duration(m.ShutdownDelay), next)
 		}
 	}
 }

@@ -589,12 +589,12 @@ class Node(VM):
         self.gateway, self.modules, self.caddyfile, self.configs = {}, {}, None, {}
 
     def write_files(self, peers, balancers, node_name=None, cluster=True, drain=None, modules=None, caddy_global="", site_extra="",
-                    site_addr=None, name_from_host=False):
+                    site_addr=None):
         """The deployment: the Caddyfile and the group secret, as docs/gateway/03-cluster.md says. modules: more
         settings of modules.
 
-        Only cluster.listen differs from node to node (and node_name, when one is given). name_from_host: the line
-        `name_from_host: true` of the guide, with which one node_name for all nodes still gives every node its own name."""
+        Only cluster.listen differs from node to node (and node_name, when one is given). Without a node_name a node
+        is called by its host name, as in the guide."""
         self.gateway = {"data_dir": self.DATA}
         if node_name:
             self.gateway["node_name"] = node_name
@@ -610,10 +610,6 @@ class Node(VM):
             c = {"enabled": True, "listen": "%s:%d" % (self.ip, MESH_PORT), "secret_file": "/etc/schild/cluster.secret"}
             if peers is not None:
                 c["peers"] = ["%s:%d" % (p, MESH_PORT) for p in peers]
-                if name_from_host:
-                    c["name_from_host"] = True
-            if drain:
-                c["drain"] = {"delay_s": drain[0], "grace_s": drain[1]}
             self.modules["cluster"] = c
         self.modules.update(modules or {})
         self.configs = {}
@@ -622,6 +618,7 @@ class Node(VM):
             "{",
             *settings,
             caddy_global or "\tauto_https off",
+            *(["\tshutdown_delay %ds" % drain[0], "\tgrace_period %ds" % drain[1]] if cluster and drain else []),
             "\tservers {",
             "\t\tlistener_wrappers {",
             "\t\t\tproxy_protocol {",
@@ -748,7 +745,7 @@ class Node(VM):
         return self.cli("cluster status")[1]
 
     def hostname(self):
-        """The first label of the host name of the VM: what `cluster.name_from_host` names the node."""
+        """The first label of the host name of the VM: the node_name of a node that has none set."""
         return self.run("hostname")[1].strip().split(".")[0].lower()
 
     def disk(self):

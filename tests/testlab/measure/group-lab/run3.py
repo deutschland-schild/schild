@@ -1456,8 +1456,7 @@ def s18(lab):
     for n in N:
         n.wipe()
         # the site answers the load itself: the Python application behind it would be the limit long before a gateway
-        n.write_files([m.ip for m in N], lab.balancers(), node_name="web", name_from_host=True,
-                      site_extra='\trespond /t18* "ok" 200')
+        n.write_files([m.ip for m in N], lab.balancers(), site_extra='\trespond /t18* "ok" 200')
         n.start()
     ready = {n.name: n.wait_ready(60) for n in N}
     time.sleep(3)
@@ -1744,7 +1743,7 @@ def s21(lab):
     # a fresh node whose peers are not started
     for n in N:
         n.wipe()
-        n.write_files([m.ip for m in N], lab.balancers(), node_name="web", name_from_host=True)
+        n.write_files([m.ip for m in N], lab.balancers())
     n1.start()
     open_after = wait_until(lambda: tcp_open(n1.ip, 80, timeout=0.3), 20, 0.02)
     rows = polled(n1, 60)
@@ -1797,7 +1796,7 @@ def s21(lab):
             for n in self.nodes:
                 n.wipe()
                 n.run("grep -q pebble /etc/hosts || echo '%s pebble' >> /etc/hosts" % self.app.ip)
-                n.write_files([m.ip for m in self.nodes], self.lab.balancers(), node_name="web", name_from_host=True, caddy_global=glob,
+                n.write_files([m.ip for m in self.nodes], self.lab.balancers(), caddy_global=glob,
                               site_addr=run.CERT_SITE, site_extra=extra)
                 n.put("/etc/schild/pebble.minica.pem", ca)
 
@@ -1832,8 +1831,7 @@ def s21(lab):
         c3 = C(lab, [j])
         j.wipe()
         j.run("grep -q pebble /etc/hosts || echo '%s pebble' >> /etc/hosts" % lab.app.ip)
-        j.write_files([m.ip for m in lab.nodes[:3]], lab.balancers(), node_name="web", name_from_host=True,
-                      caddy_global="\tacme_ca https://pebble:14000/dir\n\tacme_ca_root /etc/schild/pebble.minica.pem", site_addr=run.CERT_SITE, site_extra=TLS_OFF)
+        j.write_files([m.ip for m in lab.nodes[:3]], lab.balancers(), caddy_global="\tacme_ca https://pebble:14000/dir\n\tacme_ca_root /etc/schild/pebble.minica.pem", site_addr=run.CERT_SITE, site_extra=TLS_OFF)
         j.put("/etc/schild/pebble.minica.pem", lab.app.get("/opt/sg27/pebble.minica.pem"))
         j.start()
         tj, fpj = c.wait_cert(j, 30)

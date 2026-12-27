@@ -10,7 +10,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 )
 
-const inGroup = `{"enabled": true, "listen": "10.0.0.2:8790", "secret_file": "/x", "drain": {"delay_s": 0}}`
+const inGroup = `{"enabled": true, "listen": "10.0.0.2:8790", "secret_file": "/x", "shutdown_delay": "3s"}`
 
 func load(t *testing.T, raw string) (*ClusterServiceFactory, error) {
 	t.Helper()
@@ -29,10 +29,10 @@ func TestSettingsFromCaddy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g := m.Membership(); g == nil || m.Listen != "10.0.0.2:8790" || m.Drain.Delay() != 0 || g.DrainGrace != 30*time.Second {
-		t.Errorf("settings %+v, membership %+v", m.ClusterConfig, g)
+	if !m.Enabled || m.Listen != "10.0.0.2:8790" || m.ShutdownDelay != caddy.Duration(3*time.Second) {
+		t.Errorf("settings %+v", m.ClusterConfig)
 	}
-	if m, err = load(t, `{}`); err != nil || m.Membership() != nil {
+	if m, err = load(t, `{}`); err != nil || m.Enabled || m.ShutdownDelay != caddy.Duration(15*time.Second) {
 		t.Errorf("without settings the gateway is in a group: %v", err)
 	}
 	for _, refused := range []string{`{"enabled": true}`, `{"no_such_key": 1}`} {
@@ -51,7 +51,7 @@ func TestStartOnlyChanges(t *testing.T) {
 	}
 	for next, want := range map[string][]string{
 		inGroup: nil,
-		`{}`:    {"cluster.drain.delay_s", "cluster.enabled", "cluster.listen", "cluster.secret_file"},
+		`{}`:    {"cluster.enabled", "cluster.listen", "cluster.secret_file"},
 	} {
 		m, err := load(t, next)
 		if err != nil {

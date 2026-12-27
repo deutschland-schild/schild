@@ -7,15 +7,19 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // drainOperation takes a node of a group out of traffic and stops it (ADR-0010): the readiness
-// answer turns to 503 at once, the gateway stops after cluster.drain.delay_s like on SIGTERM.
+// answer turns to 503 at once, the gateway stops after the shutdown_delay like on SIGTERM.
 var drainOperation = host_commands.Operation[drainRequest, drainAnswer]{Op: "cluster_drain", Audit: "cluster drain"}
 
 type (
 	drainRequest struct{}
-	drainAnswer  struct{}
+	drainAnswer  struct {
+		// ServesOn is how long the node answers requests until it stops, such as 15s.
+		ServesOn string `json:"serves_on"`
+	}
 )
 
 // HostCommands is `schild cluster drain` in the running gateway.
@@ -37,5 +41,5 @@ func (s *ClusterService) drain(ctx context.Context, _ drainRequest) (drainAnswer
 		return drainAnswer{}, fmt.Errorf("the node stays in traffic, because the audit entry could not be written: %w", err)
 	}
 	s.state.core.EndProcess()
-	return drainAnswer{}, nil
+	return drainAnswer{ServesOn: duration_settings.Text(s.shutdownDelay)}, nil
 }

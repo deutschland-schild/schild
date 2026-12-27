@@ -353,7 +353,7 @@ Bis er endet, gilt für einen offenen WebSocket das alte Caddyfile. Nimmst du ei
 
 **Schild stoppen.** Beim Stoppen und beim Neustart wartet Schild höchstens 30 Sekunden auf laufende Anfragen, dann endet es. Offene WebSockets halten es nicht auf. Docker wartet von sich aus nur 10 Sekunden. Gib ihm mit `docker stop -t 90 schild` oder in `compose.yaml` mit `stop_grace_period: 90s` mehr Zeit, unsere Vorlagen haben die Zeile schon.
 
-Als Caddy-Distribution änderst du die 30 Sekunden mit `grace_period` in den globalen Optionen deines Caddyfiles, für das Stoppen und für HTTP/3 zugleich. Auch hier zählt eine `0` wie keine Angabe, und `1ms` beendet Anfragen sofort. Im [Cluster](03-cluster.md#einen-server-geplant-anhalten) kommt der Wert aus `cluster.drain.grace_s`, ein `grace_period` im Caddyfile hat Vorrang.
+Als Caddy-Distribution änderst du die 30 Sekunden mit `grace_period` in den globalen Optionen deines Caddyfiles, für das Stoppen und für HTTP/3 zugleich. Auch hier zählt eine `0` wie keine Angabe, und `1ms` beendet Anfragen sofort. Im [Cluster](03-cluster.md#einen-server-geplant-anhalten) kommt vor dem Stoppen noch `shutdown_delay` dazu.
 
 ### Zertifikate über Hetzner DNS
 
@@ -532,7 +532,8 @@ So gehst du vor:
 | `behaviour` | derselbe Name. Je Szenario, Limit und Erkennung ein eigener Block, siehe [Szenarien und Limits](01-funktionen.md#szenarien-und-limits). `window_s: 60` und `per: 1m` heißen `window 1m`, `site` heißt `website`, bei Wellen heißt `respond` jetzt `block` |
 | `bots` | derselbe Name. `ranges_fetch` heißt `auto_update` |
 | `geo` | derselbe Name. `db_path` heißt `database_file`, `database` heißt `databases`, `refresh_hours: 24` heißt `auto_update_interval 24h` |
-| `cluster`, `dashboard`, `export`, `monitoring` | derselbe Name |
+| `cluster` | derselbe Name. `name` und `name_from_host` entfallen, es gilt `node_name`. `drain.delay_s: 15` und `drain.grace_s: 30` sind die Optionen `shutdown_delay 15s` und `grace_period 30s` von Caddy |
+| `dashboard`, `export`, `monitoring` | derselbe Name |
 | `mode`, `config_version`, `upstream.site_hosts` | entfallen. Zu `mode` siehe [Was sperrt](#was-sperrt) |
 
 Aus dieser `schild.yaml`
@@ -1142,7 +1143,7 @@ Was du beim Betrieb beachten solltest:
 - **Zugangsdaten gehören in Dateien:** Schild lehnt Zugangsdaten direkt in URLs sowie `Authorization`- oder `Cookie`-Header unter `headers` ab. Lege Tokens, Passwörter oder NATS-Credentials in eigene Dateien mit Modus `0600` ab, die nur der Benutzer `schild` lesen darf.
 - **OTLP/HTTP (VictoriaLogs, Loki, OTel Collector):** Schild sendet gzip-komprimiertes OTLP/HTTP-JSON (`ExportLogsServiceRequest`) mit `service.name: schild-gateway`, `host.name: <node>` und deinen `resource_attributes`. VictoriaLogs übernimmt diese Resource-Attributes automatisch als Stream-Felder.
 - **NATS:** Schild verbindet sich mit automatischem Reconnect. Ist der Broker beim Start von Schild nicht erreichbar, startet Schild trotzdem und verbindet sich beim nächsten Versand neu. Ereignisse landen unter `<subject_prefix>.events.<kurztyp>` (zum Beispiel `schild.events.request.blocked`), Anfragen unter `<subject_prefix>.requests`.
-- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host` auf `on` trägt jeder Server automatisch seinen eigenen Namen (`host.name` bzw. `node`).
+- **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; ohne `node_name` trägt jeder Server seinen Hostnamen (`host.name` bzw. `node`).
 - **Datenschutz:** `ip_mode truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`storage`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
 
 ## Befehle

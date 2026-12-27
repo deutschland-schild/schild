@@ -51,19 +51,18 @@ func (g *GroupNode) ModuleSettings() map[string]string {
 	return settings
 }
 
-// clusterJSON are the settings of the node for its group; the node
-// takes its test name as its name in the group.
+// clusterJSON are the settings of the node for its group.
 func (g *GroupNode) ClusterJSON() string {
 	peers := make([]string, len(g.Peers))
 	for i, p := range g.Peers {
 		peers[i] = fmt.Sprintf("%q", p)
 	}
-	return fmt.Sprintf(`{"enabled": true, "name": %q, "listen": %q, "secret_file": %q, "peers": [%s]}`, g.Name, g.Addr, g.SecretFile, strings.Join(peers, ", "))
+	return fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q, "peers": [%s]}`, g.Addr, g.SecretFile, strings.Join(peers, ", "))
 }
 
 func (g *GroupNode) Start(t *testing.T) {
 	t.Helper()
-	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, ModuleSettings: g.ModuleSettings(), Without: g.Without, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
+	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, NodeName: g.Name, ModuleSettings: g.ModuleSettings(), Without: g.Without, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
 	if NodeOf(g.H) == nil {
 		t.Fatalf("%s: no cluster node", g.Name)
 	}

@@ -14,7 +14,6 @@
 		}
 	}
 	schild {
-		node_name {{ schild_node_name }}
 		data_dir /var/lib/schild
 {% if schild_health %}
 		health {{ schild_health }}
@@ -23,7 +22,6 @@
 		cluster {{ schild_cluster_listen }} {
 			secret_file /etc/schild/cluster.secret
 			peers {{ schild_cluster_peers | join(' ') }}
-			name_from_host on
 		}
 	}
 }

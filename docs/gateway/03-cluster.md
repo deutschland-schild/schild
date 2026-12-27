@@ -96,7 +96,6 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
    cluster 10.0.0.2:8790 {
    	secret_file /etc/schild/cluster.secret
    	peers 10.0.0.1:8790 10.0.0.2:8790 10.0.0.3:8790
-   	name_from_host on
    }
    ```
 
@@ -106,9 +105,9 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
 
 Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die anderen. Die Reihenfolge ist egal.
 
-**Namen der Server.** Mit `name_from_host` auf `on` heißt jeder Server im Cluster nach seinem Hostnamen (der Teil vor dem ersten Punkt). So unterscheidest du die Server im Dashboard, auch wenn `node_name` in der Datei überall gleich ist. Ohne diese Angabe heißt ein Server wie sein `node_name`. Dann muss dein Deployment jedem Server einen eigenen `node_name` geben. Einen festen Namen setzt du mit `cluster.name`.
+**Namen der Server.** Im Cluster heißt ein Server wie sein `node_name`. Lässt du `node_name` weg, nimmt Schild den ersten Teil des Hostnamens. So kann auf allen Servern dieselbe Datei liegen, und du unterscheidest sie trotzdem im Dashboard.
 
-Änderst du `cluster.name`, `name_from_host` oder `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
+Änderst du `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
 
 **Das Secret.** Das Secret erlaubt einem Server den Beitritt zum Cluster und hat darüber hinaus keine Funktion. Wer das Secret kennt, kann allerdings einen eigenen Server in den Cluster aufnehmen. Behandle es deshalb wie ein Passwort.
 
@@ -293,7 +292,7 @@ Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er glei
 
 Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
-**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
 
 **Unterschiedliche Module.** Das betrifft dich nur, wenn du Schild [selbst baust](02-betrieb.md) und Module weglässt. Jedes Gateway nennt den anderen die Module, mit denen es gebaut ist. Haben zwei Server dieselbe Version, aber nicht dieselben Module, nennt das Dashboard den Server und das fehlende Modul. Bei verschiedenen Versionen steht dort nichts, denn dann läuft gerade ein Update.
 
@@ -357,7 +356,7 @@ Der Server bleibt dabei im Traffic und meldet sich weiter als bereit. Du musst i
 
 Zugriffsschutz, Browser-Prüfung und Crawler-Regeln gelten im Cluster für den Namen einer Website. Der Block einer Website braucht deshalb auf jedem Server denselben ersten Host oder denselben `name` ([Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile)).
 
-Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Über HTTP/1.1 und HTTP/2 läuft dabei auch ein langer Download zu Ende. Über HTTP/3 haben Anfragen `grace_s` Zeit, in der Vorgabe 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)), danach brechen sie ab. Offene WebSockets laufen noch 5 Minuten weiter, oder so lange, wie `stream_close_delay` in `reverse_proxy` es festlegt. Plane Reloads deshalb gebündelt, wenn deine Websites viele WebSockets halten. Mehr dazu steht unter [Offene Verbindungen bei Reload und Stopp](02-betrieb.md#offene-verbindungen-bei-reload-und-stopp).
+Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Über HTTP/1.1 und HTTP/2 läuft dabei auch ein langer Download zu Ende. Über HTTP/3 haben Anfragen so lange Zeit, wie `grace_period` sagt, ab Werk 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)), danach brechen sie ab. Offene WebSockets laufen noch 5 Minuten weiter, oder so lange, wie `stream_close_delay` in `reverse_proxy` es festlegt. Plane Reloads deshalb gebündelt, wenn deine Websites viele WebSockets halten. Mehr dazu steht unter [Offene Verbindungen bei Reload und Stopp](02-betrieb.md#offene-verbindungen-bei-reload-und-stopp).
 
 In der Messung unter Linux lud ein Gateway sein Caddyfile unter Last 200-mal neu. Von rund 144.000 Anfragen über HTTP/1.1 und HTTP/2 schlug keine fehl (gemessen lokal auf einem einzelnen Rechner ohne Loadbalancer).
 
@@ -375,14 +374,29 @@ Ein Balancer im TCP-Modus lässt offene Verbindungen aber auf ihrem Server. Desh
 
 Dann hält Schild an und gibt laufenden Anfragen 30 Sekunden, um fertig zu werden. `systemctl stop schild` macht dasselbe. Nach der Wartung startest du den Server mit `systemctl start schild` wieder.
 
-Beide Zeiten stellst du unter `cluster.drain` ein (`delay_s`, `grace_s`). `delay_s` sollte länger sein als das Prüfintervall deines Balancers mal die Zahl der Fehlversuche, nach denen er einen Server herausnimmt.
+Beide Zeiten stellst du mit den Optionen von Caddy ein, ganz oben im Caddyfile und außerhalb von `schild { … }`:
 
-**Zeit zum Anhalten.** Ein Stopp dauert `delay_s` plus `grace_s`, in der Vorgabe also 15 plus 30 Sekunden. Dazu kommt das Herunterfahren. So lange muss systemd oder Docker warten, sonst beenden sie Schild mittendrin:
+```caddyfile
+{
+	shutdown_delay 15s   # so lange antwortet er noch, mit 503 an den Balancer
+	grace_period 30s     # so lange dürfen laufende Anfragen danach noch brauchen
+	schild {
+		cluster 10.0.0.2:8790 {
+			secret_file /etc/schild/cluster.secret
+			peers 10.0.0.1:8790 10.0.0.2:8790
+		}
+	}
+}
+```
+
+`shutdown_delay` sollte länger sein als das Prüfintervall deines Balancers mal die Zahl der Fehlversuche, nach denen er einen Server herausnimmt. Eine `0` zählt wie keine Angabe. Soll der Server gar nicht warten, schreib `1ms`. Bei einem Reload wartet im Cluster niemand.
+
+**Zeit zum Anhalten.** Ein Stopp dauert höchstens `shutdown_delay` plus `grace_period`, ab Werk also 15 plus 30 Sekunden. Dazu kommt das Herunterfahren. So lange muss systemd oder Docker warten, sonst beenden sie Schild mittendrin:
 
 - Die mitgelieferte systemd-Unit wartet 90 Sekunden (`TimeoutStopSec=90s`).
 - Docker wartet von sich aus nur 10 Sekunden. Setze in `compose.yaml` beim Dienst `schild` die Zeile `stop_grace_period: 90s`. Die Beispiele aus dieser Anleitung haben diese Zeile schon. Ohne Compose hältst du den Container mit `docker stop -t 90 schild` an.
 
-Stellst du `delay_s` oder `grace_s` höher, gib systemd und Docker entsprechend mehr Zeit.
+Stellst du `shutdown_delay` oder `grace_period` höher, gib systemd und Docker entsprechend mehr Zeit.
 
 ## Von 0.1.0-alpha.17 oder älter aktualisieren
 

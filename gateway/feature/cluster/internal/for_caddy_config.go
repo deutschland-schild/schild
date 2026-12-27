@@ -7,29 +7,21 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 )
 
 // GroupStorage is the storage a group shares its certificates with, the Caddy module
 // caddy.storage.<GroupStorage>.
 const GroupStorage = "schild_cluster"
 
-// ChangeCaddyConfig lets a gateway of a group share its certificates. membership is nil for a gateway that runs alone. The
-// factory calls it, because no service exists while a config is made.
-func ChangeCaddyConfig(next map[string]any, membership *cluster.Membership) error {
-	if membership == nil {
-		return nil
-	}
-	setGracePeriod(next, membership.DrainGrace)
-	return shareCertificates(next)
+// ChangeCaddyConfig lets a gateway of a group share its certificates, and makes the module wait
+// in place of Caddy at a stop, for shutdownDelay, 0 when the Caddyfile has none. The factory
+// calls it, because no service exists while a config is made.
+func ChangeCaddyConfig(next map[string]any) (shutdownDelay time.Duration, err error) {
+	return takeShutdownDelay(next), shareCertificates(next)
 }
 
 // CheckCaddyConfig refuses in a group a listener that takes a PROXY header from anybody.
-func CheckCaddyConfig(next []byte, membership *cluster.Membership) error {
-	if membership == nil {
-		return nil
-	}
+func CheckCaddyConfig(next []byte) error {
 	return checkProxyProtocol(next)
 }
 
@@ -64,14 +56,15 @@ func shareTicketKeys(m map[string]any) {
 	}
 }
 
-// setGracePeriod bounds how long a stop waits for running requests, by the setting of the
-// group. A value of the Caddyfile stays. Outside a group the hot path sets one.
-func setGracePeriod(config map[string]any, grace time.Duration) {
-	apps, _ := config["apps"].(map[string]any)
+// takeShutdownDelay takes the global option shutdown_delay out of the http app of Caddy. The
+// balancer has to see the 503 in that time, which Caddy knows nothing of, and nobody is to wait
+// twice.
+func takeShutdownDelay(next map[string]any) time.Duration {
+	apps, _ := next["apps"].(map[string]any)
 	h, _ := apps["http"].(map[string]any)
-	if _, set := h["grace_period"]; h != nil && !set && grace > 0 {
-		h["grace_period"] = grace.String()
-	}
+	nanoseconds, _ := h["shutdown_delay"].(float64)
+	delete(h, "shutdown_delay")
+	return time.Duration(nanoseconds)
 }
 
 // checkProxyProtocol refuses a config that believes the PROXY header of just anybody

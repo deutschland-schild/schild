@@ -8,7 +8,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/routes"
 )
 
-const GroupCaddyfile = "{\n\tauto_https off\n\thttp_port {port}\n}\n\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
+const GroupCaddyfile = "{\n\tauto_https off\n\thttp_port {port}\n\tshutdown_delay 1ms\n\tgrace_period 1s\n}\n\nhttp://shop.example:{port} {\n\tschild\n\treverse_proxy {backend}\n}\n"
 
 func TestRoute(id, upstream string) routes.Route {
 	return routes.Route{ID: id, Hosts: []string{id + ".example"}, Upstreams: []string{upstream}, TLS: routes.TLSOff}

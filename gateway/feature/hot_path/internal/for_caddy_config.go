@@ -68,9 +68,7 @@ func keepStreamsIn(part any) {
 
 // boundStop makes every stop end. Without a grace_period Caddy waits for running requests
 // without limit, and a WebSocket over HTTP/2 or HTTP/3 is one. A value of the operator stays,
-// except 0, which Caddy leaves out of the config. So does the value of a group
-// (cluster.drain.grace_s), which its module has set before: they change a config in the
-// order of their IDs.
+// except 0, which Caddy leaves out of the config.
 func boundStop(config map[string]any) {
 	apps, _ := config["apps"].(map[string]any)
 	h, _ := apps["http"].(map[string]any)

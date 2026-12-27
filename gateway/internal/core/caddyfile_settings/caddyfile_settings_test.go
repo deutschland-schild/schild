@@ -78,6 +78,7 @@ type settings struct {
 	Modes   map[string]string `json:"modes" caddyfile:"each=mode_of"`
 	MaxSize int64             `json:"max_size" caddyfile:"dashboard,size"`
 	Hidden  string            `json:"-"`
+	Moved   string            `json:"moved" caddyfile:"-"`
 }
 
 func read(t *testing.T, text string) (string, error) {

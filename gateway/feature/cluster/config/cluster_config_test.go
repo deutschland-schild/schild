@@ -92,10 +92,6 @@ func TestClusterLimits(t *testing.T) {
 		return "{peers: [" + strings.Join(list, ", ") + "]}"
 	}
 	for _, c := range []struct{ yaml, wantKey string }{
-		{"{name: web-1}", ""},
-		{"{name: Web_1}", "cluster.name"},
-		{"{name: " + strings.Repeat("a", 63) + "}", ""},
-		{"{name: " + strings.Repeat("a", 64) + "}", "cluster.name"},
 		{"{listen: \"localhost:8790\"}", "cluster.listen"},
 		{"{advertise: \"web-1:8790\"}", "cluster.advertise"},
 		{"{secret_file: /" + strings.Repeat("a", 4095) + "}", ""},
@@ -104,12 +100,6 @@ func TestClusterLimits(t *testing.T) {
 		{peers(33), "cluster.peers"},
 		{"{peers: [\"10.0.0.1:8790\", \"10.0.0.1:8790\"]}", "cluster.peers"},
 		{"{peers: [\"\"]}", "cluster.peers"},
-		{"{drain: {delay_s: 0, grace_s: 1}}", ""},
-		{"{drain: {delay_s: 300, grace_s: 600}}", ""},
-		{"{drain: {delay_s: -1}}", "cluster.drain.delay_s"},
-		{"{drain: {delay_s: 301}}", "cluster.drain.delay_s"},
-		{"{drain: {grace_s: 0}}", "cluster.drain.grace_s"},
-		{"{drain: {grace_s: 601}}", "cluster.drain.grace_s"},
 	} {
 		_, err := parse(c.yaml)
 		if c.wantKey == "" && err != nil {
@@ -128,9 +118,9 @@ func TestChangedKeys(t *testing.T) {
 		want []string
 	}{
 		{base + "}", nil},
-		{base + ", name_from_host: false, drain: {delay_s: 15, grace_s: 30}}", nil},
+		{base + ", advertise: \"\"}", nil},
 		{strings.Replace(base, "fd00::1", "FD00:0::1", 1) + "}", nil},
-		{base + ", name: web-9, drain: {delay_s: 0}}", []string{"cluster.drain.delay_s", "cluster.name"}},
+		{base + ", shutdown_delay: 3s}", nil},
 		{strings.Replace(base, "fd00::1", "fd00::2", 1) + "}", []string{"cluster.peers"}},
 		{"{}", []string{"cluster.enabled", "cluster.listen", "cluster.peers", "cluster.secret_file"}},
 	} {

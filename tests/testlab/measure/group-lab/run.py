@@ -20,7 +20,6 @@ from lab import (Conn, Dash, Load, Node, VM, Watch, MESH_PORT, SITE, get, load_i
 OUT = "/opt/sg27/out"
 SEED = 27
 CLIENT_NET = "203.0.113."          # documentation range: the addresses visitors come from (TEST ONLY geo fixture)
-ONE_NAME = "web"                   # the node_name of the one Caddyfile a deployment writes to every node
 
 
 class Results:
@@ -129,15 +128,15 @@ class Lab(dict):
 def fresh_group(lab, nodes, names=None, drain=None, modules=None, start=True, settle=3.0):
     """Wipe the nodes, deploy the same files to each and start them together. Answers seconds to ready per node.
 
-    Without `names` the files are the guide's: one node_name for all nodes and `name_from_host: true`, so only
-    cluster.listen differs. With `names` every node gets its own node_name and no name_from_host (a deployment
+    Without `names` the files are the guide's: no node_name, so every node is called by its host name, and only
+    cluster.listen differs. With `names` every node gets its own node_name (a deployment
     that sets the name per node)."""
     for i, n in enumerate(nodes):
         n.wipe()
         if names:
             n.write_files([m.ip for m in nodes], lab.balancers(), node_name=names[i], drain=drain, modules=modules)
         else:
-            n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=drain, modules=modules)
+            n.write_files([m.ip for m in nodes], lab.balancers(), drain=drain, modules=modules)
     if not start:
         return {}
     for n in nodes:
@@ -215,15 +214,15 @@ def s1(lab):
     n1, n2 = lab.nodes[0], lab.nodes[1]
     pair = [n1, n2]
     # "Nur listen unterscheidet sich von Server zu Server": the same config on both, with the guide's settings of the
-    # module cluster (name_from_host: true included) and one node_name for both
+    # module cluster and no node_name
     for n in pair:
         n.wipe()
-        n.write_files([m.ip for m in pair], lab.balancers(), node_name=None, name_from_host=True)
+        n.write_files([m.ip for m in pair], lab.balancers())
     rc, out = n1.run("schild adapt --config %s 2>&1 >/dev/null" % n1.CADDYFILE)
     R.check(S, "1.01", "a Caddyfile without node_name: what `schild adapt` says", None, {"exit": rc},
             out.splitlines()[0] if out else "")
     for n in pair:
-        n.write_files([m.ip for m in pair], lab.balancers(), node_name=ONE_NAME, name_from_host=True)
+        n.write_files([m.ip for m in pair], lab.balancers())
     rc, out = n1.cli("ingress validate")
     R.check(S, "1.01b", "the same files with one node_name for both nodes are accepted", rc == 0, {}, out.splitlines()[-1])
     hosts = [n.hostname() for n in pair]
@@ -241,8 +240,8 @@ def s1(lab):
     R.check(S, "1.04", "schild cluster status on n1 lists two gateways", two, {}, st1)
     R.check(S, "1.05", "the two members can be told apart by name in schild cluster status (guide: remove NODE by name)",
             len(set(names)) == 2, {"names": names, "host_names": hosts},
-            "the same settings on both nodes: node_name %s, cluster.name_from_host true" % ONE_NAME)
-    R.check(S, "1.05b", "with name_from_host every node is named after its host (the first label of the host name)", sorted(names) == sorted(hosts),
+            "the same settings on both nodes, without a node_name")
+    R.check(S, "1.05b", "without a node_name every node is named after its host (the first label of the host name)", sorted(names) == sorted(hosts),
             {"names": names, "host_names": hosts})
     up = lab.wait_lb({"n1": "UP", "n2": "UP"}, 20)
     R.check(S, "1.06", "HAProxy marks both gateways UP by /.schild/readyz over the PROXY protocol", up is not None,
@@ -564,7 +563,7 @@ def s2(lab):
     S = "s2"
     nodes = lab.nodes[:3]
     n1, n2, n3 = nodes
-    # this scenario gives every node a node_name of its own and no name_from_host, as the first run did everywhere
+    # this scenario gives every node a node_name of its own, as the first run did everywhere
     own = ["gw-%s" % n.name for n in nodes]
     ready = fresh_group(lab, nodes, names=own)
     d1, d2, d3 = first_login(nodes)
@@ -572,7 +571,7 @@ def s2(lab):
     R.check(S, "2.01", "three nodes on three VMs form a group from the same files", ok is not None,
             {"ready_s": {k: round(v, 2) if v else None for k, v in ready.items()}})
     got = sorted(m.get("name") for m in d1.group().get("members", []))
-    R.check(S, "2.01b", "a node_name the deployment sets per node, without name_from_host, is the name of the node in the group (not the host name)",
+    R.check(S, "2.01b", "a node_name the deployment sets per node is the name of the node in the group (not the host name)",
             got == sorted(own), {"names": got, "node_names": own, "host_names": [n.hostname() for n in nodes]})
 
     # baseline
@@ -1185,7 +1184,7 @@ def s5(lab):
     n1 = nodes[0]
     for n in nodes:
         n.wipe()
-        n.write_files([m.ip for m in nodes], lab.balancers(), node_name=ONE_NAME, name_from_host=True, drain=(5, 10))
+        n.write_files([m.ip for m in nodes], lab.balancers(), drain=(5, 10))
     lab.haproxy(nodes, inter="1s", fall=2, rise=2)
     t0 = now()
     threads = [threading.Thread(target=n.start) for n in nodes]
@@ -1213,7 +1212,7 @@ def s5(lab):
              "of_which_the_harness_waited_before_it_looked": round(max(vals or [0]) + 2 + 1.5, 1)},
             "" if conv is not None else json.dumps({x.node.name: [x.group().get("state"), len(x.group().get("members", []))] for x in d}))
     names = sorted(m.get("name") for m in d[0].group().get("members", []))
-    R.check(S, "5.02b", "the sixteen carry sixteen different names, their host names (one node_name with name_from_host for all)",
+    R.check(S, "5.02b", "the sixteen carry sixteen different names, their host names (no node_name in the file)",
             len(set(names)) == 16 and names == sorted(n.hostname() for n in nodes), {"different_names": len(set(names))}, " ".join(names))
     sess = [x.session()[1].get("authenticated") is True for x in d]
     R.check(S, "5.03", "the login made on n1 is valid on all sixteen", all(sess), {"valid_on": sum(sess)})
@@ -1341,7 +1340,7 @@ def s5(lab):
     time.sleep(3)
     load.stop(); keep.stop(); deaf.stop()
     st, kst, dst = load.stats(), keep.stats(), deaf.stats()
-    R.check(S, "5.12", "rolling restart of all sixteen (schild cluster drain, start, wait for ready and the balancer; delay_s 5, check every 1 s, fall 2) under load: no request on a new connection fails",
+    R.check(S, "5.12", "rolling restart of all sixteen (schild cluster drain, start, wait for ready and the balancer; shutdown_delay 5s, check every 1 s, fall 2) under load: no request on a new connection fails",
             st["not_200"] == 0 and all(p["exited"] and p["ready_after_start_s"] is not None for p in per),
             {"requests": st["requests"], "codes": st["codes"], "seconds_for_all": round(total, 1),
              "ready_after_start_s": summary([p["ready_after_start_s"] for p in per if p["ready_after_start_s"]], 2)}, str(st["errors"]))
@@ -1427,7 +1426,7 @@ class Certs:
         for n in self.nodes:
             n.wipe()
             n.run("grep -q pebble /etc/hosts || echo '%s pebble' >> /etc/hosts" % self.app.ip)
-            n.write_files([m.ip for m in self.nodes], self.lab.balancers(), node_name=ONE_NAME, name_from_host=True, caddy_global=glob, site_addr=CERT_SITE)
+            n.write_files([m.ip for m in self.nodes], self.lab.balancers(), caddy_global=glob, site_addr=CERT_SITE)
             n.put("/etc/schild/pebble.minica.pem", ca)
 
     def cert_of(self, n):
