@@ -67,9 +67,9 @@ func (c *CRSConfig) FixedNumbers() []string {
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
 // (contracts/crowdsec-hub.md).
 type CrowdsecConfig struct {
-	Mode       rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
-	AutoUpdate *bool                 `json:"auto_update"`
-	IntervalS  int                   `json:"interval_s"`
+	Mode                rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
+	AutoUpdate          *bool                 `json:"auto_update"`
+	AutoUpdateIntervalS int                   `json:"auto_update_interval_s"`
 	// Pin is a commit of the hub: its rules are loaded once and no others.
 	Pin           string   `json:"pin"`
 	DisabledRules []string `json:"disabled_rules"`
@@ -86,11 +86,11 @@ type LocalConfig struct {
 
 // Defaults of what is not set.
 const (
-	defaultEvalTimeoutMS = 1000
-	defaultQueueWaitMS   = 100
-	defaultIntervalS     = 3600
-	defaultSettlingS     = 86400
-	defaultLocalDir      = "/etc/schild/rules.d"
+	defaultEvalTimeoutMS       = 1000
+	defaultQueueWaitMS         = 100
+	defaultAutoUpdateIntervalS = 3600
+	defaultSettlingS           = 86400
+	defaultLocalDir            = "/etc/schild/rules.d"
 )
 
 // EnforcementMode returns the mode of a repository, none when nobody set it.
@@ -124,7 +124,7 @@ func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 func (c *WAFConfig) SetDefaults() {
 	config_defaults.SetIfZero(&c.EvalTimeoutMS, defaultEvalTimeoutMS)
 	config_defaults.SetIfZero(&c.QueueWaitMS, defaultQueueWaitMS)
-	config_defaults.SetIfZero(&c.Crowdsec.IntervalS, defaultIntervalS)
+	config_defaults.SetIfZero(&c.Crowdsec.AutoUpdateIntervalS, defaultAutoUpdateIntervalS)
 	config_defaults.SetIfZero(&c.Local.Dir, defaultLocalDir)
 	if c.CRS.LivewireException == nil {
 		c.CRS.LivewireException = new(true)
@@ -148,7 +148,7 @@ func (c *WAFConfig) Check() error {
 		number{"queue_wait_ms", c.QueueWaitMS, 1, 10000},
 		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 0, maxParanoiaLevel},
 		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 0, maxInboundAnomalyThreshold},
-		number{"crowdsec.interval_s", c.Crowdsec.IntervalS, 300, 604800},
+		number{"crowdsec.auto_update_interval_s", c.Crowdsec.AutoUpdateIntervalS, 300, 604800},
 		number{"crowdsec.settling_s", *c.Crowdsec.SettlingS, 0, 2592000},
 	); err != nil {
 		return err

@@ -22,7 +22,7 @@
 //
 // # Implementation idea
 //
-//	hub, every interval_s ---+
+//	hub, at intervals -----+
 //	                         +--> checks, build, measured cost --> running WAF, schild.db
 //	node of the group -------+              |
 //	                                        v

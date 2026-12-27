@@ -516,7 +516,7 @@ So gehst du vor:
 | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path` |
 | `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | dieselben Schlüssel in `waf` |
 | `waiting_page.enabled` | `hot_path.waiting_page`, `on` oder `off` |
-| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode` |
+| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode`, `crowdsec.interval_s` heißt `auto_update_interval_s` |
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
 | `retention` | `storage.retention` |
@@ -776,7 +776,7 @@ waf {
 	crowdsec {
 		mode detect
 		auto_update on
-		interval_s 3600
+		auto_update_interval_s 3600
 		settling_s 86400
 	}
 	local {
@@ -788,7 +788,7 @@ waf {
 
 - `mode` ist `off` (aus), `detect` (nur erkennen) oder `block` (sperren).
 - `paranoia_level` ist die Strenge des Core Rule Sets, 1 bis 4. `inbound_anomaly_threshold` sind die Punkte, ab denen es sperrt.
-- `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `interval_s` ist der Abstand der Update-Prüfungen, `settling_s` die Wartezeit, bis Regeln aus Updates sperren, beides in Sekunden.
+- `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `auto_update_interval_s` ist der Abstand der Update-Prüfungen, `settling_s` die Wartezeit, bis Regeln aus Updates sperren, beides in Sekunden.
 - `dir` ist der Ordner mit deinen eigenen Regeln. Schild liest `*.conf` in der Reihenfolge der Dateinamen.
 - `disabled_rules` schaltet in jedem Repository einzelne Regeln aus. Es nimmt Nummern wie `942100`, beim CrowdSec Hub Namen wie `crowdsecurity/vpatch-CVE-2026-1207`, mehrere in einer Zeile.
 

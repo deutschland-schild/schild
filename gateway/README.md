@@ -423,7 +423,7 @@ waf {
 	crowdsec {                         # CrowdSec Hub virtual patches: image snapshot plus updates
 		mode detect                    # off | detect (default, nothing blocks) | block
 		auto_update on                 # off: no outgoing request, the running set stays
-		interval_s 3600                # with +-10 % jitter
+		auto_update_interval_s 3600    # with +-10 % jitter
 		# pin <40 hex>                 # a hub commit: fetched once, auto_update has no effect
 		settling_s 86400               # a rule received from the hub only detects this long, then blocks
 		disabled_rules                 # hub names, e.g. crowdsecurity/vpatch-CVE-2026-1207

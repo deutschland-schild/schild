@@ -129,7 +129,7 @@ Every generated group passes [seclang-subset.md](seclang-subset.md) with `max_ac
 
 ## 6. Updates
 
-**Fetch.** One `GET` with `If-None-Match`; HTTPS with the system roots; no redirect away from `raw.githubusercontent.com`; no cookies, no authentication; `User-Agent: schild` with no version and no node name. The host learns the address of the server, nothing else. Connect 10 s, whole request 60 s. `interval_s` with +-10 % jitter; the first check after the start is delayed by a random 0 to 60 s, so it never holds up a start; a failure waits for the next interval. Never on a request path. With `pin`, the file of that commit is fetched until its set runs, then never again. The URL is not configurable: nothing needs it, and a mirror would be a second trust root. `SCHILD_CROWDSEC_HUB_URL` exists for the test lab only and is ignored in release builds.
+**Fetch.** One `GET` with `If-None-Match`; HTTPS with the system roots; no redirect away from `raw.githubusercontent.com`; no cookies, no authentication; `User-Agent: schild` with no version and no node name. The host learns the address of the server, nothing else. Connect 10 s, whole request 60 s. `auto_update_interval_s` with +-10 % jitter; the first check after the start is delayed by a random 0 to 60 s, so it never holds up a start; a failure waits for the next interval. Never on a request path. With `pin`, the file of that commit is fetched until its set runs, then never again. The URL is not configurable: nothing needs it, and a mirror would be a second trust root. `SCHILD_CROWDSEC_HUB_URL` exists for the test lab only and is ignored in release builds.
 
 **Bounds of a set.** A breach refuses the whole update; the running set stays, nothing else changes.
 

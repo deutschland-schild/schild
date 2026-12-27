@@ -315,5 +315,5 @@ func (r *RuleRegistry) SettingsDropped() bool { return r.settings.dropped.Load()
 // crowdsecSettings are those of the source of the crowdsec rules.
 func (r *RuleRegistry) crowdsecSettings() waf.CrowdsecSettings {
 	c := r.settings.inForce().Crowdsec
-	return waf.CrowdsecSettings{State: c.Mode, AutoUpdate: *c.AutoUpdate, IntervalS: c.IntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
+	return waf.CrowdsecSettings{State: c.Mode, AutoUpdate: *c.AutoUpdate, IntervalS: c.AutoUpdateIntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
 }

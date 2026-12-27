@@ -27,7 +27,7 @@ func TestDefaults(t *testing.T) {
 	want := WAFConfig{
 		EvalTimeoutMS: 1000, QueueWaitMS: 100,
 		CRS:      CRSConfig{LivewireException: new(true)},
-		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), IntervalS: 3600, SettlingS: new(86400)},
+		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), AutoUpdateIntervalS: 3600, SettlingS: new(86400)},
 		Local:    LocalConfig{Dir: "/etc/schild/rules.d"},
 	}
 	if !reflect.DeepEqual(c, want) {
@@ -89,10 +89,10 @@ func TestLimits(t *testing.T) {
 		{`{"crs": {"disabled_rules": ["9421000"]}}`, "waf.crs.disabled_rules"},
 		{`{"crs": {"disabled_rules": ["942100", "942100"]}}`, "waf.crs.disabled_rules"},
 		{`{"crs": {"disabled_rules": ` + many(func(i int) string { return strconv.Itoa(900000 + i) }) + `}}`, "waf.crs.disabled_rules"},
-		{`{"crowdsec": {"interval_s": 300}}`, ""},
-		{`{"crowdsec": {"interval_s": 604800}}`, ""},
-		{`{"crowdsec": {"interval_s": 299}}`, "waf.crowdsec.interval_s"},
-		{`{"crowdsec": {"interval_s": 604801}}`, "waf.crowdsec.interval_s"},
+		{`{"crowdsec": {"auto_update_interval_s": 300}}`, ""},
+		{`{"crowdsec": {"auto_update_interval_s": 604800}}`, ""},
+		{`{"crowdsec": {"auto_update_interval_s": 299}}`, "waf.crowdsec.auto_update_interval_s"},
+		{`{"crowdsec": {"auto_update_interval_s": 604801}}`, "waf.crowdsec.auto_update_interval_s"},
 		{`{"crowdsec": {"settling_s": 2592000}}`, ""},
 		{`{"crowdsec": {"settling_s": 2592001}}`, "waf.crowdsec.settling_s"},
 		{`{"crowdsec": {"settling_s": -1}}`, "waf.crowdsec.settling_s"},
