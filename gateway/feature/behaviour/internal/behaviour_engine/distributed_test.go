@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
@@ -19,8 +21,8 @@ func distBehaviour(mode string) behaviourconfig.BehaviourConfig {
 	for _, id := range config.DetectorIDs {
 		b.Distributed.Detectors.Get(id).Mode = mode
 	}
-	b.Distributed.Responses = behaviourconfig.ResponsesConfig{RouteTighten: config.RouteTighten{Minutes: 20, MaxMinutes: 120, LimitPerMinute: 10},
-		AccountSlowdown: config.AccountSlowdown{StartS: 5, MaxS: 60}}
+	b.Distributed.RouteTighten = behaviourconfig.RouteTightenConfig{Duration: caddy.Duration(20 * time.Minute), MaxDuration: caddy.Duration(2 * time.Hour), LimitPerMinute: 10}
+	b.Distributed.AccountSlowdown = behaviourconfig.AccountSlowdownConfig{Start: caddy.Duration(5 * time.Second), Max: caddy.Duration(time.Minute)}
 	return b
 }
 
@@ -83,7 +85,7 @@ func stuffing(e *Engine, c *clock, n int, fp string, netClass netclass.Class) {
 }
 
 func TestRotatingCredentialStuffingOneStack(t *testing.T) {
-	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	// A real user loaded the form earlier: the app set its cookie.
 	form := req(c, "192.0.2.77", netclass.Residential, "GET", "/wp-login.php")
 	e.Observe(form, Outcome{Forwarded: true, Response: Response{Status: 200, CookieNames: []string{"wordpress_test_cookie"}}})
@@ -92,7 +94,7 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 	got := map[string]events.DistributedDetectedData{}
 	for _, w := range r.waves() {
 		got[w.Detector] = w
-		if w.Action != config.DistributedRespond || w.Until == "" {
+		if w.Action != config.BehaviourBlock || w.Until == "" {
 			t.Fatalf("wave not enforced: %+v", w)
 		}
 	}
@@ -139,7 +141,7 @@ func TestRotatingCredentialStuffingOneStack(t *testing.T) {
 }
 
 func TestStrongFingerprintOverridesCookie(t *testing.T) {
-	e, _, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, _, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	e.LearnCookies("verein.example", []string{"wordpress_test_cookie"})
 	for i := 0; i < 300; i++ {
 		rq := req(c, fmt.Sprintf("198.18.%d.%d", i/250, i%250+1), netclass.Residential, "POST", "/wp-login.php")
@@ -172,8 +174,8 @@ func TestStrongFingerprintOverridesCookie(t *testing.T) {
 }
 
 func TestAccountSlowdownNeverLocksOut(t *testing.T) {
-	b := distBehaviour(config.DistributedRespond)
-	b.Distributed.Responses.AccountSlowdown = config.AccountSlowdown{StartS: 5, MaxS: 300}
+	b := distBehaviour(config.BehaviourBlock)
+	b.Distributed.AccountSlowdown = behaviourconfig.AccountSlowdownConfig{Start: caddy.Duration(5 * time.Second), Max: caddy.Duration(5 * time.Minute)}
 	e, r, c := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 	e.LearnCookies("verein.example", []string{"wordpress_test_cookie"})
 	victim := HashUser("anna@example.org")
@@ -240,14 +242,14 @@ func TestDistributedLearningAndGatewayObserve(t *testing.T) {
 		{"unknown install date", time.Time{}, false, reasonLearning},
 		{"gateway observe", t0.Add(-60 * 24 * time.Hour), true, reasonGatewayObserve},
 	} {
-		e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), tc.installed, tc.gwObserve)
+		e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), tc.installed, tc.gwObserve)
 		stuffing(e, c, 300, "3f9a0c11b2d4", netclass.Residential)
 		ws := r.waves()
 		if len(ws) == 0 {
 			t.Fatalf("%s: no wave detected", tc.name)
 		}
 		for _, w := range ws {
-			if w.Action != config.DistributedDetect || w.Reason != tc.reason || w.Until != "" {
+			if w.Action != config.BehaviourDetect || w.Reason != tc.reason || w.Until != "" {
 				t.Fatalf("%s: enforced: %+v", tc.name, w)
 			}
 		}
@@ -264,7 +266,7 @@ func TestDistributedLearningAndGatewayObserve(t *testing.T) {
 }
 
 func TestShapeWaveBlocksShapeForAnySender(t *testing.T) {
-	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	sig := "sha256:" + fmt.Sprintf("%064x", 42)
 	for i := 0; i < 25; i++ {
 		rq := req(c, fmt.Sprintf("203.0.113.%d", i+1), netclass.Hosting, "POST", "/wp-json/gallery/v1/upload")
@@ -292,7 +294,7 @@ func TestShapeWaveBlocksShapeForAnySender(t *testing.T) {
 }
 
 func TestEndWaveEarly(t *testing.T) {
-	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	stuffing(e, c, 300, "3f9a0c11b2d4", netclass.Residential)
 	ws := r.waves()
 	if len(ws) == 0 {
@@ -318,7 +320,7 @@ func TestEndWaveEarly(t *testing.T) {
 
 // Wave records never carry an address, a user name or an account key.
 func TestWaveEventsAddressFree(t *testing.T) {
-	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	stuffing(e, c, 300, "3f9a0c11b2d4", netclass.Residential)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -353,7 +355,7 @@ func TestDistributedFloodBounded(t *testing.T) {
 	if testing.Short() {
 		t.Skip("flood")
 	}
-	b := distBehaviour(config.DistributedRespond)
+	b := distBehaviour(config.BehaviourBlock)
 	b.Distributed.Routes = []string{"/api/**"}
 	e, _, c := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 	e.Sink = Sink{}

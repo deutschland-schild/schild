@@ -29,8 +29,8 @@ func TestNoPasswordPrompt(t *testing.T) {
 		{"POST", "/agents/x/confirm", map[string]any{"fingerprint": "sha256:x", "confirm": confirm}},
 		{"POST", "/agents/x/revoke", map[string]any{"confirm": confirm}},
 		{"PATCH", "/behaviour/settings", map[string]any{"confirm": confirm}},
-		{"POST", "/behaviour/rate-limits", map[string]any{"route": "/x", "limit": 3, "per": "1m", "confirm": confirm}},
-		{"PATCH", "/behaviour/rate-limits/x", map[string]any{"route": "/x", "limit": 3, "per": "1m", "confirm": confirm}},
+		{"POST", "/behaviour/rate-limits", map[string]any{"route": "/x", "limit": 3, "window_s": 60, "confirm": confirm}},
+		{"PATCH", "/behaviour/rate-limits/x", map[string]any{"route": "/x", "limit": 3, "window_s": 60, "confirm": confirm}},
 		{"POST", "/behaviour/release", map[string]any{"ip": "198.51.100.9", "confirm": confirm}},
 		{"PATCH", "/distributed/settings", map[string]any{"confirm": confirm}},
 	} {

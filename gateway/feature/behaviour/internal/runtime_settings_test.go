@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	contractconfig "github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -15,7 +17,7 @@ import (
 )
 
 func form(limit int) contractconfig.RateLimit {
-	return contractconfig.RateLimit{ID: "form", Route: "/form", Limit: limit, Burst: limit, Per: contractconfig.PeriodOf(time.Minute), Mode: "block"}
+	return contractconfig.RateLimit{ID: "form", Route: "/form", Limit: limit, Burst: limit, Window: contractconfig.PeriodOf(time.Minute), Mode: "block"}
 }
 
 func newService(t *testing.T, core testCore, s *BehaviourState, cfg config.BehaviourConfig) *BehaviourService {
@@ -38,7 +40,7 @@ func TestChangesDuringAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	same := defaultSettings()
-	same.RateLimits = []contractconfig.RateLimit{form(9)}
+	same.RateLimits = []config.RateLimitConfig{{ID: "form", Route: "/form", Limit: 9, Window: caddy.Duration(time.Minute)}}
 	if err := test_config.Load(t, NewBehaviourService(same, core.SchildCore, state), test_config.Storage(core.Store)); err == nil || !strings.Contains(err.Error(), `duplicate rate limit id "form"`) {
 		t.Errorf("a config with a rate limit the dashboard has too: %v", err)
 	}

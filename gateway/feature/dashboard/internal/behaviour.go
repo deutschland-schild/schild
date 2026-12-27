@@ -40,7 +40,6 @@ type behaviourHit struct {
 	Count       int                `json:"count"`
 	Threshold   int                `json:"threshold"`
 	WindowS     int                `json:"window_s"`
-	PerS        int                `json:"per_s,omitempty"`
 	Mode        string             `json:"mode"`
 	Action      string             `json:"action"`
 	WouldAction string             `json:"would_action,omitempty"`
@@ -318,7 +317,7 @@ func (h *behaviourHit) fillScenario(d *events.BehaviourTriggeredData) {
 func (h *behaviourHit) fillRateLimit(d *events.RateLimitExceededData, limits []behaviour.LimitInForce) {
 	h.Kind, h.LimitID, h.Scope = "rate_limit", d.LimitID, ""
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
-	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
+	h.Count, h.Threshold, h.WindowS = d.Count, d.Limit, d.WindowS
 	h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
 	if d.Action == behaviourActionDetect && d.Reason == "" {
 		h.WouldAction = behaviourActionBlock

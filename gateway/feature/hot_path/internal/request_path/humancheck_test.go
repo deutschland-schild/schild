@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
@@ -117,11 +119,11 @@ func TestHumanCheckMoments(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
-	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimitsMode: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
-	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourDetect}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "rl", Route: "/rl", Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourDetect}}
 	useBehaviour(e.g, behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	blockForWebsite(e.g, blocked_addressestest.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: blocked})
 
@@ -176,11 +178,11 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
 	e.g.Attribution.WebsiteOfHost = func(string) string { return "shop.example" }
 
-	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimitsMode: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
-	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "rl", Route: "/rl", Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})
 
 	al := allowlisttest.NewAllowlistState()

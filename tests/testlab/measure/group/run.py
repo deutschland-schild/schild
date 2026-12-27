@@ -360,8 +360,8 @@ def rl_run(nodes, path, xff, total, rps):
 
 @item("06_rate_limit")
 def rate_limit(lab, A, d1):
-    out = {"limit": 60, "per": "1m", "burst": 60}
-    st, js = d1.call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "per": "1m", "burst": 60,
+    out = {"limit": 60, "window_s": 60, "burst": 60}
+    st, js = d1.call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "window_s": 60, "burst": 60,
                                                         "mode": "block", "label": "m27"})
     out["create"] = [st, js if st != 201 else js.get("id")]
     d3 = Dash(A[2], d1)

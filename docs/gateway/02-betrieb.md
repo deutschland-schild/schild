@@ -532,7 +532,8 @@ So gehst du vor:
 | `integration_api` | `integrationapi` |
 | `host_check` | `servercheck` |
 | `allowlist` (eine Liste) | `allowlist`, je Eintrag ein Block `entries` |
-| `behaviour`, `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | derselbe Name |
+| `behaviour` | derselbe Name. Je Szenario, Limit und Erkennung ein eigener Block, siehe [Szenarien und Limits](01-funktionen.md#szenarien-und-limits). `window_s: 60` und `per: 1m` heißen `window 1m`, `site` heißt `website`, bei Wellen heißt `respond` jetzt `block` |
+| `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | derselbe Name |
 | `mode`, `config_version`, `upstream.site_hosts` | entfallen. Zu `mode` siehe [Was sperrt](#was-sperrt) |
 
 Aus dieser `schild.yaml`
@@ -1180,7 +1181,7 @@ Die Prüfung von Access-Logs (`schild logcheck`) und alle Flags stehen in [gatew
 
 - Schild ist in der Alpha. Befehle, Konfiguration und Dashboard können sich noch ändern.
 - Pakete gibt es für Debian und Ubuntu (apt), für dnf noch nicht. Windows und Shared Hosting ohne Root werden nicht unterstützt.
-- Steht ein Szenario beim Modul `behaviour` noch auf dem alten Modus `challenge`, behandelt Schild es wie `detect` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
+- Den alten Modus `challenge` für ein Szenario gibt es nicht mehr, Schild lehnt ihn ab. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
 - Sperren bis 24 Stunden liegen im Arbeitsspeicher, auch die von Hand gesetzten. Ein Neustart beendet sie früher, nie später. Sperren über 24 Stunden (7 Tage) überstehen einen Neustart.
 - Antworten deiner Anwendung prüft Schild nicht.
 - WebSockets gehen bei Websites mit `schild` nur über HTTP/1.1. Über HTTP/2 bietet Schild sie nicht an, Browser nehmen dafür von selbst HTTP/1.1.

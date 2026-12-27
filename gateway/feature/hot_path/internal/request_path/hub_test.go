@@ -243,7 +243,7 @@ func TestHubOnlyARealBlockFeedsWAFRepeat(t *testing.T) {
 			t.Fatal(err)
 		}
 		useEngine(e.g, inst)
-		b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
+		b := behaviourconfig.BehaviourConfig{PresetLimitsMode: config.BehaviourOff}
 		for _, id := range config.ScenarioIDs {
 			b.Scenarios.Get(id).Mode = config.BehaviourDetect
 		}

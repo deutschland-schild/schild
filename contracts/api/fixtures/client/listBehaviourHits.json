@@ -124,7 +124,6 @@
       "count": 48,
       "threshold": 10,
       "window_s": 60,
-      "per_s": 60,
       "mode": "detect",
       "action": "detect",
       "would_action": "block",

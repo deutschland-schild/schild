@@ -235,7 +235,7 @@ func (e *Engine) SetConfig(cfg Config) {
 		if c.mode[id] == "" {
 			c.mode[id] = config.BehaviourDetect
 		}
-		c.thr[id] = effectiveThresholds(id, s.Thresholds)
+		c.thr[id] = effectiveThresholds(id, s.Thresholds())
 	}
 	presets := b.Presets
 	if len(presets) == 0 {
@@ -254,8 +254,8 @@ func (e *Engine) SetConfig(cfg Config) {
 		l := &Limit{RateLimit: p.RateLimit, Source: "preset", Preset: p.Preset, Query: p.Query, Recommended: p.Recommended}
 		// FEAT-05: its own entry, else the one mode for all, else its recommendation.
 		l.Mode = p.Recommended
-		if b.PresetLimits != "" {
-			l.Mode = b.PresetLimits
+		if b.PresetLimitsMode != "" {
+			l.Mode = b.PresetLimitsMode
 		}
 		if m := b.PresetLimitModes[p.ID]; m != "" {
 			l.Mode = m
@@ -267,7 +267,7 @@ func (e *Engine) SetConfig(cfg Config) {
 		if cfg.Dashboard[r.ID] {
 			src = "dashboard"
 		}
-		add(&Limit{RateLimit: r, Source: src})
+		add(&Limit{RateLimit: r.RateLimit(), Source: src})
 	}
 	e.countNumbers.number(c.limits)
 	e.cfg.Store(c)

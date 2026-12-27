@@ -49,7 +49,8 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `audit` | `audit_log`. `keep_days: 365` is `keep 365d` |
   | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
   | `allowlist` (a list) | `allowlist`, one block `entries` each |
-  | `behaviour`, `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | the same name |
+  | `behaviour` | the same name, with one block for each scenario, limit and detector: see "Breaking: one block for each scenario, limit and detector" |
+  | `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | the same name |
   | `mode`, `config_version`, `upstream.site_hosts` | nowhere. If `mode` said `observe`, set each rule repository that must not block to `detect` |
 
 - Before, `schild.yaml`:
@@ -104,13 +105,57 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`. What a rule repository is set to is called `mode` everywhere, no longer `state`. The German dashboard says „Erkennen“ for it, for scenarios, limits and detectors too. „Beobachten“ is only what the whole gateway does in the test profile, or a website that is set to observe.
 
-- **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors `off`, `detect` and `respond`. A Caddyfile and an API call with `observe` are refused.
+- **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors too: their `respond` is `block`. A Caddyfile and an API call with `observe` are refused.
 - **Breaking:** the events of scenarios, rate limits and detectors have `detect` in `mode`, `action` and `would_action`. The reason `scenario_observe` is `scenario_detect`, and `observe_followed_by_2xx` is `detect_followed_by_2xx`.
 - **Breaking:** the rule repositories in both APIs have `mode`, `config_mode`, `mode_source`, `mode_set_at` and `mode_set_by` in place of `state`, `config_state`, `state_source`, `state_set_at` and `state_set_by`. A change sends `mode` or `reset_mode`. A call with `state` or `reset_state` is refused.
 - **Breaking:** `interval_s` of the CrowdSec Hub is `auto_update_interval_s` in both APIs. The Caddyfile has it as `auto_update_interval 1h`.
 - **Breaking:** the event of a switched repository has `mode_source`, the status of a website `crs_mode`, and the annotation of a switched repository `enforcement_mode_from` and `enforcement_mode_to`. The audit log names the field `mode`.
 - **Breaking:** changes of the rule repositories made in the dashboard or by an agent before the update are not applied, the paranoia level and the threshold of the CRS included: `schild.db` holds them with `state`. The Caddyfile and the defaults count until they are set again. Update all gateways of a cluster: a gateway of an earlier release and one of this release refuse each other's settings where the words differ.
 - **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.
+
+### Breaking: one block for each scenario, limit and detector
+
+```caddyfile
+behaviour {
+	preset_limits_mode detect
+	preset_limit preset-wordpress-login block
+	scenario login_bruteforce {
+		mode block
+		count 10
+		window 1m
+	}
+	rate_limit suche {
+		route /suche
+		limit 5
+		window 1m
+		mode block
+		website shop.example
+	}
+	distributed {
+		learning 14d
+		detector route_wave {
+			mode block
+			count 50
+		}
+		route_tighten {
+			duration 20m
+			max_duration 2h
+		}
+		account_slowdown {
+			start 5s
+			max 1m
+		}
+		ja4_header X-JA4
+	}
+}
+```
+
+- **Breaking:** the thresholds stand in the block of their scenario or detector. The blocks `thresholds`, `responses` and `fingerprint` are gone.
+- **Breaking:** the window of a rate limit is `window` in the Caddyfile, in any spelling of a length (`60s`, `1m`, `1h30m`), up to a day. In the dashboard API, the events, the audit log and `schild.db` it is the number `window_s`, before `per` (`1m`) and `per_s`.
+- **Breaking:** a rate limit names its website in `website`, before `site`, and a limit for all paths needs `confirm_website_wide`, before `confirm_site_wide`. That holds in the Caddyfile and in the dashboard API.
+- **Breaking:** a detector that acts has the mode `block`, before `respond`: in the Caddyfile, the APIs and the events. What it does stays the same.
+- **Breaking:** the mode `challenge` of a scenario is refused. It was read as `detect` before.
+- **Breaking:** rate limits made in the dashboard before the update are not applied, and neither are changes of scenarios, preset limits and detectors when a detector is set to `respond`. The log and the dashboard say so: set them again in the dashboard.
 
 ### Breaking: one word for how long data is kept
 

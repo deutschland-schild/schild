@@ -43,12 +43,12 @@ func detectorState(s behaviour.SettingsInForce) map[string]any {
 
 // limitState is what the rate_limit actions record of a limit.
 func limitState(l contractconfig.RateLimit) map[string]any {
-	m := map[string]any{"route": l.Route, "limit": l.Limit, "per": l.Per, "burst": l.Burst, "mode": l.Mode}
+	m := map[string]any{"route": l.Route, "limit": l.Limit, "window_s": l.Window, "burst": l.Burst, "mode": l.Mode}
 	if len(l.Methods) > 0 {
 		m["methods"] = l.Methods
 	}
-	if l.Site != "" {
-		m["site"] = l.Site
+	if l.Website != "" {
+		m["website"] = l.Website
 	}
 	if l.Label != "" {
 		m["label"] = l.Label

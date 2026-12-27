@@ -1484,7 +1484,7 @@ paths:
     post:
       tags: [behaviour]
       operationId: createRateLimit
-      summary: "Add an own rate limit. A route of wildcards only needs `confirm_site_wide: true` (else 400 `invalid`, pointer `/confirm_site_wide`)."
+      summary: "Add an own rate limit. A route of wildcards only needs `confirm_website_wide: true` (else 400 `invalid`, pointer `/confirm_website_wide`)."
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -3340,7 +3340,6 @@ components:
         count: { type: integer, minimum: 0 }
         threshold: { type: integer, minimum: 1 }
         window_s: { type: integer, minimum: 1 }
-        per_s: { type: integer, minimum: 1, description: Rate limits only. }
         mode: { type: string, enum: [detect, block] }
         action: { $ref: "#/components/schemas/BehaviourAction" }
         would_action: { $ref: "#/components/schemas/BehaviourAction" }
@@ -3465,12 +3464,12 @@ components:
         preset_limit_modes:
           type: object
           maxProperties: 128
-          description: "D95: the mode of preset limits by id (RateLimit.id with source preset), written to behaviour.preset_limit_modes. An id that is no preset limit answers 400 with the pointer /preset_limit_modes/<id>."
+          description: "D95: the mode of preset limits by id (RateLimit.id with source preset), as preset_limit <id> <mode> in the Caddyfile. An id that is no preset limit answers 400 with the pointer /preset_limit_modes/<id>."
           additionalProperties: { $ref: "#/components/schemas/LimitMode" }
     ScenarioThresholdsPatch:
       type: object
       additionalProperties: false
-      description: "D93: the thresholds of one scenario, validated like behaviour.scenarios.<id>.thresholds in the configuration. A field left out falls back to the configuration or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
+      description: "D93: the thresholds of one scenario, validated like the block scenario <id> of the Caddyfile. A field left out falls back to the configuration or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>."
       properties:
         count: { type: integer, minimum: 2, maximum: 100000 }
         window_s: { type: integer, minimum: 1, maximum: 86400 }
@@ -3480,28 +3479,28 @@ components:
     RateLimitDraft:
       type: object
       additionalProperties: false
-      required: [route, limit, per]
+      required: [route, limit, window_s]
       properties:
         route: { type: string, minLength: 1, maxLength: 256, description: "Path pattern; `*` within one segment, `**` across segments." }
         methods: { type: array, maxItems: 7, items: { type: string, enum: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS] } }
         limit: { type: integer, minimum: 1, maximum: 100000 }
-        per: { type: string, pattern: "^(([1-9]|[1-5][0-9])[sm]|([1-9]|1[0-9]|2[0-4])h)$" }
+        window_s: { type: integer, minimum: 1, maximum: 86400 }
         burst: { type: integer, minimum: 1, maximum: 100000 }
-        site: { type: string, maxLength: 253 }
+        website: { type: string, maxLength: 253 }
     RateLimitInput:
       type: object
       additionalProperties: false
-      required: [route, limit, per]
+      required: [route, limit, window_s]
       properties:
         route: { type: string, minLength: 1, maxLength: 256 }
         methods: { type: array, maxItems: 7, items: { type: string, enum: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS] } }
         limit: { type: integer, minimum: 1, maximum: 100000 }
-        per: { type: string, pattern: "^(([1-9]|[1-5][0-9])[sm]|([1-9]|1[0-9]|2[0-4])h)$" }
+        window_s: { type: integer, minimum: 1, maximum: 86400 }
         burst: { type: integer, minimum: 1, maximum: 100000 }
         mode: { $ref: "#/components/schemas/LimitMode" }
-        site: { type: string, maxLength: 253 }
+        website: { type: string, maxLength: 253 }
         label: { type: string, minLength: 1, maxLength: 64 }
-        confirm_site_wide: { type: boolean }
+        confirm_website_wide: { type: boolean }
     RateLimitDryRun:
       type: object
       additionalProperties: false
@@ -3515,20 +3514,20 @@ components:
     RateLimit:
       type: object
       additionalProperties: false
-      required: [id, route, limit, per, burst, mode, source, matched_24h, exceeded_24h, clients_24h]
+      required: [id, route, limit, window_s, burst, mode, source, matched_24h, exceeded_24h, clients_24h]
       properties:
         id: { $ref: "../common.schema.json#/$defs/id" }
         label: { type: string, maxLength: 64 }
         route: { type: string }
         methods: { type: array, items: { type: string } }
         limit: { type: integer, minimum: 1 }
-        per: { type: string }
+        window_s: { type: integer, minimum: 1, maximum: 86400 }
         burst: { type: integer, minimum: 1 }
         mode: { $ref: "#/components/schemas/LimitMode" }
-        site: { type: string }
+        website: { type: string }
         preset: { $ref: "#/components/schemas/BehaviourPreset", description: "The system whose route this is; generic for a route several systems share (D95)." }
         recommended: { $ref: "#/components/schemas/LimitMode", description: "D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, detect for search, contact forms and API writes." }
-        confirm_site_wide: { type: boolean }
+        confirm_website_wide: { type: boolean }
         source: { type: string, enum: [preset, config, dashboard] }
         matched_24h: { type: integer, minimum: 0, description: "D96: requests that fell under the limit in the last 24 h, over it or not; 0 for a limit that is off. Shows whether the route exists on this server at all." }
         exceeded_24h: { type: integer, minimum: 0, description: Requests over the limit in the last 24 h (in detect "hätte begrenzt"). }
@@ -3564,7 +3563,7 @@ components:
 
     # ---- distributed attacks (address-free)
     DetectorId: { type: string, enum: [route_wave, account_wave, shape_wave, fingerprint_cluster, inconsistency] }
-    DistributedMode: { type: string, enum: [off, detect, respond] }
+    DistributedMode: { type: string, enum: [off, detect, block] }
     Wave:
       type: object
       additionalProperties: false
@@ -3587,8 +3586,8 @@ components:
         request_sig: { type: string }
         waf_rules: { type: array, items: { type: integer } }
         response: { type: string, enum: [route_tighten, account_slowdown, shape_block] }
-        mode: { type: string, enum: [detect, respond] }
-        action: { type: string, enum: [detect, respond] }
+        mode: { type: string, enum: [detect, block] }
+        action: { type: string, enum: [detect, block] }
         reason: { type: string, enum: [learning, gateway_observe] }
         until: { $ref: "#/components/schemas/NullableTimestamp" }
         active: { type: boolean, description: The response is running now. }

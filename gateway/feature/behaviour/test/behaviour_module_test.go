@@ -19,7 +19,6 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/behaviour_engine"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/internal/stored_blocks"
-	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/group_of_gateways"
@@ -53,7 +52,7 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 		"/blocks":                nil,
 		"/behaviour/rate-limits": nil,
 		"/behaviour/settings":    {"scenarios": map[string]any{"path_probing": "block"}},
-		"/distributed/settings":  {"detectors": map[string]any{"route_wave": "respond"}},
+		"/distributed/settings":  {"detectors": map[string]any{"route_wave": "block"}},
 	} {
 		method := "GET"
 		if change != nil {
@@ -70,7 +69,7 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 func TestSettingsOfAnOlderVersion(t *testing.T) {
 	apptest.Parallel(t)
 	const runtimeConfigKey = "behaviour_runtime_config_v1"
-	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"detect"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"storage":{"keep_raw_ips_days":3}}`
+	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"detect"},"distributed":{"detectors":{"route_wave":{"mode":"block"}}}}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(old)); err != nil {
 		t.Fatal(err)
@@ -81,11 +80,11 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 	check := func(h *apptest.Harness, mode string) {
 		t.Helper()
 		s := h.BehaviourSettings()
-		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "detect" || s.Detectors.RouteWave.Mode != "respond" {
+		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "detect" || s.Detectors.RouteWave.Mode != "block" {
 			t.Errorf("settings: %+v", s)
 		}
-		if h.Module[storage.Storage]().Retention().RawIPDays != 3 || apptest.SettingsDropped(h.Gateway) || h.Module[behaviour.Rules]().SettingsDropped() {
-			t.Error("the other settings of the overlay are not in force")
+		if apptest.SettingsDropped(h.Gateway) || h.Module[behaviour.Rules]().SettingsDropped() {
+			t.Error("the settings of the overlay are not in force")
 		}
 		if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.OverlayKey); err != nil || string(raw) != old {
 			t.Errorf("the old value: %s %v", raw, err)
@@ -109,7 +108,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 // limit is still answered after a reload.
 func TestAWaveOutlivesAReload(t *testing.T) {
 	apptest.Parallel(t)
-	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"behaviour": `{"presets": ["wordpress"], "distributed": {"detectors": {"route_wave": {"mode": "respond"}}}}`}})
+	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"behaviour": `{"presets": ["wordpress"], "distributed": {"detectors": {"route_wave": {"mode": "block"}}}}`}})
 	if err := apptest.SetInstalledAt(t.Context(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}

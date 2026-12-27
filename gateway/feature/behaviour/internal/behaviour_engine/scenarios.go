@@ -426,7 +426,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	if action != actionDetect && c.learning(r.Time) {
 		// Learning period (FEAT-05 "all scenarios in observe for 14 days",
 		// ADR-0014): a scenario the operator set to block
-		// acts only after learning_days, like the distributed detectors.
+		// acts only after the learning period, like the distributed detectors.
 		// Until then it records what it would have done. The event keeps
 		// the configured mode, with reason learning (v0.4 addendum
 		// 2026-10-28). Rate limits never get here: they act from day 0.

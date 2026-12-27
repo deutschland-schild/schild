@@ -149,39 +149,39 @@ func (c *BehaviourRuntimeConfig) Check() error {
 	}
 	for id, scenario := range c.Scenarios {
 		if !slices.Contains(config.ScenarioIDs, id) {
-			return invalid("scenarios", "%q is none of %v", id, config.ScenarioIDs)
+			return invalid("scenario", "%q is none of %v", id, config.ScenarioIDs)
 		}
-		if m := scenario.Mode; m != nil && *m != modeChallenge {
-			if err := checkMode("scenarios."+id+".mode", *m, limitModes); err != nil {
+		if m := scenario.Mode; m != nil {
+			if err := checkMode("scenario "+id+".mode", *m); err != nil {
 				return err
 			}
 		}
 		t := scenario.Thresholds
 		if zero(t.Count) || zero(t.WindowS) || zero(t.SlowCount) || zero(t.SlowWindowS) || zero(t.BaselineFactor) {
-			return invalid("scenarios."+id+".thresholds", "0 is no threshold")
+			return invalid("scenario "+id, "0 is no threshold")
 		}
-		var alone config.Thresholds
+		var alone ScenarioConfig
 		t.changeTo(&alone)
-		if err := checkThresholds(id, alone); err != nil {
+		if err := alone.checkThresholds(id); err != nil {
 			return err
 		}
 	}
 	for id, detector := range c.Distributed.Detectors {
 		if !slices.Contains(config.DetectorIDs, id) {
-			return invalid("distributed.detectors", "%q is none of %v", id, config.DetectorIDs)
+			return invalid("distributed.detector", "%q is none of %v", id, config.DetectorIDs)
 		}
 		if m := detector.Mode; m != nil {
-			if err := checkMode("distributed.detectors."+id+".mode", *m, detectorModes); err != nil {
+			if err := checkMode("distributed.detector "+id+".mode", *m); err != nil {
 				return err
 			}
 		}
 		t := detector.Thresholds
 		if zero(t.Count) || zero(t.WindowS) || zero(t.Factor) {
-			return invalid("distributed.detectors."+id+".thresholds", "0 is no threshold")
+			return invalid("distributed.detector "+id, "0 is no threshold")
 		}
-		var alone config.DetectorThresholds
+		var alone DetectorConfig
 		t.changeTo(&alone)
-		if err := checkDetectorThresholds(id, alone); err != nil {
+		if err := alone.checkThresholds(id); err != nil {
 			return err
 		}
 	}
@@ -198,7 +198,6 @@ func (b *BehaviourConfig) WithChanges(change BehaviourRuntimeConfig) (BehaviourC
 	}
 	s := *b // the lists and the map are shared with b until they are cloned here
 	s.RateLimits = slices.Clone(b.RateLimits)
-	s.ObservedInsteadOfChallenge = slices.Clone(b.ObservedInsteadOfChallenge)
 	// Before the rate limits of the dashboard come in: an id that is made from the place
 	// in the list stays.
 	s.SetDefaults()
@@ -213,34 +212,37 @@ func (b *BehaviourConfig) WithChanges(change BehaviourRuntimeConfig) (BehaviourC
 	}
 	for id, c := range change.Scenarios {
 		scenario := s.Scenarios.Get(id)
-		if c.Mode != nil {
-			scenario.Mode = *c.Mode
-			s.ObservedInsteadOfChallenge = slices.DeleteFunc(s.ObservedInsteadOfChallenge, func(old string) bool { return old == id })
-		}
-		c.Thresholds.changeTo(&scenario.Thresholds)
+		setTo(&scenario.Mode, c.Mode)
+		c.Thresholds.changeTo(scenario)
 	}
 	for id, c := range change.Distributed.Detectors {
 		detector := s.Distributed.Detectors.Get(id)
 		setTo(&detector.Mode, c.Mode)
-		c.Thresholds.changeTo(&detector.Thresholds)
+		c.Thresholds.changeTo(detector)
 	}
-	s.RateLimits = append(s.RateLimits, change.RateLimits...)
+	for _, l := range change.RateLimits {
+		s.RateLimits = append(s.RateLimits, rateLimitConfigOf(l))
+	}
 	s.SetDefaults()
 	return s, s.Check()
 }
 
-func (t ThresholdsChange) changeTo(to *config.Thresholds) {
+func (t ThresholdsChange) changeTo(scenario *ScenarioConfig) {
+	to := scenario.Thresholds()
 	setTo(&to.Count, t.Count)
 	setTo(&to.WindowS, t.WindowS)
 	setTo(&to.SlowCount, t.SlowCount)
 	setTo(&to.SlowWindowS, t.SlowWindowS)
 	setTo(&to.BaselineFactor, t.BaselineFactor)
+	scenario.setThresholds(to)
 }
 
-func (t DetectorThresholdsChange) changeTo(to *config.DetectorThresholds) {
+func (t DetectorThresholdsChange) changeTo(detector *DetectorConfig) {
+	to := detector.Thresholds()
 	setTo(&to.Count, t.Count)
 	setTo(&to.WindowS, t.WindowS)
 	setTo(&to.Factor, t.Factor)
+	detector.setThresholds(to)
 }
 
 // setTo sets v when the change has a value for it.

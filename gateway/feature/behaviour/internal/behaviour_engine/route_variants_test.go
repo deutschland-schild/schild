@@ -4,8 +4,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 )
 
 // PHP behind nginx or Caddy, Laravel and Symfony serve "//wp-login.php",
@@ -41,9 +44,9 @@ func TestRouteVariantsMatch(t *testing.T) {
 	}
 
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{
-		{ID: "xmlrpc", Route: "/xmlrpc.php", Methods: []string{"POST"}, Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock},
-		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Per: config.PeriodOf(time.Minute), Burst: 100, Mode: config.BehaviourDetect},
+	b.RateLimits = []behaviourconfig.RateLimitConfig{
+		{ID: "xmlrpc", Route: "/xmlrpc.php", Methods: []string{"POST"}, Limit: 2, Window: caddy.Duration(time.Minute), Burst: 2, Mode: config.BehaviourBlock},
+		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Window: caddy.Duration(time.Minute), Burst: 100, Mode: config.BehaviourDetect},
 	}
 	e, _, c := newEngine(b)
 	limited := 0
@@ -73,7 +76,7 @@ func TestRouteVariantsMatch(t *testing.T) {
 // 180 tokens short, so the client got 429 for an hour.
 func TestRateLimitClockStepsBack(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "xmlrpc", Route: "/xmlrpc.php", Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "xmlrpc", Route: "/xmlrpc.php", Limit: 3, Window: caddy.Duration(time.Minute), Burst: 3, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/xmlrpc.php")); v.RateLimited {
 		t.Fatal("first request limited")

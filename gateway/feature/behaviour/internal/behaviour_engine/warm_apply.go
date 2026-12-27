@@ -244,7 +244,7 @@ func (a *warmApply) applyRoute(s *routeState, wr *WarmRoute, rt config.DetectorT
 
 // applyAccounts takes the account_wave state of the accounts of the page.
 func (a *warmApply) applyAccounts(was []WarmAccount) {
-	if a.cfg.dist.mode[config.DetectorAccountWave] == config.DistributedOff {
+	if a.cfg.dist.mode[config.DetectorAccountWave] == config.BehaviourOff {
 		return
 	}
 	win := int64(a.cfg.dist.thr[config.DetectorAccountWave].WindowS) * a.sec

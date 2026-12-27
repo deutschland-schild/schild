@@ -49,18 +49,6 @@ export function formatPer(seconds: number): string {
   return n === 1 ? `pro ${u.one}` : `pro ${formatNumber(n)} ${u.many}`
 }
 
-/** Seconds of a rate limit period ("30s", "1m", "10m", "1h"); NaN when malformed. */
-export function perSeconds(per: string): number {
-  const m = /^(\d+)([smh])$/.exec(per.trim())
-  if (!m) return Number.NaN
-  return Number(m[1]) * ({ s: 1, m: 60, h: 3600 } as const)[m[2] as 's' | 'm' | 'h']
-}
-
-/** Same pattern as RateLimitDraft.per in the contract: 1-59 s or min, 1-24 h. */
-export function validPer(per: string): boolean {
-  return /^(([1-9]|[1-5]\d)[sm]|([1-9]|1\d|2[0-4])h)$/.test(per)
-}
-
 const dayFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
 /** "3. November". */
 export function formatDay(value: string | number | Date): string {
@@ -167,8 +155,8 @@ export function behaviourStatus(s: Pick<BehaviourSettings, 'scenarios' | 'learni
   const set = s.scenarios.filter(x => x.mode === 'block')
   const acting = learning ? [] : set.filter(x => x.effective_mode === 'block')
   const limiting = (limits ?? []).filter(l => l.mode === 'block').length
-  const answering = (detectors ?? []).filter(d => d.effective_mode === 'respond').length
-  const wouldAnswer = (detectors ?? []).some(d => d.mode === 'respond')
+  const answering = (detectors ?? []).filter(d => d.effective_mode === 'block').length
+  const wouldAnswer = (detectors ?? []).some(d => d.mode === 'block')
   const watching = s.scenarios.some(x => x.mode !== 'off') || (limits ?? []).some(l => l.mode !== 'off') || (detectors ?? []).some(d => d.mode !== 'off')
   const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'detect' : 'off'
   const of = `${set.length} von ${s.scenarios.length} Szenarien`
@@ -279,7 +267,7 @@ export function hitTitle(hit: BehaviourHit): string {
 export function explainHit(hit: BehaviourHit): string {
   const who = whoText(hit)
   if (hit.kind === 'rate_limit') {
-    const per = formatPer(hit.per_s ?? hit.window_s)
+    const per = formatPer(hit.window_s)
     const route = hit.route ? ` an ${hit.route}` : ''
     return `${n(hit.count, 'Anfrage', 'Anfragen')} über dem Limit von ${formatNumber(hit.threshold)} ${per}${route} ${who}`
   }
@@ -481,9 +469,8 @@ export function incidentReason(reason: string | undefined | null): { title: stri
 // ------------------------------------------------------------------ rate limits
 
 /** "10 pro Minute, kurzzeitig 10". */
-export function limitText(l: { limit: number, per: string, burst?: number }): string {
-  const s = perSeconds(l.per)
-  const base = `${formatNumber(l.limit)} ${Number.isNaN(s) ? `pro ${l.per}` : formatPer(s)}`
+export function limitText(l: { limit: number, window_s: number, burst?: number }): string {
+  const base = `${formatNumber(l.limit)} ${formatPer(l.window_s)}`
   return l.burst ? `${base}, kurzzeitig ${formatNumber(l.burst)}` : base
 }
 

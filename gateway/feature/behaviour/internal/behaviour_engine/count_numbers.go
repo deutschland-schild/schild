@@ -46,7 +46,7 @@ func (l *Limit) countName() string {
 		return l.ID
 	}
 	methods := slices.Sorted(slices.Values(l.Methods))
-	return fmt.Sprintf("%q %q %q %d %s %d", l.site, l.Route, methods, l.Limit, l.Per, l.Burst)
+	return fmt.Sprintf("%q %q %q %d %s %d", l.site, l.Route, methods, l.Limit, l.Window, l.Burst)
 }
 
 // idOfPosition is the id a limit without one gets from BehaviourConfig.

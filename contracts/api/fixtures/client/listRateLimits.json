@@ -8,7 +8,7 @@
         "POST"
       ],
       "limit": 10,
-      "per": "1m",
+      "window_s": 60,
       "burst": 10,
       "mode": "detect",
       "preset": "wordpress",
@@ -26,7 +26,7 @@
         "POST"
       ],
       "limit": 10,
-      "per": "1m",
+      "window_s": 60,
       "burst": 10,
       "mode": "detect",
       "preset": "wordpress",
@@ -44,7 +44,7 @@
         "GET"
       ],
       "limit": 30,
-      "per": "1m",
+      "window_s": 60,
       "burst": 30,
       "mode": "block",
       "source": "config",
@@ -60,10 +60,10 @@
         "POST"
       ],
       "limit": 3,
-      "per": "10m",
+      "window_s": 600,
       "burst": 3,
       "mode": "block",
-      "site": "verein.example",
+      "website": "verein.example",
       "source": "dashboard",
       "matched_24h": 40,
       "exceeded_24h": 2,

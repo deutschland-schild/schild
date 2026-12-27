@@ -20,10 +20,10 @@ const detectors = computed(() => {
 })
 const learning = computed(() => !!s.value?.learning_until && Date.parse(s.value.learning_until) > Date.now())
 
-const options = (id: DetectorId): SegmentOption<DistributedMode>[] => (['off', 'detect', 'respond'] as const).map(m => ({
+const options = (id: DetectorId): SegmentOption<DistributedMode>[] => (['off', 'detect', 'block'] as const).map(m => ({
   value: m,
   label: DISTRIBUTED_MODES[m].label,
-  tone: m === 'respond' ? 'ink' : m === 'off' ? 'neutral' : 'signal',
+  tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal',
   testid: `detector-${id}-${m}`,
 }))
 
@@ -51,11 +51,11 @@ function setMode(d: DetectorSetting, mode: DistributedMode) {
 const dialog = computed(() => {
   const p = pending.value
   if (!p) return { title: '', text: '' }
-  const later = p.mode === 'respond' && s.value && (s.value.gateway_observe || learning.value)
+  const later = p.mode === 'block' && s.value && (s.value.gateway_observe || learning.value)
   return {
     title: `„${DETECTORS[p.id].name}“ auf „${DISTRIBUTED_MODES[p.mode].label}“ stellen?`,
     text: later
-      ? `${DISTRIBUTED_MODES.respond.explain} ${s.value!.gateway_observe ? 'Im Testprofil beobachtet die Erkennung nur.' : 'Solange Schild noch lernt, zeigt die Erkennung nur, wie sie reagiert hätte.'}`
+      ? `${DISTRIBUTED_MODES.block.explain} ${s.value!.gateway_observe ? 'Im Testprofil beobachtet die Erkennung nur.' : 'Solange Schild noch lernt, zeigt die Erkennung nur, wie sie reagiert hätte.'}`
       : DISTRIBUTED_MODES[p.mode].explain,
   }
 })

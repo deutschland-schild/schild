@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
@@ -75,7 +77,7 @@ type clock struct{ t time.Time }
 func (c *clock) now() time.Time      { return c.t }
 func (c *clock) add(d time.Duration) { c.t = c.t.Add(d) }
 func modes(m map[string]string) behaviourconfig.BehaviourConfig {
-	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimitsMode: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
@@ -164,7 +166,7 @@ func TestDecideLadder(t *testing.T) {
 }
 
 // ADR-0014 measurement, finding 3a: a scenario the operator set to block
-// acts only after the learning period (learning_days from the
+// acts only after the learning period (counted from the
 // first start, like the distributed detectors); before, it records what it
 // would have done.
 func TestScenariosObserveDuringLearning(t *testing.T) {
@@ -428,7 +430,7 @@ func TestSuccessfulLoginsDoNotCount(t *testing.T) {
 func TestSharedAddressesNeverBlocked(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock, config.ScenarioPathProbing: config.BehaviourBlock,
 		config.ScenarioAggressiveCrawl: config.BehaviourBlock, config.ScenarioWAFRepeat: config.BehaviourBlock, config.ScenarioCredentialStuffing: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "login", Route: "/wp-login.php", Limit: 2, Window: caddy.Duration(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for _, nc := range []netclass.Class{netclass.CGNAT, netclass.Mobile, netclass.Tor} {
 		ip := map[netclass.Class]string{netclass.CGNAT: "100.64.1.1", netclass.Mobile: "2001:db8:7:1::5", netclass.Tor: "198.51.100.200"}[nc]
@@ -465,7 +467,7 @@ func TestSharedAddressesNeverBlocked(t *testing.T) {
 
 func TestAllowlistedAndReleasedExempt(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "login", Route: "/wp-login.php", Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 20; i++ {
 		rq := req(c, "192.0.2.10", netclass.Business, "POST", "/wp-login.php")
@@ -553,9 +555,9 @@ func TestEndedReportsIncident(t *testing.T) {
 
 func TestRateLimit(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{
-		{ID: "contact", Route: "/wp-json/contact-form-7/v1/contact-forms/*/feedback", Methods: []string{"POST"}, Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock},
-		{ID: "search", Route: "/search/**", Limit: 2, Per: config.PeriodOf(time.Second), Burst: 2, Mode: config.BehaviourDetect},
+	b.RateLimits = []behaviourconfig.RateLimitConfig{
+		{ID: "contact", Route: "/wp-json/contact-form-7/v1/contact-forms/*/feedback", Methods: []string{"POST"}, Limit: 3, Window: caddy.Duration(time.Minute), Burst: 3, Mode: config.BehaviourBlock},
+		{ID: "search", Route: "/search/**", Limit: 2, Window: caddy.Duration(time.Second), Burst: 2, Mode: config.BehaviourDetect},
 	}
 	e, r, c := newEngine(b)
 	for i := 0; i < 3; i++ {
@@ -597,8 +599,8 @@ func TestRateLimit(t *testing.T) {
 // is reported in the verdict, so the gate counts it as would_rate_limit.
 func TestObservedRateLimitInVerdict(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourDetect},
-		{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "search", Route: "/search", Limit: 2, Window: caddy.Duration(time.Minute), Burst: 2, Mode: config.BehaviourDetect},
+		{ID: "login", Route: "/wp-login.php", Limit: 2, Window: caddy.Duration(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	would := 0
 	for i := 0; i < 10; i++ {
@@ -644,7 +646,7 @@ func TestObservedRateLimitInVerdict(t *testing.T) {
 func TestPresetLimits(t *testing.T) {
 	b := modes(nil)
 	b.Presets = []string{"wordpress", "nextcloud", "laravel", "generic"}
-	b.PresetLimits = config.BehaviourBlock
+	b.PresetLimitsMode = config.BehaviourBlock
 	e, _, c := newEngine(b)
 	ids := map[string]bool{}
 	routes := map[string]int{}
@@ -704,7 +706,7 @@ func TestPresetLimitModes(t *testing.T) {
 		return out
 	}
 	b := modes(nil)
-	b.PresetLimits = ""
+	b.PresetLimitsMode = ""
 	l := byID(b)
 	for id, want := range map[string]string{"preset-wordpress-login": "block", "preset-wordpress-password-reset": "block", "preset-wordpress-xmlrpc": "block",
 		"preset-wordpress-search": "detect", "preset-wordpress-contact": "detect", "preset-generic-api-write": "detect", "preset-generic-login": "block"} {
@@ -724,7 +726,7 @@ func TestPresetLimitModes(t *testing.T) {
 		t.Fatal("laravel alone")
 	}
 	b = modes(nil)
-	b.PresetLimits = config.BehaviourOff
+	b.PresetLimitsMode = config.BehaviourOff
 	b.PresetLimitModes = map[string]string{"preset-wordpress-search": config.BehaviourBlock, "preset-gone": config.BehaviourBlock}
 	l = byID(b)
 	if l["preset-wordpress-search"].Mode != "block" || l["preset-wordpress-login"].Mode != "off" || l["preset-wordpress-login"].Recommended != "block" {
@@ -851,7 +853,7 @@ func TestAggressiveCrawl(t *testing.T) {
 // nobody, whatever the scenario modes say; it counts "hätte gesperrt".
 func TestGatewayObserveCapsEverything(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "login", Route: "/wp-login.php", Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e := NewEmptyEngine(Config{Behaviour: b, GatewayObserve: true})
 	r := &rec{}
 	e.Sink = r.sink()
@@ -878,7 +880,7 @@ func TestGatewayObserveCapsEverything(t *testing.T) {
 // block by a scenario, no 429 from a limit; they are still counted.
 func TestTorNeverBlockedOrLimited(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock, config.ScenarioPathProbing: config.BehaviourBlock})
-	b.RateLimits = []config.RateLimit{{ID: "login", Route: "/wp-login.php", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "login", Route: "/wp-login.php", Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	e, r, c := newEngine(b)
 	for i := 0; i < 50; i++ {
 		if v := failLogin(e, c, "198.51.100.201", netclass.Tor); v.blocked || v.RateLimited {
@@ -923,7 +925,7 @@ func TestFloodBoundedMemory(t *testing.T) {
 	}
 	b := modes(map[string]string{config.ScenarioPathProbing: config.BehaviourBlock, config.ScenarioLoginBruteforce: config.BehaviourBlock})
 	b.Presets = config.BehaviourPresets
-	b.PresetLimits = config.BehaviourBlock
+	b.PresetLimitsMode = config.BehaviourBlock
 	e, _, c := newEngine(b)
 	e.Sink = Sink{} // events are not the subject here
 	runtime.GC()

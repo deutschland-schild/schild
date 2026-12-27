@@ -38,7 +38,7 @@ func genEventsV04(g *gen) {
 		map[string]any{"scenario": "credential_stuffing", "scope": "site", "host": "verein.example", "route": "/wp-login.php", "count": 412, "threshold": 50, "window_s": 600, "mode": "block", "action": "detect", "reason": "site_scope"}))
 	rl := func() map[string]any {
 		return map[string]any{"limit_id": "preset-wordpress-login", "source": "preset", "route": "/wp-login.php", "methods": []string{"POST"}, "host": "verein.example", "path": "/wp-login.php",
-			"client": cl(), "key_bits": 32, "limit": 10, "per_s": 60, "burst": 10, "count": 14, "mode": "block", "action": "block", "retry_after_s": 6}
+			"client": cl(), "key_bits": 32, "limit": 10, "window_s": 60, "burst": 10, "count": 14, "mode": "block", "action": "block", "retry_after_s": 6}
 	}
 	add(true, "", "ratelimit-block", "v0.4: requests over a preset limit answered with 429.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-block", rl()))
 	r := rl()

@@ -28,7 +28,7 @@ def run(lab):
     d1, d2, d3 = ds
     d1.block("203.0.113.10")
     d2.call("POST", "/allowlist", {"ip": "192.0.2.10", "label": "old", "level": "no_block"})
-    d3.call("PATCH", "/settings", {"storage": {"keep_events_days": 44}})
+    d3.call("PATCH", "/settings", {"retention": {"events_days": 44}})
     d1.call("POST", "/behaviour/rate-limits", {"route": "/v/**", "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "old-limit"})
     r = run_load(lab, nodes, 300, 5, "v-old", path="/vold")
     t, snaps = wait_same(ds, 20)

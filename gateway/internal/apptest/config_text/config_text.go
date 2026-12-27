@@ -130,10 +130,11 @@ func writeObject(b *strings.Builder, depth int, fields map[string]any, t reflect
 		known[f.json] = f
 	}
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		writeField(b, depth, name, fields[name], known[name])
+		writeField(b, depth, word(name), fields[name], known[name])
 	}
 }
 
+// writeField writes the lines that begin with name, one word or two.
 func writeField(b *strings.Builder, depth int, name string, value any, f field) {
 	indent := strings.Repeat("\t", depth)
 	one := f.each()
@@ -141,7 +142,7 @@ func writeField(b *strings.Builder, depth int, name string, value any, f field) 
 	case nil: // as if it were left out
 	case map[string]any:
 		if one == "" {
-			writeBlock(b, depth, word(name), v, structOf(f.typ))
+			writeBlock(b, depth, name, v, structOf(f.typ))
 			return
 		}
 		for _, key := range slices.Sorted(maps.Keys(v)) {

@@ -123,7 +123,7 @@ def s12(lab):
     R.check(S, "12.01", "three nodes behind the balancer form a group", all(ready.values()) and all(members_ok(d, 3) for d in D),
             {"ready_s": {k: rnd(v) for k, v in ready.items()}, "balancer": lab.lb_state()})
     LIMIT = 60
-    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": "/lab-limit", "methods": ["GET"], "limit": LIMIT, "per": "24h",
+    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": "/lab-limit", "methods": ["GET"], "limit": LIMIT, "window_s": 86400,
                                                          "burst": LIMIT, "mode": "block", "label": "MVP-27 lab"})
     lid = js.get("id") if isinstance(js, dict) else None
     seen = each_seconds(D[1:], lambda d: any(i["id"] == lid for i in d.call("GET", "/behaviour/rate-limits")[1]["items"]))
@@ -533,12 +533,12 @@ def s14(lab):
        lambda a: a.call("PATCH", "/behaviour/settings", {"thresholds": {"login_bruteforce": {"count": 7}}}),
        lambda d, i: scen(d, "login_bruteforce")["thresholds"]["count"] == 7)
     rl = op("14.04", "createRateLimit (GET /lab-rl, 3 per 24 h, block)",
-            lambda a: a.call("POST", "/behaviour/rate-limits", {"route": "/lab-rl", "methods": ["GET"], "limit": 3, "per": "24h", "burst": 3,
+            lambda a: a.call("POST", "/behaviour/rate-limits", {"route": "/lab-rl", "methods": ["GET"], "limit": 3, "window_s": 86400, "burst": 3,
                                                                 "mode": "block", "label": "lab 14"}),
             lambda d, i: i["id"] in limits(d))
     lid = (rl or {}).get("id", "none")
     op("14.05", "updateRateLimit (limit 3 to 4)",
-       lambda a: a.call("PATCH", "/behaviour/rate-limits/%s" % lid, {"route": "/lab-rl", "methods": ["GET"], "limit": 4, "per": "24h", "burst": 4,
+       lambda a: a.call("PATCH", "/behaviour/rate-limits/%s" % lid, {"route": "/lab-rl", "methods": ["GET"], "limit": 4, "window_s": 86400, "burst": 4,
                                                                    "mode": "block", "label": "lab 14"}),
        lambda d, i: limits(d).get(lid, {}).get("limit") == 4)
     # the limit acts on every node, and a release made on one node holds on the others
@@ -550,9 +550,9 @@ def s14(lab):
        effect=lambda i: {"answers_before_the_release_in_turn_over_the_nodes": lim_codes,
                          "the_released_client_on_the_node_of_the_release": req(rel_node.ip, "GET", "/lab-rl", claim=CLIENT_NET + "78")[0]})
     op("14.07", "deleteRateLimit", lambda a: a.call("DELETE", "/behaviour/rate-limits/%s" % lid), lambda d, i: lid not in limits(d))
-    op("14.08", "updateDistributedSettings (detector route_wave to respond, threshold count 44)",
-       lambda a: a.call("PATCH", "/distributed/settings", {"detectors": {"route_wave": "respond"}, "thresholds": {"route_wave": {"count": 44}}}),
-       lambda d, i: [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["mode"] == "respond"
+    op("14.08", "updateDistributedSettings (detector route_wave to block, threshold count 44)",
+       lambda a: a.call("PATCH", "/distributed/settings", {"detectors": {"route_wave": "block"}, "thresholds": {"route_wave": {"count": 44}}}),
+       lambda d, i: [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["mode"] == "block"
        and [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["thresholds"]["count"] == 44)
     # --- rule sources, single rules, exceptions
     xss = "/lab-x?q=%3Cscript%3Ealert(1)%3C/script%3E"

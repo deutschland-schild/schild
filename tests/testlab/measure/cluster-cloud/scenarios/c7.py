@@ -49,7 +49,7 @@ def trial(a, rate, start):
 def main():
     rng = random.Random(SEED)
     D, logins = dashboards()
-    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": ROUTE, "methods": ["GET"], "limit": LIMIT, "per": "24h", "burst": LIMIT,
+    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": ROUTE, "methods": ["GET"], "limit": LIMIT, "window_s": 86400, "burst": LIMIT,
                                                          "mode": "block", "label": "MVP-39 measurement"})
     lid = js.get("id") if isinstance(js, dict) else None
     t0, seen = now(), [False] * N

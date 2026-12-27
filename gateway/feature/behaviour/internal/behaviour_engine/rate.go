@@ -25,7 +25,6 @@ type Limit struct {
 	// (FEAT-05); empty for own limits.
 	Recommended string
 	Query       string
-	PerS        int
 	rate        float64 // tokens per second
 	re          *regexp.Regexp
 	prefix      string // route "/x/**": everything below /x/, without a regexp
@@ -66,7 +65,7 @@ func (l *Limit) matches(method, host, p, canon, rawQuery string) bool {
 }
 
 func (l *Limit) compile() error {
-	if err := l.Per.Check(); err != nil {
+	if err := l.Window.Check(); err != nil {
 		return err
 	}
 	if l.Limit <= 0 {
@@ -78,8 +77,7 @@ func (l *Limit) compile() error {
 	if l.Mode == "" {
 		l.Mode = config.BehaviourDetect
 	}
-	l.PerS = int(l.Per.Length() / time.Second)
-	l.rate = float64(l.Limit) / l.Per.Length().Seconds()
+	l.rate = float64(l.Limit) / l.Window.Length().Seconds()
 	if base, ok := strings.CutSuffix(l.Route, "/**"); ok && !strings.Contains(base, "*") {
 		// The common form "/api/**" is a prefix; the request path has no line
 		// break, so this equals the regexp.
@@ -94,7 +92,7 @@ func (l *Limit) compile() error {
 			l.method[m] = true
 		}
 	}
-	l.site = strings.ToLower(l.Site)
+	l.site = strings.ToLower(l.Website)
 	return nil
 }
 
@@ -298,7 +296,7 @@ func (e *Engine) emitLimit(r *Request, bits int, h limitHit) {
 		mode = actionBlock
 	}
 	d := events.RateLimitExceededData{LimitID: h.l.ID, Source: h.l.Source, Route: trim(h.l.Route, 256), Methods: h.l.Methods, Host: trim(r.Host, 253),
-		Path: trim(redact.Path(r.Path), 512), Client: r.Client, KeyBits: bits, Limit: h.l.Limit, PerS: h.l.PerS, Burst: h.l.Burst,
+		Path: trim(redact.Path(r.Path), 512), Client: r.Client, KeyBits: bits, Limit: h.l.Limit, WindowS: h.l.Window.Seconds(), Burst: h.l.Burst,
 		Count: h.count, Mode: mode, Action: h.action, Reason: h.reason}
 	if h.action == actionBlock {
 		d.RetryAfterS = RetryAfterSeconds(h.retry)

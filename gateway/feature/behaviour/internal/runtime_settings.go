@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 const (
@@ -151,9 +152,14 @@ func (m *BehaviourService) Settings() behaviour.SettingsInForce { return inForce
 
 func inForce(s *config.BehaviourConfig) behaviour.SettingsInForce {
 	d := &s.Distributed
-	return behaviour.SettingsInForce{Fixed: s.Fixed(), Presets: s.Presets, PresetLimits: s.PresetLimits, PresetLimitModes: s.PresetLimitModes, Scenarios: s.Scenarios, RateLimits: s.RateLimits,
-		LearningDays: d.LearningDays, Routes: d.Routes, Detectors: d.Detectors, RouteTighten: d.Responses.RouteTighten, AccountSlowdown: d.Responses.AccountSlowdown,
-		JA4Header: d.Fingerprint.JA4Header}
+	limits := make([]contractconfig.RateLimit, 0, len(s.RateLimits))
+	for _, l := range s.RateLimits {
+		limits = append(limits, l.RateLimit())
+	}
+	return behaviour.SettingsInForce{Fixed: s.Fixed(), Presets: s.Presets, PresetLimitsMode: s.PresetLimitsMode, PresetLimitModes: s.PresetLimitModes, Scenarios: s.Scenarios.BehaviourScenarios(), RateLimits: limits,
+		LearningDays: duration_settings.In(d.Learning, duration_settings.Day), Routes: d.Routes, Detectors: d.Detectors.DistributedDetectors(),
+		RouteTighten: d.RouteTighten.RouteTighten(), AccountSlowdown: d.AccountSlowdown.AccountSlowdown(),
+		JA4Header: d.JA4Header}
 }
 
 func (m *BehaviourService) SettingsDropped() bool {

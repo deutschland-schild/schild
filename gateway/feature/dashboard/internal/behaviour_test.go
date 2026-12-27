@@ -24,9 +24,9 @@ import (
 // and nothing of it reaches a lab.
 func TestBehaviourEndToEnd(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
-		"presets": ["wordpress"], "preset_limits": "detect",
+		"presets": ["wordpress"], "preset_limits_mode": "detect",
 		"scenarios": {"login_bruteforce": {"mode": "block"}, "path_probing": {"mode": "detect"}},
-		"rate_limits": [{"id": "search", "label": "Suche", "route": "/search", "methods": ["GET"], "limit": 2, "per": "1m", "mode": "block"}]}`}})
+		"rate_limits": [{"id": "search", "label": "Suche", "route": "/search", "methods": ["GET"], "limit": 2, "window": "1m", "mode": "block"}]}`}})
 	h.Login()
 	// Scenarios act only after the learning period.
 	if err := apptest.SetInstalledAt(context.Background(), h.Gateway, time.Now().Add(-30*24*time.Hour)); err != nil {
@@ -269,23 +269,23 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	if src["search"] != "config" || src["preset-wordpress-login"] != "preset" || src["preset-drupal-login"] != "" {
 		t.Fatalf("limits: %v", src)
 	}
-	b = expect(t, h, "POST", "/behaviour/rate-limits/dry-run", map[string]any{"route": "/wp-login.php", "methods": []string{"POST"}, "limit": 1, "per": "1h"}, 200, "RateLimitDryRun")
+	b = expect(t, h, "POST", "/behaviour/rate-limits/dry-run", map[string]any{"route": "/wp-login.php", "methods": []string{"POST"}, "limit": 1, "window_s": 3600}, 200, "RateLimitDryRun")
 	if dr := decode[dashboard.RateLimitDryRun](t, b); dr.Requests == 0 || dr.WouldLimit == 0 || dr.Clients == 0 || !dr.Sampled {
 		t.Fatalf("dry run: %s", b)
 	}
 	// A period the config refuses is refused here already.
-	expect(t, h, "POST", "/behaviour/rate-limits/dry-run", map[string]any{"route": "/kontakt", "limit": 1, "per": "90s"}, 400, "Problem")
-	expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m"}, 400, "Problem")
-	b = expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m", "confirm_site_wide": true, "label": "Ganze Website"}, 201, "RateLimit")
+	expect(t, h, "POST", "/behaviour/rate-limits/dry-run", map[string]any{"route": "/kontakt", "limit": 1, "window_s": 86401}, 400, "Problem")
+	expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "window_s": 60}, 400, "Problem")
+	b = expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "window_s": 60, "confirm_website_wide": true, "label": "Ganze Website"}, 201, "RateLimit")
 	created := decode[dashboard.RateLimit](t, b)
 	if created.Source != "dashboard" || created.Mode != "detect" || created.Burst != 600 {
 		t.Fatalf("created: %s", b)
 	}
-	b = expect(t, h, "PATCH", "/behaviour/rate-limits/"+created.ID, map[string]any{"route": "/kontakt", "methods": []string{"POST"}, "limit": 3, "per": "10m", "mode": "block"}, 200, "RateLimit")
+	b = expect(t, h, "PATCH", "/behaviour/rate-limits/"+created.ID, map[string]any{"route": "/kontakt", "methods": []string{"POST"}, "limit": 3, "window_s": 600, "mode": "block"}, 200, "RateLimit")
 	if u := decode[dashboard.RateLimit](t, b); u.Route != "/kontakt" || u.Mode != "block" {
 		t.Fatalf("updated: %s", b)
 	}
-	expect(t, h, "PATCH", "/behaviour/rate-limits/search", map[string]any{"route": "/x", "limit": 3, "per": "10m"}, 409, "Problem")
+	expect(t, h, "PATCH", "/behaviour/rate-limits/search", map[string]any{"route": "/x", "limit": 3, "window_s": 600}, 409, "Problem")
 	expect(t, h, "DELETE", "/behaviour/rate-limits/preset-wordpress-login", nil, 409, "Problem")
 	expect(t, h, "DELETE", "/behaviour/rate-limits/"+created.ID, nil, 204, "")
 	expect(t, h, "DELETE", "/behaviour/rate-limits/nope", nil, 404, "Problem")
@@ -300,7 +300,7 @@ func TestBehaviourTorExit(t *testing.T) {
 	defer func() { *geotest.GeoFixtureEntries = saved }()
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
 		"scenarios": {"login_bruteforce": {"mode": "block"}},
-		"rate_limits": [{"id": "login", "route": "/wp-login.php", "methods": ["POST"], "limit": 1, "per": "1m", "mode": "block"}]}`}})
+		"rate_limits": [{"id": "login", "route": "/wp-login.php", "methods": ["POST"], "limit": 1, "window": "1m", "mode": "block"}]}`}})
 	const tor = "192.0.2.200"
 	for i := 0; i < 20; i++ {
 		if r := h.Visit("POST", "/wp-login.php", tor, "application/x-www-form-urlencoded", "log=admin&pwd=x"); r.StatusCode != 200 {

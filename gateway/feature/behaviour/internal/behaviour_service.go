@@ -2,7 +2,6 @@ package internal
 
 import (
 	"context"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -174,9 +173,6 @@ func (*BehaviourService) StartSlot() modules.StartSlot { return modules.StartSlo
 func (*BehaviourService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
 func (m *BehaviourService) Start() {
-	if old := m.settings.Load().ObservedInsteadOfChallenge; len(old) > 0 {
-		m.core.Log.Warn("the mode challenge of behaviour scenarios is gone and read as detect: set block or detect instead", "scenarios", strings.Join(old, ", "))
-	}
 	m.loops.Start(context.Background(), "behaviour-blocks", m.kept.run)
 	m.loops.Start(context.Background(), "behaviour-sweep", every(sweepEvery, m.Engine.Sweep))
 	if m.inGroup {

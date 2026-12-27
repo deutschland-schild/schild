@@ -73,7 +73,7 @@ func TestNoReloadLosesABlockOrACount(t *testing.T) {
 	t.Cleanup(backend.Close)
 	s.backend = backend.Listener.Addr().String()
 	s.write(s.caddyfile, s.text("a.example.test"))
-	s.modules = map[string]string{"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}, "rate_limits": [{"id": "form", "route": "/form", "limit": 3, "per": "1h", "burst": 3, "mode": "block"}]}`}
+	s.modules = map[string]string{"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}, "rate_limits": [{"id": "form", "route": "/form", "limit": 3, "window": "1h", "burst": 3, "mode": "block"}]}`}
 	s.start(s.dir)
 	// The scenarios act only after the learning period.
 	if err := storagetest.MoveFirstStart(t.Context(), databaseOf(s.app), time.Now().Add(-30*24*time.Hour)); err != nil {
@@ -196,7 +196,7 @@ func TestBehaviourSettingsChangedDuringAReload(t *testing.T) {
 			s.start(s.dir)
 			http.DefaultClient.CloseIdleConnections()
 			before := behaviourOf(t, s)
-			s.modules = map[string]string{"behaviour": `{"rate_limits": [{"id": "form", "route": "/form", "limit": 1, "per": "1h", "burst": 1, "mode": "block"}]}`}
+			s.modules = map[string]string{"behaviour": `{"rate_limits": [{"id": "form", "route": "/form", "limit": 1, "window": "1h", "burst": 1, "mode": "block"}]}`}
 			cfg, err := s.adapt()
 			if err != nil {
 				t.Fatal(err)

@@ -155,7 +155,28 @@ Schild achtet darauf, wie sich ein Absender über mehrere Anfragen verhält. Pas
 
 ![Schild Dashboard, Szenarien und Limits, Reiter Szenarien: Passwort-Raten, Ausprobieren von Zugangsdaten und Suche nach Schwachstellen, jeweils mit Schalter Aus, Beobachten, Sperren, der Schwelle und dem Knopf Schwelle anpassen. Testdaten.](../../site/public/img/dashboards/doku-szenarien.webp)
 
-Die Schwellen änderst du unter „Regeln“ → „Szenarien und Limits“ mit „Schwelle anpassen“ an jedem Szenario oder in der [Konfiguration](02-betrieb.md#einstellungen-der-module) unter `behaviour.scenarios.<szenario>.thresholds`. Eine Schwelle gilt für alle Websites des Servers. Im Dashboard wirkt sie sofort, in der Konfiguration nach einem Reload. Mit „Werkswert einsetzen“ stellst du die Tabelle oben wieder her. Bist du unsicher, stell das Szenario erst auf „Erkennen“: Dann siehst du, wen die neue Schwelle gesperrt hätte.
+Die Schwellen änderst du unter „Regeln“ → „Szenarien und Limits“ mit „Schwelle anpassen“ an jedem Szenario oder in der [Konfiguration](02-betrieb.md#einstellungen-der-module) im Block `behaviour`. Eine Schwelle gilt für alle Websites des Servers. Im Dashboard wirkt sie sofort, in der Konfiguration nach einem Reload. Mit „Werkswert einsetzen“ stellst du die Tabelle oben wieder her. Bist du unsicher, stell das Szenario erst auf „Erkennen“: Dann siehst du, wen die neue Schwelle gesperrt hätte.
+
+Im Caddyfile hat jedes Szenario und jedes Limit einen eigenen Block. Zeiten schreibst du mit Einheit:
+
+```caddyfile
+behaviour {
+	scenario login_bruteforce {
+		mode block
+		count 10
+		window 1m
+	}
+	rate_limit suche {
+		route /suche
+		limit 5
+		window 1m
+		mode block
+	}
+	preset_limit preset-wordpress-search block
+}
+```
+
+Was hier steht, ist im Dashboard fest. Was du weglässt, stellst du dort ein.
 
 Login-Erkennung ist eingebaut für WordPress, TYPO3, Joomla, Drupal, Nextcloud, Laravel und übliche Login-Pfade (`/login`, `/signin`, `/api/login`). Ob ein Login fehlgeschlagen ist, erkennt Schild an der Antwort deiner Anwendung (Statuscode, Weiterleitung).
 
@@ -203,7 +224,7 @@ Manche Angriffe laufen über tausende private Anschlüsse und wechseln mit jeder
 
 ![Schild Dashboard, Szenarien und Limits, Reiter Wellen: die Erkennungen Ansturm auf eine Route, Ein Konto, viele Adressen und Gleiche Anfrage, viele Adressen, jeweils mit Schalter Aus, Beobachten, Reagieren und ihrer Schwelle. Testdaten.](../../site/public/img/dashboards/doku-wellen.webp)
 
-Überwacht werden die eingebauten Login-Pfade und die Pfade, die du in der [Konfiguration](02-betrieb.md#einstellungen-der-module) unter `behaviour.distributed.routes` nennst.
+Überwacht werden die eingebauten Login-Pfade und die Pfade, die du in der [Konfiguration](02-betrieb.md#einstellungen-der-module) im Block `behaviour` unter `distributed`, `routes` nennst.
 
 Die Antwort richtet sich gegen die Welle, nie gegen einzelne Adressen. Jede Antwort ist zeitlich begrenzt, und wer schon angemeldet ist, merkt nichts:
 
@@ -213,7 +234,7 @@ Die Antwort richtet sich gegen die Welle, nie gegen einzelne Adressen. Jede Antw
 
 Ab Werk stehen alle fünf auf „Erkennen“: Schild zeigt eine Welle an, reagiert aber nicht. Unter „Regeln“ → „Szenarien und Limits“ → „Wellen“ stellst du jede einzeln auf „Reagieren“ und passt mit „Schwelle anpassen“ ihre Schwelle an. Reagiert wird erst nach 14 Tagen Lernzeit. Erkannte Wellen stehen im selben Reiter unter den Erkennungen, eine laufende Antwort beendest du dort vorzeitig.
 
-Den Fingerabdruck bildet Schild aus Merkmalen der Kopfzeilen. Das ist grob: Ein TLS-Fingerabdruck (JA4) geht nur ein, wenn ein vertrauenswürdiger Proxy ihn in einer Kopfzeile mitschickt (`behaviour.distributed.fingerprint.ja4_header`).
+Den Fingerabdruck bildet Schild aus Merkmalen der Kopfzeilen. Das ist grob: Ein TLS-Fingerabdruck (JA4) geht nur ein, wenn ein vertrauenswürdiger Proxy ihn in einer Kopfzeile mitschickt (`ja4_header` im Block `behaviour`, `distributed`).
 
 ## Bots und KI-Crawler
 

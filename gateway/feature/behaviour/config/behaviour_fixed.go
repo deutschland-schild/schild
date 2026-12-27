@@ -21,7 +21,7 @@ func (b *BehaviourConfig) fixedValues() FixedValues {
 	}
 	for _, id := range config.ScenarioIDs {
 		s := b.Scenarios.Get(id)
-		t := s.Thresholds
+		t := s.Thresholds()
 		add(id, "mode", s.Mode != "")
 		add(id, "count", t.Count != 0)
 		add(id, "window_s", t.WindowS != 0)
@@ -32,9 +32,9 @@ func (b *BehaviourConfig) fixedValues() FixedValues {
 	for _, id := range config.DetectorIDs {
 		d := b.Distributed.Detectors.Get(id)
 		add(id, "mode", d.Mode != "")
-		add(id, "count", d.Thresholds.Count != 0)
-		add(id, "window_s", d.Thresholds.WindowS != 0)
-		add(id, "factor", d.Thresholds.Factor != 0)
+		add(id, "count", d.Count != 0)
+		add(id, "window_s", d.Window != 0)
+		add(id, "factor", d.Factor != 0)
 	}
 	return fixed
 }
@@ -124,7 +124,7 @@ func valuesOf(asked map[string]map[string]any, id string) map[string]any {
 // valuesInForce are the mode and the thresholds of a scenario or detector in b.
 func (b *BehaviourConfig) valuesInForce(id string) map[string]any {
 	if d := b.Distributed.Detectors.Get(id); d != nil {
-		values := detectorValues(d.Thresholds)
+		values := detectorValues(d.Thresholds())
 		values["mode"] = d.Mode
 		return values
 	}
@@ -132,7 +132,7 @@ func (b *BehaviourConfig) valuesInForce(id string) map[string]any {
 	if s == nil {
 		return nil
 	}
-	values := thresholdValues(s.Thresholds)
+	values := thresholdValues(s.Thresholds())
 	values["mode"] = s.Mode
 	return values
 }

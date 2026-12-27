@@ -2,8 +2,8 @@
   "detectors": [
     {
       "id": "route_wave",
-      "mode": "respond",
-      "effective_mode": "respond",
+      "mode": "block",
+      "effective_mode": "block",
       "fixed": [],
       "thresholds": {
         "count": 30,
@@ -19,8 +19,8 @@
     },
     {
       "id": "account_wave",
-      "mode": "respond",
-      "effective_mode": "respond",
+      "mode": "block",
+      "effective_mode": "block",
       "fixed": [],
       "thresholds": {
         "count": 10,
@@ -49,8 +49,8 @@
     },
     {
       "id": "fingerprint_cluster",
-      "mode": "respond",
-      "effective_mode": "respond",
+      "mode": "block",
+      "effective_mode": "block",
       "fixed": [],
       "thresholds": {
         "count": 20,

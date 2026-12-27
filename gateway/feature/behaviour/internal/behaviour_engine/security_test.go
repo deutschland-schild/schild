@@ -6,8 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 )
 
 // noBody is the form of a request without body.
@@ -106,7 +109,7 @@ func TestQueryMatchingSemicolonAndHPP(t *testing.T) {
 	// WordPress login preset: ?action=foo&action=login or semicolon in query is still a login attempt.
 	b := modes(nil)
 	b.Presets = []string{"wordpress", "joomla"}
-	b.PresetLimits = config.BehaviourBlock
+	b.PresetLimitsMode = config.BehaviourBlock
 	e, _, c := newEngine(b)
 	cfg := e.cfg.Load()
 
@@ -145,9 +148,9 @@ func TestQueryMatchingSemicolonAndHPP(t *testing.T) {
 func TestTrustedProxyNeverBlockedOrLimited(t *testing.T) {
 	b := modes(map[string]string{config.ScenarioLoginBruteforce: config.BehaviourBlock})
 	b.Presets = []string{"wordpress"}
-	b.RateLimits = []config.RateLimit{{
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{
 		ID: "strict", Route: "/wp-login.php", Methods: []string{"POST"},
-		Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock,
+		Limit: 1, Window: caddy.Duration(time.Minute), Burst: 1, Mode: config.BehaviourBlock,
 	}}
 	e, r, c := newEngine(b)
 
@@ -209,7 +212,7 @@ func TestAggressiveCrawlBlocksSpoofedSearchBot(t *testing.T) {
 }
 
 func TestRouteWaveAndInconsistencyRequireMultipleSenders(t *testing.T) {
-	b := distBehaviour(config.DistributedRespond)
+	b := distBehaviour(config.BehaviourBlock)
 	e, r, c := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 
 	// One single IP sending 40 failed inconsistent logins must not trigger route_wave or inconsistency.
@@ -244,7 +247,7 @@ func TestRouteWaveAndInconsistencyRequireMultipleSenders(t *testing.T) {
 }
 
 func TestKnownHostGuardsSiteTables(t *testing.T) {
-	b := distBehaviour(config.DistributedRespond)
+	b := distBehaviour(config.BehaviourBlock)
 	e, _, c := newDistEngine(b, t0.Add(-30*24*time.Hour), false)
 	e.KnownHost = func(host string) bool { return host == "shop.example" }
 

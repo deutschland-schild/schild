@@ -78,7 +78,7 @@ func (a *distApply) routes(cs []RouteCount) {
 
 // shapes adds the senders another node saw of a request shape (shape_wave).
 func (a *distApply) shapes(cs []ShapeCount) {
-	if a.c.dist.mode[config.DetectorShapeWave] == config.DistributedOff {
+	if a.c.dist.mode[config.DetectorShapeWave] == config.BehaviourOff {
 		return
 	}
 	t := a.c.dist.thr[config.DetectorShapeWave]
@@ -101,7 +101,7 @@ func (a *distApply) shapes(cs []ShapeCount) {
 // fps adds the senders and user agents another node saw of a fingerprint on
 // a route (fingerprint_cluster).
 func (a *distApply) fps(cs []FPCount) {
-	if a.c.dist.mode[config.DetectorFingerprintCluster] == config.DistributedOff {
+	if a.c.dist.mode[config.DetectorFingerprintCluster] == config.BehaviourOff {
 		return
 	}
 	t := a.c.dist.thr[config.DetectorFingerprintCluster]
@@ -125,7 +125,7 @@ func (a *distApply) fps(cs []FPCount) {
 // accounts adds the failed attempts another node counted on an account
 // (account_wave) and lets an attacked account keep waiting.
 func (a *distApply) accounts(cs []AccountCount) {
-	if a.c.dist.mode[config.DetectorAccountWave] == config.DistributedOff {
+	if a.c.dist.mode[config.DetectorAccountWave] == config.BehaviourOff {
 		return
 	}
 	t := a.c.dist.thr[config.DetectorAccountWave]

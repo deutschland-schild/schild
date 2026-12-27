@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	cm "github.com/deutschland-schild/schild/contract/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
@@ -42,11 +44,11 @@ func liveCounters(t *testing.T, m *monitoringtest.Monitor) cm.TrafficCounters {
 // measurement finding 2: the counter stayed 0).
 func TestMonitorCountsObservedRateLimits(t *testing.T) {
 	e := newEnv(t, decide.ModeAutoblock)
-	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
+	b := behaviourconfig.BehaviourConfig{PresetLimitsMode: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
-	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourDetect}}
+	b.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "search", Route: "/search", Limit: 2, Window: caddy.Duration(time.Minute), Burst: 2, Mode: config.BehaviourDetect}}
 	useBehaviour(e.g, behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	m, err := monitoringtest.NewMonitor(monitoringtest.MonitorConfig{StoragePath: t.TempDir(), Log: quiet}, time.Now())
 	if err != nil {

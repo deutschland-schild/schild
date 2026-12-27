@@ -26,5 +26,5 @@ type Wave struct {
 
 // Active reports whether the response is enforced at t.
 func (w *Wave) Active(t time.Time) bool {
-	return w.Action == config.DistributedRespond && w.Ended.IsZero() && t.Before(w.Until)
+	return w.Action == config.BehaviourBlock && w.Ended.IsZero() && t.Before(w.Until)
 }

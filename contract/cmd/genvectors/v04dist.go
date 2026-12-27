@@ -22,7 +22,7 @@ func genEventsV04Distributed(g *gen) {
 	}
 	det := func() map[string]any {
 		return map[string]any{"wave_id": uuid("wave-1"), "detector": "fingerprint_cluster", "host": "verein.example", "route": "/wp-login.php", "senders": 380, "count": 380, "threshold": 20,
-			"window_s": 300, "fingerprint": "3f9a0c11b2d4", "fingerprint_kind": "headers", "user_agents": 41, "response": "route_tighten", "mode": "respond", "action": "respond", "until": ts(20 * time.Minute)}
+			"window_s": 300, "fingerprint": "3f9a0c11b2d4", "fingerprint_kind": "headers", "user_agents": 41, "response": "route_tighten", "mode": "block", "action": "block", "until": ts(20 * time.Minute)}
 	}
 	add(true, "", "distributed-detected", "v0.4 MVP-18: login wave from 380 addresses with one fingerprint; the route is tightened for 20 minutes.", "schild.distributed.detected.v1", det())
 	d := det()
@@ -33,7 +33,7 @@ func genEventsV04Distributed(g *gen) {
 	add(true, "", "distributed-learning", "v0.4 MVP-18: fresh install, still learning: shown as would have responded.", "schild.distributed.detected.v1", d)
 	add(true, "", "distributed-shape", "v0.4 MVP-18: one malicious request shape from many senders, blocked for any sender (here: gateway observes).", "schild.distributed.detected.v1",
 		map[string]any{"wave_id": uuid("wave-2"), "detector": "shape_wave", "route": "/wp-json/gallery/v1/upload", "senders": 120, "count": 120, "threshold": 20, "window_s": 60,
-			"request_sig": "sha256:" + strings.Repeat("ab", 32), "waf_rules": []int{933100, 949110}, "response": "shape_block", "mode": "respond", "action": "detect", "reason": "gateway_observe"})
+			"request_sig": "sha256:" + strings.Repeat("ab", 32), "waf_rules": []int{933100, 949110}, "response": "shape_block", "mode": "block", "action": "detect", "reason": "gateway_observe"})
 	add(true, "", "distributed-ended", "v0.4 MVP-18: the operator ended a response early.", "schild.distributed.ended.v1",
 		map[string]any{"wave_id": uuid("wave-1"), "detector": "fingerprint_cluster", "host": "verein.example", "route": "/wp-login.php", "reason": "operator", "duration_s": 540, "stopped": 1830})
 	add(true, "", "distributed-expired", "v0.4 MVP-18: a response expired by itself.", "schild.distributed.ended.v1",
@@ -50,7 +50,7 @@ func genEventsV04Distributed(g *gen) {
 	add(false, contract.CodeSchema, "distributed-account-ids", "v0.4 MVP-18: no account identifiers.", "schild.distributed.detected.v1", d)
 	d = det()
 	delete(d, "until")
-	add(false, contract.CodeSchema, "distributed-respond-without-until", "v0.4 MVP-18: every response is time-boxed.", "schild.distributed.detected.v1", d)
+	add(false, contract.CodeSchema, "distributed-block-without-until", "v0.4 MVP-18: every response is time-boxed.", "schild.distributed.detected.v1", d)
 	d = det()
 	d["response"] = "ip_ban"
 	add(false, contract.CodeSchema, "distributed-ip-ban", "v0.4 MVP-18: no address ban.", "schild.distributed.detected.v1", d)

@@ -269,9 +269,9 @@ var presetKinds = map[string]struct{ label, recommended string }{
 	"api-write":      {"API (schreibend)", config.BehaviourDetect},
 }
 
-func pl(preset, name, label, route string, methods []string, limit int, per time.Duration, burst int, query string) presetLimit {
+func pl(preset, name, label, route string, methods []string, limit int, window time.Duration, burst int, query string) presetLimit {
 	return presetLimit{Preset: preset, Name: name, Label: label, Query: query, Recommended: presetKinds[name].recommended,
-		RateLimit: config.RateLimit{ID: "preset-" + preset + "-" + name, Label: label, Route: route, Methods: methods, Limit: limit, Per: config.PeriodOf(per), Burst: burst}}
+		RateLimit: config.RateLimit{ID: "preset-" + preset + "-" + name, Label: label, Route: route, Methods: methods, Limit: limit, Window: config.PeriodOf(window), Burst: burst}}
 }
 
 var (

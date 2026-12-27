@@ -19,15 +19,15 @@ type DistributedDetectors struct {
 
 // Detector is the operator setting of one detector.
 type Detector struct {
-	Mode       string             `json:"mode" caddyfile:"dashboard"`
+	Mode       string             `json:"mode"`
 	Thresholds DetectorThresholds `json:"thresholds"`
 }
 
 // DetectorThresholds (zero = built-in default).
 type DetectorThresholds struct {
-	Count   int     `json:"count,omitempty" caddyfile:"dashboard"`
-	WindowS int     `json:"window_s,omitempty" caddyfile:"dashboard"`
-	Factor  float64 `json:"factor,omitempty" caddyfile:"dashboard"`
+	Count   int     `json:"count,omitempty"`
+	WindowS int     `json:"window_s,omitempty"`
+	Factor  float64 `json:"factor,omitempty"`
 }
 
 // RouteTighten is the strict route-wide limit while a wave runs.
@@ -43,12 +43,8 @@ type AccountSlowdown struct {
 	MaxS   int `json:"max_s"`
 }
 
-// Distributed modes and detector ids.
+// Detector ids. Their modes are those of the scenarios.
 const (
-	DistributedOff     = "off"
-	DistributedDetect  = "detect"
-	DistributedRespond = "respond"
-
 	DetectorRouteWave          = "route_wave"
 	DetectorAccountWave        = "account_wave"
 	DetectorShapeWave          = "shape_wave"
@@ -88,34 +84,34 @@ type BehaviourScenarios struct {
 // Scenario is the operator setting of one scenario. Zero thresholds mean
 // the built-in default of the client.
 type Scenario struct {
-	Mode       string     `json:"mode" caddyfile:"dashboard"`
+	Mode       string     `json:"mode"`
 	Thresholds Thresholds `json:"thresholds"`
 }
 
 // Thresholds of a scenario (all optional).
 type Thresholds struct {
-	Count          int     `json:"count,omitempty" caddyfile:"dashboard"`
-	WindowS        int     `json:"window_s,omitempty" caddyfile:"dashboard"`
-	SlowCount      int     `json:"slow_count,omitempty" caddyfile:"dashboard"`
-	SlowWindowS    int     `json:"slow_window_s,omitempty" caddyfile:"dashboard"`
-	BaselineFactor float64 `json:"baseline_factor,omitempty" caddyfile:"dashboard"`
+	Count          int     `json:"count,omitempty"`
+	WindowS        int     `json:"window_s,omitempty"`
+	SlowCount      int     `json:"slow_count,omitempty"`
+	SlowWindowS    int     `json:"slow_window_s,omitempty"`
+	BaselineFactor float64 `json:"baseline_factor,omitempty"`
 }
 
 // RateLimit is one token-bucket limit per route and client key.
 type RateLimit struct {
-	ID              string   `json:"id"`
-	Label           string   `json:"label,omitempty"`
-	Route           string   `json:"route"`
-	Methods         []string `json:"methods,omitempty"`
-	Limit           int      `json:"limit"`
-	Per             Period   `json:"per"`
-	Burst           int      `json:"burst"`
-	Mode            string   `json:"mode"`
-	Site            string   `json:"site,omitempty"`
-	ConfirmSiteWide bool     `json:"confirm_site_wide,omitempty"`
+	ID                 string   `json:"id"`
+	Label              string   `json:"label,omitempty"`
+	Route              string   `json:"route"`
+	Methods            []string `json:"methods,omitempty"`
+	Limit              int      `json:"limit"`
+	Window             Period   `json:"window_s"`
+	Burst              int      `json:"burst"`
+	Mode               string   `json:"mode"`
+	Website            string   `json:"website,omitempty"`
+	ConfirmWebsiteWide bool     `json:"confirm_website_wide,omitempty"`
 }
 
-// Behaviour modes.
+// Behaviour modes, of the scenarios, the rate limits and the detectors.
 const (
 	BehaviourOff    = "off"
 	BehaviourDetect = "detect"
@@ -165,8 +161,8 @@ func (b *BehaviourScenarios) Get(id string) *Scenario {
 	return nil
 }
 
-// SiteWideRoute reports whether a route pattern consists of wildcards only
-// (schema: ^/*[*][/*]*$), i.e. matches every path of the site.
-func SiteWideRoute(route string) bool {
+// WebsiteWideRoute reports whether a route pattern consists of wildcards only
+// (schema: ^/*[*][/*]*$), i.e. matches every path of the website.
+func WebsiteWideRoute(route string) bool {
 	return strings.Contains(route, "*") && strings.Trim(route, "/*") == ""
 }

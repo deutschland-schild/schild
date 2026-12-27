@@ -166,7 +166,7 @@ func waveFromMemory(w behaviour.Wave, now time.Time) wave {
 		WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FingerprintKind: w.FPKind, UserAgents: w.UserAgents, RequestSig: w.RequestSig,
 		WAFRules: w.WAFRules, Response: w.Response, Mode: modeOf(w.Mode), Action: w.Action, Reason: w.Reason, Active: w.Active(now), EndReason: w.EndReason,
 		Stopped: w.Stopped, SuggestSecondFactor: w.Detector != config.DetectorShapeWave && loginPaths[w.Route]}
-	if w.Action == config.DistributedRespond {
+	if w.Action == config.BehaviourBlock {
 		v.Until = timeTextOrNil(w.Until)
 	}
 	v.EndedAt = timeTextOrNil(w.Ended)
@@ -174,10 +174,10 @@ func waveFromMemory(w behaviour.Wave, now time.Time) wave {
 }
 
 func modeOf(m string) string {
-	if m == config.DistributedRespond {
+	if m == config.BehaviourBlock {
 		return m
 	}
-	return config.DistributedDetect
+	return config.BehaviourDetect
 }
 
 // waveOf builds a wave from its detected event, completed by the in-memory
@@ -345,7 +345,7 @@ func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *h
 			if v == nil {
 				continue
 			}
-			if *v != config.DistributedOff && *v != config.DistributedDetect && *v != config.DistributedRespond {
+			if *v != config.BehaviourOff && *v != config.BehaviourDetect && *v != config.BehaviourBlock {
 				invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/detectors/" + id, Detail: "off, detect oder respond"})
 				return
 			}

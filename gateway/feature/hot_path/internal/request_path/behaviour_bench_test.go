@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
@@ -25,12 +27,12 @@ import (
 // stopped before the WAF.
 func BenchmarkGateBehaviour(b *testing.B) {
 	const ip = "203.0.113.7"
-	set := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}, PresetLimits: config.BehaviourOff}
+	set := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}, PresetLimitsMode: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
 		set.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
 	limited := set
-	limited.RateLimits = []config.RateLimit{{ID: "rl", Route: "/**", Limit: 1, Per: config.PeriodOf(24 * time.Hour), Burst: 1, Mode: config.BehaviourBlock}}
+	limited.RateLimits = []behaviourconfig.RateLimitConfig{{ID: "rl", Route: "/**", Limit: 1, Window: caddy.Duration(24 * time.Hour), Burst: 1, Mode: config.BehaviourBlock}}
 	for _, bm := range []struct {
 		name, method, path, body string
 		set                      behaviourconfig.BehaviourConfig

@@ -64,7 +64,7 @@ def run(lab):
                   st_u0, known and round(known, 2), st_u2, lifted_now))
     d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 55}})
     d2.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 222}})
-    d2.call("POST", "/behaviour/rate-limits", {"route": "/away/**", "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "made-while-away"})
+    d2.call("POST", "/behaviour/rate-limits", {"route": "/away/**", "limit": 100, "window_s": 60, "burst": 100, "mode": "block", "label": "made-while-away"})
     d1.call("POST", "/allowlist", {"ip": "192.0.2.11", "label": "made while away", "level": "no_block"})
     st_del = d2.call("DELETE", "/allowlist/%s" % a0.get("id"))[0] if isinstance(a0, dict) else "no id"
     new_sess = Dash(n1)

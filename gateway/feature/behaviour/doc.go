@@ -13,9 +13,9 @@
 //
 //   - detect: it is only counted what would have happened
 //   - block: the client is blocked for a time, 15 minutes at first and longer when it
-//     comes back. Over a rate limit it has to wait
-//   - respond, for attacks from many addresses: the route or the account under attack is
-//     slowed down, or requests of the same shape are refused. No address is blocked
+//     comes back. Over a rate limit it has to wait. An attack from many addresses blocks no
+//     address: the route or the account under attack is slowed down, or requests of the
+//     same shape are refused
 //
 // It also holds the blocks a person or an agent sets for the whole gateway. Those the owner of
 // a website sets for it belong to the module schild.blocked_addresses.

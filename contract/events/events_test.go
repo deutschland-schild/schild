@@ -48,7 +48,7 @@ func TestOtherEvents(t *testing.T) {
 		New(DashboardAccessReset, "web-1", now, AccessReset{Via: "host_cli", UsersRemoved: 1, SessionsEnded: 2}),
 		New(IncidentExported, "web-1", now, IncidentExportedData{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), By: "admin", Events: 3}),
 		New(RateLimitExceeded, "web-1", now, RateLimitExceededData{LimitID: "preset-wordpress-login", Source: "preset", Route: "/wp-login.php", Methods: []string{"POST"}, Client: c, KeyBits: 32,
-			Limit: 10, PerS: 60, Burst: 10, Count: 3, Mode: "block", Action: "block", RetryAfterS: 6}),
+			Limit: 10, WindowS: 60, Burst: 10, Count: 3, Mode: "block", Action: "block", RetryAfterS: 6}),
 	}
 	for _, e := range cases {
 		if err := e.Validate(); err != nil {

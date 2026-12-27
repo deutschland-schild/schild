@@ -101,7 +101,7 @@ async function confirmEnd() {
         <p v-if="wave.active && wave.until" class="tabular-nums text-muted-foreground" data-testid="wave-remaining">
           {{ remainingText(wave.until, now) }}, {{ stoppedText(wave.stopped) }}
         </p>
-        <p v-else-if="wave.action === 'respond'" class="text-muted-foreground" data-testid="wave-ended">
+        <p v-else-if="wave.action === 'block'" class="text-muted-foreground" data-testid="wave-ended">
           {{ wave.end_reason === 'operator' ? 'Vorzeitig beendet' : 'Abgelaufen' }}<template v-if="wave.ended_at">
             um {{ formatClock(wave.ended_at) }}
           </template>, {{ stoppedText(wave.stopped) }}

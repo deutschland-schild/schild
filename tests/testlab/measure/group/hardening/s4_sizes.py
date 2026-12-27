@@ -73,7 +73,7 @@ def size(lab, n, idx0, tag, lose):
     k = rng.randrange(n)
     ds[k].call("PATCH", "/settings", {"storage": {"keep_events_days": 40 + n}})
     ds[(k + 1) % n].call("POST", "/allowlist", {"ip": "192.0.2.%d" % (100 + n), "label": "size", "level": "no_block"})
-    st, _ = ds[(k + 2) % n].call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "per": "1m", "burst": 60, "mode": "block", "label": "size-limit"})
+    st, _ = ds[(k + 2) % n].call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "window_s": 60, "burst": 60, "mode": "block", "label": "size-limit"})
     t, snaps = wait_same(ds, 20)
     s0 = snaps[0]
     lab.check(tag + ".state", "a setting, an allowlist entry and a rate limit made on three different nodes are on all %d" % n,

@@ -43,7 +43,7 @@ type SettingsInForce struct {
 	// scenario or detector. Nobody can change them in the dashboard.
 	Fixed            map[string][]string
 	Presets          []string
-	PresetLimits     string
+	PresetLimitsMode string
 	PresetLimitModes map[string]string
 	Scenarios        config.BehaviourScenarios
 	// RateLimits are those of the config, then those made in the dashboard. The limits

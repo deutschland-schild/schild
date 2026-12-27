@@ -201,7 +201,7 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
     cell: ({ row }) => h('div', { class: 'min-w-0 py-0.5' }, [
       row.original.label ? h('p', { class: 'font-semibold' }, row.original.label) : null,
       h('p', { class: 'font-mono text-[13px] break-all' }, row.original.route),
-      h(MetaLine, { items: [row.original.methods?.length ? row.original.methods.join(', ') : 'alle Methoden', row.original.site ?? '', row.original.confirm_site_wide ? 'ganze Website' : ''] }),
+      h(MetaLine, { items: [row.original.methods?.length ? row.original.methods.join(', ') : 'alle Methoden', row.original.website ?? '', row.original.confirm_website_wide ? 'ganze Website' : ''] }),
     ]),
   },
   {

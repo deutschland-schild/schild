@@ -377,7 +377,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 	}
 	action := e.waveAction(c, wn, now)
 	w := newWaveFromNote(c, wn, resp, h, started, until, action)
-	if action == config.DistributedDetect {
+	if action == config.BehaviourDetect {
 		w.Reason = e.distReason(c, now)
 	} else if wn.Detector == config.DetectorShapeWave {
 		w.Incident = wn.Incident
@@ -393,7 +393,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 // this node must ignore the note.
 func (e *Engine) waveNoteWindow(c *compiled, wn *WaveNote, now time.Time) (resp, h string, started, until time.Time, ok bool) {
 	resp, found := detectorResponse[wn.Detector]
-	if !found || !validWaveID(wn.ID) || c.dist.mode[wn.Detector] == config.DistributedOff || wn.Key == "" || len(wn.Key) > shareDistText ||
+	if !found || !validWaveID(wn.ID) || c.dist.mode[wn.Detector] == config.BehaviourOff || wn.Key == "" || len(wn.Key) > shareDistText ||
 		len(wn.Route) > shareDistText || len(wn.Fingerprint) > shareDistText || len(wn.RequestSig) > shareDistText || len(wn.Incident.String()) > 9 || len(wn.FPKind) > 32 {
 		return "", "", time.Time{}, time.Time{}, false
 	}
@@ -450,10 +450,10 @@ func (w *wave) earlierThan(wn *WaveNote, started time.Time) bool {
 // when the note responds, the detector responds here and this node may
 // respond now.
 func (e *Engine) waveAction(c *compiled, wn *WaveNote, now time.Time) string {
-	if wn.Action == config.DistributedRespond && c.dist.mode[wn.Detector] == config.DistributedRespond && e.distAction(c, now) == config.DistributedRespond {
-		return config.DistributedRespond
+	if wn.Action == config.BehaviourBlock && c.dist.mode[wn.Detector] == config.BehaviourBlock && e.distAction(c, now) == config.BehaviourBlock {
+		return config.BehaviourBlock
 	}
-	return config.DistributedDetect
+	return config.BehaviourDetect
 }
 
 // mergeClusterFPs adds the fingerprints of a note to a wave, within its

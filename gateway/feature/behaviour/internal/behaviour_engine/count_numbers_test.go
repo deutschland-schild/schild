@@ -4,19 +4,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	behaviourconfig "github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
 )
 
 // TestCountsStayWithTheirLimit: a limit that comes in front of others or goes away moves no
 // count to another limit.
 func TestCountsStayWithTheirLimit(t *testing.T) {
-	limit := func(id, route string) config.RateLimit {
-		return config.RateLimit{ID: id, Route: route, Limit: 1, Per: config.PeriodOf(time.Hour), Burst: 1, Mode: config.BehaviourBlock}
+	limit := func(id, route string) behaviourconfig.RateLimitConfig {
+		return behaviourconfig.RateLimitConfig{ID: id, Route: route, Limit: 1, Window: caddy.Duration(time.Hour), Burst: 1, Mode: config.BehaviourBlock}
 	}
-	for name, tc := range map[string]struct{ before, after []config.RateLimit }{
-		"with ids":    {[]config.RateLimit{limit("a", "/a"), limit("b", "/b")}, []config.RateLimit{limit("new", "/new"), limit("b", "/b")}},
-		"without ids": {[]config.RateLimit{limit("config-1", "/a"), limit("config-2", "/b")}, []config.RateLimit{limit("config-1", "/b"), limit("config-2", "/new")}},
+	for name, tc := range map[string]struct {
+		before, after []behaviourconfig.RateLimitConfig
+	}{
+		"with ids":    {[]behaviourconfig.RateLimitConfig{limit("a", "/a"), limit("b", "/b")}, []behaviourconfig.RateLimitConfig{limit("new", "/new"), limit("b", "/b")}},
+		"without ids": {[]behaviourconfig.RateLimitConfig{limit("config-1", "/a"), limit("config-2", "/b")}, []behaviourconfig.RateLimitConfig{limit("config-1", "/b"), limit("config-2", "/new")}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := modes(nil)

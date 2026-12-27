@@ -28,8 +28,8 @@ The settings of the rule repositories are those of the module `waf`, in its bloc
 | Single rules off | `rules.crs.disabled_rules`, `rules.crowdsec.disabled_rules`, `rules.local.disabled_rules` |
 | Blocking threshold of the CRS | `rules.crs.inbound_anomaly_threshold` |
 | Scenarios | `behaviour.scenarios.*` (mode and thresholds of the five scenarios) |
-| Presets | `behaviour.presets`, `behaviour.preset_limits`, `behaviour.preset_limit_modes` |
-| Rate limits | an item of `behaviour.rate_limits` with `site` (section 10) |
+| Presets | `behaviour.presets`, `behaviour.preset_limits_mode`, `behaviour.preset_limit_modes` |
+| Rate limits | an item of `behaviour.rate_limits` with `website` (section 10) |
 | Own IPs | an entry of the allowlist with `website` (section 5) |
 | Block page | `block_page.contact_url` (new) |
 

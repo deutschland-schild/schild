@@ -118,7 +118,7 @@ def run(lab):
     wait_group(lab, nodes, cid="l.main")
     ds = first_setup(lab, nodes, cid="l.main")
     d1 = ds[0]
-    st, js = d1.call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "per": "1m", "burst": 60, "mode": "block", "label": "load-limit"})
+    st, js = d1.call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "window_s": 60, "burst": 60, "mode": "block", "label": "load-limit"})
     time.sleep(2.0)
     rps, dur = 3000, (25 if quick else 180)
     idle = resources(nodes)

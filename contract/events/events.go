@@ -448,7 +448,7 @@ type RateLimitExceededData struct {
 	Client      Client   `json:"client"`
 	KeyBits     int      `json:"key_bits"`
 	Limit       int      `json:"limit"`
-	PerS        int      `json:"per_s"`
+	WindowS     int      `json:"window_s"`
 	Burst       int      `json:"burst"`
 	Count       int      `json:"count"`
 	Mode        string   `json:"mode"`

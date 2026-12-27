@@ -72,23 +72,24 @@ type distCompiled struct {
 }
 
 func compileDistributed(d behaviourconfig.DistributedConfig, installed time.Time) *distCompiled {
-	c := &distCompiled{mode: map[string]string{}, thr: map[string]config.DetectorThresholds{}, tighten: d.Responses.RouteTighten, slowdown: d.Responses.AccountSlowdown,
-		ja4Header: d.Fingerprint.JA4Header}
+	c := &distCompiled{mode: map[string]string{}, thr: map[string]config.DetectorThresholds{}, tighten: d.RouteTighten.RouteTighten(), slowdown: d.AccountSlowdown.AccountSlowdown(),
+		ja4Header: d.JA4Header}
 	for _, id := range config.DetectorIDs {
 		det := d.Detectors.Get(id)
 		c.mode[id] = det.Mode
 		if c.mode[id] == "" {
-			c.mode[id] = config.DistributedDetect
+			c.mode[id] = config.BehaviourDetect
 		}
 		t := DistributedDefaults[id]
-		if det.Thresholds.Count > 0 {
-			t.Count = det.Thresholds.Count
+		set := det.Thresholds()
+		if set.Count > 0 {
+			t.Count = set.Count
 		}
-		if det.Thresholds.WindowS > 0 {
-			t.WindowS = det.Thresholds.WindowS
+		if set.WindowS > 0 {
+			t.WindowS = set.WindowS
 		}
-		if det.Thresholds.Factor > 0 {
-			t.Factor = det.Thresholds.Factor
+		if set.Factor > 0 {
+			t.Factor = set.Factor
 		}
 		c.thr[id] = t
 	}
@@ -111,12 +112,8 @@ func compileDistributed(d behaviourconfig.DistributedConfig, installed time.Time
 	if c.slowdown.MaxS <= 0 {
 		c.slowdown.MaxS = 60
 	}
-	days := d.LearningDays
-	if days < 14 {
-		days = 14
-	}
 	if !installed.IsZero() {
-		c.learnUntil = installed.Add(time.Duration(days) * 24 * time.Hour)
+		c.learnUntil = installed.Add(max(time.Duration(d.Learning), 14*24*time.Hour))
 	} else {
 		c.learnUntil = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC) // unknown install date: keep learning
 	}
@@ -360,7 +357,7 @@ func (e *Engine) checkDistributed(c *compiled, r *Request) RateLimitHit {
 // a session cookie always pass, so nobody can lock the real user out.
 func (e *Engine) AccountWait(r *Request, userHash uint64) RateLimitHit {
 	c := e.cfg.Load()
-	if c.dist.mode[config.DetectorAccountWave] != config.DistributedRespond || e.distAction(c, r.Time) != config.DistributedRespond {
+	if c.dist.mode[config.DetectorAccountWave] != config.BehaviourBlock || e.distAction(c, r.Time) != config.BehaviourBlock {
 		return RateLimitHit{}
 	}
 	if e.hasSession(r) {
@@ -402,7 +399,7 @@ func (e *Engine) ShapeBlocked(sig string, t time.Time) (incident decisions.Incid
 }
 
 // learning reports whether t is inside the learning period of a fresh
-// installation (at least learning_days from the first start; an unknown
+// installation (at least the learning period from the first start; an unknown
 // first start keeps learning). Scenarios and distributed detectors act only
 // after it.
 func (c *compiled) learning(t time.Time) bool { return t.Before(c.dist.learnUntil) }
@@ -411,9 +408,9 @@ func (c *compiled) learning(t time.Time) bool { return t.Before(c.dist.learnUnti
 // gateway observes.
 func (e *Engine) distAction(c *compiled, t time.Time) string {
 	if c.observe || t.Before(c.dist.learnUntil) {
-		return config.DistributedDetect
+		return config.BehaviourDetect
 	}
-	return config.DistributedRespond
+	return config.BehaviourBlock
 }
 
 func (e *Engine) distReason(c *compiled, t time.Time) string {

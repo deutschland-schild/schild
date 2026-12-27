@@ -16,7 +16,7 @@ import (
 func distGroup(t *testing.T, n int) *group {
 	g := &group{t: t}
 	for i := 0; i < n; i++ {
-		e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+		e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 		if g.c == nil {
 			g.c = c
 		} else {
@@ -242,13 +242,13 @@ func TestApplyDistIsBounded(t *testing.T) {
 	long := strings.Repeat("x", 100000)
 	now := g.c.t.UnixMilli()
 	dc.Waves = []WaveNote{
-		{ID: "not-an-id", Detector: config.DetectorShapeWave, Key: "sig", Action: config.DistributedRespond, Started: now, Until: now + 60000},
-		{ID: derivedID("1"), Detector: "no_such_detector", Key: "sig", Action: config.DistributedRespond, Started: now, Until: now + 60000},
-		{ID: derivedID("2"), Detector: config.DetectorRouteWave, Host: "other.example", Key: "/wp-login.php", Action: config.DistributedRespond, Started: now, Until: now + 60000},
-		{ID: derivedID("3"), Detector: config.DetectorRouteWave, Host: "verein.example", Key: "/not-a-route", Action: config.DistributedRespond, Started: now, Until: now + 60000},
-		{ID: derivedID("4"), Detector: config.DetectorShapeWave, Key: long, Action: config.DistributedRespond, Started: now, Until: now + 60000},
-		{ID: derivedID("5"), Detector: config.DetectorShapeWave, Key: "sig", Action: config.DistributedRespond, Started: now + 3600000, Until: now + 7200000},
-		{ID: derivedID("6"), Detector: config.DetectorShapeWave, Key: "old", Action: config.DistributedRespond, Started: now - 30*24*3600000, Until: now + 60000},
+		{ID: "not-an-id", Detector: config.DetectorShapeWave, Key: "sig", Action: config.BehaviourBlock, Started: now, Until: now + 60000},
+		{ID: derivedID("1"), Detector: "no_such_detector", Key: "sig", Action: config.BehaviourBlock, Started: now, Until: now + 60000},
+		{ID: derivedID("2"), Detector: config.DetectorRouteWave, Host: "other.example", Key: "/wp-login.php", Action: config.BehaviourBlock, Started: now, Until: now + 60000},
+		{ID: derivedID("3"), Detector: config.DetectorRouteWave, Host: "verein.example", Key: "/not-a-route", Action: config.BehaviourBlock, Started: now, Until: now + 60000},
+		{ID: derivedID("4"), Detector: config.DetectorShapeWave, Key: long, Action: config.BehaviourBlock, Started: now, Until: now + 60000},
+		{ID: derivedID("5"), Detector: config.DetectorShapeWave, Key: "sig", Action: config.BehaviourBlock, Started: now + 3600000, Until: now + 7200000},
+		{ID: derivedID("6"), Detector: config.DetectorShapeWave, Key: "old", Action: config.BehaviourBlock, Started: now - 30*24*3600000, Until: now + 60000},
 	}
 	e.ApplyCounts(&Counts{Dist: dc})
 	routes, accounts, fps, shapes, waves := e.DistSizes()
@@ -266,7 +266,7 @@ func TestApplyDistIsBounded(t *testing.T) {
 	}
 	// A wave that fits is held, and enforced only as far as this node
 	// would itself: a node in the test profile enforces nothing.
-	note := WaveNote{ID: derivedID("7"), Detector: config.DetectorShapeWave, Key: "sha256:abc", RequestSig: "sha256:abc", Action: config.DistributedRespond,
+	note := WaveNote{ID: derivedID("7"), Detector: config.DetectorShapeWave, Key: "sha256:abc", RequestSig: "sha256:abc", Action: config.BehaviourBlock,
 		Started: now, Until: now + 20*60000, Incident: decisions.IncidentOfRecord("ABCD-EFGH"), Senders: 25, Count: 25, Threshold: 20, WindowS: 60}
 	e.ApplyCounts(&Counts{Dist: &DistCounts{Waves: []WaveNote{note}}})
 	if inc, ok := e.ShapeBlocked("sha256:abc", g.c.t); !ok || inc != decisions.IncidentOfRecord("ABCD-EFGH") {
@@ -275,14 +275,14 @@ func TestApplyDistIsBounded(t *testing.T) {
 	if len(r.waves()) != 0 {
 		t.Error("a wave another node detected was recorded here again")
 	}
-	obs, ro, _ := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), true)
+	obs, ro, _ := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), true)
 	obs.Now = g.c.now
 	obs.EnableSharing()
 	obs.ApplyCounts(&Counts{Dist: &DistCounts{Waves: []WaveNote{note}}})
 	if _, ok := obs.ShapeBlocked("sha256:abc", g.c.t); ok {
 		t.Error("a node in the test profile enforces a wave of the group")
 	}
-	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.DistributedDetect || !w.Incident.IsZero() {
+	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.BehaviourDetect || !w.Incident.IsZero() {
 		t.Errorf("the observing node holds %+v (held %v)", w, ok)
 	}
 	if len(ro.waves()) != 0 {
@@ -292,7 +292,7 @@ func TestApplyDistIsBounded(t *testing.T) {
 
 // A single gateway notes nothing for others and names its waves at random.
 func TestSingleGatewaySharesNoDetectorCounts(t *testing.T) {
-	e, r, c := newDistEngine(distBehaviour(config.DistributedRespond), t0.Add(-30*24*time.Hour), false)
+	e, r, c := newDistEngine(distBehaviour(config.BehaviourBlock), t0.Add(-30*24*time.Hour), false)
 	stuffing(e, c, 40, "abcdef012345", netclass.Residential)
 	if e.TakeCounts() != nil {
 		t.Error("a single gateway has counts to tell")

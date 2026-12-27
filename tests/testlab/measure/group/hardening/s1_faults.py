@@ -119,8 +119,8 @@ def faults(lab, n, idx0, tag):
     _, ms["block_b"] = timed(lambda: block(lab, dl, B1))
     (sa, _), ms["allow_a"] = timed(lambda: d1.call("POST", "/allowlist", {"ip": A2, "label": "side a", "level": "no_block"}))
     (sb, _), ms["allow_b"] = timed(lambda: dl.call("POST", "/allowlist", {"ip": B2, "label": "side b", "level": "no_block"}))
-    (la, _), ms["limit_a"] = timed(lambda: d1.call("POST", "/behaviour/rate-limits", {"route": "/cut-a-%s/**" % tag, "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "%s-side-a" % tag}))
-    (lb, _), ms["limit_b"] = timed(lambda: dl.call("POST", "/behaviour/rate-limits", {"route": "/cut-b-%s/**" % tag, "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "%s-side-b" % tag}))
+    (la, _), ms["limit_a"] = timed(lambda: d1.call("POST", "/behaviour/rate-limits", {"route": "/cut-a-%s/**" % tag, "limit": 100, "window_s": 60, "burst": 100, "mode": "block", "label": "%s-side-a" % tag}))
+    (lb, _), ms["limit_b"] = timed(lambda: dl.call("POST", "/behaviour/rate-limits", {"route": "/cut-b-%s/**" % tag, "limit": 100, "window_s": 60, "burst": 100, "mode": "block", "label": "%s-side-b" % tag}))
     (ta, _), ms["setting_a"] = timed(lambda: d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 21}}))
     (tb, _), ms["setting_b"] = timed(lambda: dl.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 111}}))
     # the very same entry on both sides: the later clock stands

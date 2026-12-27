@@ -19,7 +19,6 @@ import {
   recommendationChanges,
   scenarioCountsText,
   thresholdsText,
-  validPer,
 } from '../src/lib/behaviour'
 import hitsFixture from '../../../../contracts/api/fixtures/client/listBehaviourHits.json'
 import settingsFixture from '../../../../contracts/api/fixtures/client/getBehaviourSettings.json'
@@ -135,10 +134,6 @@ describe('behaviour explanations', () => {
     expect(dryRunText({ window_h: 24, requests: 3, would_limit: 0, clients: 0, sampled: true })).toBe('In den letzten 24 Stunden hätte dieses Limit keine Anfrage begrenzt.')
     for (const r of ['/', '/*', '/**', '*']) expect(isSiteWide(r)).toBe(true)
     for (const r of ['/wp-login.php', '/api/*', '']) expect(isSiteWide(r)).toBe(false)
-    expect(validPer('1m')).toBe(true)
-    expect(validPer('24h')).toBe(true)
-    expect(validPer('60m')).toBe(false)
-    expect(validPer('25h')).toBe(false)
   })
 })
 
@@ -172,10 +167,10 @@ describe('mock backend: behaviour and rate limits', () => {
     expect(s.scenarios.find(x => x.id === 'path_probing')).toMatchObject({ mode: 'block', effective_mode: 'block', recommended: 'block' })
   })
 
-  it('creates, refuses site-wide without confirmation, and keeps preset limits read-only', async () => {
-    let res = await fetch(`${BASE}/behaviour/rate-limits`, { method: 'POST', headers: h(), body: JSON.stringify({ route: '/**', limit: 100, per: '1m' }) })
-    expect((await res.json()).errors[0].pointer).toBe('/confirm_site_wide')
-    res = await fetch(`${BASE}/behaviour/rate-limits`, { method: 'POST', headers: h(), body: JSON.stringify({ route: '/suche', limit: 20, per: '1m' }) })
+  it('creates, refuses a limit for the whole website without confirmation, and keeps preset limits read-only', async () => {
+    let res = await fetch(`${BASE}/behaviour/rate-limits`, { method: 'POST', headers: h(), body: JSON.stringify({ route: '/**', limit: 100, window_s: 60 }) })
+    expect((await res.json()).errors[0].pointer).toBe('/confirm_website_wide')
+    res = await fetch(`${BASE}/behaviour/rate-limits`, { method: 'POST', headers: h(), body: JSON.stringify({ route: '/suche', limit: 20, window_s: 60 }) })
     expect(res.status).toBe(201)
     const created = await res.json() as RateLimit
     expect(created).toMatchObject({ source: 'dashboard', mode: 'detect', burst: 20 })
@@ -315,8 +310,8 @@ describe('Verhalten & Limits', () => {
     await waitFor(() => !!byTestId('rules-behaviour-facts')?.textContent?.includes('Wellen-Erkennungen reagieren'))
     expect(byTestId('rules-behaviour-waves')!.getAttribute('href')).toBe('/settings/rules/behaviour?view=detectors')
     const det = (mode: string, effective_mode: string) => [{ mode, effective_mode }, { mode: 'detect', effective_mode: 'detect' }]
-    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('respond', 'respond'))).toEqual({ effect: 'block', facts: ['Kein Szenario sperrt, alle erkennen nur', 'Keine Limits', '1 von 2 Wellen-Erkennungen reagieren'] })
-    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('respond', 'detect')).effect).toBe('would_block')
+    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('block', 'block'))).toEqual({ effect: 'block', facts: ['Kein Szenario sperrt, alle erkennen nur', 'Keine Limits', '1 von 2 Wellen-Erkennungen reagieren'] })
+    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('block', 'detect')).effect).toBe('would_block')
     expect(behaviourStatus({ ...base, scenarios: all('off') }, [], now, det('detect', 'detect')).effect).toBe('detect')
     rules.wrapper.unmount()
     mock.state.behaviour.settings.learning_until = null
@@ -438,23 +433,23 @@ describe('Verhalten & Limits', () => {
     expect(again.router.currentRoute.value.query.all).toBe('1')
   })
 
-  it('adds a rate limit after a Probelauf, with the site-wide checkbox', async () => {
+  it('adds a rate limit after a Probelauf, with the checkbox for the whole website', async () => {
     await mountApp('/behaviour?view=limits')
     await waitFor(() => all('[data-testid="limit-text"]').length === 4)
     expect(all('[data-testid="limit-edit"]')).toHaveLength(1)
     await click(byTestId('limit-add'))
     await waitFor(() => !!byTestId('limit-form'))
     await type(byTestId('limit-route'), '/**')
-    expect(byTestId('limit-site-wide')).not.toBeNull()
+    expect(byTestId('limit-website-wide')).not.toBeNull()
     await type(byTestId('limit-route'), '/kontakt')
-    expect(byTestId('limit-site-wide')).toBeNull()
+    expect(byTestId('limit-website-wide')).toBeNull()
     await click(byTestId('limit-dry-run'))
     await waitFor(() => !!byTestId('limit-dry-run-result'))
     expect(byTestId('limit-dry-run-result')!.textContent).toContain('In den letzten 24 Stunden hätte dieses Limit mindestens 12 Anfragen von 2 Adressen begrenzt.')
     expect(byTestId('limit-dry-run-result')!.textContent).toContain('Stichprobe')
     await click(byTestId('limit-submit'))
     await waitFor(() => bodyText().includes('Limit hinzugefügt'))
-    expect(mock.state.behaviour.limits.at(-1)).toMatchObject({ route: '/kontakt', limit: 10, per: '1m', mode: 'detect', source: 'dashboard' })
+    expect(mock.state.behaviour.limits.at(-1)).toMatchObject({ route: '/kontakt', limit: 10, window_s: 60, mode: 'detect', source: 'dashboard' })
     await waitFor(() => all('[data-testid="limit-text"]').length === 5)
   })
 })

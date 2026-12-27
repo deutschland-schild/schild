@@ -58,7 +58,7 @@ func (s *routeState) inconsistencyTrigger(it config.DetectorThresholds, inconsis
 // observeShape counts one request of a shape (FEAT-06 shape_wave) in its
 // senders sketch and fires the wave when enough senders share the shape.
 func (e *Engine) observeShape(c *compiled, r *Request, o Outcome, sender uint64, now int64, sh *sharer) {
-	if o.Shape == "" || len(o.ShapeRules) == 0 || c.dist.mode[config.DetectorShapeWave] == config.DistributedOff {
+	if o.Shape == "" || len(o.ShapeRules) == 0 || c.dist.mode[config.DetectorShapeWave] == config.BehaviourOff {
 		return
 	}
 	t := c.dist.thr[config.DetectorShapeWave]
@@ -124,10 +124,10 @@ func (e *Engine) observeRoute(c *compiled, r *Request, o Outcome, route, rk stri
 			}
 		})
 	}
-	if rw != nil && c.dist.mode[config.DetectorRouteWave] != config.DistributedOff {
+	if rw != nil && c.dist.mode[config.DetectorRouteWave] != config.BehaviourOff {
 		e.fireWave(c, r, config.DetectorRouteWave, h, route, *rw)
 	}
-	if inc != nil && c.dist.mode[config.DetectorInconsistency] != config.DistributedOff {
+	if inc != nil && c.dist.mode[config.DetectorInconsistency] != config.BehaviourOff {
 		e.fireWave(c, r, config.DetectorInconsistency, h, route, *inc)
 	}
 }
@@ -135,7 +135,7 @@ func (e *Engine) observeRoute(c *compiled, r *Request, o Outcome, route, rk stri
 // observeFingerprint counts fingerprint_cluster: one client stack, many
 // senders, rotating agents.
 func (e *Engine) observeFingerprint(c *compiled, r *Request, route, rk string, sender uint64, now int64, sh *sharer) {
-	if r.Fingerprint == "" || c.dist.mode[config.DetectorFingerprintCluster] == config.DistributedOff {
+	if r.Fingerprint == "" || c.dist.mode[config.DetectorFingerprintCluster] == config.BehaviourOff {
 		return
 	}
 	h := host(r.Host)
@@ -179,7 +179,7 @@ func (e *Engine) observeFingerprint(c *compiled, r *Request, route, rk string, s
 // observeAccount counts account_wave: one account, many senders, and the
 // wait that grows with every further failed attempt while it is attacked.
 func (e *Engine) observeAccount(c *compiled, r *Request, o Outcome, route string, sender uint64, now int64, sh *sharer) {
-	if !o.HasUser || c.dist.mode[config.DetectorAccountWave] == config.DistributedOff {
+	if !o.HasUser || c.dist.mode[config.DetectorAccountWave] == config.BehaviourOff {
 		return
 	}
 	h := host(r.Host)
@@ -231,7 +231,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 			w.strongCluster = w.strongCluster || t.strong
 		}
 		before := w.Until
-		if w.Action == config.DistributedRespond {
+		if w.Action == config.BehaviourBlock {
 			w.Until = minTime(now.Add(mins), w.Started.Add(maxDur)).Truncate(time.Second)
 		}
 		w.Senders, w.Count = max(w.Senders, t.senders), max(w.Count, t.count)
@@ -242,8 +242,8 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 		return
 	}
 	action := e.distAction(c, now)
-	if c.dist.mode[detector] != config.DistributedRespond {
-		action = config.DistributedDetect
+	if c.dist.mode[detector] != config.BehaviourBlock {
+		action = config.BehaviourDetect
 	}
 	id := msg.NewID()
 	if e.share.Load() != nil {
@@ -259,7 +259,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	w := &wave{Wave: behaviour.Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
 		Started: now, Senders: t.senders, Count: t.count, Threshold: max(t.threshold, 1), WindowS: max(t.window, 1), Baseline: round2(t.baseline),
 		Fingerprint: t.fp, FPKind: t.fpKind, UserAgents: t.uas, RequestSig: t.sig, WAFRules: t.rules}, clusterFPs: map[string]bool{}, strongCluster: t.strong}
-	if action == config.DistributedDetect {
+	if action == config.BehaviourDetect {
 		w.Reason = e.distReason(c, now)
 		w.Until = now.Add(mins).Truncate(time.Second) // cooldown reference only
 	} else {
@@ -268,7 +268,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	if t.fp != "" {
 		w.clusterFPs[t.fp] = true
 	}
-	if detector == config.DetectorShapeWave && action == config.DistributedRespond {
+	if detector == config.DetectorShapeWave && action == config.BehaviourBlock {
 		w.Incident = decisions.NewIncident()
 		if e.share.Load() != nil {
 			w.Incident = groupIncident(w.ID) // one number on every node
@@ -356,14 +356,14 @@ func (e *Engine) emitWave(w *wave, t time.Time) {
 	if e.Sink.Emit == nil {
 		return
 	}
-	mode := config.DistributedDetect
-	if w.Mode == config.DistributedRespond {
-		mode = config.DistributedRespond
+	mode := config.BehaviourDetect
+	if w.Mode == config.BehaviourBlock {
+		mode = config.BehaviourBlock
 	}
 	d := events.DistributedDetectedData{WaveID: w.ID, Detector: w.Detector, Host: trim(w.Host, 253), Route: trim(w.Route, 512), Senders: w.Senders, Count: w.Count,
 		Threshold: w.Threshold, WindowS: w.WindowS, Baseline: w.Baseline, Fingerprint: w.Fingerprint, FingerprintKind: w.FPKind, UserAgents: w.UserAgents,
 		RequestSig: w.RequestSig, WAFRules: capInts(w.WAFRules, 32), Response: w.Response, Mode: mode, Action: w.Action, Reason: w.Reason}
-	if w.Action == config.DistributedRespond {
+	if w.Action == config.BehaviourBlock {
 		d.Until = w.Until.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	e.Sink.Emit(w.ID, events.DistributedDetected, t, d, event_log.Index{Host: d.Host, Path: d.Route, Outcome: w.Action, Incident: w.Incident,
@@ -454,8 +454,8 @@ func (e *Engine) DistributedMode(id string) (mode, effective string) {
 	c := e.cfg.Load()
 	mode = c.dist.mode[id]
 	effective = mode
-	if mode == config.DistributedRespond && e.distAction(c, e.now()) != config.DistributedRespond {
-		effective = config.DistributedDetect
+	if mode == config.BehaviourBlock && e.distAction(c, e.now()) != config.BehaviourBlock {
+		effective = config.BehaviourDetect
 	}
 	return mode, effective
 }
@@ -471,7 +471,7 @@ func (e *Engine) sweepDistributed(now time.Time) {
 	d := e.d
 	d.mu.Lock()
 	for id, w := range d.waves {
-		if w.Action == config.DistributedRespond && w.Ended.IsZero() && !now.Before(w.Until) {
+		if w.Action == config.BehaviourBlock && w.Ended.IsZero() && !now.Before(w.Until) {
 			e.endWave(w, w.Until, "expired")
 		}
 		if now.Sub(w.Started) > 24*time.Hour {

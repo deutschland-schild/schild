@@ -1403,7 +1403,7 @@
         "client",
         "key_bits",
         "limit",
-        "per_s",
+        "window_s",
         "burst",
         "count",
         "mode",
@@ -1460,7 +1460,7 @@
           "type": "integer",
           "minimum": 1
         },
-        "per_s": {
+        "window_s": {
           "type": "integer",
           "minimum": 1,
           "maximum": 86400
@@ -1613,15 +1613,15 @@
           "type": "string",
           "enum": [
             "detect",
-            "respond"
+            "block"
           ]
         },
         "action": {
-          "description": "respond: the response is enforced; detect: shown as \"hätte reagiert\".",
+          "description": "block: the response is enforced; detect: shown as \"hätte reagiert\".",
           "type": "string",
           "enum": [
             "detect",
-            "respond"
+            "block"
           ]
         },
         "reason": {
@@ -1641,7 +1641,7 @@
           "if": {
             "properties": {
               "action": {
-                "const": "respond"
+                "const": "block"
               }
             },
             "required": [

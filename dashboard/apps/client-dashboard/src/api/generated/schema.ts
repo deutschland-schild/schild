@@ -987,7 +987,7 @@ export interface paths {
         /** Every rate limit (presets, the configuration, dashboard) with live counts of the last 24 h. */
         get: operations["listRateLimits"];
         put?: never;
-        /** Add an own rate limit. A route of wildcards only needs `confirm_site_wide: true` (else 400 `invalid`, pointer `/confirm_site_wide`). */
+        /** Add an own rate limit. A route of wildcards only needs `confirm_website_wide: true` (else 400 `invalid`, pointer `/confirm_website_wide`). */
         post: operations["createRateLimit"];
         delete?: never;
         options?: never;
@@ -2410,8 +2410,6 @@ export interface components {
             count: number;
             threshold: number;
             window_s: number;
-            /** @description Rate limits only. */
-            per_s?: number;
             /** @enum {string} */
             mode: "detect" | "block";
             action: components["schemas"]["BehaviourAction"];
@@ -2514,12 +2512,12 @@ export interface components {
                 aggressive_crawl?: components["schemas"]["ScenarioThresholdsPatch"];
                 waf_repeat?: components["schemas"]["ScenarioThresholdsPatch"];
             };
-            /** @description D95: the mode of preset limits by id (RateLimit.id with source preset), written to behaviour.preset_limit_modes. An id that is no preset limit answers 400 with the pointer /preset_limit_modes/<id>. */
+            /** @description D95: the mode of preset limits by id (RateLimit.id with source preset), as preset_limit <id> <mode> in the Caddyfile. An id that is no preset limit answers 400 with the pointer /preset_limit_modes/<id>. */
             preset_limit_modes?: {
                 [key: string]: components["schemas"]["LimitMode"];
             };
         };
-        /** @description D93: the thresholds of one scenario, validated like behaviour.scenarios.<id>.thresholds in the configuration. A field left out falls back to the configuration or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>. */
+        /** @description D93: the thresholds of one scenario, validated like the block scenario <id> of the Caddyfile. A field left out falls back to the configuration or the built-in default (ScenarioSetting.defaults); an empty object removes everything the dashboard set. aggressive_crawl takes count from 10 and window_s from 10 to 3600. A refused value answers 400 with the pointer /thresholds/<id>/<field>. */
         ScenarioThresholdsPatch: {
             count?: number;
             window_s?: number;
@@ -2535,20 +2533,20 @@ export interface components {
             route: string;
             methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[];
             limit: number;
-            per: string;
+            window_s: number;
             burst?: number;
-            site?: string;
+            website?: string;
         };
         RateLimitInput: {
             route: string;
             methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[];
             limit: number;
-            per: string;
+            window_s: number;
             burst?: number;
             mode?: components["schemas"]["LimitMode"];
-            site?: string;
+            website?: string;
             label?: string;
-            confirm_site_wide?: boolean;
+            confirm_website_wide?: boolean;
         };
         RateLimitDryRun: {
             window_h: number;
@@ -2567,15 +2565,15 @@ export interface components {
             route: string;
             methods?: string[];
             limit: number;
-            per: string;
+            window_s: number;
             burst: number;
             mode: components["schemas"]["LimitMode"];
-            site?: string;
+            website?: string;
             /** @description The system whose route this is; generic for a route several systems share (D95). */
             preset?: components["schemas"]["BehaviourPreset"];
             /** @description D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, detect for search, contact forms and API writes. */
             recommended?: components["schemas"]["LimitMode"];
-            confirm_site_wide?: boolean;
+            confirm_website_wide?: boolean;
             /** @enum {string} */
             source: "preset" | "config" | "dashboard";
             /** @description D96: requests that fell under the limit in the last 24 h, over it or not; 0 for a limit that is off. Shows whether the route exists on this server at all. */
@@ -2617,7 +2615,7 @@ export interface components {
         /** @enum {string} */
         DetectorId: "route_wave" | "account_wave" | "shape_wave" | "fingerprint_cluster" | "inconsistency";
         /** @enum {string} */
-        DistributedMode: "off" | "detect" | "respond";
+        DistributedMode: "off" | "detect" | "block";
         /** @description One wave. The UI explains it in plain German, e.g. "Verteilter Login-Angriff: 380 Adressen, gleicher Fingerabdruck. Login 20 Minuten nur eingeschränkt." */
         Wave: {
             /** @description Wave id. */
@@ -2642,9 +2640,9 @@ export interface components {
             /** @enum {string} */
             response: "route_tighten" | "account_slowdown" | "shape_block";
             /** @enum {string} */
-            mode: "detect" | "respond";
+            mode: "detect" | "block";
             /** @enum {string} */
-            action: "detect" | "respond";
+            action: "detect" | "block";
             /** @enum {string} */
             reason?: "learning" | "gateway_observe";
             until?: components["schemas"]["NullableTimestamp"];
@@ -4529,7 +4527,7 @@ export interface components {
             client: components["schemas"]["client"];
             key_bits: components["schemas"]["clientKeyBits"];
             limit: number;
-            per_s: number;
+            window_s: number;
             burst: number;
             /** @description Requests over the limit since the last record. */
             count: number;
@@ -4572,12 +4570,12 @@ export interface components {
             /** @enum {string} */
             response: "route_tighten" | "account_slowdown" | "shape_block";
             /** @enum {string} */
-            mode: "detect" | "respond";
+            mode: "detect" | "block";
             /**
-             * @description respond: the response is enforced; detect: shown as "hätte reagiert".
+             * @description block: the response is enforced; detect: shown as "hätte reagiert".
              * @enum {string}
              */
-            action: "detect" | "respond";
+            action: "detect" | "block";
             /**
              * @description Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).
              * @enum {string}
@@ -5203,7 +5201,7 @@ export interface components {
                     client: components["schemas"]["client"];
                     key_bits: components["schemas"]["clientKeyBits"];
                     limit: number;
-                    per_s: number;
+                    window_s: number;
                     burst: number;
                     /** @description Requests over the limit since the last record. */
                     count: number;
@@ -5246,12 +5244,12 @@ export interface components {
                     /** @enum {string} */
                     response: "route_tighten" | "account_slowdown" | "shape_block";
                     /** @enum {string} */
-                    mode: "detect" | "respond";
+                    mode: "detect" | "block";
                     /**
-                     * @description respond: the response is enforced; detect: shown as "hätte reagiert".
+                     * @description block: the response is enforced; detect: shown as "hätte reagiert".
                      * @enum {string}
                      */
-                    action: "detect" | "respond";
+                    action: "detect" | "block";
                     /**
                      * @description Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).
                      * @enum {string}
