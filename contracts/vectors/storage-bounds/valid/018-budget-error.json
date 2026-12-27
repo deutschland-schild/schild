@@ -1,6 +1,6 @@
 {
   "contract": "storage-bounds",
-  "description": "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /retention/max_size_mb).",
+  "description": "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /storage/max_size).",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

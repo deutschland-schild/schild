@@ -159,10 +159,10 @@ def settings_logins(lab, A, d1):
     st, _ = fresh.login()
     check("07", "the password set on n1 signs in on n2", st == 200, "login on n2: %s" % st)
     # a setting
-    st, js = d1.call("PATCH", "/settings", {"retention": {"events_days": 33}})
+    st, js = d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 33}})
     t0 = now()
-    t = wait_for(lambda: d2.call("GET", "/settings")[1].get("retention", {}).get("events_days") == 33
-                 and d3.call("GET", "/settings")[1].get("retention", {}).get("events_days") == 33, 10, 0.02)
+    t = wait_for(lambda: d2.call("GET", "/settings")[1].get("storage", {}).get("keep_events_days") == 33
+                 and d3.call("GET", "/settings")[1].get("storage", {}).get("keep_events_days") == 33, 10, 0.02)
     check("07", "a setting changed on n1 reads the same on n2 and n3", st == 200 and t is not None,
           "PATCH %s, on n2 and n3 after %s s" % (st, t and round(t, 3)))
     out["setting_s"] = t
@@ -1069,14 +1069,14 @@ def removed_running(lab, B, d1):
     st, js = d1.block("203.0.113.230")
     for i in range(5):
         get(m1.proxy, "/rm-ev-%d%s" % (i, ATTACK), "198.51.100.31")
-    d1.call("PATCH", "/settings", {"retention": {"events_days": 44}})
+    d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 44}})
     st3, js3 = d3.block("203.0.113.231")
     time.sleep(5.0)
     on_m3 = get(m3.proxy, "/", "203.0.113.230")
     on_m12 = [get(m1.proxy, "/", "203.0.113.231"), get(m2.proxy, "/", "203.0.113.231")]
     ev3 = len(d3.events(path="/rm-ev-") or [])
     set3 = d3.call("GET", "/settings")[1]
-    set3 = set3.get("retention", {}).get("events_days") if isinstance(set3, dict) else set3
+    set3 = set3.get("storage", {}).get("keep_events_days") if isinstance(set3, dict) else set3
     calls = {}
     for name, path, bodyj in (("sync", "/mesh/v0/sync", {"group": lab.groupB, "vector": {}, "wait_ms": 0}),
                               ("ask_events", "/mesh/v0/ask", {"kind": "events", "body": {"after": 0}}),
@@ -1139,19 +1139,19 @@ def split(lab, B, d1):
     acts.append(("m3 blocks Y", d3.block(Y)[0]))
     acts.append(("m3 lifts Z", d3.unblock(jz["incident"])[0]))
     acts.append(("m3 erases E", d3.call("POST", "/privacy/delete", {"ip": E, "confirm": True})[0]))
-    acts.append(("m1 sets events_days 11", d1.call("PATCH", "/settings", {"retention": {"events_days": 11}})[0]))
+    acts.append(("m1 sets keep_events_days 11", d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 11}})[0]))
     time.sleep(1.2)
-    acts.append(("m3 sets events_days 22 (later)", d3.call("PATCH", "/settings", {"retention": {"events_days": 22}})[0]))
-    acts.append(("m3 sets summaries_days 100", d3.call("PATCH", "/settings", {"retention": {"summaries_days": 100}})[0]))
+    acts.append(("m3 sets keep_events_days 22 (later)", d3.call("PATCH", "/settings", {"storage": {"keep_events_days": 22}})[0]))
+    acts.append(("m3 sets keep_summaries_days 100", d3.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 100}})[0]))
     time.sleep(1.2)
-    acts.append(("m1 sets summaries_days 200 (later)", d1.call("PATCH", "/settings", {"retention": {"summaries_days": 200}})[0]))
+    acts.append(("m1 sets keep_summaries_days 200 (later)", d1.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 200}})[0]))
     time.sleep(2.0)
     out["actions"] = acts
 
     def state(d):
         s = d.call("GET", "/settings")[1]
-        ret = s.get("retention", {}) if isinstance(s, dict) else {}
-        return {"blocks": d.blocks(), "allowlist": d.allowlist(), "events_days": ret.get("events_days"), "summaries_days": ret.get("summaries_days"),
+        ret = s.get("storage", {}) if isinstance(s, dict) else {}
+        return {"blocks": d.blocks(), "allowlist": d.allowlist(), "keep_events_days": ret.get("keep_events_days"), "keep_summaries_days": ret.get("keep_summaries_days"),
                 "X": get(d.node.proxy, "/", X), "Y": get(d.node.proxy, "/", Y), "Z": get(d.node.proxy, "/", Z), "E_events": d.privacy(E).get("events")}
     out["during_cut"] = {d.node.name: state(d) for d in ds}
     rc, txt = m3.cli("cluster", "resume")
@@ -1169,9 +1169,9 @@ def split(lab, B, d1):
           all(X in (s["allowlist"] or []) and s["X"] == 200 for s in after.values()), [(s["allowlist"], s["X"]) for s in after.values()])
     check("11", "a lift on the cut-off side holds everywhere (Z)", all(s["Z"] == 200 for s in after.values()), [s["Z"] for s in after.values()])
     check("11", "an erasure on the cut-off side holds everywhere (E)", all(s["E_events"] == 0 for s in after.values()), [s["E_events"] for s in after.values()])
-    check("11", "settings: the later change stands on every node (the settings overlay is one value: events_days and summaries_days were set on different sides)", None,
-          "events_days set 11 on m1 then 22 on m3; summaries_days set 100 on m3 then 200 on m1 (the last change of all). After: %s" % (
-              [(s["events_days"], s["summaries_days"]) for s in after.values()]))
+    check("11", "settings: the later change stands on every node (the settings overlay is one value: keep_events_days and keep_summaries_days were set on different sides)", None,
+          "keep_events_days set 11 on m1 then 22 on m3; keep_summaries_days set 100 on m3 then 200 on m1 (the last change of all). After: %s" % (
+              [(s["keep_events_days"], s["keep_summaries_days"]) for s in after.values()]))
     # allowlist entries added on both sides of a second cut
     m3.cli("cluster", "pause")
     time.sleep(1.0)
@@ -1212,7 +1212,7 @@ def alone_restart(lab, B, d1):
     """Every node of group B stopped, m1 started alone: it keeps blocks, allowlist, settings and logins."""
     out = {}
     m1, m2, m3 = B
-    before = {"blocks": d1.blocks(), "allowlist": d1.allowlist(), "settings": d1.call("GET", "/settings")[1].get("retention")}
+    before = {"blocks": d1.blocks(), "allowlist": d1.allowlist(), "settings": d1.call("GET", "/settings")[1].get("storage")}
     for n in B:
         n.kill9()
     m1.start()
@@ -1227,7 +1227,7 @@ def alone_restart(lab, B, d1):
     served_before_ready = None
     out["readyz"] = seq
     sess = d1.session()[1]
-    after = {"blocks": d1.blocks(), "allowlist": d1.allowlist(), "settings": (d1.call("GET", "/settings")[1] or {}).get("retention")}
+    after = {"blocks": d1.blocks(), "allowlist": d1.allowlist(), "settings": (d1.call("GET", "/settings")[1] or {}).get("storage")}
     acts = [get(m1.proxy, "/", a) for a in (before["blocks"] or [])]
     out.update({"before": before, "after": after, "session": sess, "block_statuses": acts})
     check("12", "restarted with no member reachable: blocks, allowlist, settings and the login are kept",
@@ -1248,7 +1248,7 @@ def empty_member(lab, A, d1):
         rl = d.call("GET", "/behaviour/rate-limits?limit=500")[1]
         return {"blocks": d.blocks(), "allowlist": d.allowlist(), "session": d.session()[1].get("authenticated"),
                 "own_limits": sorted(x.get("route") for x in rl.get("items", []) if x.get("route") == "/rl/**") if isinstance(rl, dict) else rl,
-                "events_days": d.call("GET", "/settings")[1].get("retention", {}).get("events_days")}
+                "keep_events_days": d.call("GET", "/settings")[1].get("storage", {}).get("keep_events_days")}
     before = state(d1)
     n3.kill9()
     shutil.rmtree(n3.data)

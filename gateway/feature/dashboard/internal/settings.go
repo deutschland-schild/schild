@@ -9,28 +9,28 @@ import (
 
 // settings is the answer of getSettings and updateSettings.
 type settings struct {
-	Profile   string            `json:"profile"`
-	Retention settingsRetention `json:"retention"`
+	Profile string          `json:"profile"`
+	Storage settingsStorage `json:"storage"`
 }
 
-type settingsRetention struct {
-	RawIPDays     int `json:"raw_ip_days"`
-	EventsDays    int `json:"events_days"`
+type settingsStorage struct {
+	RawIPDays     int `json:"keep_raw_ips_days"`
+	EventsDays    int `json:"keep_events_days"`
 	MaxSizeMB     int `json:"max_size_mb"`
-	SummariesDays int `json:"summaries_days"`
+	SummariesDays int `json:"keep_summaries_days"`
 	// Fixed are the names of the values the config sets.
 	Fixed []string `json:"fixed"`
 }
 
 // settingsChange is the body of updateSettings.
 type settingsChange struct {
-	Retention *retention.RetentionRuntimeConfig `json:"retention,omitempty"`
+	Storage *retention.RetentionRuntimeConfig `json:"storage,omitempty"`
 }
 
 func (s *DashboardService) settingsView() settings {
 	keep := s.storage.Retention()
 	return settings{Profile: s.core.Profile,
-		Retention: settingsRetention{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays, Fixed: s.storage.FixedRetention()}}
+		Storage: settingsStorage{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays, Fixed: s.storage.FixedRetention()}}
 }
 
 func (s *DashboardService) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -42,8 +42,8 @@ func (s *DashboardService) patchSettings(w http.ResponseWriter, r *http.Request)
 	if !decode(w, r, &change) {
 		return
 	}
-	if change.Retention != nil {
-		err := s.storage.ChangeRetention(s.withAuditOrigin(r, "updateSettings"), *change.Retention)
+	if change.Storage != nil {
+		err := s.storage.ChangeRetention(s.withAuditOrigin(r, "updateSettings"), *change.Storage)
 		if errors.Is(err, retention.ErrSetInConfig) {
 			problem(w, http.StatusConflict, "config_limit", "Dieser Wert steht im Caddyfile (Modul storage) und lässt sich nur dort ändern.", nil)
 			return

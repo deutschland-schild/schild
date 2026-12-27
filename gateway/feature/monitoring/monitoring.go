@@ -22,7 +22,7 @@ type Settings struct {
 	Enabled bool // monitoring.enabled
 	Host    bool // the files of the server are read
 	Keep    Keep
-	// RequestsKeepHours is monitoring.requests.keep_hours. retention.raw_ip_days can be
+	// RequestsKeepHours is monitoring.requests.keep. storage.keep_raw_ips can be
 	// less.
 	RequestsKeepHours int
 }
@@ -31,7 +31,7 @@ type Settings struct {
 type Keep struct {
 	TenSecondsHours int `json:"ten_seconds_hours"`
 	MinuteHours     int `json:"minute_hours"`
-	TenMinuteDays   int `json:"ten_minute_days"`
+	TenMinutesDays  int `json:"ten_minutes_days"`
 }
 
 // NoMonitoring counts and stores nothing, like a monitoring that is switched off. It
@@ -46,7 +46,7 @@ func (noMonitoring) Requests() Requests { return nil }
 
 // Settings are those of a monitoring that is switched off and otherwise not set.
 func (noMonitoring) Settings() Settings {
-	return Settings{Keep: Keep{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}, RequestsKeepHours: 720}
+	return Settings{Keep: Keep{TenSecondsHours: 6, MinuteHours: 48, TenMinutesDays: 14}, RequestsKeepHours: 720}
 }
 
 func (noMonitoring) StorageBounds() StorageBounds { return StorageBounds{} }

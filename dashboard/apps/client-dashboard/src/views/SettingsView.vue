@@ -114,19 +114,19 @@ async function patch(p: SettingsPatch, success: string): Promise<boolean> {
   }
 }
 
-// ---------------------------------------------------------------- retention
-const ret = reactive({ raw_ip_days: 14, events_days: 14, summaries_days: 90 })
+// ---------------------------------------------------------------- storage
+const ret = reactive({ keep_raw_ips_days: 14, keep_events_days: 14, keep_summaries_days: 90 })
 watch(s, (x) => {
-  if (x) Object.assign(ret, { raw_ip_days: x.retention.raw_ip_days, events_days: x.retention.events_days, summaries_days: x.retention.summaries_days })
+  if (x) Object.assign(ret, { keep_raw_ips_days: x.storage.keep_raw_ips_days, keep_events_days: x.storage.keep_events_days, keep_summaries_days: x.storage.keep_summaries_days })
 }, { immediate: true })
 /** The values set in the Caddyfile: they can only be changed there. */
-const retFixed = computed<string[]>(() => s.value?.retention.fixed ?? [])
+const retFixed = computed<string[]>(() => s.value?.storage.fixed ?? [])
 const retErrors = computed(() => ({
-  raw_ip_days: ret.raw_ip_days < 1 || ret.raw_ip_days > 30 ? 'Zwischen 1 und 30 Tagen.' : null,
-  events_days: ret.events_days < 1 || ret.events_days > 90 ? 'Zwischen 1 und 90 Tagen.' : null,
-  summaries_days: ret.summaries_days < 1 || ret.summaries_days > 730 ? 'Zwischen 1 und 730 Tagen.' : null,
+  keep_raw_ips_days: ret.keep_raw_ips_days < 1 || ret.keep_raw_ips_days > 30 ? 'Zwischen 1 und 30 Tagen.' : null,
+  keep_events_days: ret.keep_events_days < 1 || ret.keep_events_days > 90 ? 'Zwischen 1 und 90 Tagen.' : null,
+  keep_summaries_days: ret.keep_summaries_days < 1 || ret.keep_summaries_days > 730 ? 'Zwischen 1 und 730 Tagen.' : null,
 }))
-const retDirty = computed(() => !!s.value && (ret.raw_ip_days !== s.value.retention.raw_ip_days || ret.events_days !== s.value.retention.events_days || ret.summaries_days !== s.value.retention.summaries_days))
+const retDirty = computed(() => !!s.value && (ret.keep_raw_ips_days !== s.value.storage.keep_raw_ips_days || ret.keep_events_days !== s.value.storage.keep_events_days || ret.keep_summaries_days !== s.value.storage.keep_summaries_days))
 /**
  * What schild keeps on its disk now (D38): event store against its cap, plus metrics.db, from the server
  * snapshot (monitoring on). The contract has no field yet for the disk budget and the space available on
@@ -147,7 +147,7 @@ const storage = computed(() => {
 
 async function saveRetention() {
   if (Object.values(retErrors.value).some(Boolean)) return
-  await patch({ retention: { ...ret } }, 'Aufbewahrung gespeichert')
+  await patch({ storage: { ...ret } }, 'Aufbewahrung gespeichert')
 }
 
 // ---------------------------------------------------------------- password
@@ -345,36 +345,36 @@ async function changePassword() {
 
       <template v-else>
         <!-- Retention -->
-        <Card id="retention" class="scroll-mt-20">
+        <Card id="storage" class="scroll-mt-20">
           <CardHeader>
             <CardTitle>Aufbewahrung</CardTitle>
             <CardDescription>Wie lange Schild Daten auf deinem Server behält. Kürzer ist datensparsamer, länger hilft beim Nachvollziehen.</CardDescription>
             <LastChange :query="{ action: 'settings.set' }" setting />
           </CardHeader>
           <CardContent>
-            <p v-if="retFixed.length" class="mb-4 text-sm text-muted-foreground" data-testid="retention-fixed">
+            <p v-if="retFixed.length" class="mb-4 text-sm text-muted-foreground" data-testid="storage-fixed">
               Werte aus dem Caddyfile sind hier gesperrt. Ändern kannst du sie nur dort.
             </p>
             <form class="grid items-start gap-4 sm:grid-cols-3" novalidate @submit.prevent="saveRetention">
               <div class="grid gap-1.5">
                 <Label for="ret-ip">Volle IP-Adressen (Tage)</Label>
-                <Input id="ret-ip" v-model.number="ret.raw_ip_days" type="number" min="1" max="30" :aria-invalid="!!retErrors.raw_ip_days" :disabled="retFixed.includes('raw_ip_days')" />
-                <p :class="retErrors.raw_ip_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
-                  {{ retErrors.raw_ip_days ?? 'Danach gekürzt. 1 bis 30.' }}
+                <Input id="ret-ip" v-model.number="ret.keep_raw_ips_days" type="number" min="1" max="30" :aria-invalid="!!retErrors.keep_raw_ips_days" :disabled="retFixed.includes('keep_raw_ips_days')" />
+                <p :class="retErrors.keep_raw_ips_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
+                  {{ retErrors.keep_raw_ips_days ?? 'Danach gekürzt. 1 bis 30.' }}
                 </p>
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-ev">Ereignisse (Tage)</Label>
-                <Input id="ret-ev" v-model.number="ret.events_days" type="number" min="1" max="90" :aria-invalid="!!retErrors.events_days" :disabled="retFixed.includes('events_days')" />
-                <p :class="retErrors.events_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
-                  {{ retErrors.events_days ?? `Höchstens ${formatNumber(s.retention.max_size_mb)} MB. 1 bis 90.` }}
+                <Input id="ret-ev" v-model.number="ret.keep_events_days" type="number" min="1" max="90" :aria-invalid="!!retErrors.keep_events_days" :disabled="retFixed.includes('keep_events_days')" />
+                <p :class="retErrors.keep_events_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
+                  {{ retErrors.keep_events_days ?? `Höchstens ${formatNumber(s.storage.max_size_mb)} MB. 1 bis 90.` }}
                 </p>
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-sum">Zusammenfassungen (Tage)</Label>
-                <Input id="ret-sum" v-model.number="ret.summaries_days" type="number" min="1" max="730" :aria-invalid="!!retErrors.summaries_days" :disabled="retFixed.includes('summaries_days')" />
-                <p :class="retErrors.summaries_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
-                  {{ retErrors.summaries_days ?? 'Ohne IP-Adressen. 1 bis 730.' }}
+                <Input id="ret-sum" v-model.number="ret.keep_summaries_days" type="number" min="1" max="730" :aria-invalid="!!retErrors.keep_summaries_days" :disabled="retFixed.includes('keep_summaries_days')" />
+                <p :class="retErrors.keep_summaries_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
+                  {{ retErrors.keep_summaries_days ?? 'Ohne IP-Adressen. 1 bis 730.' }}
                 </p>
               </div>
               <div v-if="storage" class="grid gap-1 rounded-lg border bg-muted/40 p-3 text-sm sm:col-span-3" data-testid="storage-figures">
@@ -392,7 +392,7 @@ async function changePassword() {
                 </p>
               </div>
               <div v-if="retDirty" class="flex justify-end gap-2 sm:col-span-3">
-                <Button type="button" variant="ghost" @click="Object.assign(ret, { raw_ip_days: s.retention.raw_ip_days, events_days: s.retention.events_days, summaries_days: s.retention.summaries_days })">
+                <Button type="button" variant="ghost" @click="Object.assign(ret, { keep_raw_ips_days: s.storage.keep_raw_ips_days, keep_events_days: s.storage.keep_events_days, keep_summaries_days: s.storage.keep_summaries_days })">
                   Verwerfen
                 </Button>
                 <Button type="submit" :disabled="update.isPending.value">

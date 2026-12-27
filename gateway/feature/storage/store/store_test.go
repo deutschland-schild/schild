@@ -125,7 +125,7 @@ func TestPrivacyAndRetention(t *testing.T) {
 	if err != nil || del.Events != 1 {
 		t.Fatalf("%+v %v", del, err)
 	}
-	// Old events go after events_days.
+	// Old events go after keep_events_days.
 	_ = stored_events.InsertEvents(ctx, s, []*stored_events.EventRow{ev(9, "192.0.2.1", now.Add(-15*24*time.Hour))})
 	res, _ = s.ApplyRetention(ctx, now, store.Retention{RawIPDays: 7, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 90}, trunc)
 	if res.Deleted != 1 {

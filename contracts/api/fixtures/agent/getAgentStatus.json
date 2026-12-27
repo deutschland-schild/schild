@@ -23,11 +23,11 @@
   "settings": {
     "profile": "production",
     "config_sha256": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
-    "retention": {
-      "raw_ip_days": 7,
-      "events_days": 14,
+    "storage": {
+      "keep_raw_ips_days": 7,
+      "keep_events_days": 14,
       "max_size_mb": 100,
-      "summaries_days": 90
+      "keep_summaries_days": 90
     },
     "waf": {
       "crs_enabled": true,
@@ -61,7 +61,7 @@
       "keep": {
         "ten_seconds_hours": 6,
         "minute_hours": 48,
-        "ten_minute_days": 14
+        "ten_minutes_days": 14
       }
     },
     "allowlist_entries": 2

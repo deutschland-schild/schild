@@ -299,7 +299,7 @@ func TestValuesAndErasure(t *testing.T) {
 	later := TimeText(t0.Add(30 * 24 * time.Hour))
 	good := []*Record{
 		rec(ClassAccess, EntryID("allowlist", `["al_1"]`), false, NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2"), ""),
-		rec(ClassSettings, EntryID("retention_runtime_config_v1", `["events_days"]`), false, NewValue(`["events_days"]`, []byte(`30`), "web-2"), ""),
+		rec(ClassSettings, EntryID("retention_runtime_config_v1", `["keep_events_days"]`), false, NewValue(`["keep_events_days"]`, []byte(`30`), "web-2"), ""),
 		rec(ClassLogins, EntryID("users", `["admin"]`), true, &Value{K: `["admin"]`, Node: "web-2"}, later),
 		rec(ClassSettings, EntryID("agent_pseudonym_key_v1", ""), false, NewValue("", []byte{1, 2, 3}, "web-2"), ""),
 		rec(ClassAccess, EntryID("visitor_passes", `["p1"]`), false, NewValue(`["p1"]`, []byte(`["p1"]`), "web-2"), ""), // the table of a module this build lacks
@@ -483,8 +483,8 @@ func TestDataIsOneValueWithExactFieldNames(t *testing.T) {
 		}
 		return r
 	}
-	const key = `["events_days"]`
-	value := `{"key":"[\"events_days\"]","value":"MzA=","node":"web-2"}`
+	const key = `["keep_events_days"]`
+	value := `{"key":"[\"keep_events_days\"]","value":"MzA=","node":"web-2"}`
 	entry := func(data string) error {
 		_, err := DecodeValue(raw(ClassSettings, EntryID("retention_runtime_config_v1", key), data))
 		return err

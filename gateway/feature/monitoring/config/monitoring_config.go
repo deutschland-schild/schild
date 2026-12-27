@@ -8,9 +8,14 @@ package config
 import (
 	"regexp"
 	"slices"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/size_settings"
 )
 
 // MonitoringConfig says what is counted and sampled, and how long it is kept (MVP-21, D33).
@@ -38,19 +43,19 @@ type MonitoringConfig struct {
 // KeepConfig is how long the numbers are kept, for each of the three fixed resolutions. A
 // coarser one never covers less time than a finer one.
 type KeepConfig struct {
-	TenSecondsHours int `json:"ten_seconds_hours"`
-	MinuteHours     int `json:"minute_hours"`
-	TenMinuteDays   int `json:"ten_minute_days"`
+	TenSeconds caddy.Duration `json:"ten_seconds"`
+	Minute     caddy.Duration `json:"minute"`
+	TenMinutes caddy.Duration `json:"ten_minutes"`
 }
 
 // RequestsConfig is the request ring: single requests in segments of 10 minutes (MVP-22,
 // D35).
 type RequestsConfig struct {
 	Enabled *bool `json:"enabled" caddyfile:"switch"` // default: as the monitoring
-	// KeepHours: retention.raw_ip_days bounds it too, because the ring holds addresses (D66).
-	KeepHours int `json:"keep_hours"`
-	// MaxSizeMB: above it the oldest segments go first.
-	MaxSizeMB int `json:"max_size_mb"`
+	// Keep: storage.keep_raw_ips bounds it too, because the ring holds addresses (D66).
+	Keep caddy.Duration `json:"keep"`
+	// MaxSize: above it the oldest segments go first.
+	MaxSize int64 `json:"max_size" caddyfile:"size"`
 }
 
 // WebsitesConfig bounds what is kept for each website in metrics.db.
@@ -62,9 +67,9 @@ type WebsitesConfig struct {
 	// TopListsActiveCap: only that many websites, the most active ones, have top lists. 0:
 	// every one with numbers of its own.
 	TopListsActiveCap int `json:"top_lists_active_cap"`
-	// MaxSizeMB: above it the oldest buckets of metrics.db go. 0: the size follows from the
+	// MaxSize: above it the oldest buckets of metrics.db go. 0: the size follows from the
 	// other settings.
-	MaxSizeMB int `json:"max_size_mb"`
+	MaxSize int64 `json:"max_size" caddyfile:"size"`
 }
 
 // Values for WebsitesConfig.TopLists.
@@ -76,13 +81,13 @@ const (
 
 // Defaults of what is not set, and the most websites with numbers of their own.
 const (
-	DefaultKeepTenSecondsHours = 6
-	DefaultKeepMinuteHours     = 48
-	DefaultKeepTenMinuteDays   = 14
-	defaultRequestsKeepHours   = 720 // D66: retention.raw_ip_days decides
-	defaultRequestsMaxSizeMB   = 512
-	DefaultMaxTracked          = 32
-	MaxMaxTracked              = 4096
+	DefaultKeepTenSeconds  = caddy.Duration(6 * time.Hour)
+	DefaultKeepMinute      = caddy.Duration(48 * time.Hour)
+	DefaultKeepTenMinutes  = caddy.Duration(14 * duration_settings.Day)
+	defaultRequestsKeep    = caddy.Duration(30 * duration_settings.Day) // D66: storage.keep_raw_ips decides
+	defaultRequestsMaxSize = 512 * size_settings.MiB
+	DefaultMaxTracked      = 32
+	MaxMaxTracked          = 4096
 )
 
 // On reports whether the monitoring runs.
@@ -105,11 +110,11 @@ func (m *MonitoringConfig) SetDefaults() {
 	if m.Host == nil {
 		m.Host = &on
 	}
-	config_defaults.SetIfZero(&m.Keep.TenSecondsHours, DefaultKeepTenSecondsHours)
-	config_defaults.SetIfZero(&m.Keep.MinuteHours, DefaultKeepMinuteHours)
-	config_defaults.SetIfZero(&m.Keep.TenMinuteDays, DefaultKeepTenMinuteDays)
-	config_defaults.SetIfZero(&m.Requests.KeepHours, defaultRequestsKeepHours)
-	config_defaults.SetIfZero(&m.Requests.MaxSizeMB, defaultRequestsMaxSizeMB)
+	config_defaults.SetIfZero(&m.Keep.TenSeconds, DefaultKeepTenSeconds)
+	config_defaults.SetIfZero(&m.Keep.Minute, DefaultKeepMinute)
+	config_defaults.SetIfZero(&m.Keep.TenMinutes, DefaultKeepTenMinutes)
+	config_defaults.SetIfZero(&m.Requests.Keep, defaultRequestsKeep)
+	config_defaults.SetIfZero(&m.Requests.MaxSize, defaultRequestsMaxSize)
 	config_defaults.SetIfZero(&m.Websites.MaxTracked, DefaultMaxTracked)
 	config_defaults.SetIfZero(&m.Websites.TopLists, TopListsFull)
 }
@@ -120,8 +125,8 @@ func (m *MonitoringConfig) Check() error {
 		return err
 	}
 	k := m.Keep
-	if k.TenSecondsHours > k.MinuteHours || k.MinuteHours > k.TenMinuteDays*24 {
-		return invalid("keep", "ten_seconds_hours <= minute_hours <= ten_minute_days*24 required")
+	if k.TenSeconds > k.Minute || k.Minute > k.TenMinutes {
+		return invalid("keep", "ten_seconds <= minute <= ten_minutes required")
 	}
 	if e := m.Requests.Enabled; e != nil && *e && !m.On() {
 		return contract.Errf(contract.CodeConfig, "monitoring.requests needs monitoring, which is off")
@@ -138,18 +143,32 @@ func (m *MonitoringConfig) checkLimits() error {
 		key             string
 		value, min, max int
 	}{
-		{"keep.ten_seconds_hours", m.Keep.TenSecondsHours, 1, 24},
-		{"keep.minute_hours", m.Keep.MinuteHours, 6, 168},
-		{"keep.ten_minute_days", m.Keep.TenMinuteDays, 1, 90},
-		{"requests.keep_hours", m.Requests.KeepHours, 1, 720},
-		{"requests.max_size_mb", m.Requests.MaxSizeMB, 16, 4096},
 		{"websites.max_tracked", m.Websites.MaxTracked, 1, MaxMaxTracked},
 		{"websites.top_lists_active_cap", m.Websites.TopListsActiveCap, 0, MaxMaxTracked},
-		{"websites.max_size_mb", m.Websites.MaxSizeMB, 0, 65536},
 	} {
 		if n.value < n.min || n.value > n.max {
 			return invalid(n.key, "%d is not between %d and %d", n.value, n.min, n.max)
 		}
+	}
+	for _, k := range []struct {
+		key               string
+		set               caddy.Duration
+		unit, least, most time.Duration
+	}{
+		{"keep.ten_seconds", m.Keep.TenSeconds, time.Hour, time.Hour, duration_settings.Day},
+		{"keep.minute", m.Keep.Minute, time.Hour, 6 * time.Hour, 7 * duration_settings.Day},
+		{"keep.ten_minutes", m.Keep.TenMinutes, duration_settings.Day, duration_settings.Day, 90 * duration_settings.Day},
+		{"requests.keep", m.Requests.Keep, time.Hour, time.Hour, 30 * duration_settings.Day},
+	} {
+		if err := duration_settings.Check(k.set, k.unit, k.least, k.most); err != nil {
+			return invalid(k.key, "%v", err)
+		}
+	}
+	if err := size_settings.Check(m.Requests.MaxSize, 16e6, 4*size_settings.GiB); err != nil {
+		return invalid("requests.max_size", "%v", err)
+	}
+	if err := size_settings.Check(m.Websites.MaxSize, 0, 64*size_settings.GiB); err != nil {
+		return invalid("websites.max_size", "%v", err)
 	}
 	if t := m.Websites.TopLists; !slices.Contains([]string{TopListsFull, TopListsSmall, TopListsOff}, t) {
 		return invalid("websites.top_lists", "%q is not full, small or off", t)
@@ -194,14 +213,14 @@ func (m *MonitoringConfig) ChangedKeys(next *MonitoringConfig) (keys []string) {
 		{"enabled", m.On() == next.On()},
 		{"host", (m.Host == nil || *m.Host) == (next.Host == nil || *next.Host)},
 		{"interfaces", slices.Equal(m.Interfaces, next.Interfaces)},
-		{"keep.minute_hours", m.Keep.MinuteHours == next.Keep.MinuteHours},
-		{"keep.ten_minute_days", m.Keep.TenMinuteDays == next.Keep.TenMinuteDays},
-		{"keep.ten_seconds_hours", m.Keep.TenSecondsHours == next.Keep.TenSecondsHours},
+		{"keep.minute", m.Keep.Minute == next.Keep.Minute},
+		{"keep.ten_minutes", m.Keep.TenMinutes == next.Keep.TenMinutes},
+		{"keep.ten_seconds", m.Keep.TenSeconds == next.Keep.TenSeconds},
 		{"mounts", slices.Equal(m.Mounts, next.Mounts)},
 		{"requests.enabled", (m.Requests.Enabled == nil || *m.Requests.Enabled) == (next.Requests.Enabled == nil || *next.Requests.Enabled)},
-		{"requests.keep_hours", m.Requests.KeepHours == next.Requests.KeepHours},
-		{"requests.max_size_mb", m.Requests.MaxSizeMB == next.Requests.MaxSizeMB},
-		{"websites.max_size_mb", m.Websites.MaxSizeMB == next.Websites.MaxSizeMB},
+		{"requests.keep", m.Requests.Keep == next.Requests.Keep},
+		{"requests.max_size", m.Requests.MaxSize == next.Requests.MaxSize},
+		{"websites.max_size", m.Websites.MaxSize == next.Websites.MaxSize},
 		{"websites.max_tracked", m.Websites.MaxTracked == next.Websites.MaxTracked},
 		{"websites.top_lists", m.Websites.TopLists == next.Websites.TopLists},
 		{"websites.top_lists_active_cap", m.Websites.TopListsActiveCap == next.Websites.TopListsActiveCap},

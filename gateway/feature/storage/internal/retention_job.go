@@ -14,11 +14,11 @@ import (
 // retentionJob is the background work that deletes what schild.db and the audit log keep
 // longer than the settings allow:
 //
-//   - addresses are shortened after retention.raw_ip_days
+//   - addresses are shortened after storage.keep_raw_ips
 //   - events, incidents and summaries go after their days
 //   - what ended goes too: exceptions, sessions, kept blocks, own IPs
-//   - above retention.max_size_mb the oldest rows go first (ADR-0011)
-//   - audit entries go after audit_log.keep_days
+//   - above storage.max_size the oldest rows go first (ADR-0011)
+//   - audit entries go after audit_log.keep
 //
 // How the rows are found and deleted is in package store. The request ring and the
 // numbers of the monitoring are files of their own and look after themselves.
@@ -45,7 +45,7 @@ func newRetentionJob(st *store.Store, settings func() retention.RetentionInForce
 // Run.
 func (r *retentionJob) UseAuditLog(audit audit_log.AuditLog) { r.audit = audit }
 
-// SizeCapUnreachable reports that schild.db stays above retention.max_size_mb
+// SizeCapUnreachable reports that schild.db stays above storage.max_size
 // although everything that may go is gone (hint store_cap_unreachable, ADR-0011).
 func (r *retentionJob) SizeCapUnreachable() bool { return r.sizeCapUnreachable.Load() }
 
@@ -116,12 +116,12 @@ func (r *retentionJob) noteSizeCap(res *store.CapResult, now time.Time) {
 	r.sizeCapUnreachable.Store(res.Unreachable)
 	if res.Unreachable && now.Sub(r.sizeCapWarnedAt) >= time.Hour {
 		r.sizeCapWarnedAt = now
-		r.log.Warn("schild.db stays above retention.max_size_mb: every value class is at its floor of newest rows (store_cap_unreachable)",
+		r.log.Warn("schild.db stays above storage.max_size: every value class is at its floor of newest rows (store_cap_unreachable)",
 			"used_bytes", res.UsedAfter, "cap_bytes", res.CapBytes)
 	}
 }
 
-// deleteOldAuditEntries follows audit_log.keep_days (contracts/audit.md section 6), not
+// deleteOldAuditEntries follows audit_log.keep (contracts/audit.md section 6), not
 // the settings of the retention.
 func (r *retentionJob) deleteOldAuditEntries(ctx context.Context) {
 	n, err := r.audit.Retain(ctx)
@@ -130,7 +130,7 @@ func (r *retentionJob) deleteOldAuditEntries(ctx context.Context) {
 		return
 	}
 	if n > 0 {
-		r.log.Info("audit log: entries past audit_log.keep_days deleted", "deleted", n)
+		r.log.Info("audit log: entries past audit_log.keep deleted", "deleted", n)
 	}
 }
 

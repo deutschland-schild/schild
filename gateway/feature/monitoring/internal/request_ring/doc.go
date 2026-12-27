@@ -16,7 +16,7 @@
 //	    history. Then it keeps some of the visitors, with all their requests
 //	  - pinned segment: has all requests of a visitor from 5 min before to 5 min after an
 //	    incident or alert
-//	  - compressed segments: the oldest are deleted after keep_hours or above max_size_mb
+//	  - compressed segments: the oldest are deleted after keep or above max_size
 //
 // A record has the address and the user agent, but no query string, no cookie and no full
 // referrer (contract/requests). The key of a visitor is an HMAC. Its secret is only in

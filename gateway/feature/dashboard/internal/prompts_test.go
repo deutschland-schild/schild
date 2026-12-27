@@ -24,7 +24,7 @@ func TestNoPasswordPrompt(t *testing.T) {
 		method, path string
 		body         map[string]any
 	}{
-		{"PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}, "confirm": confirm}},
+		{"PATCH", "/settings", map[string]any{"storage": map[string]any{"keep_raw_ips_days": 3}, "confirm": confirm}},
 		{"POST", "/agents/enrolments", map[string]any{"confirm": confirm}},
 		{"POST", "/agents/x/confirm", map[string]any{"fingerprint": "sha256:x", "confirm": confirm}},
 		{"POST", "/agents/x/revoke", map[string]any{"confirm": confirm}},

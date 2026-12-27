@@ -613,7 +613,7 @@ export function needsRequestRing(filters: string[]): boolean {
 /** Metrics a single filter answers from the rings over every range (D36). */
 export const FILTERABLE = new Set(['traffic.requests', 'traffic.stopped', 'traffic.would_block', 'traffic.detections'])
 const BAD_METRICS = new Set(['traffic.stopped', 'traffic.would_block', 'traffic.detections', 'traffic.blocked_waf', 'traffic.blocked_behaviour', 'traffic.rate_limited'])
-/** The mock ring keeps 48 h (a gateway with keep_hours 48 or raw_ip_days 2; D66 default is 14 days). */
+/** The mock ring keeps 48 h (a gateway with requests.keep 48h or storage.keep_raw_ips 2d; D66 default is 14 days). */
 export const REQUEST_RING_MS = 48 * 3600_000
 
 const ESTIMATED = new Set<BreakdownDimension>(['path', 'asn', 'referrer', 'rule'])
@@ -967,7 +967,7 @@ function snapshot(m: MonitoringMock, now: number): ServerSnapshot {
       events_dropped_1h: m.scenario === 'degraded' ? 1_080 : 0,
       eval_slots_used: Math.round(16 * gauge(m, 'schild.eval_slots_used', s)!),
       eval_slots_max: 16,
-      // retention.max_size_mb 1000 (in MiB); degraded: above the cap it cannot reach (store_cap_unreachable).
+      // storage.max_size 1000MiB; degraded: above the cap it cannot reach (store_cap_unreachable).
       store_bytes: m.scenario === 'degraded' ? 1_090_000_000 : 2.1e8,
       store_max_bytes: 1_048_576_000,
       metrics_store_bytes: 2.6e7,

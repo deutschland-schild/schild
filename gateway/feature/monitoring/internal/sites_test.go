@@ -77,7 +77,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 	var m *Monitor
 	for {
 		var err error
-		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes},
 			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, RunningWebsites: testSites(t)}, now.Add(-time.Second))
 		if err != nil {
 			t.Fatal(err)
@@ -241,7 +241,7 @@ func TestMonitorPerWebsite(t *testing.T) {
 // over the steps its ring has so far (MonitoringNow: window_s is 60).
 func TestSiteNowInItsFirstMinute(t *testing.T) {
 	now := time.Now().UTC().Truncate(10 * time.Minute).Add(-30 * time.Minute)
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes},
 		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, RunningWebsites: testSites(t)}, now.Add(-time.Second))
 	if err != nil {
 		t.Fatal(err)

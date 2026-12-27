@@ -56,7 +56,7 @@ func (r *RequestRing) ByIP(ctx context.Context, ip netip.Addr, limit int, now ti
 }
 
 // pinnedMatching reads the pinned context segments. They hold more than a
-// query sees: sampled requests and anything older than keep_hours (FEAT-12, FEAT-11).
+// query sees: sampled requests and anything older than keep (FEAT-12, FEAT-11).
 func (r *RequestRing) pinnedMatching(ctx context.Context, f *reqring.Filter) ([]cr.Record, error) {
 	if err := r.lockForQuery(ctx); err != nil {
 		return nil, err

@@ -45,7 +45,7 @@ type Event struct {
 	Outcome         string `json:"outcome,omitempty"`
 	ClientPseudonym string `json:"client_pseudonym,omitempty"`
 	ClientNet       string `json:"client_net,omitempty"`
-	// IP is the client address as stored: gone after retention.raw_ip_days.
+	// IP is the client address as stored: gone after storage.keep_raw_ips.
 	IP        string             `json:"ip,omitempty"`
 	Geo       *Geo               `json:"geo,omitempty"`
 	Method    string             `json:"method,omitempty"`

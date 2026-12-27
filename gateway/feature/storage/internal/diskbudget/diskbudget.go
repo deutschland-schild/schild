@@ -2,7 +2,7 @@
 // section 2): the sum of every bound schild keeps on data_dir, compared
 // with the file system of data_dir and with what the bounded files use
 // now. `schild preflight` and `schild run` refuse to start when the budget
-// exceeds the file system (contract code config, /retention/max_size_mb);
+// exceeds the file system (contract code config, /storage/max_size);
 // the running gateway raises the hint storage_budget when filling the
 // bounds would eat the reserve.
 package diskbudget
@@ -20,7 +20,7 @@ import (
 )
 
 // refusalPointer is the JSON pointer of the refusal.
-const refusalPointer = "/retention/max_size_mb"
+const refusalPointer = "/storage/max_size"
 
 // boundedFiles are the files below data_dir whose bounds make up the
 // budget (the event store and the metric rings with their WALs). The FEAT-11
@@ -76,7 +76,7 @@ func (f Figures) Err() error {
 	if f.Verdict != storage.BudgetError {
 		return nil
 	}
-	return contract.Errf(contract.CodeConfig, "storage budget %s (storage.retention.max_size_mb + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower storage.retention.max_size_mb, monitoring.requests.max_size_mb or hot_path.body.max_in_flight_size",
+	return contract.Errf(contract.CodeConfig, "storage budget %s (storage.max_size + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower storage.max_size, monitoring.requests.max_size or hot_path.body.max_in_flight_size",
 		MiB(f.BudgetBytes), MiB(f.MetricsBoundBytes), f.RequestsMaxSizeMB, MiB(f.BodySpoolBytes), f.Path, MiB(f.TotalBytes)).WithPointer(refusalPointer)
 }
 

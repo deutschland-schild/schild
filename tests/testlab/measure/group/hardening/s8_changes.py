@@ -194,7 +194,7 @@ def fresh_while_down(lab):
     d1 = ds[0]
     X1, X2, AL = "203.0.113.71", "203.0.113.72", "192.0.2.171"
     s = [d1.block(X1)[0], d1.block(X2)[0], d1.call("POST", "/allowlist", {"ip": AL, "label": "c", "level": "no_block"})[0],
-         d1.call("PATCH", "/settings", {"retention": {"events_days": 44}})[0]]
+         d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 44}})[0]]
     before = snapshot(d1)
     out["c1_alone"] = {"ready_s": r and round(r, 2), "writes": s, "state": before}
     c1.term()
@@ -639,8 +639,8 @@ def regression(lab):
     metric(lab, "block_all_nodes_p95", p95b, "s", nodes=3)
     metric(lab, "lift_all_nodes_p95", p95l, "s", nodes=3)
     # settings and logins
-    d2.call("PATCH", "/settings", {"retention": {"events_days": 37}})
-    t = wait_for(lambda: all((d.call("GET", "/settings")[1].get("retention") or {}).get("events_days") == 37 for d in ds), 10, 0.05)
+    d2.call("PATCH", "/settings", {"storage": {"keep_events_days": 37}})
+    t = wait_for(lambda: all((d.call("GET", "/settings")[1].get("storage") or {}).get("keep_events_days") == 37 for d in ds), 10, 0.05)
     lab.check("h.settings", "a setting changed on h2 is in force on every node", t is not None, "after %s s" % (t and round(t, 2)))
     f3 = Dash(h3)
     st = f3.login()[0]
@@ -650,7 +650,7 @@ def regression(lab):
     h3.kill9()
     time.sleep(3.0)
     Y, Z = "203.0.113.150", "192.0.2.150"
-    w = [d1.block(Y)[0], d1.call("POST", "/allowlist", {"ip": Z, "label": "h", "level": "no_block"})[0], d2.call("PATCH", "/settings", {"retention": {"events_days": 38}})[0]]
+    w = [d1.block(Y)[0], d1.call("POST", "/allowlist", {"ip": Z, "label": "h", "level": "no_block"})[0], d2.call("PATCH", "/settings", {"storage": {"keep_events_days": 38}})[0]]
     time.sleep(10.0)
     h3.start()
     first = None
@@ -684,7 +684,7 @@ def regression(lab):
             src = ds[k % 3]
             src.block("198.51.%d.%d" % (100 + (k // 250) % 3, k % 250 + 1), duration=3600)
             if k % 25 == 0:
-                src.call("PATCH", "/settings", {"retention": {"events_days": 30 + k % 20}})
+                src.call("PATCH", "/settings", {"storage": {"keep_events_days": 30 + k % 20}})
             wrote[0] += 1
             time.sleep(0.1)
     th = threading.Thread(target=stream, daemon=True)

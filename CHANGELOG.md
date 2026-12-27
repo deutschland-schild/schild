@@ -45,7 +45,8 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `waiting_page.enabled` | `hot_path.waiting_page` |
   | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` is `mode`, `crowdsec.interval_s` is `auto_update_interval`, `crowdsec.settling_s` is `settling` |
   | `listen.dashboard`, `listen.metrics` | `dashboard.listen`, `metrics.listen` |
-  | `retention`, `audit` | `storage.retention`, `audit_log` |
+  | `retention` | `storage`. `raw_ip_days`, `events_days` and `summaries_days` are `keep_raw_ips`, `keep_events` and `keep_summaries` (`14d`), `max_size_mb` is `max_size` (`100MiB`) |
+  | `audit` | `audit_log`. `keep_days: 365` is `keep 365d` |
   | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
   | `allowlist` (a list) | `allowlist`, one block `entries` each |
   | `behaviour`, `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | the same name |
@@ -111,6 +112,11 @@ A mode that only detects is called `detect` everywhere: in the Caddyfile, the AP
 - **Breaking:** changes of the rule repositories made in the dashboard or by an agent before the update are not applied, the paranoia level and the threshold of the CRS included: `schild.db` holds them with `state`. The Caddyfile and the defaults count until they are set again. Update all gateways of a cluster: a gateway of an earlier release and one of this release refuse each other's settings where the words differ.
 - **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.
 
+### Breaking: one word for how long data is kept
+
+- **Breaking:** both APIs have the section `storage` in place of `retention` in the settings, with `keep_raw_ips_days`, `keep_events_days`, `keep_summaries_days` and `max_size_mb`. The first three were `raw_ip_days`, `events_days` and `summaries_days`. In the status of the agent API `monitoring.keep.ten_minute_days` is `ten_minutes_days`. The audit log names the setting `storage` and its fields `/storage/keep_events_days`.
+- **Breaking:** days that were changed in the dashboard before the update are not applied: `schild.db` holds them with the old words. The defaults count, 14 days for addresses and events. Set shorter or longer times again in the dashboard or in the Caddyfile.
+
 ### Breaking: websites added over `/api/v0/routes`
 
 - **Breaking:** these websites are stored in `schild.db`. The files `routes.json` and `routes-handover.json` in the data directory are not read any more, and nothing is taken over from them. Set each website again with `PUT /api/v0/routes/{id}` after the update, then delete the two files.
@@ -138,7 +144,7 @@ A mode that only detects is called `detect` everywhere: in the Caddyfile, the AP
 - The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `raw_ip_days` and `events_days` of `storage.retention`. Which modules run is fixed too.
+- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.

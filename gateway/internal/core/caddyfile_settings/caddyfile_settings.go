@@ -354,11 +354,6 @@ func scalar(d *caddyfile.Dispenser, key string, s setting) (any, error) {
 			return nil, d.Errf("%s is a number, not %q", key, word)
 		}
 		return n, nil
-	case reflect.Interface: // a number or a word, such as audit_log.keep_days
-		if n, err := strconv.ParseInt(word, 10, 64); err == nil {
-			return n, nil
-		}
-		return word, nil
 	}
 	return nil, d.Errf("%s cannot be set in a Caddyfile (%s)", key, t)
 }

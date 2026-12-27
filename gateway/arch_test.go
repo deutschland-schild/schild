@@ -384,6 +384,8 @@ var moduleImportsForNow = map[string]string{
 // The harness of the tests looks into every module. No build has it, because only tests
 // import it.
 func TestModuleImports(t *testing.T) {
+	// The settings of the storage lie with what people change of them in the dashboard.
+	const settingsOfTheStorage = "feature/storage/retention"
 	const harness = "internal/apptest"
 	used := map[string]bool{}
 	for _, root := range slices.Concat(codeFolders, []string{"caddyplugin", "cmd"}) {
@@ -402,7 +404,7 @@ func TestModuleImports(t *testing.T) {
 					t.Errorf("%s: only tests import %s", path, target)
 				}
 				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" &&
-					!(pkgRel == own+"/config" && target == "github.com/caddyserver/caddy/v2") {
+					!((pkgRel == own+"/config" || pkgRel == settingsOfTheStorage) && target == "github.com/caddyserver/caddy/v2") {
 					t.Errorf("%s: only %s/caddymodule imports Caddy (config: caddy/v2 for caddy.Duration)", path, own)
 				}
 				target, ours := strings.CutPrefix(target, modulePrefix)

@@ -22,11 +22,11 @@ Unbounded log/event databases silently fill root partitions on small VPS instanc
    - Older binaries refuse newer database schema versions.
    - `metrics.db` recreates cleanly on layout change (aggregates only); `audit.db` creates tables idempotently.
 2. **Explicit operational disk budget (`contract/storage`, `gateway/internal/platform/diskbudget`):**
-   - `schild preflight` and `schild run` compute worst-case disk usage across `schild.db` (`retention.max_size_mb` + 10% + WALs), `metrics.db` (`MetricsBoundBytes`), `monitoring.requests.max_size_mb`, and `tmp/`, and refuse startup if the budget exceeds filesystem capacity.
+   - `schild preflight` and `schild run` compute worst-case disk usage across `schild.db` (`storage.max_size` + 10% + WALs), `metrics.db` (`MetricsBoundBytes`), `monitoring.requests.max_size`, and `tmp/`, and refuse startup if the budget exceeds filesystem capacity.
    - Runtime checks raise `storage_budget` and `disk_fill_projection` (<14 days left) health hints.
-   - When `schild.db` hits `retention.max_size_mb`, eviction follows strict priority: agent call log first, then oldest unremarkable events, preserving active blocks and settings.
+   - When `schild.db` hits `storage.max_size`, eviction follows strict priority: agent call log first, then oldest unremarkable events, preserving active blocks and settings.
 3. **Audit log isolated from operational eviction (`contracts/audit.md`):**
-   - `audit.db` is stored separately, has **no size cap** (excluded from the operational disk budget; raises `audit_size` hint at `1 GiB`), and retains change entries for `audit.keep_days` (default `365`, configurable up to `unlimited`) so traffic floods cannot erase administrative history.
+   - `audit.db` is stored separately, has **no size cap** (excluded from the operational disk budget; raises `audit_size` hint at `1 GiB`), and retains change entries for `audit_log.keep` (default `365d`, configurable up to `unlimited`) so traffic floods cannot erase administrative history.
 
 ## Consequences
 
@@ -37,7 +37,7 @@ Unbounded log/event databases silently fill root partitions on small VPS instanc
 ## Alternatives Considered
 
 - **Downward (reversible) migrations:** Rejected because lossy schema evolutions rarely reverse cleanly; a full pre-upgrade `VACUUM INTO` backup is simpler and more reliable for rollback.
-- **Capping `audit.db` inside `retention.max_size_mb`:** Rejected because a high-volume attack or noisy API caller could overwrite administrative audit evidence.
+- **Capping `audit.db` inside `storage.max_size`:** Rejected because a high-volume attack or noisy API caller could overwrite administrative audit evidence.
 
 ## Notes
 

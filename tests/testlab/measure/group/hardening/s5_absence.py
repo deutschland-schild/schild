@@ -62,8 +62,8 @@ def run(lab):
               and lifted_now["B0"] == [200, 200] and lifted_now["B2 after 1.5 s"] == [200, 200],
               "unblock of the older block %s; incident of a2's block known on a1 after %s s; unblock on a1 answered %s; requests of the addresses on a1, a2: %s" % (
                   st_u0, known and round(known, 2), st_u2, lifted_now))
-    d1.call("PATCH", "/settings", {"retention": {"events_days": 55}})
-    d2.call("PATCH", "/settings", {"retention": {"summaries_days": 222}})
+    d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 55}})
+    d2.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 222}})
     d2.call("POST", "/behaviour/rate-limits", {"route": "/away/**", "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "made-while-away"})
     d1.call("POST", "/allowlist", {"ip": "192.0.2.11", "label": "made while away", "level": "no_block"})
     st_del = d2.call("DELETE", "/allowlist/%s" % a0.get("id"))[0] if isinstance(a0, dict) else "no id"
@@ -115,8 +115,8 @@ def run(lab):
     t, snaps = wait_same(ds, 30)
     s0 = snaps[0]
     want = {"allowlist entry removed while away stays removed": "192.0.2.10" not in s0["allowlist"], "allowlist entry made while away": "192.0.2.11" in s0["allowlist"],
-            "limit made while away": "made-while-away" in s0["limits"], "events_days 55": (s0["retention"] or {}).get("events_days") == 55,
-            "summaries_days 222": (s0["retention"] or {}).get("summaries_days") == 222, "blocks": s0["blocks"] == sorted([B1, B3, B4])}
+            "limit made while away": "made-while-away" in s0["limits"], "keep_events_days 55": (s0["storage"] or {}).get("keep_events_days") == 55,
+            "keep_summaries_days 222": (s0["storage"] or {}).get("keep_summaries_days") == 222, "blocks": s0["blocks"] == sorted([B1, B3, B4])}
     lab.check("a.return", "the three nodes end with the same state, the one the two had", t is not None and all(want.values()),
               "same after %s s; %s; %s" % (t and round(t, 2), diff_snaps(names, snaps), {k: v for k, v in want.items() if not v} or "every change of the absence holds"), kill="weakens")
     # the requests it missed

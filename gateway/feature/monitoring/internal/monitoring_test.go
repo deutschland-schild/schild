@@ -194,7 +194,7 @@ func TestRecordDoesNotAllocate(t *testing.T) {
 
 func newTestMonitor(t *testing.T, now time.Time) *Monitor {
 	t.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: monitoring_config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: monitoring_config.KeepConfig{TenSeconds: monitoring_config.DefaultKeepTenSeconds, Minute: monitoring_config.DefaultKeepMinute, TenMinutes: monitoring_config.DefaultKeepTenMinutes},
 		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueUsed: 3, EventQueueCapacity: 8192, EvalSlotsUsed: 1, EvalSlotsMax: 16, StoreBytes: 1 << 20, StoreMaxBytes: 500 << 20}

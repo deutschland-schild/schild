@@ -1,10 +1,10 @@
 {
   "profile": "test",
-  "retention": {
-    "raw_ip_days": 7,
-    "events_days": 14,
+  "storage": {
+    "keep_raw_ips_days": 7,
+    "keep_events_days": 14,
     "max_size_mb": 100,
-    "summaries_days": 90,
+    "keep_summaries_days": 90,
     "fixed": []
   }
 }

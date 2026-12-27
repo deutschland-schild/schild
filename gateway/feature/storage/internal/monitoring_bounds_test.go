@@ -30,10 +30,10 @@ func TestMonitoringBounds(t *testing.T) {
 		requestsMB int
 	}{
 		`{"monitoring": {}}`: {true, 512},
-		`{"monitoring": {"requests": {"max_size_mb": 64}}}`: {true, 64},
-		`{"monitoring": {"requests": {"enabled": false}}}`:  {true, 0},
-		`{"monitoring": {"enabled": false}}`:                {false, 0},
-		`{"waf": {}}`:                                       {true, 512}, // not named, so it runs with its defaults
+		`{"monitoring": {"requests": {"max_size": 67108864}}}`: {true, 64},
+		`{"monitoring": {"requests": {"enabled": false}}}`:     {true, 0},
+		`{"monitoring": {"enabled": false}}`:                   {false, 0},
+		`{"waf": {}}`:                                          {true, 512}, // not named, so it runs with its defaults
 	} {
 		b, err := bounds("caddy.json", `{"apps": {"schild": {"modules": `+modules+`}}}`)
 		if err != nil || (b.MetricsBoundBytes(1) > 0) != want.metrics || b.RequestsMaxSizeMB != want.requestsMB {
@@ -41,8 +41,8 @@ func TestMonitoringBounds(t *testing.T) {
 		}
 	}
 	for modules, key := range map[string]string{
-		`{"monitoring": {"requests": {"max_size_mb": 4097}}}`: "monitoring.requests.max_size_mb",
-		`{"monitoring": {"max_size": 1}}`:                     "max_size",
+		`{"monitoring": {"requests": {"max_size": 4294967297}}}`: "monitoring.requests.max_size",
+		`{"monitoring": {"max_size": 1}}`:                        "max_size",
 	} {
 		if _, err := bounds("caddy.json", `{"apps": {"schild": {"modules": `+modules+`}}}`); err == nil || !strings.Contains(err.Error(), key) {
 			t.Errorf("%s: %v, want an error that names %s", modules, err, key)

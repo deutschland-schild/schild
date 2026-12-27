@@ -58,7 +58,6 @@ type settings struct {
 	Factor  *float64 `json:"factor,omitempty"`
 	Hosts   []string `json:"hosts"`
 	State   state    `json:"state,omitzero" caddyfile:"dashboard"`
-	Keep    any      `json:"keep"`
 	TLS     struct {
 		Cert string `json:"cert"`
 	} `json:"tls"`
@@ -123,8 +122,6 @@ func TestRead(t *testing.T) {
 		"a size, later":    {"mod {\nmax_size dashboard\n}", `{}`},
 		"reads itself":     {"mod {\nstate detect\n}", `{"state":"detect"}`},
 		"dashboard":        {"mod {\nstate dashboard\nminutes dashboard\nlisten x\n}", `{"listen":"x"}`},
-		"a number or word": {"mod {\nkeep unlimited\n}", `{"keep":"unlimited"}`},
-		"a number":         {"mod {\nkeep 30\n}", `{"keep":30}`},
 		"a struct":         {"mod {\ntls {\ncert /c\n}\nminutes 1\n}", `{"minutes":1,"tls":{"cert":"/c"}}`},
 		"a map":            {"mod {\nheaders {\nX-A b\n}\n}", `{"headers":{"X-A":"b"}}`},
 		"a map of structs": {"mod {\nlimits {\nlogin {\nip 1\n}\n}\n}", `{"limits":{"login":{"ip":"1"}}}`},

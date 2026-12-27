@@ -403,15 +403,15 @@ export function createHandlers(st: MockState, opts: HandlerOptions = {}): HttpHa
       const errors: { pointer: string, detail: string }[] = []
       // D89: there is no mode to set; like the server, an unknown field is refused.
       for (const k of Object.keys(patch)) {
-        if (k !== 'retention') errors.push({ pointer: `/${k}`, detail: 'unbekanntes Feld' })
+        if (k !== 'storage') errors.push({ pointer: `/${k}`, detail: 'unbekanntes Feld' })
       }
-      const r = patch.retention
-      if (r?.raw_ip_days !== undefined && (r.raw_ip_days < 1 || r.raw_ip_days > 30)) errors.push({ pointer: '/retention/raw_ip_days', detail: 'between 1 and 30' })
-      if (r?.events_days !== undefined && (r.events_days < 1 || r.events_days > 90)) errors.push({ pointer: '/retention/events_days', detail: 'between 1 and 90' })
-      if (r?.summaries_days !== undefined && (r.summaries_days < 1 || r.summaries_days > 730)) errors.push({ pointer: '/retention/summaries_days', detail: 'between 1 and 730' })
+      const r = patch.storage
+      if (r?.keep_raw_ips_days !== undefined && (r.keep_raw_ips_days < 1 || r.keep_raw_ips_days > 30)) errors.push({ pointer: '/storage/keep_raw_ips_days', detail: 'between 1 and 30' })
+      if (r?.keep_events_days !== undefined && (r.keep_events_days < 1 || r.keep_events_days > 90)) errors.push({ pointer: '/storage/keep_events_days', detail: 'between 1 and 90' })
+      if (r?.keep_summaries_days !== undefined && (r.keep_summaries_days < 1 || r.keep_summaries_days > 730)) errors.push({ pointer: '/storage/keep_summaries_days', detail: 'between 1 and 730' })
       if (errors.length) return problem(400, 'invalid', 'Ungültige Eingabe', errors)
       const s: Settings = structuredClone(st.settings)
-      if (r) Object.assign(s.retention, r)
+      if (r) Object.assign(s.storage, r)
       st.settings = s
       return json(s)
     })),
@@ -430,7 +430,7 @@ export function createHandlers(st: MockState, opts: HandlerOptions = {}): HttpHa
         incidents: [...new Set(evs.map(e => e.summary.incident).filter(Boolean) as string[])],
         first_seen: times.length ? iso(Math.min(...times)) : null,
         last_seen: last ? iso(last) : null,
-        ip_truncated_after: last ? iso(last + st.settings.retention.raw_ip_days * 24 * 3600_000) : null,
+        ip_truncated_after: last ? iso(last + st.settings.storage.keep_raw_ips_days * 24 * 3600_000) : null,
         allowlisted: st.allowlist.some(a => a.ip === ip),
       })
     })),

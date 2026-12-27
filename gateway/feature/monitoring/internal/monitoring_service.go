@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
@@ -17,6 +18,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/config"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // MonitoringService is the monitoring of one config: it tells the counting, which
@@ -103,7 +105,9 @@ func (m *MonitoringService) Requests() monitoring.Requests {
 
 func (m *MonitoringService) Settings() monitoring.Settings {
 	cfg := &m.state.settings
-	return monitoring.Settings{Enabled: cfg.On(), Host: cfg.HostOn(), Keep: monitoring.Keep(cfg.Keep), RequestsKeepHours: cfg.Requests.KeepHours}
+	return monitoring.Settings{Enabled: cfg.On(), Host: cfg.HostOn(), RequestsKeepHours: duration_settings.In(cfg.Requests.Keep, time.Hour), Keep: monitoring.Keep{
+		TenSecondsHours: duration_settings.In(cfg.Keep.TenSeconds, time.Hour), MinuteHours: duration_settings.In(cfg.Keep.Minute, time.Hour),
+		TenMinutesDays: duration_settings.In(cfg.Keep.TenMinutes, duration_settings.Day)}}
 }
 
 func (m *MonitoringService) StorageBounds() monitoring.StorageBounds {

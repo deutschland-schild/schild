@@ -22,7 +22,7 @@ const LOG_OTHER = '9f8e7d6c5b4a3021'
 const SESSION_NOW = '5e1f0a9c'
 const SESSION_BEFORE = '0a1b2c3d'
 const OFFICE = '198.51.100.20'
-/** An event the mock no longer holds: past retention.events_days. */
+/** An event the mock no longer holds: past storage.keep_events. */
 /** The exception of the fixture list, and one that was set from an event and is gone since. An exception is named by its id (D115). */
 export const MOCK_EXCEPTION = exceptionsFixture.items[0]!.id
 export const MOCK_EXCEPTION_FROM_EVENT = 'a32219018c40d362d17c1b3d9ce1fd7d5b6d8ad3066cab448f8514493904571e'
@@ -47,8 +47,8 @@ export function createAuditState(st: Pick<MockState, 'scenario' | 'events' | 'in
     },
     {
       time: isoS(t0 - 28 * MIN), class: 'change', action: 'settings.set', operation: 'dashboard:updateSettings',
-      actor: admin(SESSION_NOW), address: OFFICE, subject: { kind: 'setting', id: 'retention' },
-      change: { fields: [{ field: '/retention/events_days', change: 'changed', before: 30, after: 14 }] },
+      actor: admin(SESSION_NOW), address: OFFICE, subject: { kind: 'setting', id: 'storage' },
+      change: { fields: [{ field: '/storage/keep_events_days', change: 'changed', before: 30, after: 14 }] },
     },
     {
       time: isoS(t0 - 30 * MIN), class: 'access', action: 'session.start', operation: 'dashboard:login',
@@ -100,7 +100,7 @@ export function createAuditState(st: Pick<MockState, 'scenario' | 'events' | 'in
           { field: '/digest', change: 'changed', before: '1f2e3d4c5b6a', after: '6a5b4c3d2e1f' },
           { field: '/geo/ipinfo_key', change: 'changed', hidden: 'secret' },
           { field: '/profile', change: 'changed', hidden: 'unlisted' },
-          { field: '/retention/max_size_mb', change: 'changed', hidden: 'unlisted' },
+          { field: '/storage/max_size_mb', change: 'changed', hidden: 'unlisted' },
         ],
         more_fields: 3,
       },

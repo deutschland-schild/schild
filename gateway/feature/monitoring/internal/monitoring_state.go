@@ -21,6 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // MonitoringState is the counting of one gateway. All of it outlives a reload,
@@ -132,8 +133,8 @@ func (s *MonitoringState) openRing(cfg config.MonitoringConfig) *request_ring.Re
 	}
 	// Opening deletes what is too old. It must not take what the retention that people
 	// have chosen still keeps: load knows it and sets the hours.
-	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: cfg.Requests.KeepHours, PinKeepHours: pinsUntilLoad,
-		MaxBytes: int64(cfg.Requests.MaxSizeMB) << 20, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
+	r, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: c.DataDir, KeepHours: duration_settings.In(cfg.Requests.Keep, time.Hour), PinKeepHours: pinsUntilLoad,
+		MaxBytes: cfg.Requests.MaxSize, Log: c.Log, RobotsDisallowed: s.robotsDisallowed, OnServedHere: s.observers.requestServed,
 		// FEAT-11: every record keeps the real (redacted) path.
 		RawPath: func(string) bool { return true }})
 	if err != nil {
@@ -154,9 +155,9 @@ func (s *MonitoringState) load(c modules.SchildCore, from storage.Storage) {
 	s.storage = from
 	s.storeBytes.Store(from.Database().SizeBytes())
 	if s.ring != nil {
-		// The ring holds addresses (FEAT-11): raw_ip_days bounds it like the events.
+		// The ring holds addresses (FEAT-11): keep_raw_ips bounds it like the events.
 		retention := from.Retention()
-		s.ring.SetKeepHours(min(s.settings.Requests.KeepHours, retention.RawIPDays*24), min(retention.EventsDays, retention.RawIPDays)*24)
+		s.ring.SetKeepHours(min(duration_settings.In(s.settings.Requests.Keep, time.Hour), retention.RawIPDays*24), min(retention.EventsDays, retention.RawIPDays)*24)
 	}
 }
 

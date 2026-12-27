@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // GroupExchanges bring the numbers of each gateway to the others.
@@ -26,7 +27,7 @@ func (m *MonitoringService) SharedRequests() cluster.SharedRequests {
 		return nil
 	}
 	return NewRequestExchange(m.state.ring, func() time.Duration {
-		return time.Duration(min(m.state.settings.Requests.KeepHours, m.storage.Retention().RawIPDays*24)) * time.Hour
+		return time.Duration(min(duration_settings.In(m.state.settings.Requests.Keep, time.Hour), m.storage.Retention().RawIPDays*24)) * time.Hour
 	})
 }
 

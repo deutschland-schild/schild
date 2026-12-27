@@ -35,7 +35,7 @@ func TestPreflightStorageBudget(t *testing.T) {
 		return diskbudget.Figures{Path: dir, TotalBytes: in.FSTotalBytes, AvailBytes: in.FSAvailBytes, BudgetResult: storage.Budget(in)}, nil
 	}
 	var refused *contract.Error
-	if err := check(io.Discard, good, data); !errors.As(err, &refused) || refused.Code != contract.CodeConfig || refused.Pointer != "/retention/max_size_mb" {
+	if err := check(io.Discard, good, data); !errors.As(err, &refused) || refused.Code != contract.CodeConfig || refused.Pointer != "/storage/max_size" {
 		t.Errorf("a budget larger than the disk: %v", err)
 	}
 	if gotWebsites != 1 {

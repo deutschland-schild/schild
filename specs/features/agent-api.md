@@ -26,7 +26,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
   - `firewall:sync`: dedicated to `schild firewall run` long-poll only.
   - `export:read`: dedicated to `GET /agent/v0/monitoring/buckets` only.
 - **Data & safety:** Events, incidents, and requests include full stored client IPs alongside pseudonyms and `/24`/`/48` (filterable by `?ip=`); visitor text is marked `x-untrusted: true`. Rate limits: `requests_per_minute_per_token` (default 120) and `max_concurrent_per_token` (default 2).
-- **Bounded call log:** `schild token log` keeps up to 50,000 rows within `keep_log` (default `30d`), coalesces `429` refusals per token/minute, and evicts before events if `schild.db` hits `retention.max_size_mb`.
+- **Bounded call log:** `schild token log` keeps up to 50,000 rows within `keep_log` (default `30d`), coalesces `429` refusals per token/minute, and evicts before events if `schild.db` hits `storage.max_size`.
 
 ## 3. Interfaces & Configuration
 

@@ -212,7 +212,7 @@ func TestReloadChangesKeepDays(t *testing.T) {
 	if days := state.Keeps(); days != 365 {
 		t.Errorf("%d days without a setting", days)
 	}
-	next := NewAuditLogService(audit_log_config.AuditLogConfig{KeepDays: 14.0}, state, dir)
+	next := NewAuditLogService(audit_log_config.AuditLogConfig{Keep: "14d"}, state, dir)
 	if days := state.Keeps(); days != 365 {
 		t.Errorf("%d days, and the new config does not run yet", days)
 	}

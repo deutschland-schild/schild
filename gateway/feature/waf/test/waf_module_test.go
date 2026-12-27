@@ -134,7 +134,7 @@ func TestInvalidStoredRules(t *testing.T) {
 // stored it in the settings overlay. It is taken over once.
 func TestRulesOfTheOverlay(t *testing.T) {
 	apptest.Parallel(t)
-	const overlay = `{"rules":{"crs":{"mode":"detect","paranoia_level":2}},"retention":{"events_days":9}}`
+	const overlay = `{"rules":{"crs":{"mode":"detect","paranoia_level":2}},"storage":{"keep_events_days":9}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)

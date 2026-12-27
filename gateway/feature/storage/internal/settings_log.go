@@ -49,7 +49,7 @@ func (s *StorageService) sumOfSettings() string {
 	settings := struct {
 		Mode      string                     `json:"mode"`
 		Behaviour *behaviour.SettingsInForce `json:"behaviour"` // null without the module
-		Retention retention.RetentionInForce `json:"retention"`
+		Retention retention.RetentionInForce `json:"storage"`
 	}{Mode: s.core.GatewayMode, Retention: s.Retention()}
 	if s.behaviour != nil {
 		in := s.behaviour.Settings()

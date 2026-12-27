@@ -71,7 +71,7 @@ func seed(t *testing.T, h *apptest.Harness) {
 	h.Visit("GET", "/?q=%27%20OR%201%3D1--", "203.0.113.50", "", "")
 	h.Flush()
 	ctx := context.Background()
-	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, "settings_overlay_v1", []byte(`{"retention":{"events_days":14}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, "settings_overlay_v1", []byte(`{"storage":{"keep_events_days":14}}`)); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()

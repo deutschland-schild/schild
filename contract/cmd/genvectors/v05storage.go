@@ -133,7 +133,7 @@ func genStorageBounds(g *gen) {
 	}
 	ok("budget-default-fits", "D38: defaults (100 MB cap, metrics.db bound 79 MiB without websites, request ring 512 MB) on a 40 GiB disk with 30 GiB free: ok.", budget(100, 79*mib, 512, 40*gib, 30*gib, 50*mib))
 	ok("budget-hint", "D38: a 10 GB cap on a 20 GiB disk with 9 GiB free: growing to the caps would leave less than the 1 GiB reserve: hint storage_budget.", budget(10000, 79*mib, 512, 20*gib, 9*gib, 1*gib))
-	ok("budget-error", "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /retention/max_size_mb).", budget(100000, 79*mib, 512, 20*gib, 15*gib, 0))
+	ok("budget-error", "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /storage/max_size).", budget(100000, 79*mib, 512, 20*gib, 15*gib, 0))
 	ok("budget-reserve-percent", "D38: on a 100 GiB file system the reserve is 5 % (5 GiB), not 1 GiB.", budget(20000, 374*mib, 4096, 100*gib, 30*gib, 2*gib))
 	ok("budget-already-used", "D38: files that already use their caps need nothing more: the free space only has to cover the rest.", budget(1000, 79*mib, 0, 10*gib, 2*gib, 1300*mib))
 

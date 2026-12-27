@@ -8,58 +8,90 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/size_settings"
 )
 
-// RetentionConfig is what the config sets of how long data is kept: the block retention of the
-// module schild.storage. A number of days that it sets is fixed. One it leaves out people can
+// RetentionConfig is what the config sets of how long data is kept: the block storage of the
+// global option schild. A length of time that it sets is fixed. One it leaves out people can
 // change in the dashboard.
 type RetentionConfig struct {
-	RawIPDays     *int `json:"raw_ip_days,omitempty" caddyfile:"dashboard"`
-	EventsDays    *int `json:"events_days,omitempty" caddyfile:"dashboard"`
-	MaxSizeMB     int  `json:"max_size_mb"`
-	SummariesDays *int `json:"summaries_days,omitempty" caddyfile:"dashboard"`
+	KeepRawIPs    *caddy.Duration `json:"keep_raw_ips,omitempty" caddyfile:"dashboard"`
+	KeepEvents    *caddy.Duration `json:"keep_events,omitempty" caddyfile:"dashboard"`
+	KeepSummaries *caddy.Duration `json:"keep_summaries,omitempty" caddyfile:"dashboard"`
+	// MaxSize is how large schild.db gets, in bytes.
+	MaxSize int64 `json:"max_size" caddyfile:"size"`
 }
 
-// RetentionInForce is how long data is kept now. The audit log names the fields as the config
-// does.
+// RetentionInForce is how long data is kept now. The audit log and the APIs name the fields so.
 type RetentionInForce struct {
-	RawIPDays     int `json:"raw_ip_days"`
-	EventsDays    int `json:"events_days"`
+	RawIPDays     int `json:"keep_raw_ips_days"`
+	EventsDays    int `json:"keep_events_days"`
 	MaxSizeMB     int `json:"max_size_mb"`
-	SummariesDays int `json:"summaries_days"`
+	SummariesDays int `json:"keep_summaries_days"`
 }
 
-// Defaults of what nobody sets.
+// Defaults of what nobody sets, and the most that can be set.
 const (
 	defaultRawIPDays     = 14 // as long as its event (D51)
 	defaultEventsDays    = 14
-	defaultMaxSizeMB     = 100
+	defaultMaxSize       = 100 * size_settings.MiB
 	defaultSummariesDays = 90
+
+	maxRawIPDays     = 30
+	maxEventsDays    = 90
+	maxSummariesDays = 730
 )
 
 // ErrSetInConfig refuses a change of a value the config sets: it can only be changed there.
 var ErrSetInConfig = errors.New("set in the Caddyfile (module storage), and can only be changed there")
 
-// SetDefaults fills in the size. The days stay as they are, see RetentionConfig.
+// SetDefaults fills in the size. The other fields stay as they are, see RetentionConfig.
 func (file *RetentionConfig) SetDefaults() {
-	config_defaults.SetIfZero(&file.MaxSizeMB, defaultMaxSizeMB)
+	config_defaults.SetIfZero(&file.MaxSize, defaultMaxSize)
 }
 
 // Check refuses values out of their range. Call it after SetDefaults.
 func (file RetentionConfig) Check() error {
-	if file.MaxSizeMB < 10 || file.MaxSizeMB > 100000 {
-		return invalid("max_size_mb", "%d is not between 10 and 100000", file.MaxSizeMB)
+	if err := size_settings.Check(file.MaxSize, 10e6, 100e9); err != nil {
+		return contract.Errf(contract.CodeConfig, "storage.max_size: %v", err)
 	}
-	return file.fixed().Check()
+	for _, k := range []struct {
+		key  string
+		set  *caddy.Duration
+		days int
+	}{
+		{"keep_raw_ips", file.KeepRawIPs, maxRawIPDays},
+		{"keep_events", file.KeepEvents, maxEventsDays},
+		{"keep_summaries", file.KeepSummaries, maxSummariesDays},
+	} {
+		if k.set == nil {
+			continue
+		}
+		if err := duration_settings.Check(*k.set, duration_settings.Day, duration_settings.Day, time.Duration(k.days)*duration_settings.Day); err != nil {
+			return contract.Errf(contract.CodeConfig, "storage.%s: %v", k.key, err)
+		}
+	}
+	return nil
 }
 
 // fixed are the numbers of days the config sets.
 func (file RetentionConfig) fixed() RetentionRuntimeConfig {
-	return RetentionRuntimeConfig{RawIPDays: file.RawIPDays, EventsDays: file.EventsDays, SummariesDays: file.SummariesDays}
+	return RetentionRuntimeConfig{RawIPDays: inDays(file.KeepRawIPs), EventsDays: inDays(file.KeepEvents), SummariesDays: inDays(file.KeepSummaries)}
+}
+
+func inDays(set *caddy.Duration) *int {
+	if set == nil {
+		return nil
+	}
+	return new(duration_settings.In(*set, duration_settings.Day))
 }
 
 // Fixed are the names of the values nobody can change in the dashboard.
@@ -89,9 +121,9 @@ func (file RetentionConfig) checkRequest(change RetentionRuntimeConfig) error {
 // RetentionConfig counts. The size of schild.db is not among them, because it has to
 // fit the disk of the host (disk budget, ADR-0011).
 type RetentionRuntimeConfig struct {
-	RawIPDays     *int `json:"raw_ip_days,omitempty"`
-	EventsDays    *int `json:"events_days,omitempty"`
-	SummariesDays *int `json:"summaries_days,omitempty"`
+	RawIPDays     *int `json:"keep_raw_ips_days,omitempty"`
+	EventsDays    *int `json:"keep_events_days,omitempty"`
+	SummariesDays *int `json:"keep_summaries_days,omitempty"`
 }
 
 // readRuntimeConfig reads and checks a stored value. It can come from an older version
@@ -100,7 +132,7 @@ func readRuntimeConfig(raw []byte) (RetentionRuntimeConfig, error) {
 	var none, c RetentionRuntimeConfig
 	var values map[string]any
 	if err := json.Unmarshal(raw, &values); err != nil || values == nil {
-		return none, contract.Errf(contract.CodeSchema, "retention: not a JSON object")
+		return none, contract.Errf(contract.CodeSchema, "storage: not a JSON object")
 	}
 	known := func(key string) bool {
 		return slices.ContainsFunc(c.fields(), func(f runtimeField) bool { return f.key == key })
@@ -115,7 +147,7 @@ func readRuntimeConfig(raw []byte) (RetentionRuntimeConfig, error) {
 		}
 	}
 	if err := jsonx.Decode(values, &c); err != nil {
-		return none, contract.Errf(contract.CodeSchema, "retention: %v", err)
+		return none, contract.Errf(contract.CodeSchema, "storage: %v", err)
 	}
 	if err := c.Check(); err != nil {
 		return none, err
@@ -152,7 +184,7 @@ func (c RetentionRuntimeConfig) Check() error {
 // defaults.
 func (file RetentionConfig) with(runtime RetentionRuntimeConfig) RetentionInForce {
 	days := runtime.with(file.fixed())
-	return RetentionInForce{MaxSizeMB: file.MaxSizeMB, RawIPDays: orDefault(days.RawIPDays, defaultRawIPDays),
+	return RetentionInForce{MaxSizeMB: size_settings.InMiB(file.MaxSize), RawIPDays: orDefault(days.RawIPDays, defaultRawIPDays),
 		EventsDays: orDefault(days.EventsDays, defaultEventsDays), SummariesDays: orDefault(days.SummariesDays, defaultSummariesDays)}
 }
 
@@ -171,12 +203,12 @@ type runtimeField struct {
 
 func (c RetentionRuntimeConfig) fields() []runtimeField {
 	return []runtimeField{
-		{"raw_ip_days", c.RawIPDays, 30},
-		{"events_days", c.EventsDays, 90},
-		{"summaries_days", c.SummariesDays, 730},
+		{"keep_raw_ips_days", c.RawIPDays, maxRawIPDays},
+		{"keep_events_days", c.EventsDays, maxEventsDays},
+		{"keep_summaries_days", c.SummariesDays, maxSummariesDays},
 	}
 }
 
 func invalid(key, format string, args ...any) error {
-	return contract.Errf(contract.CodeSchema, "retention."+key+": "+format, args...).WithPointer("/retention/" + key)
+	return contract.Errf(contract.CodeSchema, "storage."+key+": "+format, args...).WithPointer("/storage/" + key)
 }

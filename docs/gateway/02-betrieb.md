@@ -143,7 +143,7 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 | `metrics` | [Adresse der Metriken](#monitoring-und-alarme) | Reload |
 | `monitoring` | Kennzahlen und die Liste der Anfragen | Neustart |
 | `servercheck` | [Server-Check](#server-check-einrichten) | Reload |
-| `storage` | wie lange Ereignisse bleiben (`retention`) | Reload, `raw_ip_days` und `events_days` Neustart |
+| `storage` | wie lange Ereignisse bleiben | Reload, `keep_raw_ips` und `keep_events` Neustart |
 | `waf` | [Regeln](#regeln-einstellen) | Neustart |
 
 Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { … }`. Sie gelten nach einem Neustart:
@@ -514,8 +514,8 @@ So gehst du vor:
 | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode`, `crowdsec.interval_s` heißt `auto_update_interval`, `crowdsec.settling_s` heißt `settling` |
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
-| `retention` | `storage.retention` |
-| `audit` | `audit_log` |
+| `retention` | `storage`: `raw_ip_days`, `events_days` und `summaries_days` heißen `keep_raw_ips`, `keep_events` und `keep_summaries` (`14d`), `max_size_mb` heißt `max_size` (`100MiB`) |
+| `audit` | `audit_log`. `keep_days: 365` heißt `keep 365d` |
 | `agent_api` | `agentapi` |
 | `integration_api` | `integrationapi` |
 | `host_check` | `servercheck` |
@@ -972,17 +972,17 @@ Passwörter, Tokens, Schlüssel und Codes speichert das Protokoll nie im Klartex
 
 ```caddyfile
 audit_log {
-	keep_days 365   # 1 bis 36500, oder unlimited
+	keep 365d   # 1d bis 36500d, oder unlimited
 }
 ```
 
-Das Protokoll liegt in einer eigenen Datei (`audit.db` im Datenverzeichnis). Sie zählt nicht gegen `storage.retention.max_size_mb`, und Schild löscht wegen ihrer Größe keine Einträge. Bei 100 Änderungen am Tag wächst die Datei um rund 36 MB pro Jahr; ab 1 GB zeigt das Dashboard einen Hinweis.
+Das Protokoll liegt in einer eigenen Datei (`audit.db` im Datenverzeichnis). Sie zählt nicht gegen `storage.max_size`, und Schild löscht wegen ihrer Größe keine Einträge. Bei 100 Änderungen am Tag wächst die Datei um rund 36 MB pro Jahr; ab 1 GB zeigt das Dashboard einen Hinweis.
 
 ### IP-Adressen im Protokoll
 
-Ein Protokolleintrag bleibt nach dem Schreiben unverändert. Er enthält die IP-Adresse des Aufrufers sowie Adressen, die per Aktion eingetragen wurden (etwa eine eigene IP). `storage.retention.raw_ip_days` kürzt diese Adressen nicht, und auch das Löschen einer IP-Adresse unter „Datenschutz“ lässt das Protokoll unberührt. Beim Export zu einer IP-Adresse werden die passenden Einträge mit ausgegeben.
+Ein Protokolleintrag bleibt nach dem Schreiben unverändert. Er enthält die IP-Adresse des Aufrufers sowie Adressen, die per Aktion eingetragen wurden (etwa eine eigene IP). `storage.keep_raw_ips` kürzt diese Adressen nicht, und auch das Löschen einer IP-Adresse unter „Datenschutz“ lässt das Protokoll unberührt. Beim Export zu einer IP-Adresse werden die passenden Einträge mit ausgegeben.
 
-Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit_log.keep_days` verkürzen (zum Beispiel auf 14 Tage); danach endet allerdings auch der Änderungsverlauf. Ob das für eine konkrete Löschanfrage ausreicht, entscheidest du je nach Fall.
+Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit_log.keep` verkürzen (zum Beispiel auf 14 Tage); danach endet allerdings auch der Änderungsverlauf. Ob das für eine konkrete Löschanfrage ausreicht, entscheidest du je nach Fall.
 
 ### Kopie in ein Log-System
 
@@ -994,7 +994,7 @@ audit_log {
 }
 ```
 
-Diese Kopie löscht Schild nicht, auch nicht nach Ablauf von `audit_log.keep_days`. Wer `root`-Rechte auf dem Server hat, kann `audit.db` lokal verändern. Nur eine Kopie auf einem separaten System bleibt davon unberührt.
+Diese Kopie löscht Schild nicht, auch nicht nach Ablauf von `audit_log.keep`. Wer `root`-Rechte auf dem Server hat, kann `audit.db` lokal verändern. Nur eine Kopie auf einem separaten System bleibt davon unberührt.
 
 ### Auf dem Server und im Cluster
 
@@ -1005,9 +1005,9 @@ schild audit --token tok_0123456789ab # was ein Token geändert hat
 schild audit check                    # fehlende Nummern im Protokoll melden
 ```
 
-`schild audit check` erkennt, wenn Einträge von Hand aus der Datei entfernt wurden. Die reguläre Bereinigung über `audit_log.keep_days` löscht immer nur die ältesten Einträge und hinterlässt keine Lücken.
+`schild audit check` erkennt, wenn Einträge von Hand aus der Datei entfernt wurden. Die reguläre Bereinigung über `audit_log.keep` löscht immer nur die ältesten Einträge und hinterlässt keine Lücken.
 
-Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der anderen. Jedes Dashboard zeigt die gesamte Liste samt Servername; `audit_log.keep_days` gilt jeweils pro Server.
+Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der anderen. Jedes Dashboard zeigt die gesamte Liste samt Servername; `audit_log.keep` gilt jeweils pro Server.
 
 ## Welche Daten wo bleiben
 
@@ -1039,11 +1039,11 @@ Die mitgelieferten Regeln und der Bot-Katalog aus dem Binary bleiben dann aktiv,
 
 **Was auf dem Server bleibt:**
 
-- Ereignisse mit IP-Adresse und Land. Nach 14 Tagen wird die IP gekürzt (IPv4 auf /24, IPv6 auf /48) und das Ereignis gelöscht; höchstens 100 MB. Alles einstellbar [beim Modul `storage`](#einstellungen-der-module) unter `retention`.
-- Einzelne Anfragen für die Ansicht „Zugriffe“, mit IP-Adresse und Browserkennung, ohne Query-String und Cookies. Sie bleiben so lange wie die vollen IP-Adressen der Ereignisse, ab Werk 14 Tage (`storage.retention.raw_ip_days`), und zusammen höchstens 512 MB; darüber gehen die ältesten zuerst. Einstellen kannst du das mit `monitoring.requests.keep_hours` und `monitoring.requests.max_size_mb`, ganz aus mit `monitoring.requests.enabled` auf `off`. Alle drei stehen [beim Modul `monitoring`](#einstellungen-der-module) und gelten nach einem Neustart.
+- Ereignisse mit IP-Adresse und Land. Nach 14 Tagen wird die IP gekürzt (IPv4 auf /24, IPv6 auf /48) und das Ereignis gelöscht; höchstens 100 MB. Alles einstellbar [beim Modul `storage`](#einstellungen-der-module) mit `keep_raw_ips 7d`, `keep_events 30d`, `keep_summaries 90d` und `max_size 1GB`.
+- Einzelne Anfragen für die Ansicht „Zugriffe“, mit IP-Adresse und Browserkennung, ohne Query-String und Cookies. Sie bleiben so lange wie die vollen IP-Adressen der Ereignisse, ab Werk 14 Tage (`storage.keep_raw_ips`), und zusammen höchstens 512 MB; darüber gehen die ältesten zuerst. Einstellen kannst du das mit `monitoring.requests.keep` und `monitoring.requests.max_size`, ganz aus mit `monitoring.requests.enabled` auf `off`. Alle drei stehen [beim Modul `monitoring`](#einstellungen-der-module) und gelten nach einem Neustart.
 - Zahlen ohne IP-Adressen für Diagramme, Zusammenfassungen 90 Tage.
 - Inhalte von Anfragen speichert Schild nie, Passwörter und Tokens werden geschwärzt.
-- Das [Protokoll](#protokoll-wer-was-geändert-hat) der Änderungen und Anmeldungen, mit den IP-Adressen der Aufrufe. Es bleibt 365 Tage (`audit_log.keep_days`).
+- Das [Protokoll](#protokoll-wer-was-geändert-hat) der Änderungen und Anmeldungen, mit den IP-Adressen der Aufrufe. Es bleibt 365 Tage (`audit_log.keep`).
 
 Im Dashboard unter „Datenschutz“ suchst, exportierst und löschst du alles zu einer IP-Adresse. Mehr im [Datenschutzkonzept](../concept/24-datenschutz.md).
 
@@ -1131,7 +1131,7 @@ Was du beim Betrieb beachten solltest:
 - **OTLP/HTTP (VictoriaLogs, Loki, OTel Collector):** Schild sendet gzip-komprimiertes OTLP/HTTP-JSON (`ExportLogsServiceRequest`) mit `service.name: schild-gateway`, `host.name: <node>` und deinen `resource_attributes`. VictoriaLogs übernimmt diese Resource-Attributes automatisch als Stream-Felder.
 - **NATS:** Schild verbindet sich mit automatischem Reconnect. Ist der Broker beim Start von Schild nicht erreichbar, startet Schild trotzdem und verbindet sich beim nächsten Versand neu. Ereignisse landen unter `<subject_prefix>.events.<kurztyp>` (zum Beispiel `schild.events.request.blocked`), Anfragen unter `<subject_prefix>.requests`.
 - **Im Cluster:** Jeder Server exportiert ausschließlich die Ereignisse und Anfragen, die er selbst bedient hat. Einträge, die ein Server für das Dashboard von anderen Peers nachzieht, werden nicht noch einmal exportiert. Du kannst denselben `export`-Block auf alle Server im Cluster ausrollen; mit `cluster.name_from_host` auf `on` trägt jeder Server automatisch seinen eigenen Namen (`host.name` bzw. `node`).
-- **Datenschutz:** `ip_mode truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`retention`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
+- **Datenschutz:** `ip_mode truncated` (Standard) kürzt IPv4 auf `/24` und IPv6 auf `/48`, `none` lässt das Feld weg, `full` überträgt die vollständige Adresse. Lokale Aufbewahrungsfristen (`storage`) und Löschungen nach Art. 17 DSGVO im Dashboard greifen nicht auf bereits exportierte Daten im Zielsystem.
 
 ## Befehle
 

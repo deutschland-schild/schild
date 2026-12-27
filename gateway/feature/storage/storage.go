@@ -14,7 +14,7 @@ type Storage interface {
 	// reload, and it is open from Build of this module until every other module has
 	// stopped. Who takes it in Connect uses it from Load on.
 	Database() *store.Store
-	// SizeCapUnreachable: schild.db stays above retention.max_size_mb although everything
+	// SizeCapUnreachable: schild.db stays above storage.max_size although everything
 	// that may go is gone (hint store_cap_unreachable, ADR-0011).
 	SizeCapUnreachable() bool
 

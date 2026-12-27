@@ -25,7 +25,7 @@
     { "action": "rate_limit.add", "class": "change", "subject": "rate_limit", "website": "optional", "operations": ["dashboard:createRateLimit"], "fields": ["/route", "/methods", "/limit", "/per", "/burst", "/mode", "/site", "/label"] },
     { "action": "rate_limit.update", "class": "change", "subject": "rate_limit", "website": "optional", "operations": ["dashboard:updateRateLimit"], "fields": ["/route", "/methods", "/limit", "/per", "/burst", "/mode", "/site", "/label"] },
     { "action": "rate_limit.remove", "class": "change", "subject": "rate_limit", "website": "optional", "operations": ["dashboard:deleteRateLimit"], "fields": ["/route", "/methods", "/limit", "/per", "/burst", "/mode", "/site", "/label"] },
-    { "action": "settings.set", "class": "change", "subject": "setting", "website": "none", "operations": ["dashboard:updateSettings"], "fields": ["/retention/*"] },
+    { "action": "settings.set", "class": "change", "subject": "setting", "website": "none", "operations": ["dashboard:updateSettings"], "fields": ["/storage/*"] },
     { "action": "agent_api.set", "class": "change", "subject": "setting", "website": "none", "operations": ["dashboard:setAgentAPI"], "fields": ["/enabled", "/source"] },
     { "action": "host_finding.accept", "class": "change", "subject": "host_finding", "website": "none", "operations": ["dashboard:acceptHostFinding"], "fields": ["/host", "/finding", "/object"] },
     { "action": "host_finding.reopen", "class": "change", "subject": "host_finding", "website": "none", "operations": ["dashboard:reopenHostFinding"], "fields": ["/host", "/finding", "/object"] },

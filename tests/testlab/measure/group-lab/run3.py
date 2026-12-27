@@ -524,8 +524,8 @@ def s14(lab):
         return [req(n.ip, method, path, claim=CLIENT_NET + "77", headers=headers)[0] for n in N]
 
     # --- settings of the dashboard
-    op("14.01", "updateSettings (retention.events_days 33)", lambda a: a.call("PATCH", "/settings", {"retention": {"events_days": 33}}),
-       lambda d, i: J(d, "/settings").get("retention", {}).get("events_days") == 33)
+    op("14.01", "updateSettings (storage.keep_events_days 33)", lambda a: a.call("PATCH", "/settings", {"storage": {"keep_events_days": 33}}),
+       lambda d, i: J(d, "/settings").get("storage", {}).get("keep_events_days") == 33)
     op("14.02", "updateBehaviourSettings (scenario path_probing to detect)",
        lambda a: a.call("PATCH", "/behaviour/settings", {"scenarios": {"path_probing": "detect"}}),
        lambda d, i: scen(d, "path_probing")["mode"] == "detect")
@@ -878,7 +878,7 @@ class Changes:
             time.sleep(0.5)
             return st == 201 and b.call("DELETE", "/allowlist/%s" % js.get("id"))[0] in (204, 404)
         if kind == 2:
-            return a.call("PATCH", "/settings", {"retention": {"events_days": 20 + k % 30}})[0] == 200
+            return a.call("PATCH", "/settings", {"storage": {"keep_events_days": 20 + k % 30}})[0] == 200
         x = Dash(a.node)
         st = x.login()[0]
         time.sleep(0.5)
@@ -943,7 +943,7 @@ def s15(lab):
     t0 = now()
     bst = D[0].block(CLIENT_NET + "230", 3600)[0]
     ast = D[0].allow(CLIENT_NET + "231", "lab 15")[0]
-    sst = D[0].call("PATCH", "/settings", {"retention": {"events_days": 61}})[0]
+    sst = D[0].call("PATCH", "/settings", {"storage": {"keep_events_days": 61}})[0]
     seen, reason_at, hist = {}, {}, []
     while now() - t0 < 75:
         t = round(now() - t0, 1)
@@ -971,7 +971,7 @@ def s15(lab):
     same = wait_until(lambda: states(D[0]).get(n3.hostname()) == SAME and states(D[2]).get(n1.hostname()) == SAME, 60, 0.5)
     gone = wait_until(lambda: "cluster_state_differs" not in (D[0].reasons() or []), 60, 0.5)
     held = [get(n3.ip, "/b", claim=CLIENT_NET + "230", timeout=2), CLIENT_NET + "231" in (D[2].allowlist() or []),
-            D[2].call("GET", "/settings")[1].get("retention", {}).get("events_days")]
+            D[2].call("GET", "/settings")[1].get("storage", {}).get("keep_events_days")]
     R.check(S, "15.12", "`schild cluster resume` on n3: both sides read `same` again and the hint leaves the overview (pass: within 30 s), "
             "and n3 holds the three changes", same is not None and same <= 30 and gone is not None and held == [403, True, 61],
             {"resume_exit": rc, "same_again_after_s": rnd(same), "hint_gone_after_s": rnd(gone), "n3_block_allowlist_setting": held})

@@ -1,6 +1,6 @@
 {
   "contract": "audit",
-  "description": "An entry older than retention.raw_ip_days reads as it was written, with its addresses.",
+  "description": "An entry older than storage.keep_raw_ips reads as it was written, with its addresses.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

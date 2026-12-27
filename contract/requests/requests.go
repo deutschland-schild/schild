@@ -42,7 +42,7 @@ var Patterns = []string{"alert_only", "in_session", "no_alert"}
 
 // Caps of the ring and its queries.
 const (
-	MaxKeepHours        = 30 * 24 // D66: as long as retention.raw_ip_days may keep an address
+	MaxKeepHours        = 30 * 24 // D66: as long as storage.keep_raw_ips may keep an address
 	SampleBudgetHours   = 48      // D66: a 10 min segment may use 1/(48 x 6) of max_size_mb before it samples
 	DefaultMaxSizeMB    = 512
 	SegmentStep         = 10 * time.Minute

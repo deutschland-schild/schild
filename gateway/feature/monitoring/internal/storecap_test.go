@@ -22,7 +22,7 @@ func TestHintStoreCapUnreachable(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Minute).Add(-time.Hour)
 	var unreachable atomic.Bool
 	unreachable.Store(true)
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes},
 		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"},
 		Internals: func(bool) GatewayInternals {
 			return GatewayInternals{EventQueueCapacity: 8192, EvalSlotsMax: 16, StoreBytes: 120 << 20, StoreMaxBytes: 100 << 20, StoreCapUnreachable: unreachable.Load()}
@@ -98,7 +98,7 @@ func TestMetricsFilesPrivate(t *testing.T) {
 // ring's history stays (a changed layout drops the ring's tables).
 func TestOpenRingReadErrorKeepsHistory(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "metrics.db")
-	rings := ringsOf(config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14})
+	rings := ringsOf(config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes})
 	s, err := openRingStore(p, rings)
 	if err != nil {
 		t.Fatal(err)

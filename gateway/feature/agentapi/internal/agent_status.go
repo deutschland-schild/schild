@@ -27,18 +27,18 @@ type agentStatus struct {
 type agentSettings struct {
 	Profile          string             `json:"profile"`
 	ConfigSHA256     string             `json:"config_sha256"`
-	Retention        retentionSettings  `json:"retention"`
+	Storage          storageSettings    `json:"storage"`
 	WAF              wafSettings        `json:"waf"`
 	Behaviour        behaviourSettings  `json:"behaviour"`
 	Monitoring       monitoringSettings `json:"monitoring"`
 	AllowlistEntries int                `json:"allowlist_entries"`
 }
 
-type retentionSettings struct {
-	RawIPDays     int `json:"raw_ip_days"`
-	EventsDays    int `json:"events_days"`
+type storageSettings struct {
+	RawIPDays     int `json:"keep_raw_ips_days"`
+	EventsDays    int `json:"keep_events_days"`
 	MaxSizeMB     int `json:"max_size_mb"`
-	SummariesDays int `json:"summaries_days"`
+	SummariesDays int `json:"keep_summaries_days"`
 }
 
 // wafSettings has the limits the gate works with, not those of the config.
@@ -82,7 +82,7 @@ func (s *AgentAPIService) settings(ctx context.Context) agentSettings {
 	allowed, _ := s.store.ListAllow(ctx)
 	return agentSettings{
 		Profile: s.core.Profile, ConfigSHA256: s.configVersion(),
-		Retention: retentionSettings{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays},
+		Storage: storageSettings{RawIPDays: keep.RawIPDays, EventsDays: keep.EventsDays, MaxSizeMB: keep.MaxSizeMB, SummariesDays: keep.SummariesDays},
 		WAF: wafSettings{CRSEnabled: crsMode != rules.EnforcementOff, ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 			EvalTimeoutMS: int(slots.Timeout / time.Millisecond), MaxConcurrentEvals: max(1, slots.Most), QueueWaitMS: max(1, int(slots.QueueWait/time.Millisecond))},
 		Behaviour:        s.behaviourSettings(),

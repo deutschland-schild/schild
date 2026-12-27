@@ -11,7 +11,7 @@ import (
 )
 
 func TestMetricsBoundBytesForWebsitesConfig(t *testing.T) {
-	rings := cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
+	rings := ringsOf(config.KeepConfig{})
 
 	full32 := fullLists(rings).MetricsBoundBytes(32)
 	full32For := StorageBoundsOf(config.MonitoringConfig{}).MetricsBoundBytes(32)
@@ -43,10 +43,10 @@ func TestMetricsBoundBytesForWebsitesConfig(t *testing.T) {
 	capped := StorageBoundsOf(config.MonitoringConfig{Websites: config.WebsitesConfig{
 		MaxTracked: 1024,
 		TopLists:   config.TopListsFull,
-		MaxSizeMB:  512,
+		MaxSize:    512 << 20,
 	}}).MetricsBoundBytes(1000)
 	if capped != 512<<20 {
-		t.Fatalf("max_size_mb=512 bound = %d, want %d", capped, 512<<20)
+		t.Fatalf("max_size=512MiB bound = %d, want %d", capped, 512<<20)
 	}
 }
 

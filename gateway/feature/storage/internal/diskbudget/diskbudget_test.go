@@ -67,7 +67,7 @@ func TestBudgetRefusesOversizedCap(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 	var ce *contract.Error
-	if err := f.Err(); !errors.As(err, &ce) || ce.Code != contract.CodeConfig || ce.Pointer != "/retention/max_size_mb" {
+	if err := f.Err(); !errors.As(err, &ce) || ce.Code != contract.CodeConfig || ce.Pointer != "/storage/max_size" {
 		t.Fatalf("err %v", err)
 	}
 }

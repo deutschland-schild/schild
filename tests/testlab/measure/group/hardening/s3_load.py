@@ -10,7 +10,7 @@ import time
 from hard import (SEED, Dash, HNode, acts, count_events, count_requests, first_setup, group, hget, load_start, load_wait, metric, now,
                   requests_of_ip, resources, run_load, short_load, wait_for, wait_group)
 
-RING = {"monitoring": {"requests": {"max_size_mb": 4096}}}   # the largest request store the config takes
+RING = {"monitoring": {"requests": {"max_size": "4GiB"}}}   # the largest request store the config takes
 
 
 def du(path):

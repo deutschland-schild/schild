@@ -342,7 +342,7 @@ func backup(db *sql.DB, path string, version int) error {
 	fail := func(err error) error {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("store: no backup of %s before the upgrade from schema version %d, so nothing was changed: %w "+
-			"(the copy needs about as much free space as the database; free space or lower retention.max_size_mb with the old version, then start again)", path, version, err)
+			"(the copy needs about as much free space as the database; free space or lower storage.max_size with the old version, then start again)", path, version, err)
 	}
 	_ = os.Remove(tmp)
 	// VACUUM INTO wants a missing or empty file; creating it first gives it

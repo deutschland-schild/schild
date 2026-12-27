@@ -70,7 +70,7 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 func TestSettingsOfAnOlderVersion(t *testing.T) {
 	apptest.Parallel(t)
 	const runtimeConfigKey = "behaviour_runtime_config_v1"
-	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"detect"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"retention":{"raw_ip_days":3}}`
+	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"detect"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"storage":{"keep_raw_ips_days":3}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(old)); err != nil {
 		t.Fatal(err)

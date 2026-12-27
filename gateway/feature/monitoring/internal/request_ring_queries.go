@@ -15,7 +15,7 @@ import (
 
 // FEAT-11: filters the rings cannot combine (two or more filters, a
 // breakdown under a filter, visitors or latency under a filter) come from
-// the request ring within its window (keep_hours, at most 48 h); outside
+// the request ring within its window (keep, at most 48 h); outside
 // it they stay 409 filter_unavailable (FEAT-04).
 
 // ringTimeout bounds one aggregate over the request ring.

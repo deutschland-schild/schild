@@ -53,12 +53,12 @@ func (r *RequestRing) unlockAfterQuery() { <-r.queryLock }
 // maxQueryWait for the query lock.
 const maxQueryWait = 20 * time.Second
 
-// Window reports the time the ring may answer: [now - keep_hours, now].
+// Window reports the time the ring may answer: [now - keep, now].
 func (r *RequestRing) Window(now time.Time) (time.Time, time.Time) {
 	return now.Add(-time.Duration(r.cfg.KeepHours) * time.Hour), now
 }
 
-// Covers reports whether [from, to) lies within keep_hours of now.
+// Covers reports whether [from, to) lies within keep of now.
 func (r *RequestRing) Covers(from, to, now time.Time) bool {
 	lo, _ := r.Window(now)
 	return !from.Before(lo.Add(-time.Minute)) && from.Before(to)

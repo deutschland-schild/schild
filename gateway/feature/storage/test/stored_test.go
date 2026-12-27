@@ -49,7 +49,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if n := preflight.DroppedSettings(ctx, apptest.DatabaseOf(h.Gateway), caddymodule.Modules(), filepath.Join(dir, "Caddyfile")); len(n) != 0 {
 		t.Fatalf("notes without an overlay: %v", n)
 	}
-	if code, b := h.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
+	if code, b := h.API("PATCH", "/settings", map[string]any{"storage": map[string]any{"keep_raw_ips_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
 	if n := preflight.DroppedSettings(ctx, apptest.DatabaseOf(h.Gateway), caddymodule.Modules(), filepath.Join(dir, "Caddyfile")); len(n) != 0 {
@@ -64,7 +64,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	}
 	// What an older version stored, or what a changed configuration no longer
 	// allows: here a retention outside the schema.
-	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, "retention_runtime_config_v1", []byte(`{"raw_ip_days":999}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(ctx, "retention_runtime_config_v1", []byte(`{"keep_raw_ips_days":999}`)); err != nil {
 		t.Fatal(err)
 	}
 	notes := preflight.DroppedSettings(ctx, apptest.DatabaseOf(h.Gateway), caddymodule.Modules(), filepath.Join(dir, "Caddyfile"))
@@ -84,7 +84,7 @@ func TestDroppedSettingsAreVisible(t *testing.T) {
 	if !hasReason(t, h2, "dashboard_settings_dropped") {
 		t.Fatal("the overview does not say that the settings were dropped")
 	}
-	if code, b := h2.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}); code != 200 {
+	if code, b := h2.API("PATCH", "/settings", map[string]any{"storage": map[string]any{"keep_raw_ips_days": 3}}); code != 200 {
 		t.Fatalf("settings: %d %s", code, b)
 	}
 	if apptest.SettingsDropped(h2.Gateway) || hasReason(t, h2, "dashboard_settings_dropped") {

@@ -270,7 +270,7 @@ func (s *AgentAPIService) pseudonymAndNetwork(ip string) (pseudonym, network str
 }
 
 // address returns a stored client address for an answer: a full address, or
-// the prefix it was cut to after retention.raw_ip_days; anything else is left out.
+// the prefix it was cut to after storage.keep_raw_ips; anything else is left out.
 func address(ip string) string {
 	if a, err := netip.ParseAddr(ip); err == nil {
 		return a.Unmap().WithZone("").String()

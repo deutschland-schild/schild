@@ -71,7 +71,7 @@ export interface HintView {
   action?: string
 }
 
-/** Bytes in the MB of retention.max_size_mb (1 MiB each, so the configured number comes back). */
+/** Bytes in the MB of storage.max_size (1 MiB each, so the configured number comes back). */
 const mb = (bytes: number) => formatNumber(Math.round(bytes / 1_048_576))
 /** "in etwa 9 Tagen", "in etwa einem Tag", "in weniger als einem Tag". */
 function daysText(v: number | null): string {
@@ -158,19 +158,19 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
     case 'store_near_cap': {
       const used = ctx.storeBytes ? mb(ctx.storeBytes) : '–'
       const max = ctx.storeMaxBytes ? mb(ctx.storeMaxBytes) : '–'
-      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt storage.retention.max_size_mb im Caddyfile.' }
+      return { ...base, text: `Der Speicher für Ereignisse ist fast voll (${used} von ${max} MB). Ältere Ereignisse werden früher gelöscht.`, next: 'Mehr Platz gibt storage.max_size im Caddyfile.' }
     }
     // v0.5 (D38, contracts/storage-bounds.md): value = used bytes, threshold = the cap in bytes.
     case 'store_cap_unreachable': {
       const cap = h.threshold ?? ctx.storeMaxBytes ?? null
-      return { ...base, text: `Der Ereignisspeicher bleibt über der Grenze von ${cap ? mb(cap) : '–'} MB. Die neuesten Einträge löscht Schild nicht.`, next: 'Erhöhe retention.max_size_mb oder sieh nach, was so viel schreibt.', to: '/settings#retention', action: 'Speicher ansehen' }
+      return { ...base, text: `Der Ereignisspeicher bleibt über der Grenze von ${cap ? mb(cap) : '–'} MB. Die neuesten Einträge löscht Schild nicht.`, next: 'Erhöhe storage.max_size oder sieh nach, was so viel schreibt.', to: '/settings#storage', action: 'Speicher ansehen' }
     }
     // object = data_dir; the reserve is max(1 GiB, min(5 % of the file system, 20 GiB)) (D38, the 20 GiB cap
     // since 2026-10-29), sent as threshold when known.
     case 'storage_budget': {
       // GiB in the rule: formatBytes shows decimal units (20 GiB = 21,5 GB).
       const free = h.threshold ? `weniger als ${formatBytes(h.threshold)} frei` : 'weniger frei als die Reserve'
-      return { ...base, text: `Wenn alle Speichergrenzen von Schild ausgeschöpft sind, bleibt auf ${obj || 'der Platte von Schild'} ${free}. Die Reserve sind 5 % der Platte, mindestens 1 GiB und höchstens 20 GiB.`, next: 'Senke retention.max_size_mb oder schaffe Platz.', to: '/settings#retention', action: 'Speicher ansehen' }
+      return { ...base, text: `Wenn alle Speichergrenzen von Schild ausgeschöpft sind, bleibt auf ${obj || 'der Platte von Schild'} ${free}. Die Reserve sind 5 % der Platte, mindestens 1 GiB und höchstens 20 GiB.`, next: 'Senke storage.max_size oder schaffe Platz.', to: '/settings#storage', action: 'Speicher ansehen' }
     }
     // object = mount, value = days left (Theil-Sen slope of the last 7 days).
     case 'disk_fill_projection':
@@ -186,7 +186,7 @@ export function hintView(h: HealthHint, ctx: HintContext = {}): HintView {
       const growth = h.count === null || h.count === undefined
         ? ''
         : ` In den letzten 30 Tagen kamen ${formatNumber(h.count)} Einträge dazu${actor ? `, die meisten ${actor}` : ''}.`
-      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit_log.keep_days im Caddyfile behält Schild die Einträge kürzer.' }
+      return { ...base, text: `Das Protokoll ist ${v === null ? 'über 1 GiB' : formatBytes(v)} groß.${growth} Wegen der Größe löscht Schild nichts.`, next: 'Mit audit_log.keep im Caddyfile behält Schild die Einträge kürzer.' }
     }
     case 'traffic_spike':
       return { ...base, text: `Gerade kommen etwa ${formatDecimal(v)}-mal so viele Anfragen wie in der letzten Stunde üblich.`, to: charts('?time=1h'), action: 'Traffic ansehen' }

@@ -34,7 +34,7 @@ The settings of the rule repositories are those of the module `waf`, in its bloc
 | Block page | `block_page.contact_url` (new) |
 
 The keys of `behaviour` are not in the list of the contract: they are the settings of the module `behaviour`, under the same names. How a website sets them is open until this part is built.
-Everything else has scope `gateway`. That includes: listeners, TLS, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `retention.*`, `audit.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
+Everything else has scope `gateway`. That includes: listeners, TLS, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `storage.*`, `audit_log.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
 
 What is per website today stays as it is and gets no second form: access protection, maintenance, browser verification, crawler policy, rule exceptions.
 

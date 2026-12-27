@@ -484,7 +484,7 @@ func TestAPIContract(t *testing.T) {
 	// Settings validation.
 	expect(t, h, "GET", "/settings", nil, 200, "Settings")
 	expect(t, h, "PATCH", "/settings", map[string]any{"min_independent_operators": 3}, 400, "Problem")
-	expect(t, h, "PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}}, 200, "Settings")
+	expect(t, h, "PATCH", "/settings", map[string]any{"storage": map[string]any{"keep_raw_ips_days": 3}}, 200, "Settings")
 	expect(t, h, "PATCH", "/settings", map[string]any{"bogus": 1}, 400, "Problem")
 
 	// Allowlist.

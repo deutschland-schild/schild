@@ -277,7 +277,7 @@ def snapshot(d, settings=True):
     out["limits"] = sorted(x.get("label", x["id"]) for x in js.get("items", []) if x.get("source") == "dashboard") if st == 200 else "status %s" % st
     if settings:
         st, js = d.call("GET", "/settings")
-        out["retention"] = js.get("retention") if st == 200 else "status %s" % st
+        out["storage"] = js.get("storage") if st == 200 else "status %s" % st
     return out
 
 

@@ -8,15 +8,15 @@ import (
 
 // Retention is storage.Storage.
 func (s *StorageService) Retention() retention.RetentionInForce {
-	return s.changedRetention.EffectiveConfig(s.config.Retention)
+	return s.changedRetention.EffectiveConfig(s.config.RetentionConfig)
 }
 
 // FixedRetention is storage.Storage.
-func (s *StorageService) FixedRetention() []string { return s.config.Retention.Fixed() }
+func (s *StorageService) FixedRetention() []string { return s.config.Fixed() }
 
 // ChangeRetention is storage.Storage.
 func (s *StorageService) ChangeRetention(ctx context.Context, change retention.RetentionRuntimeConfig) error {
-	if err := s.changedRetention.Change(ctx, s.audit, s.config.Retention, change); err != nil {
+	if err := s.changedRetention.Change(ctx, s.audit, s.config.RetentionConfig, change); err != nil {
 		return err
 	}
 	s.core.Log.Info("settings changed in the dashboard")

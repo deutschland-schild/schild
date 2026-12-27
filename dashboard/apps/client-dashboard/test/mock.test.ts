@@ -27,9 +27,9 @@ describe('mock backend follows the API conventions', () => {
 
   it('returns field errors for invalid settings and has no mode to set (D89)', async () => {
     const h = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() }
-    let res = await fetch(`${BASE}/settings`, { method: 'PATCH', headers: h, body: JSON.stringify({ retention: { raw_ip_days: 0 } }) })
+    let res = await fetch(`${BASE}/settings`, { method: 'PATCH', headers: h, body: JSON.stringify({ storage: { keep_raw_ips_days: 0 } }) })
     expect(res.status).toBe(400)
-    expect((await res.json()).errors[0].pointer).toBe('/retention/raw_ip_days')
+    expect((await res.json()).errors[0].pointer).toBe('/storage/keep_raw_ips_days')
     res = await fetch(`${BASE}/settings`, { method: 'PATCH', headers: h, body: JSON.stringify({ mode: 'observe' }) })
     expect(res.status).toBe(400)
     expect((await res.json()).errors[0].pointer).toBe('/mode')

@@ -22,7 +22,7 @@ const Schema = "storage-bounds"
 // MaxInputBytes bounds a vector input.
 const MaxInputBytes = 1 << 20
 
-// MiB is the unit of retention.max_size_mb.
+// MiB is the unit of storage.max_size.
 const MiB = 1 << 20
 
 // Size cap of schild.db (D38).
@@ -245,7 +245,7 @@ type BudgetResult struct {
 // Budget compares the bounds with the file system of data_dir:
 // budget = cap + 10 % overshoot + two WAL limits + metrics.db bound +
 // request ring cap + body temp space (D41). error when budget > the file system size (preflight
-// refuses to start, code config at /retention/max_size_mb); hint when the
+// refuses to start, code config at /storage/max_size); hint when the
 // growth still to come (budget - what the files use now) leaves less than
 // the reserve available; else ok.
 func Budget(in BudgetInput) BudgetResult {

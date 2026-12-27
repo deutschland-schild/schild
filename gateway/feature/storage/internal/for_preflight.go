@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/size_settings"
 )
 
 // budgetCheck is replaced in tests.
@@ -36,7 +37,7 @@ func droppedRetention(ctx context.Context, _ string, rows preflight.StoredRows) 
 // checkDiskBudgetBeforeStart is the disk budget of ADR-0011 (contracts/storage-bounds.md
 // section 2): the bounds schild keeps on data_dir must fit the file
 // system, else `schild preflight` and `schild run` refuse (contract code
-// config, /retention/max_size_mb). path is the config. out gets the
+// config, /storage/max_size). path is the config. out gets the
 // figures.
 func checkDiskBudgetBeforeStart(out io.Writer, path, dataDir string) error {
 	bounds, err := monitoringBounds(path)
@@ -55,7 +56,7 @@ func checkDiskBudgetBeforeStart(out io.Writer, path, dataDir string) error {
 	if err := own.Check(); err != nil {
 		return fmt.Errorf("preflight: %w", err)
 	}
-	f, err := budgetCheck(tempSpace, own.Retention.MaxSizeMB, bounds, dataDir, caddy_config.WebsiteCount(caddy_config.CaddyfileAt(path), dataDir))
+	f, err := budgetCheck(tempSpace, size_settings.InMiB(own.MaxSize), bounds, dataDir, caddy_config.WebsiteCount(caddy_config.CaddyfileAt(path), dataDir))
 	if err != nil {
 		fmt.Fprintf(out, "  note      storage budget not checked: %v\n", err)
 		return nil

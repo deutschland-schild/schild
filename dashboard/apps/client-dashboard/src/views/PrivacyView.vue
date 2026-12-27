@@ -56,7 +56,7 @@ function search() {
 const q = usePrivacySearch(ip)
 const s = computed(() => q.data.value)
 const settings = useSettings()
-const r = computed(() => settings.data.value?.retention)
+const r = computed(() => settings.data.value?.storage)
 const groupQ = useGroupStatus()
 // Nothing is said about where addresses go before the mode is known.
 const inGroup = computed(() => groupQ.data.value ? groupQ.data.value.mode === 'group' : undefined)
@@ -266,10 +266,10 @@ async function doDelete() {
           <div v-if="!r" class="space-y-2">
             <Skeleton v-for="i in 4" :key="i" class="h-8 w-full" />
           </div>
-          <dl v-else class="space-y-3 text-sm" data-testid="retention">
+          <dl v-else class="space-y-3 text-sm" data-testid="storage">
             <div>
               <dt class="font-medium">
-                Volle IP-Adressen: {{ r.raw_ip_days }} {{ r.raw_ip_days === 1 ? 'Tag' : 'Tage' }}
+                Volle IP-Adressen: {{ r.keep_raw_ips_days }} {{ r.keep_raw_ips_days === 1 ? 'Tag' : 'Tage' }}
               </dt>
               <dd class="text-muted-foreground">
                 Danach kürzt Schild sie, damit sie keiner Person mehr zuzuordnen sind.
@@ -277,7 +277,7 @@ async function doDelete() {
             </div>
             <div>
               <dt class="font-medium">
-                Ereignisse: {{ r.events_days }} Tage
+                Ereignisse: {{ r.keep_events_days }} Tage
               </dt>
               <dd class="text-muted-foreground">
                 Danach werden sie gelöscht, höchstens {{ formatNumber(r.max_size_mb) }} MB. Ist der Platz voll, gehen die ältesten zuerst.
@@ -285,7 +285,7 @@ async function doDelete() {
             </div>
             <div>
               <dt class="font-medium">
-                Zusammenfassungen: {{ r.summaries_days }} Tage
+                Zusammenfassungen: {{ r.keep_summaries_days }} Tage
               </dt>
               <dd class="text-muted-foreground">
                 Zahlen pro Tag, ohne IP-Adressen. Für Statistiken wie im Überblick.
@@ -293,7 +293,7 @@ async function doDelete() {
             </div>
           </dl>
           <Button as-child variant="link" size="sm" class="mt-3 h-auto p-0">
-            <RouterLink to="/settings#retention">
+            <RouterLink to="/settings#storage">
               Aufbewahrung ändern
             </RouterLink>
           </Button>

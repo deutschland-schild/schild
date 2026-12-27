@@ -236,7 +236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** MVP-36 (D108): the audit log, newest first, with time in [from, to). Every change with who made it, through which way, and what it was before (contracts/audit.md). In a group the entries of every node this gateway holds. `actor` is a token or portal key id. `subject` with `subject_id` and limit 1 answers who changed a thing last. An entry reads as it was written, with its addresses, until `audit_log.keep_days` deletes it. Index ranges, no scan of the log. */
+        /** MVP-36 (D108): the audit log, newest first, with time in [from, to). Every change with who made it, through which way, and what it was before (contracts/audit.md). In a group the entries of every node this gateway holds. `actor` is a token or portal key id. `subject` with `subject_id` and limit 1 answers who changed a thing last. An entry reads as it was written, with its addresses, until `audit_log.keep` deletes it. Index ranges, no scan of the log. */
         get: operations["listAudit"];
         put?: never;
         post?: never;
@@ -1242,7 +1242,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Single requests from the request ring ("Anfragen"), valid requests and WAF alerts in one list, newest first. to - from at most 6 h and within monitoring.requests.keep_hours, else 400 invalid (pointer #/query/from). One query at a time per gateway (another running query: 429 rate_limited); at most 100000 records read per request, then scan_capped with a cursor. Filters are exact values, no free text. The numbers on the dashboard come from the monitoring counters; this list serves drill-down. Ring off: 409 requests_off. */
+        /** Single requests from the request ring ("Anfragen"), valid requests and WAF alerts in one list, newest first. to - from at most 6 h and within monitoring.requests.keep, else 400 invalid (pointer #/query/from). One query at a time per gateway (another running query: 429 rate_limited); at most 100000 records read per request, then scan_capped with a cursor. Filters are exact values, no free text. The numbers on the dashboard come from the monitoring counters; this list serves drill-down. Ring off: 409 requests_off. */
         get: operations["queryRequests"];
         put?: never;
         post?: never;
@@ -1259,7 +1259,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** "Kontext" of an event or incident - every request of the same visitor key from 5 min before to 5 min after the event, in order (e.g. login, browsing, then the request with the alert), and a site-wide strip of the same window in 10 s steps from the monitoring ring. An incident or a possible false positive pins this window unsampled and keeps it min(events_days, raw_ip_days) days; otherwise it comes from the ring (sampled above max_size_mb, state sampled). An event whose context is gone answers state expired with empty lists. Unknown event: 404 not_found. */
+        /** "Kontext" of an event or incident - every request of the same visitor key from 5 min before to 5 min after the event, in order (e.g. login, browsing, then the request with the alert), and a site-wide strip of the same window in 10 s steps from the monitoring ring. An incident or a possible false positive pins this window unsampled and keeps it min(keep_events_days, keep_raw_ips_days) days; otherwise it comes from the ring (sampled above max_size_mb, state sampled). An event whose context is gone answers state expired with empty lists. Unknown event: 404 not_found. */
         get: operations["getRequestContext"];
         put?: never;
         post?: never;
@@ -1947,20 +1947,20 @@ export interface components {
         Settings: {
             /** @enum {string} */
             profile: "production" | "test";
-            retention: {
-                raw_ip_days: number;
+            storage: {
+                keep_raw_ips_days: number;
                 /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
-                fixed: ("raw_ip_days" | "events_days" | "summaries_days")[];
-                events_days: number;
+                fixed: ("keep_raw_ips_days" | "keep_events_days" | "keep_summaries_days")[];
+                keep_events_days: number;
                 max_size_mb: number;
-                summaries_days: number;
+                keep_summaries_days: number;
             };
         };
         SettingsPatch: {
-            retention?: {
-                raw_ip_days?: number;
-                events_days?: number;
-                summaries_days?: number;
+            storage?: {
+                keep_raw_ips_days?: number;
+                keep_events_days?: number;
+                keep_summaries_days?: number;
             };
         };
         PrivacySummary: {
@@ -1992,7 +1992,7 @@ export interface components {
             events: components["schemas"]["events.schema"][];
             /** @description The requests of this address in the ring, pinned context included, newest first, at most 10000. */
             requests?: components["schemas"]["RequestRecord"][];
-            /** @description MVP-36: the audit entries that name this address, newest first: the address a call came from, a recorded value (an own IP, a released or blocked client) or an item of a recorded list. A network that holds the address is no match. privacy/delete does not remove them; they stay until audit_log.keep_days (contracts/audit.md section 7). */
+            /** @description MVP-36: the audit entries that name this address, newest first: the address a call came from, a recorded value (an own IP, a released or blocked client) or an item of a recorded list. A network that holds the address is no match. privacy/delete does not remove them; they stay until audit_log.keep (contracts/audit.md section 7). */
             audit?: components["schemas"]["audit-entry.schema"][];
             /** @description true: more than 500 entries name the address, audit holds the newest 500. listAudit has all of them. */
             audit_truncated?: boolean;
@@ -3000,7 +3000,7 @@ export interface components {
             other: components["schemas"]["BreakdownCounts"];
         };
         /**
-         * @description Plain-language hints on the first screen; the UI renders German text by code. Thresholds: cpu_high usage >= 0.9 for 5 min; cpu_throttled container throttled in >= 10 % of periods over 5 min; load_high load5 > 2 x cores; memory_low available < 10 %; swap_active swap-in over 1 MiB/s for 5 min; oom_kill an OOM kill in 24 h; disk_full_soon a mount >= 90 % (blocks or inodes); disk_io_busy a device busy >= 90 % for 5 min; net_errors errors or drops >= 0.1 % of packets over 5 min; conntrack_high >= 80 %; fd_high process or system open files >= 80 % of the limit; listen_drops listen queue drops in 5 min; upstream_errors >= 1 % of forwarded requests (and >= 10) over 5 min; upstream_slow upstream p95 >= 2 s over 5 min; fail_closed a fail-closed 503 in 5 min; waf_saturated a waf_busy 503 in 5 min; events_dropped events dropped in 1 h; store_near_cap store >= 90 % of retention.max_size_mb; traffic_spike requests over the last 5 min >= 5 x the mean of the previous hour (and >= 10/s); monitoring_degraded the sampler skipped a sample or exceeded its budget in 10 min. Storage (contracts/storage-bounds.md): store_cap_unreachable (warning) the size cap of schild.db could not get below retention.max_size_mb without deleting the newest rows every class keeps (value = used bytes, threshold = the cap); storage_budget (notice; object = data_dir) the configured bounds (cap + 10 %, two WAL limits, metrics.db bound, request ring) would leave less than the reserve max(1 GiB, min(5 % of the file system, 20 GiB)) free when they fill up (threshold = the reserve in bytes); disk_fill_projection (notice under 14 days, warning under 3; object = mount, value = days left) the mount fills up at the steady growth of the last 7 days (Theil-Sen slope of the daily minima of server.disk_used). Audit log (contracts/audit.md sections 4 and 6): audit_stuck (warning; value = entries that wait) entries wait in the outbox of schild.db for more than a minute because audit.db cannot be written; audit_size (notice; value = bytes of audit.db, threshold = 1 GiB, count = entries of the last 30 days, object = the actor with the most of them: a token id, a portal key id or a way) audit.db is 1 GiB or larger; nothing is deleted because of its size. store_near_cap, store_cap_unreachable, storage_budget, audit_stuck and audit_size are about schild's own stores: they mark only the server, never its websites.
+         * @description Plain-language hints on the first screen; the UI renders German text by code. Thresholds: cpu_high usage >= 0.9 for 5 min; cpu_throttled container throttled in >= 10 % of periods over 5 min; load_high load5 > 2 x cores; memory_low available < 10 %; swap_active swap-in over 1 MiB/s for 5 min; oom_kill an OOM kill in 24 h; disk_full_soon a mount >= 90 % (blocks or inodes); disk_io_busy a device busy >= 90 % for 5 min; net_errors errors or drops >= 0.1 % of packets over 5 min; conntrack_high >= 80 %; fd_high process or system open files >= 80 % of the limit; listen_drops listen queue drops in 5 min; upstream_errors >= 1 % of forwarded requests (and >= 10) over 5 min; upstream_slow upstream p95 >= 2 s over 5 min; fail_closed a fail-closed 503 in 5 min; waf_saturated a waf_busy 503 in 5 min; events_dropped events dropped in 1 h; store_near_cap store >= 90 % of storage.max_size; traffic_spike requests over the last 5 min >= 5 x the mean of the previous hour (and >= 10/s); monitoring_degraded the sampler skipped a sample or exceeded its budget in 10 min. Storage (contracts/storage-bounds.md): store_cap_unreachable (warning) the size cap of schild.db could not get below storage.max_size without deleting the newest rows every class keeps (value = used bytes, threshold = the cap); storage_budget (notice; object = data_dir) the configured bounds (cap + 10 %, two WAL limits, metrics.db bound, request ring) would leave less than the reserve max(1 GiB, min(5 % of the file system, 20 GiB)) free when they fill up (threshold = the reserve in bytes); disk_fill_projection (notice under 14 days, warning under 3; object = mount, value = days left) the mount fills up at the steady growth of the last 7 days (Theil-Sen slope of the daily minima of server.disk_used). Audit log (contracts/audit.md sections 4 and 6): audit_stuck (warning; value = entries that wait) entries wait in the outbox of schild.db for more than a minute because audit.db cannot be written; audit_size (notice; value = bytes of audit.db, threshold = 1 GiB, count = entries of the last 30 days, object = the actor with the most of them: a token id, a portal key id or a way) audit.db is 1 GiB or larger; nothing is deleted because of its size. store_near_cap, store_cap_unreachable, storage_budget, audit_stuck and audit_size are about schild's own stores: they mark only the server, never its websites.
          * @enum {string}
          */
         HealthHintCode: "cpu_high" | "cpu_throttled" | "load_high" | "memory_low" | "swap_active" | "oom_kill" | "disk_full_soon" | "disk_io_busy" | "net_errors" | "conntrack_high" | "fd_high" | "listen_drops" | "upstream_errors" | "upstream_slow" | "fail_closed" | "waf_saturated" | "events_dropped" | "store_near_cap" | "traffic_spike" | "monitoring_degraded" | "store_cap_unreachable" | "storage_budget" | "disk_fill_projection" | "audit_stuck" | "audit_size";
@@ -3325,7 +3325,7 @@ export interface components {
             eval_slots_max: number;
             /** @description schild.db in use (pages minus free list). */
             store_bytes: number;
-            /** @description retention.max_size_mb in bytes. */
+            /** @description storage.max_size in bytes. */
             store_max_bytes: number;
             /** @description metrics.db (fixed after the rings filled). */
             metrics_store_bytes: number;
@@ -3446,7 +3446,7 @@ export interface components {
             scan_capped: boolean;
             /** @description Lowest sample rate of the segments read; below 1 the UI shows "Näherungswert" (consistent sampling by visitor key above max_size_mb). */
             sample_rate: number;
-            /** @description The hours the ring keeps, min(monitoring.requests.keep_hours, retention.raw_ip_days x 24). Filters, combined filters and the ip and user_agent breakdowns work for ranges within it. */
+            /** @description The hours the ring keeps, min(monitoring.requests.keep, storage.keep_raw_ips x 24). Filters, combined filters and the ip and user_agent breakdowns work for ranges within it. */
             keep_hours?: number;
             /** @description Start of the oldest segment kept; later than now - keep_hours when the ring started later or the size cap removed older segments. Absent when the ring is empty. */
             kept_from?: components["schemas"]["Timestamp"];
@@ -4207,7 +4207,7 @@ export interface components {
         };
         /**
          * Audit entry (draft, MVP-36)
-         * @description One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit_log.keep_days deletes it; the addresses in it stay that long.
+         * @description One entry of the audit log (audit.md). Stored on the gateway and, in a group, on every node; never sent to a lab or relay. Holds no password, token, key or other secret. Written once and never changed until audit_log.keep deletes it; the addresses in it stay that long.
          */
         "audit-entry.schema": {
             /** @constant */

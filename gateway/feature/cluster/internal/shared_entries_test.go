@@ -48,14 +48,14 @@ func TestEntryCodecs(t *testing.T) {
 
 	// The settings overlay: one entry per leaf.
 	oc := objectCodec{depth: 8}
-	ov := []byte(`{"retention":{"events_days":30,"summaries_days":100},"rules":{"crs":{"mode":"detect"}}}`)
+	ov := []byte(`{"storage":{"keep_events_days":30,"keep_summaries_days":100},"rules":{"crs":{"mode":"detect"}}}`)
 	es, _ = oc.split(ov)
-	if len(es) != 3 || string(es[`["retention","events_days"]`]) != "30" || string(es[`["rules","crs","mode"]`]) != `"detect"` {
+	if len(es) != 3 || string(es[`["storage","keep_events_days"]`]) != "30" || string(es[`["rules","crs","mode"]`]) != `"detect"` {
 		t.Fatalf("overlay split: %v", es)
 	}
-	out, _ = oc.join(ov, map[string][]byte{`["retention","events_days"]`: []byte("11"), `["behaviour","scenarios","path_probing","mode"]`: []byte(`"block"`)},
+	out, _ = oc.join(ov, map[string][]byte{`["storage","keep_events_days"]`: []byte("11"), `["behaviour","scenarios","path_probing","mode"]`: []byte(`"block"`)},
 		[]string{`["rules","crs","mode"]`})
-	sameJSON(t, out, `{"retention":{"events_days":11,"summaries_days":100},"behaviour":{"scenarios":{"path_probing":{"mode":"block"}}}}`)
+	sameJSON(t, out, `{"storage":{"keep_events_days":11,"keep_summaries_days":100},"behaviour":{"scenarios":{"path_probing":{"mode":"block"}}}}`)
 	if es, _ := oc.split(nil); len(es) != 0 {
 		t.Errorf("no value has entries: %v", es)
 	}

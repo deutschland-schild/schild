@@ -11,16 +11,16 @@ func TestAuditLogConfig(t *testing.T) {
 		valid bool
 	}{
 		`{}`:                                 {365, true},
-		`{"keep_days": 14}`:                  {14, true},
-		`{"keep_days": 36500}`:               {36500, true},
-		`{"keep_days": "unlimited"}`:         {0, true},
+		`{"keep": "14d"}`:                    {14, true},
+		`{"keep": "36500d"}`:                 {36500, true},
+		`{"keep": "unlimited"}`:              {0, true},
 		`{"stream": "stdout"}`:               {365, true},
 		`{"stream": "/var/log/audit.jsonl"}`: {365, true},
-		`{"keep_days": 0}`:                   {},
-		`{"keep_days": 36501}`:               {},
-		`{"keep_days": 1.5}`:                 {},
-		`{"keep_days": "14"}`:                {},
-		`{"keep_days": true}`:                {},
+		`{"keep": "0d"}`:                     {},
+		`{"keep": "36501d"}`:                 {},
+		`{"keep": "36h"}`:                    {},
+		`{"keep": "14"}`:                     {},
+		`{"keep": "forever"}`:                {},
 		`{"stream": "audit.jsonl"}`:          {},
 	} {
 		var c AuditLogConfig

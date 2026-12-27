@@ -27,7 +27,7 @@ func TestLogOfSettings(t *testing.T) {
 		return len(changes)
 	}
 	state.RecordSettings(t.Context()) // before the first config runs there is nothing to note
-	service := NewStorageService(storage_config.StorageConfig{Retention: retention.RetentionConfig{MaxSizeMB: 100}}, state)
+	service := NewStorageService(storage_config.StorageConfig{RetentionConfig: retention.RetentionConfig{MaxSize: 100 << 20}}, state)
 	if err := test_config.Load(t, service); err != nil {
 		t.Fatal(err)
 	}

@@ -318,7 +318,7 @@ var errShortened = errors.New("the address of the incident is shortened")
 
 // shortened reports whether the address stored with an incident is the
 // shortened one: retention ran over it. Retention shortens the incidents
-// older than retention.raw_ip_days (store.ApplyRetention); a younger one
+// older than storage.keep_raw_ips (store.ApplyRetention); a younger one
 // holds the whole address, also when that ends in .0 or is the first of
 // its /48. An old one that still reads as a whole address was not
 // shortened yet.

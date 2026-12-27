@@ -20,7 +20,7 @@ type Mirror interface {
 // (SCHILD_EVENTS_NDJSON_DIR).
 //
 // TEST LAB / EVALUATION ONLY: the file holds full visitor IPs like the local
-// event store, but retention (raw_ip_days, events_days) does not rewrite
+// event store, but retention (keep_raw_ips, keep_events) does not rewrite
 // it. Writing stops at maxBytes; release builds never enable it.
 type NDJSONMirror struct {
 	mu       sync.Mutex

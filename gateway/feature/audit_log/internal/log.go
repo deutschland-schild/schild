@@ -76,7 +76,7 @@ const (
 type logOptions struct {
 	// Node is the name of this gateway in its entries. "" is schild.
 	Node string
-	// KeepDays is audit_log.keep_days now; 0 is unlimited.
+	// KeepDays is audit_log.keep now; 0 is unlimited.
 	KeepDays func() int64
 	// Stream receives every entry of this node as one JSON line
 	// (audit_log.stream); nil: no copy.

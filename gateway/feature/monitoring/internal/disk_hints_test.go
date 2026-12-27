@@ -18,7 +18,7 @@ var projNow = time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 
 func newDiskMonitor(t *testing.T) *Monitor {
 	t.Helper()
-	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14}}, projNow)
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes}}, projNow)
 	if err != nil {
 		t.Fatal(err)
 	}

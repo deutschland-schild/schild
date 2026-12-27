@@ -17,10 +17,10 @@ var actionsJSON []byte
 
 // Classes of an entry.
 const (
-	ClassChange     = "change"     // kept audit_log.keep_days
-	ClassCredential = "credential" // kept audit_log.keep_days
-	ClassPrivacy    = "privacy"    // kept audit_log.keep_days
-	ClassAccess     = "access"     // sign-ins: AccessDays or audit_log.keep_days if shorter, MaxAccessRows
+	ClassChange     = "change"     // kept audit_log.keep
+	ClassCredential = "credential" // kept audit_log.keep
+	ClassPrivacy    = "privacy"    // kept audit_log.keep
+	ClassAccess     = "access"     // sign-ins: AccessDays or audit_log.keep if shorter, MaxAccessRows
 	ClassRefused    = "refused"    // refused calls: the same, with a cap of their own
 )
 

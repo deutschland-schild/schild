@@ -1299,7 +1299,7 @@ func TestFreigebenOfAShortenedIncidentFindsTheHeldAndTheRunningBlock(t *testing.
 // when retention ran over the incident. "Freigeben" of a fresh incident of
 // a client whose address ends in .0, or is the first of its /48, makes the
 // exception and the allowlist entry. An incident older than
-// retention.raw_ip_days with such an address is shortened: neither is made
+// storage.keep_raw_ips with such an address is shortened: neither is made
 // for it, unless a block of the incident names the client; and for a
 // client known by an IPv6 /64 no allowlist entry of one address is made.
 func TestFreigebenOfAnAddressThatOnlyLooksShortened(t *testing.T) {

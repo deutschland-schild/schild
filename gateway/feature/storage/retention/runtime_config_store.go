@@ -17,10 +17,6 @@ import (
 // of a group share it, one record for each field.
 const StoreKey = "retention_runtime_config_v1"
 
-// sharedOverlayKey is where versions before StoreKey kept it, as the part retention of
-// all settings of the dashboard.
-const sharedOverlayKey = "settings_overlay_v1"
-
 // notAppliedMsg goes to the log, to `schild status` and to `schild preflight`.
 const notAppliedMsg = "how long data is kept was changed in the dashboard, but the stored value is not valid and is NOT applied: the Caddyfile and the defaults count. " +
 	"Check the settings in the dashboard and save them again"
@@ -42,23 +38,13 @@ type RuntimeConfigStore struct {
 func LoadRuntimeConfig(ctx context.Context, st *store.Store, log *slog.Logger) *RuntimeConfigStore {
 	s := &RuntimeConfigStore{store: st}
 	s.current.Store(&RetentionRuntimeConfig{})
-	config, fromOverlay, err := readStored(ctx, st)
+	config, err := readStored(ctx, st)
 	if err != nil {
 		log.Warn(notAppliedMsg, "err", err)
 		s.notApplied.Store(true)
 		return s
 	}
 	s.current.Store(&config)
-	if fromOverlay {
-		raw, err := json.Marshal(config)
-		if err == nil {
-			err = st.Put(ctx, StoreKey, raw)
-		}
-		if err != nil {
-			// It is in force all the same, and the next start tries again.
-			log.Error("the settings of the retention are not stored under their own key", "key", StoreKey, "err", err)
-		}
-	}
 	return s
 }
 
@@ -68,38 +54,22 @@ type storedRows interface {
 	Get(ctx context.Context, key string) ([]byte, error)
 }
 
-// readStored reads the value under StoreKey. When there is none yet, it is the one an
-// older version stored.
-func readStored(ctx context.Context, rows storedRows) (config RetentionRuntimeConfig, fromOverlay bool, err error) {
+// readStored reads the value under StoreKey.
+func readStored(ctx context.Context, rows storedRows) (RetentionRuntimeConfig, error) {
 	raw, err := rows.Get(ctx, StoreKey)
-	if err == nil {
-		config, err = readRuntimeConfig(raw)
-		return config, false, err
-	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return config, false, err
-	}
-	raw, err = rows.Get(ctx, sharedOverlayKey)
 	if errors.Is(err, store.ErrNotFound) {
-		return config, false, nil
+		return RetentionRuntimeConfig{}, nil
 	}
 	if err != nil {
-		return config, false, err
+		return RetentionRuntimeConfig{}, err
 	}
-	var overlay struct {
-		Retention json.RawMessage `json:"retention"`
-	}
-	if json.Unmarshal(raw, &overlay) != nil || len(overlay.Retention) == 0 {
-		return config, false, nil
-	}
-	config, err = readRuntimeConfig(overlay.Retention)
-	return config, err == nil, err
+	return readRuntimeConfig(raw)
 }
 
 // CheckStored says, without a running gateway, what LoadRuntimeConfig would not apply.
 // It changes nothing.
 func CheckStored(ctx context.Context, rows storedRows) error {
-	if _, _, err := readStored(ctx, rows); err != nil {
+	if _, err := readStored(ctx, rows); err != nil {
 		return fmt.Errorf("%s (%w)", notAppliedMsg, err)
 	}
 	return nil
@@ -132,8 +102,8 @@ func (s *RuntimeConfigStore) Change(ctx context.Context, audit audit_log.Records
 	if err != nil {
 		return err
 	}
-	entry := audit_log.One("settings.set", "retention", "",
-		map[string]any{"retention": file.with(current)}, map[string]any{"retention": file.with(next)})
+	entry := audit_log.One("settings.set", "storage", "",
+		map[string]any{"storage": file.with(current)}, map[string]any{"storage": file.with(next)})
 	if err := audit.Change(ctx, entry, func(ctx context.Context) error { return s.store.Put(ctx, StoreKey, raw) }); err != nil {
 		return err
 	}

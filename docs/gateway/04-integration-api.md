@@ -243,7 +243,7 @@ Sonst endet sie mit ihrer Zeit. Antwortet ein Aufruf mit `401`, öffnest du eine
 
 Ein Ereignis zeigt den Client ab Werk als Netz (`203.0.113.0/24`, bei IPv6 ein /48) und als Pseudonym. Das Pseudonym ist pro Website verschieden: Zwei Websites können ihre Besucher:innen darüber nicht abgleichen.
 
-Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`storage.retention.raw_ip_days`).
+Volle Adressen bekommt eine Sitzung nur, wenn der Schlüssel `addresses:full` für die Website erlaubt und die Sitzung mit `"addresses":"full"` geöffnet wird. Kläre vorher, ob du sie deinen Kund:innen zeigen darfst. Das Gateway liefert eine Adresse nur, solange es sie speichert (`storage.keep_raw_ips`).
 
 ## Wenn eine Website den Besitzer wechselt
 

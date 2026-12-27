@@ -105,7 +105,7 @@ func TestVisitorEstimates(t *testing.T) {
 	var m *Monitor
 	for {
 		var err error
-		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+		m, err = NewMonitor(MonitorConfig{StoragePath: t.TempDir(), Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes},
 			Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: now, Version: "test"}, RunningWebsites: testSites(t)}, now.Add(-time.Second))
 		if err != nil {
 			t.Fatal(err)

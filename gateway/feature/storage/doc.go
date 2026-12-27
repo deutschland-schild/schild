@@ -2,7 +2,7 @@
 // schild.db in the data directory.
 //
 //   - Another module gets the open database, and cares about none of the rest.
-//   - The file stays below retention.max_size_mb, and nothing in it gets older than the
+//   - The file stays below storage.max_size, and nothing in it gets older than the
 //     settings allow.
 //   - A new version of the gateway upgrades the file, and keeps a copy of the old one.
 //

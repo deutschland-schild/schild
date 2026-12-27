@@ -41,10 +41,8 @@
 			eval_timeout 1s
 		}
 		storage {
-			retention {
-				raw_ip_days 7
-				events_days 14
-			}
+			keep_raw_ips 7d
+			keep_events 14d
 		}
 	}
 }

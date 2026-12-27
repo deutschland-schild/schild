@@ -399,7 +399,7 @@ without a prefix.
   is in a list. `notYetModules` has the one that keeps no rule yet, `waf_crowdsec`.
 - **Modules can be left out** (`TestModuleImports`): only
   `caddyplugin/standard` imports a module, a module imports of other features
-  the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy (its `config` too, for `caddy.Duration`).
+  the contracts only and not `internal/core` itself, and only its package `caddymodule` imports Caddy (its `config` too, for `caddy.Duration`, and for the same type `feature/storage/retention`).
   `moduleImportsForNow` lists the exceptions and what ends each.
 - **The hot path imports contracts only** (`TestHotPathImportsContractsOnly`): of every other
   feature the top package, and nothing below it. The contract of the hot path itself names only

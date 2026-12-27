@@ -48,7 +48,7 @@ func worstCaseRows(t *testing.T, n int) (r10s, r1m, r10m int64) {
 	t.Helper()
 	dir := t.TempDir()
 	base := time.Now().UTC().Truncate(10 * time.Minute).Add(-time.Hour)
-	m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSecondsHours: 6, MinuteHours: 48, TenMinuteDays: 14},
+	m, err := NewMonitor(MonitorConfig{StoragePath: dir, Keep: config.KeepConfig{TenSeconds: config.DefaultKeepTenSeconds, Minute: config.DefaultKeepMinute, TenMinutes: config.DefaultKeepTenMinutes},
 		Sampler: host_sampler.HostSamplerConfig{Root: server_files.NewRoot(t), Linux: true, Host: true, Started: base, Version: "test"}, RunningWebsites: sizeSites(t, max(n, 1))}, base)
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ var documentedRows = map[cm.Resolution]struct{ gateway, website int64 }{
 
 // The bound counts with the row sizes that TestMetricsSizeBound measures.
 func TestMetricsBoundGoesByTheDocumentedRows(t *testing.T) {
-	for _, ring := range cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays) {
+	for _, ring := range ringsOf(config.KeepConfig{}) {
 		row, slots := documentedRows[ring.Resolution], int64(ring.Slots())
 		for _, w := range []int64{0, 1, 32} {
 			want := slots*row.gateway*140/100 + w*slots*row.website*115/100
@@ -197,7 +197,7 @@ func TestMetricsSizeBound(t *testing.T) {
 			}
 		}
 	}
-	rings := cm.Rings(config.DefaultKeepTenSecondsHours, config.DefaultKeepMinuteHours, config.DefaultKeepTenMinuteDays)
+	rings := ringsOf(config.KeepConfig{})
 	if os.Getenv("SCHILD_PRINT_SIZES") != "" {
 		for _, n := range []int64{0, 1, 4, 32} {
 			t.Logf("bound with %d websites: %.1f MiB", n, float64(fullLists(rings).MetricsBoundBytes(n))/(1<<20))

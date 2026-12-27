@@ -142,10 +142,10 @@ describe('storage hints (D38) and server-only hints', () => {
   it('renders the three new hints from the MVP-21 texts with their values', () => {
     const cap = hintView({ code: 'store_cap_unreachable', level: 'warning', since, value: 1_090_000_000, threshold: 1_048_576_000 })
     expect(cap.text).toBe('Der Ereignisspeicher bleibt über der Grenze von 1.000 MB. Die neuesten Einträge löscht Schild nicht.')
-    expect(cap.next).toBe('Erhöhe retention.max_size_mb oder sieh nach, was so viel schreibt.')
+    expect(cap.next).toBe('Erhöhe storage.max_size oder sieh nach, was so viel schreibt.')
     const budget = hintView({ code: 'storage_budget', level: 'notice', since, threshold: 1_073_741_824, object: '/var/lib/schild' })
     expect(budget.text).toMatch(/^Wenn alle Speichergrenzen von Schild ausgeschöpft sind, bleibt auf \/var\/lib\/schild weniger als 1,1 GB frei\. Die Reserve sind 5 % der Platte, mindestens 1 GiB und höchstens 20 GiB\.$/)
-    expect(budget.next).toBe('Senke retention.max_size_mb oder schaffe Platz.')
+    expect(budget.next).toBe('Senke storage.max_size oder schaffe Platz.')
     expect(hintView({ code: 'storage_budget', level: 'notice', since, object: '/var/lib/schild' }).text).toContain('weniger frei als die Reserve. Die Reserve sind 5 % der Platte, mindestens 1 GiB und höchstens 20 GiB.')
     // D38: on a 2 TiB disk the reserve stops at 20 GiB (shown in decimal units).
     expect(hintView({ code: 'storage_budget', level: 'notice', since, threshold: 20 * 1_073_741_824, object: '/var/lib/schild' }).text).toContain('weniger als 21,5 GB frei')
@@ -166,7 +166,7 @@ describe('storage hints (D38) and server-only hints', () => {
     expect(hintView({ code: 'audit_stuck', level: 'warning', since, value: 1 }).text).toMatch(/^Ein Eintrag des Protokolls wartet in schild\.db/)
     const size = hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736, threshold: 1_073_741_824, count: 412_000, object: 'tok_0123456789ab' })
     expect(size.text).toBe('Das Protokoll ist 1,6 GB groß. In den letzten 30 Tagen kamen 412.000 Einträge dazu, die meisten vom Agent-Token tok_0123456789ab. Wegen der Größe löscht Schild nichts.')
-    expect(size.next).toBe('Mit audit_log.keep_days im Caddyfile behält Schild die Einträge kürzer.')
+    expect(size.next).toBe('Mit audit_log.keep im Caddyfile behält Schild die Einträge kürzer.')
     expect(hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736, count: 9000, object: 'dashboard' }).text).toContain('kamen 9.000 Einträge dazu, die meisten aus dem Dashboard.')
     // Without the count the hint still names the size and that nothing is deleted.
     expect(hintView({ code: 'audit_size', level: 'notice', since, value: 1_610_612_736 }).text).toBe('Das Protokoll ist 1,6 GB groß. Wegen der Größe löscht Schild nichts.')

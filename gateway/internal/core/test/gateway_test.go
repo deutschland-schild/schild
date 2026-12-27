@@ -74,7 +74,7 @@ func TestSettingsSurviveRestartAndCLIAllow(t *testing.T) {
 	dir := t.TempDir()
 	h := apptest.New(t, apptest.Options{Dir: dir})
 	h.Login()
-	code, b := h.API("PATCH", "/settings", map[string]any{"retention": map[string]any{"raw_ip_days": 3}})
+	code, b := h.API("PATCH", "/settings", map[string]any{"storage": map[string]any{"keep_raw_ips_days": 3}})
 	if code != 200 {
 		t.Fatalf("%d %s", code, b)
 	}

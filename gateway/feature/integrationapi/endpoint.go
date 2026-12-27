@@ -32,7 +32,7 @@ type Endpoint struct {
 }
 
 // Client of an event or a block. Address is set only in a session with addresses full,
-// and only while the gateway still keeps it (retention.raw_ip_days).
+// and only while the gateway still keeps it (storage.keep_raw_ips).
 type Client struct {
 	Network   string         `json:"network,omitempty"`
 	Pseudonym string         `json:"pseudonym,omitempty"`

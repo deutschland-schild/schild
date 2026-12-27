@@ -94,7 +94,7 @@ func (g *GroupNode) EndExceptions(t *testing.T, ip string) {
 }
 
 // agedIncident stores an incident on a node as retention leaves it after
-// retention.raw_ip_days: old, and with the address it was shortened to.
+// storage.keep_raw_ips: old, and with the address it was shortened to.
 func (g *GroupNode) AgedIncident(t *testing.T, incident decisions.Incident, short string, source decisions.Source) {
 	t.Helper()
 	ctx := context.Background()

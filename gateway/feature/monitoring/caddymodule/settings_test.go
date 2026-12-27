@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
+
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/config"
 )
 
 // Caddy fills the module from its JSON, with the defaults for what is not set.
@@ -19,11 +22,11 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*MonitoringServiceFactory), nil
 	}
-	m, err := load(`{"host": false, "keep": {"minute_hours": 24}, "requests": {"max_size_mb": 64}}`)
+	m, err := load(`{"host": false, "keep": {"minute": "24h"}, "requests": {"max_size": 67108864}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m.On() || m.HostOn() || m.Keep.MinuteHours != 24 || m.Keep.TenMinuteDays != 14 || m.StorageBounds().RequestsMaxSizeMB != 64 {
+	if !m.On() || m.HostOn() || m.Keep.Minute != caddy.Duration(24*time.Hour) || m.Keep.TenMinutes != config.DefaultKeepTenMinutes || m.StorageBounds().RequestsMaxSizeMB != 64 {
 		t.Errorf("settings %+v", m.MonitoringConfig)
 	}
 	for _, refused := range []string{
@@ -33,7 +36,7 @@ func TestSettingsFromCaddy(t *testing.T) {
 		`{"requests": {"raw_paths": false}}`,
 		`{"requests": {"store_ip": true}}`,      // no such switch
 		`{"requests": {"query_strings": true}}`, // never stored
-		`{"keep": {"minute_hours": 169}}`,       // Check
+		`{"keep": {"minute": "169h"}}`,          // Check
 	} {
 		if _, err := load(refused); err == nil {
 			t.Errorf("%s was not refused", refused)

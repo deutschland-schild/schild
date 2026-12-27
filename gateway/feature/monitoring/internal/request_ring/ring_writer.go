@@ -248,7 +248,7 @@ func (r *RequestRing) addFile(fi *segmentFile) {
 }
 
 // segmentBudget is the share of the cap of one 10 min segment: 48 h of
-// segments fill the cap (FEAT-11). A longer keep_hours does not make it
+// segments fill the cap (FEAT-11). A longer keep does not make it
 // smaller: quiet days stay complete and the oldest go first above the cap;
 // only a wave samples, so it cannot push out the history at once.
 func (r *RequestRing) segmentBudget() int64 {
@@ -371,7 +371,7 @@ func (r *RequestRing) housekeep(now time.Time) {
 
 // adjustLevel picks the sampling level of the next segment from the size
 // of the last closed one: a segment may use its share of the cap
-// (max_size_mb / (min(keep_hours, 48) x 6)); above it the next keeps half the
+// (max_size / (min(keep, 48) x 6)); above it the next keeps half the
 // visitors per step, below 40 % of it twice as many.
 func (r *RequestRing) adjustLevel() {
 	r.filesLock.Lock()
@@ -394,8 +394,8 @@ func (r *RequestRing) adjustLevel() {
 	}
 }
 
-// retain deletes segments older than keep_hours, pinned context segments
-// older than PinKeepHours (FEAT-12, FEAT-11) and, above max_size_mb, the oldest files
+// retain deletes segments older than keep, pinned context segments
+// older than PinKeepHours (FEAT-12, FEAT-11) and, above max_size, the oldest files
 // first, pinned or not (ADR-0011). An open segment that alone exceeds the cap is
 // cut.
 func (r *RequestRing) retain(now time.Time) {

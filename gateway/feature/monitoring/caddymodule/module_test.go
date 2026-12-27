@@ -31,6 +31,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 const visitor = "203.0.113.77"
@@ -130,16 +131,16 @@ func TestWhatTheGatewayHandsOver(t *testing.T) {
 // that changes one is refused with its key, and the counting goes on. A default written out
 // is no change.
 func TestReloadWithOtherSettings(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"monitoring": `{"keep": {"minute_hours": 24}}`}})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"monitoring": `{"keep": {"minute": "24h"}}`}})
 	numbers := h.Module[*internal.MonitoringService]().Numbers()
-	h.ModuleSettings["monitoring"] = `{"enabled": true, "keep": {"minute_hours": 24, "ten_minute_days": 14}}`
+	h.ModuleSettings["monitoring"] = `{"enabled": true, "keep": {"minute": "24h", "ten_minutes": "14d"}}`
 	if _, err := h.Reload(); err != nil {
 		t.Fatalf("the same settings: %v", err)
 	}
 	for settings, key := range map[string]string{
-		`{"keep": {"minute_hours": 12}}`:                                 "monitoring.keep.minute_hours",
-		`{"enabled": false, "keep": {"minute_hours": 24}}`:               "monitoring.enabled",
-		`{"keep": {"minute_hours": 24}, "websites": {"max_tracked": 9}}`: "monitoring.websites.max_tracked",
+		`{"keep": {"minute": "12h"}}`:                                 "monitoring.keep.minute",
+		`{"enabled": false, "keep": {"minute": "24h"}}`:               "monitoring.enabled",
+		`{"keep": {"minute": "24h"}, "websites": {"max_tracked": 9}}`: "monitoring.websites.max_tracked",
 	} {
 		h.ModuleSettings["monitoring"] = settings
 		if _, err := h.Reload(); err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "restart schild") {
@@ -242,8 +243,8 @@ func TestRetentionBoundsTheRequests(t *testing.T) {
 	keep := func() int {
 		return service.(monitoring.Monitoring).Requests().(*request_ring.RequestRing).Stats().KeepHours
 	}
-	if keep() != m.Requests.KeepHours || keep() <= 24 {
-		t.Fatalf("%d hours after Build, want the %d of the settings", keep(), m.Requests.KeepHours)
+	if keep() != duration_settings.In(m.Requests.Keep, time.Hour) || keep() <= 24 {
+		t.Fatalf("%d hours after Build, want the %d of the settings", keep(), duration_settings.In(m.Requests.Keep, time.Hour))
 	}
 	if err := test_config.Load(t, service, test_config.StorageThatKeeps(stored.(storage.Storage).Database(), retention.RetentionInForce{RawIPDays: 1, EventsDays: 1})); err != nil {
 		t.Fatal(err)
