@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -23,12 +24,12 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*AgentAPIServiceFactory), nil
 	}
-	for raw, opens := range map[string]bool{`{"log_days": 7}`: true, `{"log_days": 7, "enabled": false}`: false} {
+	for raw, opens := range map[string]bool{`{"keep_log": "7d"}`: true, `{"keep_log": "7d", "enabled": false}`: false} {
 		m, err := load(raw)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if m.LogDays != 7 || m.RequestsPerMinute != 120 || m.On() != opens {
+		if time.Duration(m.KeepLog) != 7*24*time.Hour || m.RequestsPerMinutePerToken != 120 || m.On() != opens {
 			t.Errorf("%s: settings %+v", raw, m.AgentAPIConfig)
 		}
 		if got, want := m.OwnListener(), (modules.OwnListener{Setting: "agentapi.listen", Address: contractapi.DefaultListen, Opens: opens}); got != want {

@@ -11,8 +11,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // DashboardConfig says where the dashboard listens and who may open it (FEAT-12). In the Caddyfile it is the
@@ -23,9 +27,10 @@ import (
 // A change needs a reload.
 type DashboardConfig struct {
 	// Enabled false: nobody listens. The agent API still has the pages.
-	Enabled           *bool  `json:"enabled"`
-	Listen            string `json:"listen"`
-	SessionTTLMinutes int    `json:"session_ttl_minutes"`
+	Enabled *bool  `json:"enabled" caddyfile:"switch"`
+	Listen  string `json:"listen" caddyfile:"argument"`
+	// SessionTTL is how long a sign-in lasts.
+	SessionTTL caddy.Duration `json:"session_ttl"`
 	// AllowedHosts are further host names under which the dashboard is opened.
 	// localhost, IP addresses and the host of Listen need no entry.
 	AllowedHosts []string `json:"allowed_hosts"`
@@ -36,14 +41,14 @@ type DashboardConfig struct {
 
 // DashboardTLS names the certificate files of the listener.
 type DashboardTLS struct {
-	CertFile string `json:"cert_file"`
-	KeyFile  string `json:"key_file"`
+	CertFile string `json:"cert_file" caddyfile:"argument"`
+	KeyFile  string `json:"key_file" caddyfile:"argument"`
 }
 
 // Defaults of what is not set.
 const (
-	defaultListen            = "127.0.0.1:8788"
-	DefaultSessionTTLMinutes = 720
+	defaultListen     = "127.0.0.1:8788"
+	DefaultSessionTTL = 12 * time.Hour
 )
 
 // On reports whether both files are named.
@@ -58,8 +63,8 @@ func (d *DashboardConfig) SetDefaults() {
 	if d.Listen == "" {
 		d.Listen = defaultListen
 	}
-	if d.SessionTTLMinutes == 0 {
-		d.SessionTTLMinutes = DefaultSessionTTLMinutes
+	if d.SessionTTL == 0 {
+		d.SessionTTL = caddy.Duration(DefaultSessionTTL)
 	}
 }
 
@@ -68,8 +73,8 @@ func (d *DashboardConfig) Check() error {
 	if !hostPort.MatchString(d.Listen) {
 		return invalid("listen", "%q is not host:port", d.Listen)
 	}
-	if d.SessionTTLMinutes < 5 || d.SessionTTLMinutes > 1440 {
-		return invalid("session_ttl_minutes", "%d is not between 5 and 1440", d.SessionTTLMinutes)
+	if err := duration_settings.Check(d.SessionTTL, time.Second, 5*time.Minute, duration_settings.Day); err != nil {
+		return invalid("session_ttl", "%v", err)
 	}
 	if len(d.AllowedHosts) > 32 {
 		return invalid("allowed_hosts", "more than 32")
@@ -88,12 +93,12 @@ func (d *DashboardConfig) Check() error {
 		}
 	}
 	if (d.TLS.CertFile == "") != (d.TLS.KeyFile == "") {
-		return invalid("tls", "cert_file and key_file belong together")
+		return invalid("tls", "a certificate and its key belong together: tls <cert_file> <key_file>")
 	}
 	if !*d.Enabled || d.TLS.On() || loopbackOrEveryInterface(d.Listen) {
 		return nil
 	}
-	return invalid("listen", "%s is not on loopback and needs dashboard.tls (cert_file, key_file): dashboard sessions never travel in plain text", d.Listen)
+	return invalid("listen", "%s is not on loopback and needs a certificate (tls <cert_file> <key_file>): dashboard sessions never travel in plain text", d.Listen)
 }
 
 var (

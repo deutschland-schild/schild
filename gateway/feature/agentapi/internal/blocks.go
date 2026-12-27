@@ -75,7 +75,7 @@ func (s *AgentAPIService) listBlocks(w http.ResponseWriter, r *http.Request) {
 	d, cfg, token := s.Blocks, s.apiConfig, call.token
 	now := s.now()
 	d.mu.Lock()
-	budget := d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now)
+	budget := d.budget(token.ID, cfg.BlockWritesPerHourPerToken, cfg.MaxAgentBlocks, now)
 	d.mu.Unlock()
 
 	running := d.blocks.Running()
@@ -156,7 +156,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 			evidence.target.Running = true
 		}
 	}
-	budget := d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now)
+	budget := d.budget(token.ID, cfg.BlockWritesPerHourPerToken, cfg.MaxAgentBlocks, now)
 	verdict := contractapi.CheckBlock(contractapi.BlockInput{Scope: token.Scope, Mode: d.mode(), DurationS: req.DurationS, Reason: req.Reason, Target: evidence.target,
 		Budget: budget})
 	if !verdict.Allowed {
@@ -212,7 +212,7 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	d.spend(token.ID, now)
-	setBlockBudgetHeaders(w, d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now))
+	setBlockBudgetHeaders(w, d.budget(token.ID, cfg.BlockWritesPerHourPerToken, cfg.MaxAgentBlocks, now))
 	result.EventID = id
 	d.emit(id, events.BlockSet, now, data, event_log.Index{IP: evidence.ip.String(), Country: evidence.client.Geo.Country, ASN: evidence.client.Geo.ASN, Outcome: blockOutcome(*verdict.Effect),
 		Incident: result.Incident, Summary: "agent block " + verdict.Effect.String()})
@@ -276,7 +276,7 @@ func (s *AgentAPIService) liftBlock(w http.ResponseWriter, r *http.Request) {
 		status = "blocked"
 	}
 	verdict := contractapi.CheckLift(contractapi.LiftInput{Scope: token.Scope, Reason: req.Reason, Status: status, Running: running,
-		Budget: d.budget(token.ID, cfg.BlockWritesPerHour, cfg.MaxAgentBlocks, now)})
+		Budget: d.budget(token.ID, cfg.BlockWritesPerHourPerToken, cfg.MaxAgentBlocks, now)})
 	if !verdict.Allowed {
 		refuseBlock(w, verdict)
 		return

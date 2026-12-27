@@ -33,20 +33,25 @@ type ServerCheckConfig struct {
 
 // AgentsConfig is the gateway side of schild-agent.
 type AgentsConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool `json:"enabled" caddyfile:"switch"`
 	// Listen has no default: the listener starts only on an address the operator chose.
-	Listen  string `json:"listen"`
-	TLSCert string `json:"tls_cert"`
-	TLSKey  string `json:"tls_key"`
+	Listen string    `json:"listen" caddyfile:"argument"`
+	TLS    TLSConfig `json:"tls"`
 	// IntervalMinutes: an agent that is silent for twice as long shows as not reporting.
 	IntervalMinutes      int        `json:"interval_minutes"`
 	EnrolmentCodeMinutes int        `json:"enrolment_code_minutes"`
-	Keys                 []AgentKey `json:"keys"`
+	Keys                 []AgentKey `json:"keys" caddyfile:"each=key"`
+}
+
+// TLSConfig names the certificate files of the listener.
+type TLSConfig struct {
+	CertFile string `json:"cert_file" caddyfile:"argument"`
+	KeyFile  string `json:"key_file" caddyfile:"argument"`
 }
 
 // AgentKey is an agent enrolled by its public key, without a one-time code.
 type AgentKey struct {
-	KeyID     string `json:"keyid"`
+	KeyID     string `json:"keyid" caddyfile:"argument"`
 	PublicKey string `json:"public_key"`
 	Hostname  string `json:"hostname"`
 	// Revoked keeps the key, so that its reports are answered with "revoked".
@@ -82,8 +87,8 @@ func (c *ServerCheckConfig) Check() error {
 	}
 	for _, p := range []struct{ key, path string }{
 		{"report_dir", c.ReportDir},
-		{"agents.tls_cert", c.Agents.TLSCert},
-		{"agents.tls_key", c.Agents.TLSKey},
+		{"agents.tls.cert_file", c.Agents.TLS.CertFile},
+		{"agents.tls.key_file", c.Agents.TLS.KeyFile},
 	} {
 		if p.path != "" && !absolutePath.MatchString(p.path) {
 			return invalid(p.key, "%q is not an absolute path of letters, digits and ._/-", p.path)

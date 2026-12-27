@@ -111,7 +111,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 			Before: map[string]any{"name": e.Member.Name}}); err != nil {
 			return fmt.Errorf("cluster remove: %s (%s) is no member any more; the change stands, but it is not in the audit log: %w", e.Member.Name, e.ID, err)
 		}
-		fmt.Fprintf(out, "%s (%s) is no member any more. On that node: cluster.enabled false, and delete its cluster directory before it is set up in a group again.\n", e.Member.Name, e.ID)
+		fmt.Fprintf(out, "%s (%s) is no member any more. On that node: cluster off, and delete its cluster directory before it is set up in a group again.\n", e.Member.Name, e.ID)
 	case "drain":
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -147,7 +147,7 @@ func printClusterStatus(out io.Writer, st *mesh.Status, enabled bool, now time.T
 	running := !st.Seen.IsZero() && now.Sub(st.Seen) < 10*time.Second
 	switch {
 	case !enabled:
-		fmt.Fprintln(out, "cluster.enabled is false: this gateway runs alone.")
+		fmt.Fprintln(out, "The cluster is off: this gateway runs alone.")
 	case !running:
 		fmt.Fprintln(out, "The node does not run (no sign of it in the last 10 s): contact times below are its last.")
 	}

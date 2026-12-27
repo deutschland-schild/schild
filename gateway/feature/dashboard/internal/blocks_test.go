@@ -57,7 +57,7 @@ func syncFirewall(t *testing.T, h *apptest.Harness, tok string, req firewall.Syn
 }
 
 // manyAgentCalls are the module settings for a test that calls the agent API often.
-var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute": 600}`}
+var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute_per_token": 600}`}
 
 // FEAT-10: every block that runs is in the list and in the answer for the
 // firewall; the list says what the firewall applied.

@@ -19,18 +19,18 @@ Allows developer coding agents and host automation tools to work with the gatewa
 - **Host-only single-scope bearer tokens (`sat1_`, SHA-256 stored, TTL 1–365 d, default 90 d):**
   - `agent:read` (default): all `GET` reads — including `GET /agent/v0/events/stream` (live SSE stream with server-side filters `site`, `type`, `outcome`, `net_class`, `min_score`, bounded `Last-Event-ID` replay up to 1,000 events, max 16 concurrent subscribers, non-blocking/fail-open, auto-closes on token expiry or revocation), `GET /agent/v0/events` (with optional `min_score` and `net_class` filters), `GET /agent/v0/blocks` (running pseudonymised blocks filterable by `source` and `net_class` plus caller budget status) — and `POST /agent/v0/rules/test` (dry-run sample request against live rules with zero forwarding/counting/storage).
   - `exceptions:write`: + `createAgentException`, `removeAgentException` (content-addressed 64-hex IDs, narrow path+target+repository).
-  - `blocks:write`: + `createAgentBlock` (returns `X-Block-Budget-Limit`, `X-Block-Budget-Remaining`, `X-Block-Cap-Limit`, `X-Block-Cap-Running` headers), `liftAgentBlock` (budgets: `block_writes_per_hour` = 600, `max_agent_blocks` = 2,000).
+  - `blocks:write`: + `createAgentBlock` (returns `X-Block-Budget-Limit`, `X-Block-Budget-Remaining`, `X-Block-Cap-Limit`, `X-Block-Cap-Running` headers), `liftAgentBlock` (budgets: `block_writes_per_hour_per_token` = 600, `max_agent_blocks` = 2,000).
   - `rules:write`: + switch/sync/reset rule repositories & disable single rules.
   - `crawlers:write`: + `setAgentCrawlers`.
   - `portal:write`: + manage Integration API portal key per-website capabilities and `data_from`.
   - `firewall:sync`: dedicated to `schild firewall run` long-poll only.
   - `export:read`: dedicated to `GET /agent/v0/monitoring/buckets` only.
-- **Data & safety:** Events, incidents, and requests include full stored client IPs alongside pseudonyms and `/24`/`/48` (filterable by `?ip=`); visitor text is marked `x-untrusted: true`. Rate limits: `requests_per_minute` (default 120) and `max_concurrent` (default 2) per token.
-- **Bounded call log:** `schild token log` keeps up to 50,000 rows within `log_days` (default 30), coalesces `429` refusals per token/minute, and evicts before events if `schild.db` hits `retention.max_size_mb`.
+- **Data & safety:** Events, incidents, and requests include full stored client IPs alongside pseudonyms and `/24`/`/48` (filterable by `?ip=`); visitor text is marked `x-untrusted: true`. Rate limits: `requests_per_minute_per_token` (default 120) and `max_concurrent_per_token` (default 2).
+- **Bounded call log:** `schild token log` keeps up to 50,000 rows within `keep_log` (default `30d`), coalesces `429` refusals per token/minute, and evicts before events if `schild.db` hits `retention.max_size_mb`.
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { agentapi { … } }`):** `enabled`, `listen`, `requests_per_minute`, `max_concurrent`, `log_days`, `block_writes_per_hour`, `max_agent_blocks`. A config whose `listen` is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
+- **Config (Caddyfile, `schild { agentapi [<listen>|off] { … } }`):** `requests_per_minute_per_token`, `max_concurrent_per_token`, `keep_log`, `block_writes_per_hour_per_token`, `max_agent_blocks`. A config whose listen address is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild token add --scope SCOPE --expires 90d [--label TEXT]`, `schild token list`, `schild token revoke ID`, `schild token log [ID] [-n 50]`.
 - **API & Contract:** [`contracts/api/gateway-agent.openapi.yaml`](../../contracts/api/gateway-agent.openapi.yaml) (bundled at `contract/agentapi/openapi.json`).
 

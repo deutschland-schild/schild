@@ -93,7 +93,7 @@ func (m *HostInventory) open(ctx context.Context) error {
 		return err
 	}
 	if agents := m.settings.Agents; agents.Enabled {
-		cert, err := loadOrCreateCertificate(agents.TLSCert, agents.TLSKey, filepath.Join(m.dataDir, "agent-tls"), m.nodeName)
+		cert, err := loadOrCreateCertificate(agents.TLS.CertFile, agents.TLS.KeyFile, filepath.Join(m.dataDir, "agent-tls"), m.nodeName)
 		if err != nil {
 			return fmt.Errorf("agent listener TLS: %w", err)
 		}

@@ -9,14 +9,32 @@ def schild_option(gateway, modules):
     return _block("schild", {**gateway, **modules}, "\t")
 
 
+# What stands behind the name of a block, and which blocks are off without a word.
+_ARGUMENTS = {"dashboard": ["listen"], "agentapi": ["listen"], "integrationapi": ["listen"], "metrics": ["listen"],
+              "cluster": ["listen"], "agents": ["listen"], "otlp": ["endpoint"], "nats": ["urls"],
+              "tls": ["cert_file", "key_file"], "key": ["keyid"]}
+_OFF_BY_DEFAULT = ("integrationapi", "cluster", "agents", "otlp", "nats")
+_ONE_OF = {"keys": "key"}
+
+
 def _block(name, settings, indent):
-    lines = [indent + name + " {"]
+    settings = dict(settings)
+    head = indent + name
+    if not settings.pop("enabled", name not in _OFF_BY_DEFAULT):
+        return [head + " off"]
+    for key in _ARGUMENTS.get(name, []):
+        value = settings.pop(key, None)
+        if value is not None:
+            head += "".join(" " + _word(v) for v in (value if isinstance(value, list) else [value]))
+    if not settings:
+        return [head]
+    lines = [head + " {"]
     for key, value in settings.items():
         if isinstance(value, dict):
             lines += _block(key, value, indent + "\t")
         elif isinstance(value, list) and value and isinstance(value[0], dict):
             for entry in value:
-                lines += _block(key, entry, indent + "\t")
+                lines += _block(_ONE_OF.get(key, key), entry, indent + "\t")
         elif isinstance(value, list):
             lines.append(" ".join([indent + "\t" + key, *map(_word, value)]))
         else:

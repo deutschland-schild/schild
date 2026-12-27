@@ -128,7 +128,7 @@ func (s *IntegrationAPIService) enterLimit(w http.ResponseWriter, r *http.Reques
 	if caller.session != nil {
 		limitKey = caller.session.ID
 	}
-	leave, retry := s.callLimits.admit(limitKey, s.settings.RequestsPerMinute, s.settings.MaxConcurrent, s.now())
+	leave, retry := s.callLimits.admit(limitKey, s.settings.RequestsPerMinutePerKey, s.settings.MaxConcurrentPerKey, s.now())
 	if leave != nil {
 		return leave, true
 	}

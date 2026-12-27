@@ -57,7 +57,7 @@ func TestMonitoringThroughTheGate(t *testing.T) {
 	expect(t, h, "GET", "/monitoring/now?site=nope", nil, 400, "Problem")
 }
 
-// TestMonitoringOff: monitoring.enabled false answers 409 monitoring_off.
+// TestMonitoringOff: monitoring off answers 409 monitoring_off.
 func TestMonitoringOff(t *testing.T) {
 	h := apptest.New(t, apptest.Options{ModuleSettings: map[string]string{"monitoring": `{"enabled": false}`}})
 	h.Login()

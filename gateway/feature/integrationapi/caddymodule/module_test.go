@@ -22,11 +22,11 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*IntegrationAPIServiceFactory), nil
 	}
-	m, err := load(`{"enabled": true, "writes_per_hour": 7}`)
+	m, err := load(`{"enabled": true, "writes_per_hour_per_website": 7}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.WritesPerHour != 7 || m.Listen != "127.0.0.1:8790" {
+	if m.WritesPerHourPerWebsite != 7 || m.Listen != "127.0.0.1:8790" {
 		t.Errorf("settings %+v", m.IntegrationAPIConfig)
 	}
 	if got, want := m.OwnListener(), (modules.OwnListener{Setting: "integrationapi.listen", Address: "127.0.0.1:8790", Opens: true}); got != want {

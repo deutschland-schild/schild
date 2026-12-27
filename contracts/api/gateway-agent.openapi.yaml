@@ -56,7 +56,7 @@ info:
     operation can answer 400 `invalid`, 401 `unauthenticated` (missing, expired or revoked token), 403
     `forbidden` and 429 `rate_limited` with Retry-After; the others are named at the operation.
 
-    Per token 120 requests per minute and 2 at a time (requests_per_minute, max_concurrent). Answers
+    Per token 120 requests per minute and 2 at a time (requests_per_minute_per_token, max_concurrent_per_token). Answers
     are at most 1 MiB and pages at most 200 items; continue with `cursor` set to `next_cursor`. Requests with
     an Origin header or another Host are refused. Every call is in the call log (`schild token log`).
 

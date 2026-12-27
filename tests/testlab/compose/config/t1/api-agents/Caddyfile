@@ -12,36 +12,28 @@
 		profile test
 		node_name site-api
 		data_dir /var/lib/schild
-		dashboard {
-			listen 0.0.0.0:8788
+		dashboard 0.0.0.0:8788 {
 			allowed_hosts gateway schild-api
 		}
 		servercheck {
 			report_dir /var/lib/schild/host-check
 			keep_reports 30
-			agents {
-				enabled on
-				listen 0.0.0.0:8790
-				tls_cert /run/schild/agent-tls/cert.pem
-				tls_key /run/schild/agent-tls/key.pem
+			agents 0.0.0.0:8790 {
+				tls /run/schild/agent-tls/cert.pem /run/schild/agent-tls/key.pem
 				interval_minutes 5
 				enrolment_code_minutes 30
-				keys {
-					keyid test-agent-a
+				key test-agent-a {
 					public_key ed25519:k4Jo2i0t1jM/ypQ8qdG7m7mjuj/vAt6SWtdc0tTr3RM=
 					hostname smoke-agent-a
 				}
-				keys {
-					keyid test-agent-c
+				key test-agent-c {
 					public_key ed25519:w1LqGJnMxNQO7Ndxepv5elItYscixqBb6AkGZ1qeRtM=
 					hostname old-app
 					revoked on
 				}
 			}
 		}
-		metrics {
-			listen 0.0.0.0:9101
-		}
+		metrics 0.0.0.0:9101
 		hot_path {
 			request_body_limit_bytes 13107200
 		}

@@ -55,7 +55,7 @@ func TestCoreWithWhatItNeedsAlone(t *testing.T) {
 	t.Cleanup(func() { _ = caddy.Stop() })
 	// A gateway that belongs to a group never runs alone: settings of a module that the
 	// build lacks are refused, by the adapter and by Caddy.
-	if _, err := adapt("cluster {\nenabled on\n}"); err == nil || !strings.Contains(err.Error(), "cluster") {
+	if _, err := adapt("cluster 10.0.0.2:8790"); err == nil || !strings.Contains(err.Error(), "cluster") {
 		t.Fatalf("the adapter: %v, want an error that names the module", err)
 	}
 	cfg, err := adapt("")

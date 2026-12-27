@@ -17,7 +17,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 - **Listener & TLS security (`ADR-0007`):**
   - Default bind: `127.0.0.1:8788` (loopback only, reached via SSH tunnel).
-  - Binding to a specific non-loopback address (e.g. VPN interface) **requires** TLS 1.3 via `dashboard.tls` (`cert_file`, `key_file`).
+  - Binding to a specific non-loopback address (e.g. VPN interface) **requires** TLS 1.3 via `dashboard.tls` (`tls <cert_file> <key_file>`).
   - Wildcard plain-HTTP binds (`0.0.0.0` / `[::]`) are refused unless `SCHILD_DASHBOARD_ANY_INTERFACE=1` is set.
   - DNS-rebinding guard: requests with a `Host` other than `localhost`, an IP, listen host, or `dashboard.allowed_hosts` return `403`.
 - **Authentication & hardening:**
@@ -30,7 +30,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { dashboard { … } }`):** `enabled` (default `true`), `listen` (default `127.0.0.1:8788`), `session_ttl_minutes` (5 to 1440, default 720), `allowed_hosts`, `tls.{cert_file,key_file}`. A change needs a reload. A setting out of its limits refuses the config.
+- **Config (Caddyfile, `schild { dashboard [<listen>|off] { … } }`):** listen address (default `127.0.0.1:8788`), `session_ttl` (`5m` to `24h`, default `12h`), `allowed_hosts`, `tls <cert_file> <key_file>`. A change needs a reload. A setting out of its limits refuses the config.
 - **CLI:** `schild dashboard setup-code`, `schild dashboard reset-password`.
 - **API & Contract:** [`contracts/api/client-dashboard.openapi.yaml`](../../contracts/api/client-dashboard.openapi.yaml) (`/api/v0`, cursor pagination, RFC 9457 problem details, SSE live stream).
 

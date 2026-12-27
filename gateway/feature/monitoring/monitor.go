@@ -53,7 +53,7 @@ func Routes(m Monitor, handle func(pattern string, h http.HandlerFunc), prefix s
 	}
 	for _, path := range paths {
 		handle("GET "+prefix+path, func(w http.ResponseWriter, _ *http.Request) {
-			problem.Write(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring.enabled: false).")
+			problem.Write(w, http.StatusConflict, "monitoring_off", "Die Auslastungsanzeige ist ausgeschaltet (monitoring off).")
 		})
 	}
 }

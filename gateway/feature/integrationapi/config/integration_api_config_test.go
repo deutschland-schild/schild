@@ -23,8 +23,8 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Enabled || c.Listen != "127.0.0.1:8790" || c.RequestsPerMinute != 600 || c.MaxConcurrent != 8 || c.SessionsPerMinute != 600 ||
-		c.WritesPerHour != 60 || c.GatewayWritesPerHour != 600 || c.MaxConcurrentTotal != 32 {
+	if c.Enabled || c.Listen != "127.0.0.1:8790" || c.RequestsPerMinutePerKey != 600 || c.MaxConcurrentPerKey != 8 || c.SessionsPerMinutePerKey != 600 ||
+		c.WritesPerHourPerWebsite != 60 || c.WritesPerHour != 600 || c.MaxConcurrent != 32 {
 		t.Errorf("%+v", c)
 	}
 }
@@ -40,8 +40,8 @@ func TestAddress(t *testing.T) {
 		{listen: "100.64.0.5:8790", tls: tls},
 		{listen: "[fd00::5]:8790", tls: tls},
 		{listen: "169.254.0.5:8790", tls: tls},
-		{listen: "10.0.0.5:8790", refused: "needs integrationapi.tls"},
-		{listen: "100.64.0.5:8790", refused: "needs integrationapi.tls"},
+		{listen: "10.0.0.5:8790", refused: "needs a certificate"},
+		{listen: "100.64.0.5:8790", refused: "needs a certificate"},
 		{listen: "0.0.0.0:8790", tls: tls, refused: "never for the internet"},
 		{listen: "[::]:8790", tls: tls, refused: "never for the internet"},
 		{listen: "203.0.113.5:8790", tls: tls, refused: "never for the internet"},
@@ -68,8 +68,8 @@ func TestLimits(t *testing.T) {
 	}
 	long := strings.Repeat(strings.Repeat("a", 49)+".", 5) // 250 characters
 	for _, valid := range []string{
-		`{"requests_per_minute": 6000, "max_concurrent": 64, "sessions_per_minute": 6000, "writes_per_hour": 3600, "gateway_writes_per_hour": 36000, "max_concurrent_total": 256}`,
-		`{"requests_per_minute": 1, "max_concurrent": 1, "sessions_per_minute": 1, "writes_per_hour": 1, "gateway_writes_per_hour": 1, "max_concurrent_total": 1}`,
+		`{"requests_per_minute_per_key": 6000, "max_concurrent_per_key": 64, "sessions_per_minute_per_key": 6000, "writes_per_hour_per_website": 3600, "writes_per_hour": 36000, "max_concurrent": 256}`,
+		`{"requests_per_minute_per_key": 1, "max_concurrent_per_key": 1, "sessions_per_minute_per_key": 1, "writes_per_hour_per_website": 1, "writes_per_hour": 1, "max_concurrent": 1}`,
 		`{"allowed_hosts": [` + hosts(8) + `]}`,
 		`{"allowed_hosts": ["` + long + `com"]}`,
 	} {
@@ -78,13 +78,13 @@ func TestLimits(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ raw, key string }{
-		{`{"requests_per_minute": 6001}`, "requests_per_minute"},
-		{`{"requests_per_minute": -1}`, "requests_per_minute"},
-		{`{"max_concurrent": 65}`, "max_concurrent"},
-		{`{"sessions_per_minute": 6001}`, "sessions_per_minute"},
-		{`{"writes_per_hour": 3601}`, "writes_per_hour"},
-		{`{"gateway_writes_per_hour": 36001}`, "gateway_writes_per_hour"},
-		{`{"max_concurrent_total": 257}`, "max_concurrent_total"},
+		{`{"requests_per_minute_per_key": 6001}`, "requests_per_minute_per_key"},
+		{`{"requests_per_minute_per_key": -1}`, "requests_per_minute_per_key"},
+		{`{"max_concurrent_per_key": 65}`, "max_concurrent_per_key"},
+		{`{"sessions_per_minute_per_key": 6001}`, "sessions_per_minute_per_key"},
+		{`{"writes_per_hour_per_website": 3601}`, "writes_per_hour_per_website"},
+		{`{"writes_per_hour": 36001}`, "writes_per_hour"},
+		{`{"max_concurrent": 257}`, "max_concurrent"},
 		{`{"listen": ":8790"}`, "listen"},
 		{`{"listen": "localhost:8790"}`, "listen"},
 		{`{"allowed_hosts": [` + hosts(9) + `]}`, "allowed_hosts"},

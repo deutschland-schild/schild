@@ -44,7 +44,7 @@ func modulesOf(t *testing.T, cfg []byte) map[string]json.RawMessage {
 }
 
 func TestGlobalOption(t *testing.T) {
-	got, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\n\tschild {\n\t\twaf {\n\t\t\tcrs {\n\t\t\t\tmode detect\n\t\t\t\tparanoia_level dashboard\n\t\t\t}\n\t\t}\n\t\tdashboard {\n\t\t\tlisten 127.0.0.1:9443\n\t\t}\n\t}\n}\n"), nil)
+	got, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\n\tschild {\n\t\twaf {\n\t\t\tcrs {\n\t\t\t\tmode detect\n\t\t\t\tparanoia_level dashboard\n\t\t\t}\n\t\t}\n\t\tdashboard 127.0.0.1:9443\n\t}\n}\n"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,20 +52,20 @@ func TestGlobalOption(t *testing.T) {
 	if s := string(modules["waf"]); s != `{"crs":{"mode":"detect"}}` {
 		t.Errorf("waf: %s", s)
 	}
-	if s := string(modules["dashboard"]); s != `{"listen":"127.0.0.1:9443"}` {
+	if s := string(modules["dashboard"]); s != `{"enabled":true,"listen":"127.0.0.1:9443"}` {
 		t.Errorf("dashboard: %s", s)
 	}
 }
 
 func TestGlobalOptionRefuses(t *testing.T) {
 	for options, want := range map[string]string{
-		"nothing_like_this":                  `no module "nothing_like_this"`,
-		"metrics\nmetrics":                   "metrics is there twice",
-		"dashboard {\nlisten dashboard x\n}": "wrong argument count",
-		"waf {\ncrs {\nmode loud\n}\n}":      "mode",
-		"waf {\ncrs {\nstate detect\n}\n}":   `no setting "state"`,
-		"crawlers {\nlisten_nowhere on\n}":   "crawlers has no settings",
-		"geo {\nrefresh_hours dashboard\n}":  "refresh_hours is a whole number",
+		"nothing_like_this":                 `no module "nothing_like_this"`,
+		"metrics\nmetrics":                  "metrics is there twice",
+		"dashboard 127.0.0.1:1 x":           "wrong argument count",
+		"waf {\ncrs {\nmode loud\n}\n}":     "mode",
+		"waf {\ncrs {\nstate detect\n}\n}":  `no setting "state"`,
+		"crawlers {\nlisten_nowhere on\n}":  "crawlers has no settings",
+		"geo {\nrefresh_hours dashboard\n}": "refresh_hours is a whole number",
 	} {
 		_, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\nschild {\n"+options+"\n}\n}\n"), nil)
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -51,15 +51,9 @@ CADDYFILE = """# TEST ONLY
 	schild {
 		node_name crowdsec-compare
 		data_dir "%(data)s"
-		dashboard {
-			listen 127.0.0.1:%(dashboard)d
-		}
-		metrics {
-			listen 127.0.0.1:%(metrics)d
-		}
-		agentapi {
-			enabled off
-		}
+		dashboard 127.0.0.1:%(dashboard)d
+		metrics 127.0.0.1:%(metrics)d
+		agentapi off
 		waf {
 			max_concurrent_evals 64
 			crs {

@@ -7,7 +7,7 @@ import (
 // Monitoring is the module that counts the requests, samples the server and
 // keeps the single requests. Both answers are the same through every reload.
 type Monitoring interface {
-	// Numbers is nil while monitoring.enabled is false, and when the numbers
+	// Numbers is nil while the monitoring is off, and when the numbers
 	// cannot be stored: the gateway serves all the same.
 	Numbers() Numbers
 	// Requests is nil without Numbers and while monitoring.requests is off.

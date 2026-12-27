@@ -14,7 +14,7 @@ type tokenLimit struct {
 	inFlight int
 }
 
-// admit applies requests_per_minute and max_concurrent of the token; nil
+// admit applies requests_per_minute_per_token and max_concurrent_per_token of the token; nil
 // release means refused (retry after seconds).
 func (s *AgentAPIService) admit(token *store.AgentToken) (release func(), retry int) {
 	cfg := s.apiConfig
@@ -28,11 +28,11 @@ func (s *AgentAPIService) admit(token *store.AgentToken) (release func(), retry 
 		cut++
 	}
 	limit.window = limit.window[cut:]
-	if len(limit.window) >= cfg.RequestsPerMinute {
+	if len(limit.window) >= cfg.RequestsPerMinutePerToken {
 		wait := time.Minute - now.Sub(limit.window[0])
 		return nil, max(1, int(wait.Seconds()+0.999))
 	}
-	if limit.inFlight >= cfg.MaxConcurrent {
+	if limit.inFlight >= cfg.MaxConcurrentPerToken {
 		return nil, 1
 	}
 	limit.window = append(limit.window, now)

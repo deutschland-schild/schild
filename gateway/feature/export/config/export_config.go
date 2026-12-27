@@ -58,8 +58,8 @@ const (
 
 // OTLPConfig configures the OpenTelemetry OTLP/HTTP JSON (gzip) logs sink.
 type OTLPConfig struct {
-	Enabled            bool              `json:"enabled"`
-	Endpoint           string            `json:"endpoint"`
+	Enabled            bool              `json:"enabled" caddyfile:"switch"`
+	Endpoint           string            `json:"endpoint" caddyfile:"argument"`
 	BearerTokenFile    string            `json:"bearer_token_file"`
 	BasicAuth          BasicAuthConfig   `json:"basic_auth"`
 	Headers            map[string]string `json:"headers"`
@@ -75,8 +75,8 @@ type BasicAuthConfig struct {
 
 // NATSConfig configures the NATS sink (Core NATS or JetStream).
 type NATSConfig struct {
-	Enabled       bool     `json:"enabled"`
-	URLs          []string `json:"urls"`
+	Enabled       bool     `json:"enabled" caddyfile:"switch"`
+	URLs          []string `json:"urls" caddyfile:"argument"`
 	SubjectPrefix string   `json:"subject_prefix"`
 	JetStream     bool     `json:"jetstream"`
 	CredsFile     string   `json:"creds_file"`
@@ -161,7 +161,7 @@ func (e *ExportConfig) Check() error {
 
 func (o *OTLPConfig) check() error {
 	if o.Endpoint == "" {
-		return contract.Errf(contract.CodeConfig, "export.otlp.endpoint is required when export.otlp.enabled is true")
+		return contract.Errf(contract.CodeConfig, "export.otlp needs an endpoint: otlp <url>")
 	}
 	u, err := url.Parse(o.Endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

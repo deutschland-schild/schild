@@ -15,7 +15,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 - Zwei Server reichen. Fällt einer aus, arbeitet der andere mit allem weiter, was der Cluster wusste.
 - Die Server teilen alles, was du im Dashboard oder über die Agent-API einstellst. Dazu kommen Sperren, Logins, Zertifikate, die Zähler von Limits und Szenarien sowie Ereignisse und Anfragen.
 - Keine Anfrage wartet auf einen anderen Server. Erreicht ein Server den Cluster nicht, entscheidet er mit seinem letzten Stand.
-- Ohne `cluster.enabled` ändert sich nichts. Ein einzelnes Gateway bleibt, wie es ist.
+- Ohne den Block `cluster` ändert sich nichts. Ein einzelnes Gateway bleibt, wie es ist.
 
 ## Wofür ein Cluster gut ist
 
@@ -93,16 +93,14 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
 3. Trag auf jedem Server in `/etc/schild/Caddyfile` den Block `cluster` in `schild { … }` ein ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
    ```caddyfile
-   cluster {
-   	enabled on
-   	listen 10.0.0.2:8790
+   cluster 10.0.0.2:8790 {
    	secret_file /etc/schild/cluster.secret
    	peers 10.0.0.1:8790 10.0.0.2:8790 10.0.0.3:8790
    	name_from_host on
    }
    ```
 
-   `listen` ist die private Adresse dieses Servers. Nur sie unterscheidet sich von Server zu Server. Bindet `listen` alle Adressen (`0.0.0.0:8790`), unterscheidet sich stattdessen `advertise`. `peers` nennt alle Server und darf die eigene Adresse enthalten.
+   Hinter `cluster` steht die private Adresse dieses Servers (`cluster.listen`). Nur sie unterscheidet sich von Server zu Server. Bindet sie alle Adressen (`0.0.0.0:8790`), unterscheidet sich stattdessen `advertise`. `peers` nennt alle Server und darf die eigene Adresse enthalten.
 
 4. Starte Schild neu. Eine Änderung an `cluster` gilt immer erst nach einem Neustart. Starte beim ersten Aufbau alle Server aus `cluster.peers`. Ein ganz neuer Cluster wird erst bereit, wenn jeder von ihnen einmal gestartet ist. Ein neuer Server, der den Cluster noch nie erreicht hat, nimmt keine Anfragen an.
 
@@ -114,7 +112,7 @@ Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die ande
 
 **Das Secret.** Das Secret erlaubt einem Server den Beitritt zum Cluster und hat darüber hinaus keine Funktion. Wer das Secret kennt, kann allerdings einen eigenen Server in den Cluster aufnehmen. Behandle es deshalb wie ein Passwort.
 
-**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit `cluster.enabled` auf `on` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
+**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit dem Block `cluster` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
 
 - Die Datei mit dem Secret fehlt.
 - Das Secret ist zu kurz.
@@ -123,7 +121,7 @@ Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die ande
 - Der Schlüssel des Servers ist beschädigt.
 - Der Wechsel zu einem neuen Secret scheitert.
 
-Das Log nennt den Grund. `cluster.enabled` ohne `cluster.secret_file` ist ein Fehler in der Konfiguration. So läuft kein Server allein mit eigenem Stand weiter, während du ihn im Cluster vermutest.
+Das Log nennt den Grund. Der Block `cluster` ohne `secret_file` ist ein Fehler in der Konfiguration. So läuft kein Server allein mit eigenem Stand weiter, während du ihn im Cluster vermutest.
 
 ## Server mit unterschiedlichen Einstellungen zusammenführen
 
@@ -403,7 +401,7 @@ Ab dieser Version teilen die Server Sperren in einem neuen Format. Ein Server mi
 
    Meldet der Befehl einen Fehler, ist der Server noch Mitglied. Das passiert, wenn der Server gerade selbst etwas geschrieben hat und seine Uhr vorgeht. Prüf dann die Uhren und ruf den Befehl noch einmal auf.
 
-3. Setze bei ihm `cluster.enabled` auf `false`, oder lass ihn aus.
+3. Schreib bei ihm `cluster off`, oder lass ihn aus.
 
 Danach spricht kein Mitglied mehr mit diesem Server. Keines nimmt an, was er noch schickt, auch wenn er das Cluster-Secret hat. Seine Adresse aus `cluster.peers` fragen die anderen nicht mehr jede Sekunde. Streiche sie beim nächsten Deployment trotzdem aus `cluster.peers`.
 
@@ -413,7 +411,7 @@ Läuft der entfernte Server noch, erfährt er davon und schreibt es in sein Log.
 
 1. Halte ihn an.
 2. Lösche sein Cluster-Verzeichnis. Das ist `cluster` im Datenverzeichnis, meist `/var/lib/schild/cluster`, im Container im Volume des Datenverzeichnisses.
-3. Starte ihn mit `cluster.enabled` auf `on` und dem Secret.
+3. Starte ihn mit dem Block `cluster` und dem Secret.
 
 Er legt einen neuen Schlüssel an und kommt wie ein neuer Server in den Cluster.
 

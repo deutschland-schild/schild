@@ -18,7 +18,7 @@ import (
 type ClusterService struct {
 	// dependencies
 	state   *ClusterState
-	enabled bool // cluster.enabled
+	enabled bool // the block cluster
 
 	// state
 	started bool

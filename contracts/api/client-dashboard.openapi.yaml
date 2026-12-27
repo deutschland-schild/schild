@@ -455,7 +455,7 @@ paths:
       operationId: setAgentAPI
       summary: >-
         D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored
-        in schild.db and holds until it is reset. agentapi.enabled false in the configuration is final: switching on
+        in schild.db and holds until it is reset. agentapi off in the configuration is final: switching on
         against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener
         opens or closes, and calls in flight end. No password: every call of the agent API
         still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from
@@ -484,7 +484,7 @@ paths:
       summary: >-
         The agent API call log, read-only - every token (id, label, scope,
         created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest
-        first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.log_days. Index range on the call
+        first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.keep_log. Index range on the call
         time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API
         off and no tokens: enabled false with empty lists.
       parameters:
@@ -633,7 +633,7 @@ paths:
       summary: >-
         Whether this gateway runs alone or as a node of a group (contracts/cluster.md), and the state of the group as
         this node sees it: the members with their last contact, what is shared, the counters of the sync and
-        the members whose configuration differs. A gateway without `cluster.enabled` answers `mode: single` and nothing
+        the members whose configuration differs. A gateway without the block `cluster` answers `mode: single` and nothing
         else. Read from the running node; nothing is asked of another node for this answer.
       responses:
         default: { $ref: "#/components/responses/Problem" }
@@ -2148,7 +2148,7 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
-        code: { type: string, pattern: "^[a-z][a-z0-9_]{0,63}$", description: "Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while monitoring.enabled is false, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...)." }
+        code: { type: string, pattern: "^[a-z][a-z0-9_]{0,63}$", description: "Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while the monitoring is off, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...)." }
         errors:
           type: array
           maxItems: 100
@@ -2915,7 +2915,7 @@ components:
       additionalProperties: false
       required: [mode]
       description: >-
-        The mode this gateway runs in. `single`: alone; without `state` the gateway has no `cluster.enabled` and no
+        The mode this gateway runs in. `single`: alone; without `state` the gateway has no block `cluster` and no
         other field is set. `group`: a node of a group, with everything below as this node sees it.
       properties:
         mode: { type: string, enum: [single, group] }
@@ -2923,8 +2923,8 @@ components:
           type: string
           enum: [no_group, syncing, active, degraded, interrupted, removed]
           description: >-
-            Absent without `cluster.enabled`. no_group (mode single): kept for clients; a gateway of this version does
-            not answer it, since with `cluster.enabled` a node that cannot be set up or cannot run does not start
+            Absent without the block `cluster`. no_group (mode single): kept for clients; a gateway of this version does
+            not answer it, since with the block `cluster` a node that cannot be set up or cannot run does not start
             (contracts/cluster.md section 6). syncing: the node has not taken the state
             of the group since its start. active: it is in step with every gateway. degraded: at least one gateway is
             not reached, at least one is. interrupted: no other gateway is reached; the node serves with the state it
@@ -5238,8 +5238,8 @@ components:
       additionalProperties: false
       required: [enabled, config_enabled, source, listen, listening, active_tokens, firewall_tokens, updated_at, actor]
       properties:
-        enabled: { type: boolean, description: "What holds: false when agentapi.enabled of the configuration is false, else the value set in the dashboard, else true." }
-        config_enabled: { type: boolean, description: "agentapi.enabled of the configuration (on by default), what a reset gives back. false: nothing can be switched in the dashboard." }
+        enabled: { type: boolean, description: "What holds: false when the configuration says agentapi off, else the value set in the dashboard, else true." }
+        config_enabled: { type: boolean, description: "What the configuration says (on by default, agentapi off), what a reset gives back. false: nothing can be switched in the dashboard." }
         source: { type: string, enum: [config, dashboard], description: "config: the configuration or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
         listen: { type: string, maxLength: 64, description: "agentapi.listen, e.g. 127.0.0.1:8789." }
         listening: { type: boolean, description: "The listener is open. false with enabled true: it did not open (error), or this process serves no listeners." }
@@ -5256,7 +5256,7 @@ components:
       maxProperties: 1
       properties:
         enabled: { type: boolean }
-        reset: { type: boolean, const: true, description: "Drop the value of the dashboard: agentapi.enabled of the configuration decides again." }
+        reset: { type: boolean, const: true, description: "Drop the value of the dashboard: the configuration decides again." }
     AuditPage:
       type: object
       additionalProperties: false

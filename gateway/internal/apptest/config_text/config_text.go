@@ -4,11 +4,15 @@ package config_text
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 // ProxiesOnThisMachine is the global option that takes the client from X-Forwarded-For of a
@@ -54,67 +58,170 @@ func WithoutGlobalOptions(caddyfile string) string {
 }
 
 // SchildOption is the global option schild with settings, the JSON of apps.schild without its
-// modules, and the JSON of modules by their name.
+// modules, and the JSON of modules by their name. A module that is off keeps nothing else: the
+// Caddyfile has `<name> off` for it.
 func SchildOption(settings string, modules map[string]string) (string, error) {
 	var b strings.Builder
 	b.WriteString("\tschild {\n")
-	if err := writeFields(&b, 2, settings); err != nil {
+	fields, err := object(settings)
+	if err != nil {
 		return "", err
 	}
+	writeObject(&b, 2, fields, nil)
+	inBuild := caddymodule.Modules()
 	for _, name := range slices.Sorted(maps.Keys(modules)) {
-		fmt.Fprintf(&b, "\t\t%s {\n", name)
-		if err := writeFields(&b, 3, modules[name]); err != nil {
+		fields, err := object(modules[name])
+		if err != nil {
 			return "", fmt.Errorf("%s: %w", name, err)
 		}
-		b.WriteString("\t\t}\n")
+		var t reflect.Type
+		if factory, ok := inBuild["schild."+name]; ok {
+			t = reflect.TypeOf(factory).Elem()
+		}
+		writeBlock(&b, 2, name, fields, t)
 	}
 	b.WriteString("\t}\n")
 	return b.String(), nil
 }
 
-// writeFields writes a line or a block for each field of the JSON object raw.
-func writeFields(b *strings.Builder, depth int, raw string) error {
-	var fields map[string]any
+func object(raw string) (fields map[string]any, err error) {
 	d := json.NewDecoder(bytes.NewReader([]byte(raw)))
 	d.UseNumber()
-	if err := d.Decode(&fields); err != nil {
-		return err
-	}
-	writeObject(b, depth, fields)
-	return nil
+	return fields, d.Decode(&fields)
 }
 
-func writeObject(b *strings.Builder, depth int, fields map[string]any) {
+// writeBlock writes the settings of the struct type t, nil for one that is not known. What the
+// tags of t put behind the name stands there (package caddyfile_settings).
+func writeBlock(b *strings.Builder, depth int, name string, fields map[string]any, t reflect.Type) {
+	inside := maps.Clone(fields)
+	b.WriteString(strings.Repeat("\t", depth) + name)
+	for _, f := range fieldsOf(t) {
+		value, set := fields[f.json]
+		switch {
+		case f.has("switch"):
+			delete(inside, f.json)
+			if on, _ := value.(bool); set && !on || !set && f.typ.Kind() == reflect.Bool { // off by default
+				b.WriteString(" off\n")
+				return
+			}
+		case f.has("argument") && set:
+			delete(inside, f.json)
+			words, many := value.([]any)
+			if !many {
+				words = []any{value}
+			}
+			for _, one := range words {
+				b.WriteString(" " + word(text(one)))
+			}
+		}
+	}
+	if len(inside) == 0 {
+		b.WriteString("\n")
+		return
+	}
+	b.WriteString(" {\n")
+	writeObject(b, depth+1, inside, t)
+	b.WriteString(strings.Repeat("\t", depth) + "}\n")
+}
+
+func writeObject(b *strings.Builder, depth int, fields map[string]any, t reflect.Type) {
+	known := map[string]field{}
+	for _, f := range fieldsOf(t) {
+		known[f.json] = f
+	}
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		writeField(b, depth, name, fields[name])
+		writeField(b, depth, name, fields[name], known[name])
 	}
 }
 
-func writeField(b *strings.Builder, depth int, name string, value any) {
+func writeField(b *strings.Builder, depth int, name string, value any, f field) {
 	indent := strings.Repeat("\t", depth)
+	one := f.each()
 	switch v := value.(type) {
 	case nil: // as if it were left out
 	case map[string]any:
-		fmt.Fprintf(b, "%s%s {\n", indent, word(name))
-		writeObject(b, depth+1, v)
-		fmt.Fprintf(b, "%s}\n", indent)
+		if one == "" {
+			writeBlock(b, depth, word(name), v, structOf(f.typ))
+			return
+		}
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			inner := field{}
+			for _, of := range fieldsOf(structOf(f.typ)) {
+				if of.json == key {
+					inner = of
+				}
+			}
+			writeField(b, depth, one+" "+word(key), v[key], inner)
+		}
 	case []any:
+		if one != "" && len(v) == 0 {
+			return // no line for none
+		}
 		if len(v) > 0 {
 			if _, ok := v[0].(map[string]any); ok {
 				for _, entry := range v {
-					writeField(b, depth, name, entry)
+					writeBlock(b, depth, cmp.Or(one, name), entry.(map[string]any), elementOf(f.typ))
 				}
 				return
 			}
 		}
-		b.WriteString(indent + word(name))
+		b.WriteString(indent + name)
 		for _, entry := range v {
 			b.WriteString(" " + word(text(entry)))
 		}
 		b.WriteString("\n")
 	default:
-		fmt.Fprintf(b, "%s%s %s\n", indent, word(name), word(text(v)))
+		fmt.Fprintf(b, "%s%s %s\n", indent, name, word(text(v)))
 	}
+}
+
+// field is a setting: its name in the JSON, and the words of its tag caddyfile.
+type field struct {
+	json string
+	tags []string
+	typ  reflect.Type
+}
+
+func (f field) has(tag string) bool { return slices.Contains(f.tags, tag) }
+
+// each is the name that every entry has in the Caddyfile, "" when the tag names none.
+func (f field) each() string {
+	for _, tag := range f.tags {
+		if name, ok := strings.CutPrefix(tag, "each="); ok {
+			return name
+		}
+	}
+	return ""
+}
+
+func fieldsOf(t reflect.Type) (fields []field) {
+	if t == nil {
+		return nil
+	}
+	for _, f := range reflect.VisibleFields(t) {
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != "" && name != "-" {
+			fields = append(fields, field{json: name, tags: strings.Split(f.Tag.Get("caddyfile"), ","), typ: f.Type})
+		}
+	}
+	return fields
+}
+
+// structOf is t when it is a struct, or points to one, else nil.
+func structOf(t reflect.Type) reflect.Type {
+	if t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil || t.Kind() != reflect.Struct {
+		return nil
+	}
+	return t
+}
+
+func elementOf(t reflect.Type) reflect.Type {
+	if t == nil || t.Kind() != reflect.Slice {
+		return nil
+	}
+	return structOf(t.Elem())
 }
 
 func text(value any) string {

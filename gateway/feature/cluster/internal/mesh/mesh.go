@@ -152,7 +152,7 @@ func (n *Node) noteRemoved() {
 		n.wmu.Lock()
 		_, _ = n.db.Exec(`INSERT INTO meta(k, v) VALUES('removed', '1') ON CONFLICT(k) DO UPDATE SET v = excluded.v`)
 		n.wmu.Unlock()
-		n.log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
+		n.log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster off; to bring it back: delete its cluster directory and start schild again")
 	}
 }
 

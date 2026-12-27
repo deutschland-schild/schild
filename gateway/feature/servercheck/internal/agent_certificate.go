@@ -23,13 +23,13 @@ func agentTLSConfig(cert *tls.Certificate) *tls.Config {
 	return c
 }
 
-// loadOrCreateCert loads AgentsConfig.TLSCert and TLSKey or, when they
+// loadOrCreateCert loads the files of AgentsConfig.TLS or, when they
 // are not configured, a self-signed certificate in dir (created once, key
 // mode 0600). Agents pin the certificate, so no CA is involved.
 func loadOrCreateCertificate(certFile, keyFile, dir, nodeName string) (*tls.Certificate, error) {
 	if certFile != "" || keyFile != "" {
 		if certFile == "" || keyFile == "" {
-			return nil, errors.New("tls_cert and tls_key go together")
+			return nil, errors.New("a certificate and its key go together: tls <cert_file> <key_file>")
 		}
 		c, err := tls.LoadX509KeyPair(certFile, keyFile)
 		return &c, err

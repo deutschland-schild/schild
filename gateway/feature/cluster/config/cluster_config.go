@@ -27,14 +27,14 @@ import (
 // A change needs a restart: the node joins its group
 // once, at the start.
 type ClusterConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool `json:"enabled" caddyfile:"switch"`
 	// Name is the name of this node in its group (see MemberName).
 	Name string `json:"name"`
 	// NameFromHost names the node after its host, for a deployment that writes the
 	// same settings to every node.
 	NameFromHost bool `json:"name_from_host"`
 	// Listen is IP:port of the mesh listener.
-	Listen string `json:"listen"`
+	Listen string `json:"listen" caddyfile:"argument"`
 	// Advertise is IP:port under which the other nodes reach it; empty: Listen.
 	Advertise         string `json:"advertise"`
 	AllowPublicListen bool   `json:"allow_public_listen"`
@@ -146,10 +146,10 @@ func (c *ClusterConfig) Check() error {
 	}
 	ap, err := netip.ParseAddrPort(c.Listen)
 	if err != nil || ap.Port() == 0 {
-		return invalid("listen", "an IP address and a port (IP:port) are required with cluster.enabled")
+		return invalid("listen", "an IP address and a port (IP:port) are required: cluster <ip:port> {")
 	}
 	if c.SecretFile == "" {
-		return contract.Errf(contract.CodeConfig, "cluster.enabled needs cluster.secret_file: the group secret lets a node into its group (schild cluster secret makes one)")
+		return contract.Errf(contract.CodeConfig, "cluster needs cluster.secret_file: the group secret lets a node into its group (schild cluster secret makes one)")
 	}
 	if c.Name != "" && c.NameFromHost {
 		return contract.Errf(contract.CodeConfig, "cluster.name and cluster.name_from_host: set one of them")

@@ -646,7 +646,7 @@ func TestConfigAgentInit(t *testing.T) {
 		Hostname: "app-1.example", Out: &out}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "public_key "+a.Public+"\n") || !strings.Contains(out.String(), "keyid "+a.KeyID+"\n") {
+	if !strings.Contains(out.String(), "public_key "+a.Public+"\n") || !strings.Contains(out.String(), "key "+a.KeyID+" {\n") {
 		t.Fatalf("init output: %s", out.String())
 	}
 	if _, err := host_agent.Init(host_agent.InitOptions{Dir: dir, GatewayURL: srv.URL, GatewayName: "gw-1", Pin: g.pin(), KeyFile: keyFile, KeyID: a.KeyID}); err == nil {

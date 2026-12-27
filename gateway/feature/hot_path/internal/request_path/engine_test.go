@@ -138,7 +138,7 @@ func humanCheckService(t *testing.T, state *humanchecktest.HumanCheckState, cata
 	return service
 }
 
-// withoutMonitoring is g with monitoring.enabled false.
+// withoutMonitoring is g with monitoring off.
 func withoutMonitoring(g *Gate) {
 	m := *g.mods.Load()
 	m.Finished = slices.DeleteFunc(slices.Clone(m.Finished), func(stage hot_path.FinishedStage) bool {

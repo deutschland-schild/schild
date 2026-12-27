@@ -73,9 +73,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   	}
   	schild {
   		node_name web-1
-  		agentapi {
-  			enabled off
-  		}
+  		agentapi off
   		waf {
   			crs {
   				mode detect

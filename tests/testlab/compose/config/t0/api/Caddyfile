@@ -12,13 +12,10 @@
 		profile test
 		node_name site-api
 		data_dir /var/lib/schild
-		dashboard {
-			listen 0.0.0.0:8788
+		dashboard 0.0.0.0:8788 {
 			allowed_hosts gateway
 		}
-		metrics {
-			listen 0.0.0.0:9101
-		}
+		metrics 0.0.0.0:9101
 		hot_path {
 			request_body_limit_bytes 13107200
 		}

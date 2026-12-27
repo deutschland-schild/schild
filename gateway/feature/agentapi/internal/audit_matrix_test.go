@@ -47,7 +47,7 @@ const (
 func auditAgent(t *testing.T, fields string) *apptestAgent {
 	t.Helper()
 	if fields == "" {
-		fields = `"requests_per_minute": 600`
+		fields = `"requests_per_minute_per_token": 600`
 	}
 	h := apptest.New(t, apptest.Options{ModuleSettings: agentSettings(fields)})
 	h.Gateway.UseWebsites(modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{auditSite}}))
@@ -601,7 +601,7 @@ func refusedOf(all []audittest.ListedEntry, action, operation, tokenID string) (
 // in a refused entry with the action the catalogue says, gathered per
 // token, client and minute with their count.
 func TestAuditAgentRefused(t *testing.T) {
-	a := auditAgent(t, `"requests_per_minute": 5`)
+	a := auditAgent(t, `"requests_per_minute_per_token": 5`)
 	h := a.h
 	var marks audittest.Markers
 	minute := time.Now().UTC().Truncate(time.Minute)

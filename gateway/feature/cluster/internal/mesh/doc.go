@@ -10,6 +10,6 @@
 //     every call has a deadline, every record is checked before it is
 //     applied (contract/cluster.Roster.Check), and what fails is counted and
 //     dropped.
-//   - Without cluster.enabled nothing of this package runs: no file, no
+//   - Without the block cluster nothing of this package runs: no file, no
 //     listener, no connection.
 package mesh

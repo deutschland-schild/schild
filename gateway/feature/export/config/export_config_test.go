@@ -129,7 +129,7 @@ otlp:
 otlp:
   enabled: true
 `,
-			want: "endpoint is required",
+			want: "export.otlp needs an endpoint",
 		},
 		{
 			name: "otlp inline credentials",

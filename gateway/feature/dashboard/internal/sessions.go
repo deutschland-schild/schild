@@ -52,9 +52,9 @@ func hashSessionToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-// sessionTTL is dashboard.session_ttl_minutes, 12 h without it.
+// sessionTTL is dashboard.session_ttl, 12 h without it.
 func (s *DashboardService) sessionTTL() time.Duration {
-	return time.Duration(cmp.Or(s.settings.SessionTTLMinutes, dashboardconfig.DefaultSessionTTLMinutes)) * time.Minute
+	return cmp.Or(time.Duration(s.settings.SessionTTL), dashboardconfig.DefaultSessionTTL)
 }
 
 // sessionCookie returns the Set-Cookie header of the session for this

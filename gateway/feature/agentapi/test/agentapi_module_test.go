@@ -81,7 +81,7 @@ func TestAgentAPIOnWithoutTheModule(t *testing.T) {
 func TestReloadOfTheAgentAPI(t *testing.T) {
 	addr, moved := apptest.FreeAddr(t), apptest.FreeAddr(t)
 	section := func(addr string, perMinute int) string {
-		return fmt.Sprintf(`{"listen": %q, "requests_per_minute": %d}`, addr, perMinute)
+		return fmt.Sprintf(`{"listen": %q, "requests_per_minute_per_token": %d}`, addr, perMinute)
 	}
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"agentapi": section(addr, 3)}})
 	h.Login()

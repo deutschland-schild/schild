@@ -129,12 +129,8 @@ write_config() {
 	schild {
 		node_name dev-shop
 		data_dir $dir/data/client
-		dashboard {
-			listen 127.0.0.1:${b}788
-		}
-		metrics {
-			listen 127.0.0.1:${b}101
-		}
+		dashboard 127.0.0.1:${b}788
+		metrics 127.0.0.1:${b}101
 		geo {
 			db_path $c/geo.mmdb
 		}

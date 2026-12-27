@@ -9,7 +9,7 @@
   "properties": {
     "protection": { "type": "string", "enum": ["protected", "partial", "unprotected"] },
     "tracked": { "description": "The website has its own series (one of the first 32 websites); false: its traffic is only in _other.", "type": "boolean" },
-    "monitoring": { "description": "monitoring.enabled (on every gateway it runs on).", "type": "boolean" },
+    "monitoring": { "description": "The monitoring is on (on every gateway it runs on).", "type": "boolean" },
     "traffic": {
       "description": "Counters of the website over the last 5 minutes (sum over its gateways). Absent: no numbers (monitoring off or untracked).",
       "type": "object",

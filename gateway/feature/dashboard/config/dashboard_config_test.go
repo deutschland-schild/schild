@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 )
@@ -24,7 +25,7 @@ func TestDashboardDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !*d.Enabled || d.Listen != "127.0.0.1:8788" || d.SessionTTLMinutes != 720 || len(d.AllowedHosts) != 0 || d.TLS.On() {
+	if !*d.Enabled || d.Listen != "127.0.0.1:8788" || time.Duration(d.SessionTTL) != 12*time.Hour || len(d.AllowedHosts) != 0 || d.TLS.On() {
 		t.Errorf("defaults %+v", d)
 	}
 	if d, err = parse(`{"enabled": false}`); err != nil || *d.Enabled {
@@ -45,8 +46,8 @@ func TestDashboardValidSettings(t *testing.T) {
 		`{"listen": "10.8.0.1:8788", "enabled": false}`,
 		`{"allowed_hosts": []}`,
 		`{"allowed_hosts": ["gateway.vpn.example", "schild-host"]}`,
-		`{"session_ttl_minutes": 5}`,
-		`{"session_ttl_minutes": 1440}`,
+		`{"session_ttl": "5m"}`,
+		`{"session_ttl": "24h"}`,
 		`{"allowed_hosts": [` + hosts(32) + `]}`,
 	} {
 		if _, err := parse(raw); err != nil {
@@ -58,15 +59,15 @@ func TestDashboardValidSettings(t *testing.T) {
 func TestDashboardRefusedSettings(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ raw, want string }{
-		{`{"listen": "10.8.0.1:8788"}`, "is not on loopback and needs dashboard.tls"},
-		{`{"listen": "dash.example:8788"}`, "is not on loopback and needs dashboard.tls"},
+		{`{"listen": "10.8.0.1:8788"}`, "is not on loopback and needs a certificate"},
+		{`{"listen": "dash.example:8788"}`, "is not on loopback and needs a certificate"},
 		{`{"listen": "127.0.0.1"}`, "dashboard.listen"},
 		{`{"listen": "127.0.0.1:123456"}`, "dashboard.listen"},
 		{`{"listen": "http://127.0.0.1:8788"}`, "dashboard.listen"},
 		{`{"listen": "unix//run/dash.sock", "enabled": false}`, "dashboard.listen"},
-		{`{"session_ttl_minutes": 4}`, "dashboard.session_ttl_minutes"},
-		{`{"session_ttl_minutes": -1}`, "dashboard.session_ttl_minutes"},
-		{`{"session_ttl_minutes": 1441}`, "dashboard.session_ttl_minutes"},
+		{`{"session_ttl": "4m"}`, "dashboard.session_ttl"},
+		{`{"session_ttl": "-1m"}`, "dashboard.session_ttl"},
+		{`{"session_ttl": "1441m"}`, "dashboard.session_ttl"},
 		{`{"allowed_hosts": ["gateway.vpn.example:8788"]}`, "dashboard.allowed_hosts"},
 		{`{"allowed_hosts": ["https://gateway.vpn.example"]}`, "dashboard.allowed_hosts"},
 		{`{"allowed_hosts": ["*.vpn.example"]}`, "dashboard.allowed_hosts"},
@@ -75,9 +76,9 @@ func TestDashboardRefusedSettings(t *testing.T) {
 		{`{"allowed_hosts": ["` + strings.Repeat("a.", 126) + `ab"]}`, "dashboard.allowed_hosts"},
 		{`{"allowed_hosts": [` + hosts(33) + `]}`, "more than 32"},
 		{`{"allowed_hosts": "gateway.vpn.example"}`, "allowed_hosts"},
-		{`{"tls": {"cert_file": "/etc/schild/dash.crt"}}`, "cert_file and key_file belong together"},
-		{`{"tls": {"key_file": "/etc/schild/dash.key"}}`, "cert_file and key_file belong together"},
-		{`{"enabled": false, "tls": {"key_file": "/etc/schild/dash.key"}}`, "cert_file and key_file belong together"},
+		{`{"tls": {"cert_file": "/etc/schild/dash.crt"}}`, "a certificate and its key belong together"},
+		{`{"tls": {"key_file": "/etc/schild/dash.key"}}`, "a certificate and its key belong together"},
+		{`{"enabled": false, "tls": {"key_file": "/etc/schild/dash.key"}}`, "a certificate and its key belong together"},
 		{`{"tls": {"cert_file": "dash.crt", "key_file": "/etc/schild/dash.key"}}`, "dashboard.tls.cert_file"},
 		{`{"tls": {"cert_file": "/etc/schild/dash.crt", "key_file": "/etc/schild/a key"}}`, "dashboard.tls.key_file"},
 		{`{"tls": {"cert_file": "/etc/schild/dash.crt", "key_file": "/etc/schild/dash.key", "ca_file": "/etc/schild/ca.crt"}}`, "ca_file"},

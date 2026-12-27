@@ -18,7 +18,7 @@ import (
 )
 
 // TestGatewayWithoutMonitoring: a build without the module serves and answers
-// what a gateway with monitoring.enabled false answers.
+// what a gateway with monitoring off answers.
 func TestGatewayWithoutMonitoring(t *testing.T) {
 	off := map[string]string{"monitoring": `{"enabled": false}`}
 	answers := map[string]map[string]string{}

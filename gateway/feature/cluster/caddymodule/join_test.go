@@ -85,7 +85,7 @@ func TestBuildJoinsOnce(t *testing.T) {
 }
 
 // A gateway that cannot join refuses the config, and the next one tries again. Without
-// cluster.enabled there is no cluster directory at all.
+// the block cluster there is no cluster directory at all.
 func TestBuildWithoutAGroup(t *testing.T) {
 	core := gatewayWith(t)
 	config, end := test_config.New(t, core)

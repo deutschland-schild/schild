@@ -37,8 +37,8 @@ Provides real-time and historical traffic/server visibility without external APM
 ## 3. Interfaces & Configuration
 
 - **Config (Caddyfile, `schild { storage { retention { … } } }`):** `raw_ip_days`, `events_days`, `summaries_days`, `max_size_mb`. A number of days set there is fixed: the dashboard shows it (`fixed`) and answers 409 `config_limit` to a change. What is left out, or set to `dashboard`, can be changed there. `raw_ip_days` and `events_days` need a restart.
-- **Config (Caddyfile, `schild { metrics { … } }`):** `listen`.
-- **Config (Caddyfile, `schild { monitoring { … } }`; named `monitoring.*` here and in messages):** `enabled`, `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
+- **Config (Caddyfile, `schild { metrics [<listen>] }`).**
+- **Config (Caddyfile, `schild { monitoring { … } }`; named `monitoring.*` here and in messages; `monitoring off` switches it off):** `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
 - **Config (Caddyfile, `schild { geo { … } }`):** `db_path`, `provider`, `token_file`, `database`, `refresh_hours`.
 - **Config (Caddyfile, `schild { export { … } }`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `otlp.*`, `nats.*`.
 - **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.

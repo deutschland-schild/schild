@@ -38,7 +38,7 @@ func CheckCaddyConfig(next []byte, membership *cluster.Membership) error {
 func shareCertificates(config map[string]any) error {
 	storage, _ := config["storage"].(map[string]any)
 	if storage["module"] != "file_system" {
-		return errors.New("caddyfile: cluster.enabled and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
+		return errors.New("caddyfile: the block cluster and a storage module of its own in the Caddyfile: in a group schild shares the certificates itself, remove the storage option")
 	}
 	config["storage"] = map[string]any{"module": GroupStorage, "root": storage["root"]}
 	shareTicketKeys(config)
@@ -83,7 +83,7 @@ func checkProxyProtocol(cfgJSON []byte) error {
 		return fmt.Errorf("caddyfile: adapted config: %w", err)
 	}
 	if why := proxyProtocolOpen(m); why != "" {
-		return errors.New("caddyfile: cluster.enabled and " + why + ". Anyone who reaches this node could then name any address as theirs, and a block of that address would act on every node of the group. Give proxy_protocol an allow list with the addresses of your load balancers, and no fallback_policy use or require")
+		return errors.New("caddyfile: the block cluster and " + why + ". Anyone who reaches this node could then name any address as theirs, and a block of that address would act on every node of the group. Give proxy_protocol an allow list with the addresses of your load balancers, and no fallback_policy use or require")
 	}
 	return nil
 }

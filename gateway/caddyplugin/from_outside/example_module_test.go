@@ -36,7 +36,7 @@ func TestExampleModuleOfAThirdParty(t *testing.T) {
 	website, numbers := testport.Free(t), testport.Free(t)
 	var dataDir string
 	settings := func(over time.Duration) string {
-		return caddyfile(dataDir, fmt.Sprintf("metrics {\n\t\t\tlisten %s\n\t\t}\n\t\tslow_requests {\n\t\t\tover %s\n\t\t}", numbers, over), website, backend.URL)
+		return caddyfile(dataDir, fmt.Sprintf("metrics %s\n\t\tslow_requests {\n\t\t\tover %s\n\t\t}", numbers, over), website, backend.URL)
 	}
 	caddy := newOwnCaddy(t, outside.build(t, "gateway"), func(dir string) string {
 		dataDir = dir

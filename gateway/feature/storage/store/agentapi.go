@@ -35,7 +35,7 @@ CREATE INDEX agent_calls_time ON agent_calls(time_ms);
 `
 
 // agentCallsMax bounds the call log on its own: it is a ring of the newest
-// rows, whatever log_days says. Refused calls are one row per token and
+// rows, whatever keep_log says. Refused calls are one row per token and
 // minute, so a flood of 429s cannot fill it, and the size cap of the
 // retention trims the call log before it deletes a single event (FEAT-11
 // measurement: 240 000 refused calls wrote 240 000 rows and the size cap

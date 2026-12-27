@@ -111,14 +111,14 @@ func TestSingleGatewayHasNoCluster(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
 	if group_of_gateways.NodeOf(h) != nil {
-		t.Error("a gateway without cluster.enabled runs a node")
+		t.Error("a gateway without the block cluster runs a node")
 	}
 	if _, err := os.Stat(mesh.Dir(filepath.Join(h.Dir, "data"))); !os.IsNotExist(err) {
-		t.Errorf("a gateway without cluster.enabled has a cluster directory: %v", err)
+		t.Errorf("a gateway without the block cluster has a cluster directory: %v", err)
 	}
 }
 
-// cluster.enabled without cluster.secret_file is no group: the
+// the block cluster without cluster.secret_file is no group: the
 // configuration is refused, the gateway does not run alone.
 func TestClusterEnabledWithoutSecretFileIsRefused(t *testing.T) {
 	apptest.Parallel(t)
@@ -174,7 +174,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 		return fmt.Sprintf(`{"enabled": true, "listen": %q, "secret_file": %q}`, listen, secretFile)
 	}
 	t.Run("missing secret file", func(t *testing.T) {
-		refused(t, settings(apptest.FreeAddr(t), filepath.Join(t.TempDir(), "missing")), "cluster.secret_file", "cluster.enabled false")
+		refused(t, settings(apptest.FreeAddr(t), filepath.Join(t.TempDir(), "missing")), "cluster.secret_file", "cluster off")
 	})
 	t.Run("short secret", func(t *testing.T) {
 		p := filepath.Join(t.TempDir(), "cluster.secret")
@@ -210,7 +210,7 @@ func TestClusterThatCannotRunDoesNotStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := apptest.New(t, apptest.Options{NewFails: true, Dir: dir, ModuleSettings: g.ModuleSettings()})
-		if !strings.Contains(h.NewErr.Error(), "node.key") || !strings.Contains(h.NewErr.Error(), "cluster.enabled false") {
+		if !strings.Contains(h.NewErr.Error(), "node.key") || !strings.Contains(h.NewErr.Error(), "cluster off") {
 			t.Errorf("the error does not name the key and the fix: %v", h.NewErr)
 		}
 	})

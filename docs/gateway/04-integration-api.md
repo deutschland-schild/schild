@@ -37,23 +37,15 @@ Dein Portal entscheidet, welche Person welche Website sehen darf. Das Gateway ke
 Die API ist ein Modul. Du schaltest sie im Caddyfile ein, im Block `integrationapi` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
 ```caddyfile
-integrationapi {
-	enabled on
-	listen 127.0.0.1:8790
-}
+integrationapi 127.0.0.1:8790
 ```
 
 Die Änderung gilt nach einem Reload. Läuft dein Portal-Backend auf einem anderen Server, nimmst du eine private Adresse und ein Zertifikat:
 
 ```caddyfile
-integrationapi {
-	enabled on
-	listen 10.0.0.5:8790
+integrationapi 10.0.0.5:8790 {
 	allowed_hosts schild.intern.example
-	tls {
-		cert_file /etc/schild/integration.crt
-		key_file /etc/schild/integration.key
-	}
+	tls /etc/schild/integration.crt /etc/schild/integration.key
 }
 ```
 
@@ -288,11 +280,11 @@ Eine ID einer anderen Website beantwortet das Gateway genau wie eine unbekannte 
 
 | Grenze | Wert | Schlüssel beim Modul `integrationapi` |
 | --- | --- | --- |
-| Aufrufe pro Schlüssel und pro Sitzung | 600 pro Minute, 8 gleichzeitig | `requests_per_minute`, `max_concurrent` |
-| Aufrufe aller Portale gleichzeitig | 32 | `max_concurrent_total` |
-| neue Sitzungen pro Schlüssel | 600 pro Minute | `sessions_per_minute` |
-| Änderungen pro Website | 60 pro Stunde | `writes_per_hour` |
-| Änderungen aller Portale | 600 pro Stunde | `gateway_writes_per_hour` |
+| Aufrufe pro Schlüssel und pro Sitzung | 600 pro Minute, 8 gleichzeitig | `requests_per_minute_per_key`, `max_concurrent_per_key` |
+| Aufrufe aller Portale gleichzeitig | 32 | `max_concurrent` |
+| neue Sitzungen pro Schlüssel | 600 pro Minute | `sessions_per_minute_per_key` |
+| Änderungen pro Website | 60 pro Stunde | `writes_per_hour_per_website` |
+| Änderungen aller Portale | 600 pro Stunde | `writes_per_hour` |
 | Anfrage, Antwort, Seite | 4 KiB, 1 MiB, 200 Einträge | fest |
 | Portal-Schlüssel pro Gateway | 64 | fest |
 

@@ -53,6 +53,7 @@ var librariesOfFeatures = []string{
 	"internal/lib/buildinfo",
 	"internal/lib/clientip",
 	"internal/lib/config_defaults",
+	"internal/lib/duration_settings",
 	"internal/lib/decide",
 	"internal/lib/listenaddr",
 	"internal/lib/own_listener",

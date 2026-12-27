@@ -378,7 +378,8 @@ var moduleImportsForNow = map[string]string{
 // TestModuleImports: a module can be left out of a build. Nobody imports it
 // but its own packages and the list of a build; its contract is there for all.
 // The module imports of other features the contracts only, not the app, and
-// speaks to Caddy in its package caddymodule only.
+// speaks to Caddy in its package caddymodule only. Its settings have the type of Caddy for a
+// length of time, caddy.Duration, so config may import that package.
 //
 // The harness of the tests looks into every module. No build has it, because only tests
 // import it.
@@ -400,8 +401,9 @@ func TestModuleImports(t *testing.T) {
 				if target := strings.TrimPrefix(target, modulePrefix); !inHarness && (target == harness || strings.HasPrefix(target, harness+"/")) {
 					t.Errorf("%s: only tests import %s", path, target)
 				}
-				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" {
-					t.Errorf("%s: only %s/caddymodule imports Caddy", path, own)
+				if inModule && strings.HasPrefix(target, "github.com/caddyserver/") && pkgRel != own+"/caddymodule" &&
+					!(pkgRel == own+"/config" && target == "github.com/caddyserver/caddy/v2") {
+					t.Errorf("%s: only %s/caddymodule imports Caddy (config: caddy/v2 for caddy.Duration)", path, own)
 				}
 				target, ours := strings.CutPrefix(target, modulePrefix)
 				if !ours {

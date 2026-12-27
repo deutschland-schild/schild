@@ -14,6 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // switchKey is the key of the switch in schild.db.
@@ -101,7 +102,9 @@ func (s *AgentAPIService) AgentAPISwitch(ctx context.Context) agentapi.Switch {
 }
 
 // CallLogDays is for the call log in the dashboard (listAgentCalls).
-func (s *AgentAPIService) CallLogDays() int { return s.apiConfig.LogDays }
+func (s *AgentAPIService) CallLogDays() int {
+	return duration_settings.In(s.apiConfig.KeepLog, duration_settings.Day)
+}
 
 // switchNow is AgentAPISwitch with the lock of the switch held.
 func (s *AgentAPIService) switchNow(ctx context.Context) agentapi.Switch {

@@ -155,11 +155,11 @@ Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { �
 | `health_listen` | [eigener Port für die Prüfung eines Load Balancers](03-cluster.md#was-der-loadbalancer-braucht), ab Werk aus |
 | `profile` | `production` (Standard) oder [`test`](#was-sperrt) |
 
-In dieser Anleitung steht der Name des Moduls vor dem Schlüssel: `dashboard.listen` ist die Zeile `listen` im Block `dashboard`.
+In dieser Anleitung steht der Name des Moduls vor dem Schlüssel: `dashboard.allowed_hosts` ist die Zeile `allowed_hosts` im Block `dashboard`. Die Adresse, auf der ein Modul hört, steht direkt hinter seinem Namen (`dashboard 127.0.0.1:8788`). Wir nennen sie `dashboard.listen`.
 
 So schreibst du Werte:
 
-- **Schalter:** `on` oder `off`, zum Beispiel `enabled off`.
+- **Schalter:** `on` oder `off`, zum Beispiel `auto_update off`. Einen ganzen Block schaltest du mit `off` hinter seinem Namen aus, zum Beispiel `agentapi off`. Steht der Block da, ist er an.
 - **Listen:** alle Werte hintereinander in einer Zeile, zum Beispiel `allowed_hosts a.example b.example`.
 - **Einträge mit mehreren Angaben:** ein Block je Eintrag, wie bei [eigenen Adressen](#eigene-adressen-eintragen).
 - **Text mit Leerzeichen:** in Anführungszeichen.
@@ -167,12 +167,8 @@ So schreibst du Werte:
 Im Bridge-Netz von Docker hören Dashboard und Agent-API ab Werk nur im Container selbst. Damit die Ports auf dem Server ankommen, stehen in den Vorlagen für Docker diese beiden Einträge:
 
 ```caddyfile
-dashboard {
-	listen 0.0.0.0:8788
-}
-agentapi {
-	listen 0.0.0.0:8789
-}
+dashboard 0.0.0.0:8788
+agentapi 0.0.0.0:8789
 ```
 
 Für das Dashboard gehört `SCHILD_DASHBOARD_ANY_INTERFACE=1` dazu (siehe [Dashboard von außen erreichen](#dashboard-von-außen-erreichen)). Veröffentliche beide Ports nur auf `127.0.0.1` des Servers.
@@ -408,13 +404,9 @@ Ab Werk hört das Dashboard auf `127.0.0.1:8788` und ist damit nur auf dem Serve
 Willst du das Dashboard direkt über eine VPN-Adresse erreichen, legst du `dashboard.listen` auf diese Adresse und gibst unter `dashboard.tls` Zertifikat und Schlüssel an. Beides steht [beim Modul `dashboard`](#einstellungen-der-module). Ohne `dashboard.tls` startet Schild auf einer Adresse außerhalb von Loopback nicht. Der Listener spricht nur TLS 1.3 und setzt beim Sitzungs-Cookie `Secure`. Schild holt für diesen Port kein eigenes Zertifikat; nach einem Tausch der Dateien startest du Schild neu.
 
 ```caddyfile
-dashboard {
-	listen 10.8.0.1:8788
+dashboard 10.8.0.1:8788 {
 	allowed_hosts schild.vpn.example
-	tls {
-		cert_file /etc/schild/dashboard.crt
-		key_file /etc/schild/dashboard.key
-	}
+	tls /etc/schild/dashboard.crt /etc/schild/dashboard.key
 }
 ```
 
@@ -554,12 +546,8 @@ wird dieses Caddyfile:
 	}
 	schild {
 		node_name web-1
-		dashboard {
-			listen 127.0.0.1:9788
-		}
-		agentapi {
-			enabled off
-		}
+		dashboard 127.0.0.1:9788
+		agentapi off
 		waf {
 			crs {
 				mode detect
@@ -626,9 +614,7 @@ Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem S
 Willst du sie fest aus haben, trägst du das [beim Modul `agentapi`](#einstellungen-der-module) ein und lädst die Datei neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
 
 ```caddyfile
-agentapi {
-	enabled off
-}
+agentapi off
 ```
 
 Ob die API läuft, siehst du auf dem Server so:
@@ -708,9 +694,7 @@ Ausnahmen vor, bevor du sie anlegst.
 Im Container zeigt `127.0.0.1` auf den Container selbst. Damit du die Agent-API vom Server aus erreichst, hört sie im Container auf allen Schnittstellen, und Docker veröffentlicht den Port nur auf `127.0.0.1` des Servers. Die Adresse trägst du [beim Modul `agentapi`](#einstellungen-der-module) ein:
 
 ```caddyfile
-agentapi {
-	listen 0.0.0.0:8789
-}
+agentapi 0.0.0.0:8789
 ```
 
 Den Port veröffentlicht die Vorlage `compose.yaml` aus der Installation schon. Fehlt er bei dir, trägst du ihn nach:
@@ -735,7 +719,7 @@ Mit `docker run` ist es `-p 127.0.0.1:8789:8789`. Danach `docker compose up -d`,
 | 401 `unauthenticated` | Token fehlt, ist abgelaufen oder widerrufen. `schild token list` zeigt den Stand |
 | 403 `forbidden` | Die Anfrage nennt einen anderen Host oder Port als `127.0.0.1:8789`, oder sie kommt aus einem Browser |
 | 403 `scope_required` | Das Token darf das nicht. Leg eines mit dem passenden Scope an |
-| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agentapi.requests_per_minute`, `agentapi.max_concurrent`) |
+| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agentapi.requests_per_minute_per_token`, `agentapi.max_concurrent_per_token`) |
 
 ## Was sperrt
 
@@ -1113,9 +1097,7 @@ export {
 	queue_size 8192
 	batch_size 500
 	flush_interval_ms 1000
-	otlp {
-		enabled on
-		endpoint https://logs.example.internal/insert/opentelemetry/v1/logs
+	otlp https://logs.example.internal/insert/opentelemetry/v1/logs {
 		bearer_token_file /etc/schild/otlp.token
 		headers {
 			AccountID 0
@@ -1125,9 +1107,7 @@ export {
 			deployment.environment prod
 		}
 	}
-	nats {
-		enabled on
-		urls tls://nats.example.internal:4222
+	nats tls://nats.example.internal:4222 {
 		subject_prefix schild
 		jetstream off
 		creds_file /etc/schild/nats.creds

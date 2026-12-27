@@ -17,7 +17,7 @@ type Membership struct {
 type Cluster interface {
 	// Identity is known from Connect on.
 	Identity() Identity
-	// Group is nil without cluster.enabled.
+	// Group is nil without the block cluster.
 	Group() Group
 }
 

@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
-// A gateway without cluster.enabled says that it runs alone, and nothing
+// A gateway without the block cluster says that it runs alone, and nothing
 // else.
 func TestGroupStatusOfASingleGateway(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})

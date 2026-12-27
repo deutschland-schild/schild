@@ -104,7 +104,7 @@ func Init(o InitOptions) (*State, error) {
 	if err := saveState(o.Dir, st); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(o.Out, "fingerprint: %s\nadd this agent to the Caddyfile of the gateway, in schild { servercheck { agents { ... } } }, and run schild reload there:\n"+
-		"  keys {\n    keyid %s\n    public_key %s\n    hostname %s\n  }\nthen start `schild-agent run` here.\n", fp, keyid, keys.FormatPublicKey(pub), host)
+	fmt.Fprintf(o.Out, "fingerprint: %s\nadd this agent to the Caddyfile of the gateway, in schild { servercheck { agents <ip:port> { ... } } }, and run schild reload there:\n"+
+		"  key %s {\n    public_key %s\n    hostname %s\n  }\nthen start `schild-agent run` here.\n", fp, keyid, keys.FormatPublicKey(pub), host)
 	return st, nil
 }

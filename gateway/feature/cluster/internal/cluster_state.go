@@ -41,7 +41,7 @@ type ClusterState struct {
 	auditLog      audit_log.AuditLog
 	sharedEntries audit_log.SharedEntries
 	settings      config.ClusterConfig
-	identity      group.Identity // of the join; empty without cluster.enabled
+	identity      group.Identity // of the join; empty without the block cluster
 	// nameInEvents is the name of this gateway in its events, from the Connect of the first
 	// config.
 	nameInEvents string
@@ -161,14 +161,14 @@ func (s *ClusterState) open() error {
 	dir := mesh.Dir(s.core.DataDir)
 	node, err := mesh.Open(mesh.Options{Dir: dir, Listen: s.settings.Listen, Log: s.core.Log, Peers: s.settings.Peers})
 	if errors.Is(err, mesh.ErrNoGroup) {
-		return fmt.Errorf("cluster.enabled, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or set cluster.enabled false: %w", err)
+		return fmt.Errorf("the cluster is on, but this node belongs to no group: set cluster.secret_file (the same file on every node, schild cluster secret makes one) and cluster.peers, or switch it off with cluster off: %w", err)
 	}
 	if err != nil {
 		return errDoesNotOpen(err, dir)
 	}
 	if err := node.Bind(); err != nil {
 		node.Close()
-		return fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or set cluster.enabled false", err)
+		return fmt.Errorf("cluster: the mesh does not listen (%w): free the port or change cluster.listen, or switch it off with cluster off", err)
 	}
 	s.node = node
 	s.background, s.cancel = context.WithCancel(context.Background())
@@ -200,7 +200,7 @@ func (s *ClusterState) startNode() {
 	node.SetBlockCount(s.groupBlockCount)
 	s.running.Store(true)
 	if node.Removed() {
-		s.core.Log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster.enabled false; to bring it back: delete its cluster directory and start schild again")
+		s.core.Log.Warn("cluster: this node was removed from its group. It serves with the state it has and shares nothing. To take it out for good: cluster off; to bring it back: delete its cluster directory and start schild again")
 	}
 	s.auditClusterJoined(ctx)
 	s.joinGroupBlocks()

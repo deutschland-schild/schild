@@ -217,6 +217,7 @@ export const packageNotes: Record<string, string> = {
   'internal/lib/buildinfo': 'Exposes version information embedded in the binary at build time.',
   'internal/lib/clientip': 'Determines the client address using the configured trusted proxies.',
   'internal/lib/config_defaults': 'Fills the fields that a config leaves out.',
+  'internal/lib/duration_settings': 'Checks and prints the lengths of time in the settings: 10s, 1h30m, 30d.',
   'internal/lib/decide': 'Combines matched rules into a decision for one request.',
   'internal/lib/listenaddr': 'Says who reaches a listen address.',
   'internal/lib/own_listener': 'Opens the listeners of the management APIs, so that two configs can share an address during a reload.',

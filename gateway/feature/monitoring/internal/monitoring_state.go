@@ -82,7 +82,7 @@ func OpenMonitoringState(c modules.SchildCore, cfg config.MonitoringConfig) *Mon
 	s := &MonitoringState{settings: cfg, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.core.Store(&c)
 	if !cfg.On() {
-		c.Log.Info("monitoring.enabled false: no counters, no host sampler, no metrics.db")
+		c.Log.Info("monitoring off: no counters, no host sampler, no metrics.db")
 		return s
 	}
 	s.ring = s.openRing(cfg)

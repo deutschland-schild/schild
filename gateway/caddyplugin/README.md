@@ -142,17 +142,13 @@ when it is not named. To switch one off, use its own setting.
 	schild {
 		node_name web-1
 		data_dir /var/lib/schild
-		dashboard {
-			listen 127.0.0.1:9788
-		}
+		dashboard 127.0.0.1:9788
 		waf {
 			crs {
 				mode detect
 			}
 		}
-		agentapi {
-			enabled off
-		}
+		agentapi off
 	}
 }
 ```

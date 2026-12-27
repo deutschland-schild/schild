@@ -40,7 +40,7 @@ func (m *ClusterServiceFactory) Provision(caddy.Context) error {
 
 func (m *ClusterServiceFactory) Validate() error { return m.Check() }
 
-// Membership is nil without cluster.enabled: this gateway runs alone.
+// Membership is nil without the block cluster: this gateway runs alone.
 func (m *ClusterServiceFactory) Membership() *cluster.Membership {
 	if !m.Enabled {
 		return nil

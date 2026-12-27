@@ -35,10 +35,10 @@ var settingsOfModule = map[string]func(t *testing.T) string{
 	"dashboard":      listensOnFreePort,
 	"integrationapi": listensOnFreePort,
 	"metrics":        listensOnFreePort,
-	"waf":            func(*testing.T) string { return "crowdsec {\n\t\t\t\tauto_update off\n\t\t\t}" },
+	"waf":            func(*testing.T) string { return "{\n\t\t\tcrowdsec {\n\t\t\t\tauto_update off\n\t\t\t}\n\t\t}" },
 }
 
-func listensOnFreePort(t *testing.T) string { return "listen " + testport.Free(t) }
+func listensOnFreePort(t *testing.T) string { return testport.Free(t) }
 
 // atOnce is how many builds and gateways run side by side: other tests need the processor too.
 const atOnce = 4
@@ -69,7 +69,7 @@ func TestEveryModuleBuildsAndStartsAlone(t *testing.T) {
 			website := testport.Free(t)
 			settings := ""
 			if own := settingsOfModule[feature]; own != nil {
-				settings = fmt.Sprintf("%s {\n\t\t\t%s\n\t\t}", feature, own(t))
+				settings = feature + " " + own(t)
 			}
 			caddy := newOwnCaddy(t, outside.build(t, feature), func(dataDir string) string {
 				return caddyfile(dataDir, settings, website, backend.URL)

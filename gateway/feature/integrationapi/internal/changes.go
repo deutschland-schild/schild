@@ -70,7 +70,7 @@ func (s *IntegrationAPIService) listChanges(w http.ResponseWriter, r *http.Reque
 // gateway.
 func (s *IntegrationAPIService) countChange(w http.ResponseWriter, r *http.Request) bool {
 	caller := callerOf(r)
-	ok, retry := s.changeBudget.take(caller.session.Website, s.settings.WritesPerHour, s.settings.GatewayWritesPerHour, s.now())
+	ok, retry := s.changeBudget.take(caller.session.Website, s.settings.WritesPerHourPerWebsite, s.settings.WritesPerHour, s.now())
 	if !ok {
 		s.noteRefusedCall(r, caller)
 		w.Header().Set("Retry-After", strconv.Itoa(retry))

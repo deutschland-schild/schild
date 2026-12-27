@@ -95,9 +95,9 @@ func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 		{"8789", "", "agentapi.listen 127.0.0.1:8789"},
 		{"8788", "", "dashboard.listen 127.0.0.1:8788"},
 		{"9555", "health_listen 127.0.0.1:9555", "health_listen 127.0.0.1:9555"},
-		{"9555", "dashboard {\n\t\t\tlisten 127.0.0.1:9555\n\t\t}", "dashboard.listen 127.0.0.1:9555"},
-		{"8788", "dashboard {\n\t\t\tlisten 127.0.0.1:9555\n\t\t}", ""},
-		{"8788", "dashboard {\n\t\t\tenabled off\n\t\t}", ""}, // nobody listens there
+		{"9555", "dashboard 127.0.0.1:9555", "dashboard.listen 127.0.0.1:9555"},
+		{"8788", "dashboard 127.0.0.1:9555", ""},
+		{"8788", "dashboard off", ""}, // nobody listens there
 	} {
 		_, err := adaptText(t, "{\n\tschild {\n\t\t"+c.options+"\n\t}\n}\nhttp://shop.example:"+c.port+" {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n")
 		if c.refused == "" && err != nil || c.refused != "" && (err == nil || !strings.Contains(err.Error(), c.refused)) {
@@ -115,7 +115,7 @@ func TestDashboardAddressRefusedAtTheLoad(t *testing.T) {
 	for addr, want := range map[string]string{
 		agent:          "dashboard.listen " + agent + " equals agentapi.listen",
 		"0.0.0.0:8788": "SCHILD_DASHBOARD_ANY_INTERFACE",
-		"10.8.0.1:1":   "needs dashboard.tls",
+		"10.8.0.1:1":   "needs a certificate",
 	} {
 		dashboardAt(t, site.dir, addr)
 		if _, err := provisionSite(t, site.dir); err == nil || !strings.Contains(err.Error(), want) {

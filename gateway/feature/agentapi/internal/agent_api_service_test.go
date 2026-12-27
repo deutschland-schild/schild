@@ -342,7 +342,7 @@ func TestAgentEventWouldBlockReason(t *testing.T) {
 }
 
 func TestAgentAPIRateLimit(t *testing.T) {
-	a := newAgent(t, `"requests_per_minute": 3`)
+	a := newAgent(t, `"requests_per_minute_per_token": 3`)
 	for i := 0; i < 3; i++ {
 		a.get("/agent/v0/monitoring/catalogue")
 	}

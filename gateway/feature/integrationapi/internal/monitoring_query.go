@@ -101,7 +101,7 @@ func (s *IntegrationAPIService) parseFilters(w http.ResponseWriter, r *http.Requ
 
 func (s *IntegrationAPIService) refuseWithoutMonitoring(w http.ResponseWriter) bool {
 	if s.monitoringNumbers == nil {
-		writeProblem(w, http.StatusConflict, "monitoring_off", "This gateway keeps no numbers (monitoring.enabled: false).")
+		writeProblem(w, http.StatusConflict, "monitoring_off", "This gateway keeps no numbers (monitoring off).")
 		return true
 	}
 	return false

@@ -63,7 +63,7 @@ type IntegrationAPIService struct {
 
 	// state
 	*IntegrationAPIState
-	runningCalls chan struct{} // room for max_concurrent_total
+	runningCalls chan struct{} // room for max_concurrent
 	reportCache  reportCache
 	listener     listener
 }
@@ -196,7 +196,7 @@ func (s *IntegrationAPIService) prepareRoutes() {
 			key = contract.NewSignKey()
 		}
 		s.gatewayPseudonymKey = key
-		s.runningCalls = make(chan struct{}, max(1, s.settings.MaxConcurrentTotal))
+		s.runningCalls = make(chan struct{}, max(1, s.settings.MaxConcurrent))
 		s.operations = map[string]operation{}
 		mux := http.NewServeMux()
 		s.mountRoutes(mux)

@@ -102,7 +102,7 @@ func TestRefusedSettings(t *testing.T) {
 		{`{"requests": {"max_size_mb": 15}}`, "monitoring.requests.max_size_mb"},
 		{`{"requests": {"max_size_mb": 4097}}`, "monitoring.requests.max_size_mb"},
 		{`{"enabled": false, "requests": {"max_size_mb": 4097}}`, "monitoring.requests.max_size_mb"},
-		{`{"enabled": false, "requests": {"enabled": true}}`, "monitoring.requests.enabled"},
+		{`{"enabled": false, "requests": {"enabled": true}}`, "monitoring.requests"},
 		{`{"websites": {"max_tracked": -1}}`, "monitoring.websites.max_tracked"},
 		{`{"websites": {"max_tracked": 4097}}`, "monitoring.websites.max_tracked"},
 		{`{"websites": {"top_lists": "huge"}}`, "monitoring.websites.top_lists"},

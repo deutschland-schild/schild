@@ -19,12 +19,8 @@
 {% if schild_health_listen %}
 		health_listen {{ schild_health_listen }}
 {% endif %}
-		dashboard {
-			listen {{ schild_dashboard_listen }}
-		}
-		cluster {
-			enabled on
-			listen {{ schild_cluster_listen }}
+		dashboard {{ schild_dashboard_listen }}
+		cluster {{ schild_cluster_listen }} {
 			secret_file /etc/schild/cluster.secret
 			peers {{ schild_cluster_peers | join(' ') }}
 			name_from_host on

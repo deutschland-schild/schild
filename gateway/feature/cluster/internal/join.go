@@ -12,8 +12,8 @@ import (
 )
 
 // JoinGroup makes the state of a gateway, which takes it into the group of
-// cluster.secret_file. Without cluster.enabled the gateway is alone. An error refuses the
-// start: with cluster.enabled a gateway never runs alone.
+// cluster.secret_file. Without the block cluster the gateway is alone. An error refuses the
+// start: with the block cluster a gateway never runs alone.
 func JoinGroup(core modules.SchildCore, settings config.ClusterConfig) (*ClusterState, error) {
 	s := newClusterState(core, settings)
 	if !settings.Enabled {
@@ -43,7 +43,7 @@ func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Id
 		// The same files were deployed to every node.
 		secret, err := mesh.ReadSecret(settings.SecretFile)
 		if err != nil {
-			return who, fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or set cluster.enabled false", err)
+			return who, fmt.Errorf("cluster: the node is not set up (%w); deploy the group secret to cluster.secret_file (schild cluster secret makes one), or switch it off with cluster off", err)
 		}
 		_, moved, err := mesh.Configure(dir, who.Name, settings.Address(), secret, nil)
 		if moved != nil {
@@ -55,7 +55,7 @@ func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Id
 			// A removed node serves with the state it has and shares
 			// nothing, as it did before its stop (ClusterState.startNode).
 		case err != nil:
-			return who, fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or set cluster.enabled false", err, dir)
+			return who, fmt.Errorf("cluster: the node is not set up from cluster.secret_file (%w); the cluster directory %s stays as it was. Fix the cause, or switch it off with cluster off", err, dir)
 		}
 	}
 	node, err := mesh.ReadIdentity(dir)
@@ -72,5 +72,5 @@ func join(core modules.SchildCore, settings *config.ClusterConfig) (who group.Id
 
 // errDoesNotOpen says what to do about a cluster directory that is there and cannot be used.
 func errDoesNotOpen(err error, dir string) error {
-	return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or set cluster.enabled false", err, dir)
+	return fmt.Errorf("cluster: the node does not open (%w): a node key that does not load belongs to its owner alone (chmod 0600 node.key) or, when it is broken, goes with its cluster directory (%s), which the next start makes anew from cluster.secret_file; or switch it off with cluster off", err, dir)
 }

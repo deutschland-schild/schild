@@ -16,13 +16,11 @@ import (
 // a Caddyfile it is
 //
 //	schild {
-//		metrics {
-//			listen 127.0.0.1:9101
-//		}
+//		metrics 127.0.0.1:9101
 //	}
 type MetricsConfig struct {
 	// Listen is host:port. An address on every interface needs AnyInterfaceEnv (ADR-0007).
-	Listen string `json:"listen,omitempty"`
+	Listen string `json:"listen,omitempty" caddyfile:"argument"`
 }
 
 // defaultListen is the listener without a setting. The health check of the image asks it.

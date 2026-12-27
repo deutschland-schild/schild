@@ -311,7 +311,7 @@ func cleanVitals(v *group.GroupVitals, now time.Time) *group.GroupVitals {
 }
 
 // Status is what the dashboard shows of the mode this gateway runs in
-// (getGroupStatus). A gateway without cluster.enabled never comes here.
+// (getGroupStatus). A gateway without the block cluster never comes here.
 func (s *ClusterState) Status() group.GroupStatus {
 	now := time.Now()
 	node := s.node

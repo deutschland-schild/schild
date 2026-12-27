@@ -44,7 +44,7 @@ func TestServerCheckAllSettings(t *testing.T) {
 	t.Parallel()
 	a, b, old := testkeys.Get("agent-a"), testkeys.Get("agent-b"), testkeys.Get("agent-c")
 	c, err := parse(fmt.Sprintf(`{"report_dir": "/var/lib/schild/host-check", "keep_reports": 365,
-		"agents": {"enabled": true, "listen": "0.0.0.0:8790", "tls_cert": "/etc/schild/tls/agents.crt", "tls_key": "/etc/schild/tls/agents.key",
+		"agents": {"enabled": true, "listen": "0.0.0.0:8790", "tls": {"cert_file": "/etc/schild/tls/agents.crt", "key_file": "/etc/schild/tls/agents.key"},
 			"interval_minutes": 5, "enrolment_code_minutes": 1440,
 			"keys": [{"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q, "revoked": true, "hostname": "old-app.example"}]}}`,
 		a.KeyID, a.Public, b.KeyID, b.Public, old.KeyID, old.Public))
@@ -72,8 +72,8 @@ func TestServerCheckLimits(t *testing.T) {
 		{"relative report dir", `{"report_dir": "reports"}`, "servercheck.report_dir"},
 		{"long report dir", `{"report_dir": "/` + strings.Repeat("a", 512) + `"}`, "servercheck.report_dir"},
 		{"report dir with a space", `{"report_dir": "/var/my reports"}`, "servercheck.report_dir"},
-		{"relative tls_cert", `{"agents": {"tls_cert": "a.crt"}}`, "servercheck.agents.tls_cert"},
-		{"relative tls_key", `{"agents": {"tls_key": "a.key"}}`, "servercheck.agents.tls_key"},
+		{"relative tls_cert", `{"agents": {"tls": {"cert_file": "a.crt"}}}`, "servercheck.agents.tls.cert_file"},
+		{"relative tls_key", `{"agents": {"tls": {"key_file": "a.key"}}}`, "servercheck.agents.tls.key_file"},
 		{"listen without a port", `{"agents": {"listen": "10.0.0.1"}}`, "servercheck.agents.listen"},
 		{"listen with a URL", `{"agents": {"listen": "https://10.0.0.1:8790"}}`, "servercheck.agents.listen"},
 		{"interval too short", `{"agents": {"interval_minutes": 4}}`, "servercheck.agents.interval_minutes"},

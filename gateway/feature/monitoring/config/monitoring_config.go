@@ -23,7 +23,7 @@ import (
 // their sizes from these settings.
 type MonitoringConfig struct {
 	// Enabled false: no counters, no samples of the server, no metrics.db.
-	Enabled *bool `json:"enabled"` // default true
+	Enabled *bool `json:"enabled" caddyfile:"switch"` // default true
 	// Host false: only traffic and the process of schild, nothing from /proc and /sys.
 	Host *bool `json:"host"` // default true
 	// Mounts and Interfaces are the disks and network interfaces to show. Without them
@@ -46,7 +46,7 @@ type KeepConfig struct {
 // RequestsConfig is the request ring: single requests in segments of 10 minutes (MVP-22,
 // D35).
 type RequestsConfig struct {
-	Enabled *bool `json:"enabled"` // default: as the monitoring
+	Enabled *bool `json:"enabled" caddyfile:"switch"` // default: as the monitoring
 	// KeepHours: retention.raw_ip_days bounds it too, because the ring holds addresses (D66).
 	KeepHours int `json:"keep_hours"`
 	// MaxSizeMB: above it the oldest segments go first.
@@ -124,7 +124,7 @@ func (m *MonitoringConfig) Check() error {
 		return invalid("keep", "ten_seconds_hours <= minute_hours <= ten_minute_days*24 required")
 	}
 	if e := m.Requests.Enabled; e != nil && *e && !m.On() {
-		return contract.Errf(contract.CodeConfig, "monitoring.requests.enabled needs monitoring.enabled")
+		return contract.Errf(contract.CodeConfig, "monitoring.requests needs monitoring, which is off")
 	}
 	if m.Websites.TopListsActiveCap > m.Websites.MaxTracked {
 		return contract.Errf(contract.CodeConfig, "monitoring.websites.top_lists_active_cap must not exceed max_tracked")
