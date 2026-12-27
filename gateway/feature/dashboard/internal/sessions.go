@@ -8,7 +8,10 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +28,9 @@ type Session struct {
 	CSRFToken     string `json:"csrf_token,omitempty"`
 	ExpiresAt     string `json:"expires_at,omitempty"`
 	Via           string `json:"via,omitempty"`
+	// Modules are the names of the modules of this build. The pages say so where one is
+	// missing, instead of switches that have no effect.
+	Modules []string `json:"modules,omitempty"`
 }
 
 type sessionContextKey struct{}
@@ -188,7 +194,18 @@ func (s *DashboardService) whileSession(h http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *DashboardService) sessionView(session *stored_accounts.Session) Session {
-	return Session{Authenticated: true, FirstRun: false, User: session.User, Role: "admin", CSRFToken: session.CSRF, ExpiresAt: timeText(session.Expires), Via: "password"}
+	return Session{Authenticated: true, FirstRun: false, User: session.User, Role: "admin", CSRFToken: session.CSRF, ExpiresAt: timeText(session.Expires), Via: "password",
+		Modules: s.modulesOfBuild()}
+}
+
+// modulesOfBuild are the names of the modules of this build, sorted and without "schild.". A
+// config runs all of them, also those it does not name.
+func (s *DashboardService) modulesOfBuild() []string {
+	var settings struct {
+		Modules map[string]json.RawMessage `json:"modules"`
+	}
+	_ = json.Unmarshal(s.core.SettingsJSON(), &settings) // the core made it
+	return slices.Sorted(maps.Keys(settings.Modules))
 }
 
 func (s *DashboardService) getSession(w http.ResponseWriter, r *http.Request) {

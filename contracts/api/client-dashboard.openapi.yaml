@@ -2208,6 +2208,13 @@ components:
         csrf_token: { type: string }
         expires_at: { $ref: "#/components/schemas/Timestamp" }
         via: { type: string, enum: [localhost, password] }
+        modules:
+          type: array
+          items: { type: string }
+          description: >-
+            With a session only: the names of the modules of this build, without `schild.`. The operations of a
+            module that is not in it do not exist or change nothing, and what was stored for it has no effect.
+            Absent on an earlier release: nothing is concluded.
     SetupRequest:
       type: object
       additionalProperties: false

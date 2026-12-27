@@ -3,11 +3,13 @@
 package internal_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
+	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
 
 func TestTrustedProxiesTooBroad(t *testing.T) {
@@ -102,5 +104,24 @@ func TestTrustedProxiesMissing(t *testing.T) {
 	}
 	if !has() {
 		t.Fatal("20 requests from an untrusted proxy are not named")
+	}
+}
+
+// TestSessionNamesTheModules: the pages say which module a build lacks. Before the login
+// nobody learns it.
+func TestSessionNamesTheModules(t *testing.T) {
+	h := apptest.New(t, apptest.Options{})
+	if s := decode[dashboard.Session](t, expect(t, h, "GET", "/auth/session", nil, 200, "Session")); s.Authenticated || s.Modules != nil {
+		t.Fatalf("without a login: %+v", s)
+	}
+	h.Login()
+	got := decode[dashboard.Session](t, expect(t, h, "GET", "/auth/session", nil, 200, "Session")).Modules
+	var want []string
+	for id := range caddymodule.Modules() {
+		want = append(want, strings.TrimPrefix(id, "schild."))
+	}
+	slices.Sort(want)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Fatalf("modules %v, want those of the build %v", got, want)
 	}
 }

@@ -10,6 +10,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, csrf, errorMessage, session } from './api/client'
 import { deleteAllowlistEntry, keys, useAllowMyIp, useOverview } from './api/queries'
 import ClusterDataBanner from './components/ClusterDataBanner.vue'
+import MissingModule from './components/MissingModule.vue'
 import GroupModePill from './components/GroupModePill.vue'
 import NodeFilter from './components/NodeFilter.vue'
 import TestProfileBanner from './components/TestProfileBanner.vue'
@@ -23,6 +24,7 @@ import { useCurrentWebsite } from './composables/useCurrentWebsite'
 import { handleKeydown, useShortcuts } from './composables/useShortcuts'
 import { FEATURES, openCount } from './lib/hosts'
 import { versionText } from './lib/labels'
+import { hasModule } from './lib/modules'
 import { buildNav, NAV_COPY, serverEntries, websitePath } from './lib/nav'
 import { RULES_PATH } from './lib/rules'
 import { STATUS, websiteName } from './lib/websites'
@@ -44,6 +46,9 @@ const router = useRouter()
 const qc = useQueryClient()
 const isPublic = computed(() => route.meta.public === true)
 const authed = computed(() => !!session.value?.authenticated && !isPublic.value)
+
+/** The module the open page needs and this build does not have. */
+const missingModule = computed(() => route.meta.module && !hasModule(route.meta.module) ? route.meta.module : undefined)
 
 const overview = useOverview(authed)
 const ov = computed(() => authed.value ? overview.data.value : undefined)
@@ -188,7 +193,7 @@ const placeCommands = computed<CommandEntry[]>(() => [
   })),
 ])
 const allCommands = computed<CommandEntry[]>(() => [
-  { id: 'allow-mine', label: 'Meine IP freischalten', group: 'Aktionen', icon: UserCheck, keywords: ['allowlist', 'eigene ip', 'aussperren'], run: allowMyIpNow },
+  ...(hasModule('allowlist') ? [{ id: 'allow-mine', label: 'Meine IP freischalten', group: 'Aktionen', icon: UserCheck, keywords: ['allowlist', 'eigene ip', 'aussperren'], run: allowMyIpNow }] : []),
   { id: 'allow-ip', label: 'IP, Bereich oder DynDNS freischalten …', group: 'Aktionen', icon: Network, keywords: ['allowlist', 'ausnahme'], to: '/own-ips?new=1' },
   { id: 'incident', label: 'Vorfall suchen …', group: 'Aktionen', icon: ShieldAlert, keywords: ['vorfallnummer', 'entsperren', 'freischalten'], to: '/blocks?view=requests' },
   { id: 'live', label: 'Live-Ansicht starten', group: 'Aktionen', icon: Radio, keywords: ['echtzeit', 'stream'], to: '/events?live=1' },
@@ -261,7 +266,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </template>
       <TestProfileBanner v-if="ov?.profile === 'test'" />
       <ClusterDataBanner v-if="group" :status="group" />
-      <RouterView />
+      <MissingModule v-if="missingModule" :module="missingModule" />
+      <RouterView v-else />
     </RouterShell>
     <ShortcutHelp v-model:open="helpOpen" />
     <!-- MVP-22: "Kontext" of an event, opened from any page with ?context=<event id>. -->

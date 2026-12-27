@@ -39,8 +39,10 @@ import BehaviourWaves from '@/components/BehaviourWaves.vue'
 import DistributedDetectors from '@/components/DistributedDetectors.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import RateLimitDialog from '@/components/RateLimitDialog.vue'
+import MissingModule from '@/components/MissingModule.vue'
 import SheetStepper from '@/components/SheetStepper.vue'
 import { BLOCKS_COPY } from '@/lib/blocks'
+import { hasModule } from '@/lib/modules'
 import { explainHit, hitOutcome, hitTitle, LIMIT_MODES, LIMIT_SOURCES, isIdlePreset, limitRecommendationChanges, limitText, limitUsageText, PRESETS } from '@/lib/behaviour'
 
 const route = useRoute()
@@ -272,7 +274,9 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
       </TabsList>
     </Tabs>
 
-    <RunningBlocks v-if="tab === 'addresses'" />
+    <MissingModule v-if="tab !== 'requests' && !hasModule('behaviour')" module="behaviour" />
+    <MissingModule v-else-if="tab === 'requests' && !hasModule('events')" module="events" />
+    <RunningBlocks v-else-if="tab === 'addresses'" />
     <StoppedRequests v-else-if="tab === 'requests'" />
 
     <!-- Verlauf: the hits of scenarios and limits -->

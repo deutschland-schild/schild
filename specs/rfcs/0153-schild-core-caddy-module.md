@@ -507,10 +507,10 @@ State of the branch `rfc/schild-core-caddy-module`. Phases 1 to 3 are built here
 - [x] The cluster, last
 - [ ] `monitoring`: `SchildCore.ForMonitoring` goes, when the gate and the disk budget are asked another way
 - [x] What is left of `internal/app` to the top level of `internal/core`
-- [ ] The dashboard shows a missing module and does not let anyone switch it on. Settings stored in `schild.db` for `crawlers`, `humancheck` or `allowlist` have no effect today when the module is missing, and nothing says so
+- [x] The dashboard shows a missing module and does not let anyone switch it on (`Session.modules`)
 - [ ] Every module tested in a build of the core and what it needs (AC-7), and a picture of which module needs which
 - [x] Modules live as long as their config: loaded with `ctx.LoadModule`, only small state in a `StatePool`; the integration API shares its port over a reload and lets running calls end
-- [ ] A reload that changes which modules run is refused: the dashboard, the agent API and the group ask for the routes and shared values once, at the start
+- [x] A reload cannot change which modules run: every config gets all modules of the build (`caddymodule.WithAllModules`, `TestEveryModuleOfTheBuildRuns`)
 - [ ] TO DISCUSS: how an `xcaddy` build picks single modules. They lie in `internal/`, which Go lets no other module import, so today it is the core alone or `caddyplugin/standard`. A public package for each module that only imports it would do
 
 **Around it**

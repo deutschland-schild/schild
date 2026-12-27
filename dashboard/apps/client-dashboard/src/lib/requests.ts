@@ -12,7 +12,7 @@ export const REQUESTS_COPY = {
   description: 'Jede gespeicherte Anfrage: welche Seiten gefragt sind, woher die Besucher kommen, welche Bots vorbeischauen und was Schild erkannt oder gesperrt hat.',
   ringOffTitle: 'Das Zugriffsprotokoll ist ausgeschaltet',
   ringOff: 'Schild speichert gerade keine einzelnen Anfragen (monitoring.requests.enabled: false). Die Summen im Überblick zählt es trotzdem weiter. Liste, Kontext und Bot-Prüfung brauchen das Zugriffsprotokoll.',
-  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false). Ohne Messung gibt es weder Summen noch einzelne Anfragen.',
+  monitoringOff: 'Die Messung ist ausgeschaltet (monitoring.enabled: false) oder nicht in diesem Build. Ohne Messung gibt es weder Summen noch einzelne Anfragen.',
   busy: 'Gerade läuft schon eine andere Abfrage. Versuch es in ein paar Sekunden noch einmal.',
   sampled: 'Näherungswert: Das Zugriffsprotokoll ist an seiner Größengrenze. Schild behält darum nur die Anfragen eines Teils der Besucher, die aber vollständig.',
   sampledShort: (rate: number) => `Näherungswert: etwa ${formatNumber(Math.round(rate * 100))} % der Besucher gespeichert`,

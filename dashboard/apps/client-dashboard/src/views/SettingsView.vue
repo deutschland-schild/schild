@@ -31,9 +31,11 @@ import { useServerSnapshot } from '@/api/monitoring'
 import { useOverview, useSettings, useUpdateSettings } from '@/api/queries'
 import { useRuleRepositories, useRules } from '@/api/rules'
 import AgentApiCard from '@/components/AgentApiCard.vue'
+import MissingModule from '@/components/MissingModule.vue'
 import LastChange from '@/components/audit/LastChange.vue'
 import ServersCard from '@/components/ServersCard.vue'
 import { versionText } from '@/lib/labels'
+import { hasModule } from '@/lib/modules'
 import { BEHAVIOUR_RULES_PATH } from '@/lib/nav'
 import { geoDbText } from '@/lib/requests'
 import { REPOSITORIES, REPOSITORY_EFFECT, RULES_PATH, ruleText, rulesPath } from '@/lib/rules'
@@ -271,7 +273,8 @@ async function changePassword() {
               <p class="text-muted-foreground">
                 Die Regeln prüfen jede Anfrage einzeln. Jede Regelquelle steht auf Aus, Erkennen oder Sperren.
               </p>
-              <Skeleton v-if="repos.isPending.value" class="h-24 w-full" />
+              <MissingModule v-if="!hasModule('waf')" module="waf" />
+              <Skeleton v-else-if="repos.isPending.value" class="h-24 w-full" />
               <ul v-else class="divide-y rounded-xl border" data-testid="protection-sources">
                 <li v-for="r in repos.data.value?.items ?? []" :key="r.id" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <RouterLink :to="rulesPath(r.id)" class="underline-offset-4 hover:underline">
@@ -286,7 +289,8 @@ async function changePassword() {
                 </li>
               </ul>
             </div>
-            <p class="text-muted-foreground" data-testid="protection-scenarios">
+            <MissingModule v-if="!hasModule('behaviour')" module="behaviour" />
+            <p v-else class="text-muted-foreground" data-testid="protection-scenarios">
               Die Szenarien sperren eine Adresse für eine Weile, jedes mit eigenem Schalter.
               <template v-if="scenariosBlocking">
                 {{ scenariosBlocking }}
@@ -331,7 +335,8 @@ async function changePassword() {
       </div>
 
       <!-- D103: the switch of the agent API -->
-      <AgentApiCard />
+      <AgentApiCard v-if="hasModule('agentapi')" />
+      <MissingModule v-else module="agentapi" />
 
       <ErrorState v-if="q.isError.value" title="Die Einstellungen lassen sich gerade nicht laden" :description="errorMessage(q.error.value)" @retry="q.refetch()" />
       <div v-else-if="!s" class="space-y-4">

@@ -1424,6 +1424,8 @@ export interface components {
             expires_at?: components["schemas"]["Timestamp"];
             /** @enum {string} */
             via?: "localhost" | "password";
+            /** @description With a session only: the names of the modules of this build, without `schild.`. The operations of a module that is not in it do not exist or change nothing, and what was stored for it has no effect. Absent on an earlier release: nothing is concluded. */
+            modules?: string[];
         };
         SetupRequest: {
             /** @description One-time code from the server log (after a reset: printed by schild dashboard reset-password). Required, also from localhost. */
