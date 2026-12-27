@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
@@ -21,7 +22,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
-func init() { caddy.RegisterModule(Handler{}) }
+func init() { caddy.RegisterModule(new(Handler)) }
 
 // startWait bounds how long a request waits for the start of the gateway.
 var startWait = 10 * time.Second
@@ -61,10 +62,24 @@ type Handler struct {
 	Rules rules.WebsiteStates `json:"rules,omitzero"`
 
 	gateway *gateway_of_config.Gateway
+	// countsFor is the website of the site block, when Website is empty and the gateway found
+	// it (CountFor). At a reload that can be after the first request.
+	countsFor atomic.Pointer[string]
 }
 
+// WebsiteOfSite is the website of the site block this handler is in, "" when nobody named one.
+func (h *Handler) WebsiteOfSite() string {
+	if id := h.countsFor.Load(); id != nil {
+		return *id
+	}
+	return h.Website
+}
+
+// CountFor names the website of a handler in handle_errors (caddy_config.WebsitesOfOwnSites).
+func (h *Handler) CountFor(website string) { h.countsFor.Store(&website) }
+
 // CaddyModule gives the handler a name below http.handlers, where Caddy looks for it.
-func (Handler) CaddyModule() caddy.ModuleInfo {
+func (*Handler) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers.schild", New: func() caddy.Module { return new(Handler) }}
 }
 
@@ -97,6 +112,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		return next.ServeHTTP(w, r)
 	}
 	g := gateOf(r.Context(), h.gateway)
+	website := h.WebsiteOfSite() // after the gate is there: Caddy starts its apps in any order
 	if g == nil {
 		// Fail closed: no gate, no answer from the application.
 		blockpage.Write(w, r, http.StatusServiceUnavailable, decisions.Incident{}, time.Now())
@@ -129,7 +145,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if g.Metrics != nil {
 			g.Metrics.HardLimits.WithLabelValues("panic").Inc()
 		}
-		g.RecordPanic(r, h.Website)
+		g.RecordPanic(r, website)
 		if tw.wrote {
 			// The response has started: abort it rather than corrupt it.
 			panic(http.ErrAbortHandler)
@@ -158,7 +174,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		request_path.NoteStatus(w2, status)
 		st.MayFollow()
 		nextErr = e
-	}), st, h.Website)
+	}), st, website)
 	return nextErr
 }
 
@@ -222,8 +238,9 @@ func (t *trackWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 func (t *trackWriter) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
 var (
-	_ caddy.Provisioner           = (*Handler)(nil)
-	_ caddyhttp.MiddlewareHandler = (*Handler)(nil)
-	_ http.Flusher                = (*trackWriter)(nil)
-	_ http.Hijacker               = (*trackWriter)(nil)
+	_ caddy.Provisioner             = (*Handler)(nil)
+	_ caddyhttp.MiddlewareHandler   = (*Handler)(nil)
+	_ gateway_of_config.SiteHandler = (*Handler)(nil)
+	_ http.Flusher                  = (*trackWriter)(nil)
+	_ http.Hijacker                 = (*trackWriter)(nil)
 )

@@ -90,6 +90,9 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if s.settingsDropped() {
 		out = append(out, "dashboard_settings_dropped")
 	}
+	if s.core.OwnSites && s.core.Websites().Err != nil {
+		out = append(out, "website_unclear")
+	}
 	if s.group != nil {
 		out = append(out, s.group.Reasons()...)
 	}

@@ -122,9 +122,9 @@ func (c *ConfigChange) resumeChanges() {
 	c.resume.Do(func() { resumeChanges(c.paused) })
 }
 
-// Apply puts the change in force. Settings made in the dashboard stay. namedWebsites are
-// Options.NamedWebsites of the new config: at CheckLoad Caddy has not read its sites yet.
-func (c *ConfigChange) Apply(ctx context.Context, namedWebsites []string) error {
+// Apply puts the change in force. Settings made in the dashboard stay. ownWebsites are
+// Options.OwnWebsites of the new config: at CheckLoad Caddy has not read its sites yet.
+func (c *ConfigChange) Apply(ctx context.Context, ownWebsites *modules.WebsitesOfConfig) error {
 	defer c.resumeChanges()
 	gw := c.gw
 	gw.mu.Lock()
@@ -139,9 +139,7 @@ func (c *ConfigChange) Apply(ctx context.Context, namedWebsites []string) error 
 	if c.next != nil {
 		c.applyCaddyfile()
 	} else {
-		next := websitesOfOwnSites(namedWebsites)
-		gw.warnSettingsLeft(next)
-		gw.UseWebsites(next)
+		gw.useOwnWebsites(ownWebsites)
 	}
 	gw.replaceModules(ctx, c.modules)
 	if !c.routes { // the call that adds a route records it

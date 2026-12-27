@@ -8,6 +8,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyevents"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
@@ -47,6 +48,8 @@ type App struct {
 	// change takes the settings over into a gateway that runs. nil: this
 	// config starts it.
 	change *core.ConfigChange
+	// ownWebsites are the websites of the sites when Caddyfile is nil. Start reads them.
+	ownWebsites *modules.WebsitesOfConfig
 	// gateway is st for the handlers, the listeners and the storage.
 	gateway gateway_of_config.Gateway
 }

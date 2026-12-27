@@ -3,10 +3,13 @@
 package internal_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/deutschland-schild/schild/contract/websites"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
@@ -25,6 +28,25 @@ func TestTrustedProxiesTooBroad(t *testing.T) {
 	}
 	if got := apptest.GateOf(h.Gateway).Settings().Resolver.TooBroad(); len(got) != 1 {
 		t.Fatalf("too broad: %v", got)
+	}
+}
+
+// TestWebsiteUnclear: a handler of an own Caddyfile that has no clear website is a reason in
+// the overview, until a reload brings a config without one.
+func TestWebsiteUnclear(t *testing.T) {
+	h := apptest.New(t, apptest.Options{})
+	h.Login()
+	for _, unclear := range []error{errors.New("handle_errors of shop.example"), nil} {
+		own := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
+		own.Err = unclear
+		h.Gateway.UseWebsites(own)
+		found := false
+		for _, r := range decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview")).Baseline.Reasons {
+			found = found || r.Code == "website_unclear"
+		}
+		if found != (unclear != nil) {
+			t.Errorf("%v: the reason is there: %v", unclear, found)
+		}
 	}
 }
 

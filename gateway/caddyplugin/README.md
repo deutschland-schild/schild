@@ -109,10 +109,15 @@ shop.example.com {
 
 - All sites without a name are one website together, `default`. It is always in the list.
 - Site blocks with the same name are one website.
-- Write the name in every `schild` of a site block, that of `handle_errors` too. One without it
-  belongs to `default`, and the access lock of `shop` does not hold for it.
-- Schild does not know the hosts of these websites. What needs one does not work for a named
-  website: an exception from a rule for one of its pages, and reading its `robots.txt`.
+- A `schild` in `handle_errors` needs no name: it belongs to the website of its site block. When
+  the block has several websites, or the handler comes from a named route, that is not clear. It
+  belongs to `default` then, the access lock of the others does not hold for it, and the
+  dashboard and the log say so. Write the name there.
+- Every other `schild` without a name belongs to `default`, also next to one with a name.
+- Schild reads the hosts of a named website from your sites. An exception from a rule for one of
+  its pages, and reading its `robots.txt`, need one. A host that a site of another website
+  answers too, on another port for example, does not count, because the exception would hold
+  there as well. A site block without a host has none. `default` never lists hosts.
 - `rules` in a site block is refused. The rules of the global option hold for all websites.
 - With `--adapter schild` Schild reads the sites itself, and none of these limits apply.
 

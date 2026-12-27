@@ -15,22 +15,30 @@ func (gw *Gateway) Websites() *modules.WebsitesOfConfig { return gw.websites.Loa
 // theirs from their handler.
 func (gw *Gateway) UseWebsites(w *modules.WebsitesOfConfig) { gw.websites.Store(w) }
 
-// websitesOfOwnSites are the websites of an operator who wrote the sites himself: "default" for
-// every site without a name, and those of named. Schild does not know the hosts of any of them.
-// A request has its website from the handler, and a mere host is one of "default".
-func websitesOfOwnSites(named []string) *modules.WebsitesOfConfig {
-	w := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
-	for _, name := range named {
-		w.Websites = append(w.Websites, websites.Website{ID: name, Label: name, Hosts: []string{},
-			Protection: websites.Protected, Tracked: len(w.Websites) < websites.MaxTracked})
+// useOwnWebsites puts the websites of an operator who wrote the sites himself in force.
+func (gw *Gateway) useOwnWebsites(next *modules.WebsitesOfConfig) {
+	if next == nil { // tests without sites
+		next = modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
 	}
-	return w
+	gw.warnUnclear(next)
+	gw.warnSettingsLeft(next)
+	gw.UseWebsites(next)
+}
+
+func (gw *Gateway) warnUnclear(own *modules.WebsitesOfConfig) {
+	if own.Err != nil {
+		gw.log.Warn("the website of a handler is not clear", "err", own.Err)
+	}
 }
 
 // firstWebsites are the websites of the config the gateway starts with.
 func (gw *Gateway) firstWebsites() *modules.WebsitesOfConfig {
 	if gw.first == nil {
-		return websitesOfOwnSites(gw.opts.NamedWebsites)
+		if own := gw.opts.OwnWebsites; own != nil {
+			gw.warnUnclear(own)
+			return own
+		}
+		return modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
 	}
 	w := gw.first.Websites
 	switch {

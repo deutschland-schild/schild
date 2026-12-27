@@ -13,6 +13,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -115,8 +116,8 @@ func (a *App) Start() error {
 	return a.hold()
 }
 
-// checkWebsites refuses a config with a website on the listener of a module. Provision
-// is too early: the websites are provisioned after it, and need this app for that.
+// checkWebsites refuses a config with a website on the listener of a module, and reads the
+// websites of an operator who wrote the sites himself. Provision is too early: the websites are provisioned after it, and need this app for that.
 func (a *App) checkWebsites() error {
 	app, err := a.ctx.AppIfConfigured("http")
 	if errors.Is(err, caddy.ErrNotConfigured) {
@@ -124,6 +125,9 @@ func (a *App) checkWebsites() error {
 	}
 	if err != nil {
 		return err
+	}
+	if a.gateway.OwnSites {
+		a.ownWebsites = caddy_config.WebsitesOfOwnSites(app.(*caddyhttp.App), a.gateway.NamedWebsites())
 	}
 	return caddy_config.CheckWebsitesOfCaddy(app.(*caddyhttp.App), a.modules.Factories)
 }
@@ -133,7 +137,7 @@ func (a *App) checkWebsites() error {
 func (a *App) hold() error {
 	defer close(a.gateway.Started) // after an error too: nobody waits longer
 	v, _, err := states.LoadOrNew(a.dataDir, func() (caddy.Destructor, error) {
-		return newState(a.GatewaySettings, a.Caddyfile, a.gateway.NamedWebsites(), a.modules, a.log)
+		return newState(a.GatewaySettings, a.Caddyfile, a.ownWebsites, a.modules, a.log)
 	})
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
@@ -165,20 +169,20 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 		a.st.app.FirstConfigRuns(ctx)
 		return nil
 	}
-	return a.change.Apply(ctx, a.gateway.NamedWebsites())
+	return a.change.Apply(ctx, a.ownWebsites)
 }
 
-func newState(settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, namedWebsites []string, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
+func newState(settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, ownWebsites *modules.WebsitesOfConfig, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := core.Options{
-		Settings:      settings,
-		Caddyfile:     file,
-		NamedWebsites: namedWebsites,
-		Load:          func(cfg []byte) error { return caddy.Load(cfg, true) },
-		Modules:       loaded,
-		Log:           s.log.logger(),
-		BodyTemp:      true,
+		Settings:    settings,
+		Caddyfile:   file,
+		OwnWebsites: ownWebsites,
+		Load:        func(cfg []byte) error { return caddy.Load(cfg, true) },
+		Modules:     loaded,
+		Log:         s.log.logger(),
+		BodyTemp:    true,
 	}
 	if core.TestOptions != nil {
 		core.TestOptions(&opts)

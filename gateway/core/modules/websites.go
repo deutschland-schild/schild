@@ -18,7 +18,8 @@ type WebsitesOfConfig struct {
 	// that are no website. nil without a Caddyfile.
 	Blocks []websites.Block
 	// Err says why a block is no website, or why the one website "default" stands for all:
-	// the gateway serves and counts all the same.
+	// the gateway serves and counts all the same. With SchildCore.OwnSites it names the error
+	// pages whose website is not clear.
 	Err error
 	// SchildBlocks are the settings in `schild { ... }`, by the id of the website, as JSON
 	// that the core does not read: a module takes its own out of them. A website has one for

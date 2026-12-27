@@ -52,6 +52,15 @@ func (g *Gateway) NameWebsite(name string) error {
 // provisions its servers in any order.
 func (g *Gateway) NamedWebsites() []string { return g.namedWebsites }
 
+// SiteHandler is a handler `schild` in the sites of a config.
+type SiteHandler interface {
+	// WebsiteOfSite is the website its requests count for, "" when it has no name: then it is
+	// websites.DefaultID with OwnSites.
+	WebsiteOfSite() string
+	// CountFor has the requests count for website from now on. For a handler without a name.
+	CountFor(website string)
+}
+
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,
 // where the other Caddy modules of a config find the gateway.
 type GatewayProvider interface {

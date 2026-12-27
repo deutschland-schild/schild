@@ -41,6 +41,7 @@
 //   - The commands of the host that work next to the gateway read their settings here too
 //     (LoadSettings, ModuleSettings).
 //   - A config whose sites the operator wrote as JSON for a Caddy of his own does not come
-//     through here: schild does not know its sites. At a reload a module can still refuse it
+//     through here. schild reads the hosts of its named websites from what Caddy made of it
+//     (WebsitesOfOwnSites), and no more. At a reload a module can still refuse it
 //     (ConfigFor.CheckUnknownSites).
 package caddy_config
