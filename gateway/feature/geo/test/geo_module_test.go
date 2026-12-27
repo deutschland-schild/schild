@@ -90,7 +90,7 @@ func TestReloadTakesAnotherGeoDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.ModuleSettings["geo"] = fmt.Sprintf(`{"db_path": %q}`, other)
+	h.ModuleSettings["geo"] = fmt.Sprintf(`{"database_file": %q}`, other)
 	if _, err := h.Reload(); err != nil {
 		t.Fatal(err)
 	}

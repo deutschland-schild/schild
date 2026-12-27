@@ -65,7 +65,7 @@ CADDYFILE = """# TEST ONLY
 			}
 		}
 		bots {
-			ranges_fetch off
+			auto_update off
 		}
 	}
 }

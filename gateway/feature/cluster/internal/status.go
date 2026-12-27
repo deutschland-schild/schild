@@ -95,7 +95,7 @@ type groupVersions struct {
 }
 
 // notComparedSettings are the settings that differ from node to node by design.
-var notComparedSettings = []string{"node_name", "data_dir", "health_listen",
+var notComparedSettings = []string{"node_name", "data_dir", "health",
 	"modules.bots.robots_upstream", "modules.metrics.listen", "modules.cluster.name", "modules.cluster.name_from_host", "modules.cluster.listen",
 	"modules.cluster.advertise", "modules.cluster.allow_public_listen"}
 

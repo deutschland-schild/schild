@@ -79,7 +79,7 @@ type logOptions struct {
 	// KeepDays is audit_log.keep now; 0 is unlimited.
 	KeepDays func() int64
 	// Stream receives every entry of this node as one JSON line
-	// (audit_log.stream); nil: no copy.
+	// (audit_log.output); nil: no copy.
 	Stream io.Writer
 	Log    *slog.Logger
 	Now    func() time.Time // nil: time.Now
@@ -435,7 +435,7 @@ func (l *Log) SizeBytes() int64 {
 
 // Counters of the log, for the metrics and the status.
 type Counters struct {
-	// StreamFailed: lines the copy (audit_log.stream) could not take.
+	// StreamFailed: lines the copy (audit_log.output) could not take.
 	StreamFailed int64
 	// Differing: entries of members with another content under a known id.
 	Differing int64

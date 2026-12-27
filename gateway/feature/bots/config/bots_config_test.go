@@ -19,7 +19,7 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("%s: %+v, and the contract has %+v", name, b, bots.DefaultOptions)
 		}
 	}
-	if set.Verify.Ranges == nil || set.Verify.FCrDNS == nil || set.RangesFetch == nil {
+	if set.Verify.Ranges == nil || set.Verify.FCrDNS == nil || set.AutoUpdate == nil {
 		t.Errorf("SetDefaults left something unset: %+v", set)
 	}
 	if err := set.Check(); err != nil {
@@ -29,7 +29,7 @@ func TestDefaults(t *testing.T) {
 
 func TestDefaultsKeepWhatIsSet(t *testing.T) {
 	on, off := true, false
-	b := BotsConfig{Verify: VerifyConfig{Ranges: &off, FCrDNS: &on}, RangesFetch: &off}
+	b := BotsConfig{Verify: VerifyConfig{Ranges: &off, FCrDNS: &on}, AutoUpdate: &off}
 	b.SetDefaults()
 	if b.RangesOn() || !b.FCrDNSOn() || b.FetchOn() {
 		t.Errorf("%+v", b)

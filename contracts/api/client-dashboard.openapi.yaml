@@ -4770,12 +4770,12 @@ components:
         verification:
           type: object
           additionalProperties: false
-          required: [ranges, fcrdns, ranges_fetch]
+          required: [ranges, fcrdns, auto_update]
           description: "The settings of the module bots as running."
           properties:
             ranges: { type: boolean }
             fcrdns: { type: boolean }
-            ranges_fetch: { type: boolean }
+            auto_update: { type: boolean }
         ranges:
           type: array
           maxItems: 64
@@ -4788,7 +4788,7 @@ components:
               operator: { type: string, maxLength: 64 }
               fetched_at: { $ref: "#/components/schemas/Timestamp" }
               stale: { type: boolean, description: "Older than 30 days: its bots are unknown_stale." }
-              source: { type: string, enum: [release, fetch], description: "Shipped with the release or fetched directly (bots.ranges_fetch)." }
+              source: { type: string, enum: [release, fetch], description: "Shipped with the release or fetched directly (bots.auto_update)." }
         categories:
           type: array
           maxItems: 13

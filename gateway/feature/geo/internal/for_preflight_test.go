@@ -37,7 +37,7 @@ func TestDownloadLines(t *testing.T) {
 	if err := os.WriteFile(f, []byte(testMMAccount+":"+testMMKey+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	g := config.GeoConfig{DBPath: "/var/lib/schild/geo/geo.mmdb", Provider: "maxmind", TokenFile: f, Database: []string{"GeoLite2-Country"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
+	g := config.GeoConfig{DatabaseFile: "/var/lib/schild/geo/geo.mmdb", Provider: "maxmind", TokenFile: f, Databases: []string{"GeoLite2-Country"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
 	out := lines(g, func(string) string { return "" })
 	if !strings.Contains(out, "readable by other users") || !strings.Contains(out, "ok        geo token from token_file") {
 		t.Fatalf("notes:\n%s", out)

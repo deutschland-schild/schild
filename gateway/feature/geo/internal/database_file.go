@@ -23,6 +23,6 @@ func FindDatabaseFile(path string) (file string, ok bool) {
 func missingDatabaseNote(cfg config.GeoConfig) string {
 	return fmt.Sprintf("no geo database at %s or %s: country and network of an address stay unknown (ZZ), country rules match nothing; "+
 		"the WAF, blocks, events and the dashboard work as usual. The container image ships one; "+
-		"for other installations put a country database (.mmdb, e.g. DB-IP Lite) at geo.db_path or set geo.provider with your own token",
-		cfg.DBPath, filepath.Join(imageDirectory, "country.mmdb"))
+		"for other installations put a country database (.mmdb, e.g. DB-IP Lite) at geo.database_file or set geo.provider with your own token",
+		cfg.DatabaseFile, filepath.Join(imageDirectory, "country.mmdb"))
 }

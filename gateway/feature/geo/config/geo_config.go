@@ -26,15 +26,15 @@ import (
 //
 // A change needs a reload.
 type GeoConfig struct {
-	// DBPath is the database that is used without a download. Downloaded ones lie in a
+	// DatabaseFile is the database that is used without a download. Downloaded ones lie in a
 	// directory next to it.
-	DBPath   string `json:"db_path"`
-	Provider string `json:"provider,omitempty"` // dbip, ipinfo or maxmind
+	DatabaseFile string `json:"database_file"`
+	Provider     string `json:"provider,omitempty"` // dbip, ipinfo or maxmind
 	// TokenFile holds the token in one line, for maxmind "<account id>:<licence key>".
 	// Without it the token comes from TokenEnv. The token itself is no setting.
 	TokenFile string `json:"token_file,omitempty"`
-	// Database are the names of the databases to download. The first that has a field wins.
-	Database []string `json:"database,omitempty"`
+	// Databases are the names of the databases to download. The first that has a field wins.
+	Databases []string `json:"databases,omitempty"`
 	// AutoUpdateInterval is how often the gateway looks for a newer one.
 	AutoUpdateInterval caddy.Duration `json:"auto_update_interval,omitempty"`
 }
@@ -43,7 +43,7 @@ type GeoConfig struct {
 const TokenEnv = "SCHILD_GEO_TOKEN"
 
 const (
-	defaultDBPath             = "/var/lib/schild/geo/geo.mmdb"
+	defaultDatabaseFile       = "/var/lib/schild/geo/geo.mmdb"
 	defaultAutoUpdateInterval = caddy.Duration(duration_settings.Day)
 )
 
@@ -59,8 +59,8 @@ func (g *GeoConfig) Downloads() bool {
 
 // SetDefaults fills in what is not set.
 func (g *GeoConfig) SetDefaults() {
-	if g.DBPath == "" {
-		g.DBPath = defaultDBPath
+	if g.DatabaseFile == "" {
+		g.DatabaseFile = defaultDatabaseFile
 	}
 	if g.Provider == "" {
 		g.Provider = cgeo.DBIP
@@ -71,8 +71,8 @@ func (g *GeoConfig) SetDefaults() {
 	if g.AutoUpdateInterval == 0 {
 		g.AutoUpdateInterval = defaultAutoUpdateInterval
 	}
-	if g.Database == nil { // an empty list is refused, not replaced
-		g.Database = slices.Clone(defaultDatabases[g.Provider])
+	if g.Databases == nil { // an empty list is refused, not replaced
+		g.Databases = slices.Clone(defaultDatabases[g.Provider])
 	}
 }
 
@@ -81,8 +81,8 @@ func (g *GeoConfig) Check() error {
 	if !slices.Contains(cgeo.Providers, g.Provider) {
 		return invalid("provider", "%q is not dbip, ipinfo or maxmind", g.Provider)
 	}
-	if !absolutePath.MatchString(g.DBPath) {
-		return invalid("db_path", "%q is not an absolute path of letters, digits and ._/-", g.DBPath)
+	if !absolutePath.MatchString(g.DatabaseFile) {
+		return invalid("database_file", "%q is not an absolute path of letters, digits and ._/-", g.DatabaseFile)
 	}
 	if !g.Downloads() {
 		return g.checkNothingToDownload()
@@ -93,13 +93,13 @@ func (g *GeoConfig) Check() error {
 	if err := duration_settings.Check(g.AutoUpdateInterval, time.Minute, time.Hour, 7*duration_settings.Day); err != nil {
 		return invalid("auto_update_interval", "%v", err)
 	}
-	if len(g.Database) < 1 || len(g.Database) > 4 {
-		return invalid("database", "%d names, and it takes 1 to 4", len(g.Database))
+	if len(g.Databases) < 1 || len(g.Databases) > 4 {
+		return invalid("databases", "%d names, and it takes 1 to 4", len(g.Databases))
 	}
-	for i, name := range g.Database {
+	for i, name := range g.Databases {
 		// The name becomes a part of a path and of a URL.
-		if !databaseName.MatchString(name) || slices.Contains(g.Database[:i], name) {
-			return invalid("database", "%q is no name of a database or twice in the list", name)
+		if !databaseName.MatchString(name) || slices.Contains(g.Databases[:i], name) {
+			return invalid("databases", "%q is no name of a database or twice in the list", name)
 		}
 	}
 	return nil
@@ -113,7 +113,7 @@ func (g *GeoConfig) checkNothingToDownload() error {
 		set bool
 	}{
 		{"token_file", g.TokenFile != ""},
-		{"database", g.Database != nil},
+		{"databases", g.Databases != nil},
 		{"auto_update_interval", g.AutoUpdateInterval != 0},
 	} {
 		if s.set {

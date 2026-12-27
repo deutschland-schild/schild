@@ -23,9 +23,9 @@ import (
 // database. Another gateway has its own. When the last one is gone,
 // so is the state.
 func TestStateLivesAsLongAsAConfig(t *testing.T) {
-	settings := config.GeoConfig{DBPath: filepath.Join(t.TempDir(), "geo.mmdb")}
+	settings := config.GeoConfig{DatabaseFile: filepath.Join(t.TempDir(), "geo.mmdb")}
 	settings.SetDefaults()
-	if err := internal.WriteFixture(settings.DBPath); err != nil {
+	if err := internal.WriteFixture(settings.DatabaseFile); err != nil {
 		t.Fatal(err)
 	}
 	core := modules.SchildCore{Gateway: new(modules.GatewayIdentity), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
@@ -76,10 +76,10 @@ func TestSettingsFromCaddy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m.Downloads() || m.AutoUpdateInterval != caddy.Duration(12*time.Hour) || len(m.Database) != 1 {
+	if !m.Downloads() || m.AutoUpdateInterval != caddy.Duration(12*time.Hour) || len(m.Databases) != 1 {
 		t.Errorf("settings %+v", m.GeoConfig)
 	}
-	if m, err = load(`{}`); err != nil || m.Downloads() || m.DBPath == "" {
+	if m, err = load(`{}`); err != nil || m.Downloads() || m.DatabaseFile == "" {
 		t.Errorf("without settings: %v, %+v", err, m)
 	}
 	// The token never lies in a config, and no address is looked up elsewhere.

@@ -31,7 +31,7 @@ type BotDetector struct {
 	now           func() time.Time
 	state         *BotsState
 	verifyWith    bots.Options
-	fetchesRanges bool // bots.ranges_fetch
+	fetchesRanges bool // bots.auto_update
 
 	// instantiated
 	userAgentMatcher *userAgentMatcher
@@ -164,7 +164,7 @@ var (
 func SharedBotDetector() *BotDetector {
 	sharedBotDetectorOnce.Do(func() {
 		off := false
-		detector, err := NewBotDetector(config.BotsConfig{RangesFetch: &off}, time.Now)
+		detector, err := NewBotDetector(config.BotsConfig{AutoUpdate: &off}, time.Now)
 		if err != nil {
 			panic(err)
 		}
@@ -192,7 +192,7 @@ func VerificationName(v uint8) string {
 }
 
 // Start runs what is switched on until ctx ends or Close: the lookup of names
-// (bots.verify.fcrdns) and the daily fetch of ranges (bots.ranges_fetch). With both off it
+// (bots.verify.fcrdns) and the daily fetch of ranges (bots.auto_update). With both off it
 // starts nothing.
 func (d *BotDetector) Start(ctx context.Context) {
 	d.startLock.Lock()
@@ -335,7 +335,7 @@ func (d *BotDetector) Ranges() []requests.RangeInfo {
 
 // Settings are the switches as they are in force.
 func (d *BotDetector) Settings() requests.VerificationSettings {
-	return requests.VerificationSettings{Ranges: d.verifyWith.Ranges, FCrDNS: d.verifyWith.FCrDNS, RangesFetch: d.fetchesRanges}
+	return requests.VerificationSettings{Ranges: d.verifyWith.Ranges, FCrDNS: d.verifyWith.FCrDNS, AutoUpdate: d.fetchesRanges}
 }
 
 // fetchRanges downloads the lists the shipped ranges were made from (published_ranges) and

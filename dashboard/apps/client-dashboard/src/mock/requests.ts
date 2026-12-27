@@ -455,7 +455,7 @@ export function botOverview(st: MockState, from: number, to: number, site: strin
   return {
     from: isoS(from), to: isoS(to), ...(site ? { site } : {}),
     catalogue_version: '2026-10-20.1',
-    verification: { ranges: true, fcrdns: false, ranges_fetch: false },
+    verification: { ranges: true, fcrdns: false, auto_update: false },
     ranges: rangeSnapshots(now),
     categories,
     bots,

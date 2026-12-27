@@ -35,14 +35,14 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 - **Order of the checks:**
   - Strict verification order: `version` → `group` → `schema` → `class` → `clock` (≤60 s ahead) → `removed` → `origin` → `data` (≤256 KiB) → `signature` → class schema.
 - **Full local data replication & 1-second gossip:** Events, incidents, request rings, metric buckets (`metrics-nodes/`), and gateway server-check reports replicate across nodes so any node's dashboard shows the entire cluster; rate-limit and scenario counters gossip every second.
-- **Graceful draining & readiness:** `schild cluster drain` flips readiness (`/readyz` and `health_listen`) to `503`, sets connection-close/GOAWAY headers, waits `cluster.drain.delay_s` (15 s) + `grace_s` (30 s), and exits cleanly. A fresh node stays `503` until its first cluster sync completes.
+- **Graceful draining & readiness:** `schild cluster drain` flips readiness (`/readyz` and `health`) to `503`, sets connection-close/GOAWAY headers, waits `cluster.drain.delay_s` (15 s) + `grace_s` (30 s), and exits cleanly. A fresh node stays `503` until its first cluster sync completes.
 
 ## 3. Interfaces & Configuration
 
 - **Config (Caddyfile, `schild { cluster { … } }`):** `{enabled,name,name_from_host,listen,advertise,allow_public_listen,secret_file,peers,drain.{delay_s,grace_s}}`. Errors, this document and `contracts/cluster.md` name a key as `cluster.<key>`.
   - The settings also change the rest of Caddy's config: the certificate storage, the session ticket keys, the grace period and the check of `proxy_protocol`. They come from the adapter `schild`, which `schild run` and `schild reload` use on their own.
   - A reload that changes one of them, or leaves them out, is refused and names the keys: a node joins its group once, at the start.
-- **Config of the gateway (Caddyfile, `schild { … }`):** `health_listen`.
+- **Config of the gateway (Caddyfile, `schild { … }`):** `health`.
 - **CLI:** `schild cluster secret`, `schild cluster status`, `schild cluster remove NODE`, `schild cluster drain`.
 - **Contracts:** [`contracts/cluster.md`](../../contracts/cluster.md), [`contracts/cluster-record.schema.json`](../../contracts/cluster-record.schema.json), `contract/cluster/`.
 

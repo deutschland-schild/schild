@@ -51,7 +51,7 @@ func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
 	if err := os.WriteFile(token, []byte(testIPInfoToken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r.cfg = config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
+	r.cfg = config.GeoConfig{DatabaseFile: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Databases: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
 	return r
 }
 
@@ -200,7 +200,7 @@ func TestFailureEndsWithItsProvider(t *testing.T) {
 	before := r.load(r.cfg)
 	before.Start()
 	waitFor(t, "the failure", func() bool { return before.DatabaseSource().LastError == geo.DownloadErrorTokenRejected })
-	after := r.load(config.GeoConfig{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP})
+	after := r.load(config.GeoConfig{DatabaseFile: r.cfg.DatabaseFile, Provider: cgeo.DBIP})
 	after.Start()
 	before.Stop()
 	if src := after.DatabaseSource(); src.LastError != "" || !src.LastErrorAt.IsZero() {
@@ -236,10 +236,10 @@ func TestNewTokenIsTriedAtOnce(t *testing.T) {
 // a broken one, a reload does not repeat it.
 func TestMissingDatabaseIsNotedOnce(t *testing.T) {
 	r := newReloads(t, http.NotFound)
-	if _, ok := FindDatabaseFile(r.cfg.DBPath); ok {
+	if _, ok := FindDatabaseFile(r.cfg.DatabaseFile); ok {
 		t.Skip("a bundled geo database is installed on this machine")
 	}
-	r.cfg = config.GeoConfig{DBPath: r.cfg.DBPath, Provider: cgeo.DBIP}
+	r.cfg = config.GeoConfig{DatabaseFile: r.cfg.DatabaseFile, Provider: cgeo.DBIP}
 	const missing, broken = "no geo database at", "geo database not loaded"
 	reload := func(what string, wantMissing, wantBroken int) {
 		t.Helper()
@@ -255,19 +255,19 @@ func TestMissingDatabaseIsNotedOnce(t *testing.T) {
 	}
 	reload("start", 1, 0)
 	reload("reload", 1, 0)
-	if err := os.MkdirAll(filepath.Dir(r.cfg.DBPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(r.cfg.DatabaseFile), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(r.cfg.DBPath, []byte("no database"), 0o600); err != nil {
+	if err := os.WriteFile(r.cfg.DatabaseFile, []byte("no database"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reload("broken file", 1, 1)
 	reload("reload with it", 1, 1)
-	if err := WriteFixture(r.cfg.DBPath); err != nil {
+	if err := WriteFixture(r.cfg.DatabaseFile); err != nil {
 		t.Fatal(err)
 	}
 	reload("good file", 1, 1)
-	if err := os.Remove(r.cfg.DBPath); err != nil {
+	if err := os.Remove(r.cfg.DatabaseFile); err != nil {
 		t.Fatal(err)
 	}
 	reload("missing again", 2, 1)

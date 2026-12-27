@@ -196,11 +196,11 @@ class Node:
         m = {
             "dashboard": {"listen": "127.0.0.1:%d" % self.dash},
             "metrics": {"listen": "127.0.0.1:%d" % self.metrics},
-            "geo": {"db_path": self.lab.geo},
+            "geo": {"database_file": self.lab.geo},
             "agentapi": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
             # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
             "waf": {"crowdsec": {"mode": "off"}},
-            "bots": {"ranges_fetch": False},
+            "bots": {"auto_update": False},
         }
         c = self.cluster
         if c is not None:

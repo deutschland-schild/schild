@@ -132,7 +132,7 @@ write_config() {
 		dashboard 127.0.0.1:${b}788
 		metrics 127.0.0.1:${b}101
 		geo {
-			db_path $c/geo.mmdb
+			database_file $c/geo.mmdb
 		}
 	}
 }

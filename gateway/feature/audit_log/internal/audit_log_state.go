@@ -45,11 +45,11 @@ const lastStopWait = 6 * time.Second
 // NewAuditLogState takes the settings of the first config. A reload changes none of them but how
 // long entries are kept.
 func NewAuditLogState(settings config.AuditLogConfig, c modules.SchildCore) *AuditLogState {
-	stream, err := openStream(settings.Stream)
+	stream, err := openStream(settings)
 	if err != nil {
 		// The copy never holds the gateway back: said once, and the log
 		// itself is written.
-		c.Log.Error("audit_log.stream cannot be opened: the audit log is written, the copy is not", "stream", settings.Stream, "err", err)
+		c.Log.Error("audit_log.output cannot be opened: the audit log is written, the copy is not", "file", settings.OutputFile(), "err", err)
 	}
 	s := &AuditLogState{loops: background_loops.BackgroundLoops{Log: c.Log}}
 	s.keepDays.Store(settings.Days())
@@ -62,14 +62,15 @@ func NewAuditLogState(settings config.AuditLogConfig, c modules.SchildCore) *Aud
 
 // openStream opens the copy of the audit log: stdout, or a file that is
 // appended to (mode 0600: an entry holds addresses and names).
-func openStream(target string) (io.Writer, error) {
-	switch target {
-	case "":
-		return nil, nil
-	case config.StreamStdout:
+func openStream(settings config.AuditLogConfig) (io.Writer, error) {
+	if settings.OutputIsStdout() {
 		return os.Stdout, nil
 	}
-	file, err := os.OpenFile(target, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	path := settings.OutputFile()
+	if path == "" {
+		return nil, nil
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err // and no interface around a nil pointer
 	}

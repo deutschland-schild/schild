@@ -70,7 +70,7 @@ func TestBuildWithoutMetrics(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := apptest.FreeAddr(t)
-	h.Settings.HealthListen = addr
+	h.Settings.Health = addr
 	only := map[string]modules.SchildServiceFactory{"schild.hot_path": caddymodule.Modules()["schild.hot_path"], "schild.storage": caddymodule.Modules()["schild.storage"], "schild.waf": caddymodule.Modules()["schild.waf"]}
 	gw, err := core.NewGateway(t.Context(), core.Options{Settings: h.Settings, Modules: apptest.LoadModules(t, only)})
 	if err != nil {

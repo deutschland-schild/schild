@@ -91,8 +91,8 @@ func runStatus(args []string) error {
 	if metrics != "" {
 		statusListeners = append(statusListeners, statusListener{name: "metrics", addr: metrics, display: metrics})
 	}
-	if cfg.HealthListen != "" {
-		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.HealthListen, display: cfg.HealthListen})
+	if cfg.Health != "" {
+		statusListeners = append(statusListeners, statusListener{name: "health", addr: cfg.Health, display: cfg.Health})
 	}
 	for _, p := range statusListeners {
 		state := probeReady(p.addr, p.tlsCertFile)

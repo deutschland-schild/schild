@@ -28,7 +28,7 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		t.Fatalf("version %q", v)
 	}
 	for name, same := range map[string][]byte{
-		"another node": settings(`"health_listen": "10.0.0.2:8789", "profile": "production", "node_name": "web-2"`,
+		"another node": settings(`"health": "10.0.0.2:8789", "profile": "production", "node_name": "web-2"`,
 			`"advertise": "10.0.0.2:8790", "listen": "0.0.0.0:8790", "peers": ["10.0.0.2:8790", "10.0.0.1:8790"]`, ""),
 		"name_from_host and allow_public_listen": settings(`"profile": "production"`, `"name_from_host": true, "allow_public_listen": true, `+members, ""),
 		"data_dir":                               settings(`"profile": "production", "data_dir": "/srv/schild"`, members, ""),

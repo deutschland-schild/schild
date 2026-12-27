@@ -102,16 +102,16 @@ var errCapExceeded = errors.New("too large")
 // the provider does not download.
 func openConfiguredDatabase(cfg config.GeoConfig, log *slog.Logger) (*GeoDatabase, *databaseUpdater, error) {
 	if !cfg.Downloads() {
-		database, err := OpenGeoDatabase(cfg.DBPath)
+		database, err := OpenGeoDatabase(cfg.DatabaseFile)
 		return database, nil, err
 	}
 	directory := downloadDirectory(cfg)
-	database, err := openDownloadedDatabases(cfg.Provider, directory, cfg.Database, cfg.DBPath)
+	database, err := openDownloadedDatabases(cfg.Provider, directory, cfg.Databases, cfg.DatabaseFile)
 	return database, &databaseUpdater{
 		database:        database,
 		provider:        cfg.Provider,
 		directory:       directory,
-		databaseNames:   cfg.Database,
+		databaseNames:   cfg.Databases,
 		tokenFile:       cfg.TokenFile,
 		getenv:          os.Getenv,
 		refreshInterval: time.Duration(cfg.AutoUpdateInterval),
@@ -119,10 +119,10 @@ func openConfiguredDatabase(cfg config.GeoConfig, log *slog.Logger) (*GeoDatabas
 	}, err
 }
 
-// downloadDirectory is a directory for each provider next to geo.db_path, by default
+// downloadDirectory is a directory for each provider next to geo.database_file, by default
 // /var/lib/schild/geo/<provider>.
 func downloadDirectory(cfg config.GeoConfig) string {
-	return filepath.Join(filepath.Dir(cfg.DBPath), cfg.Provider)
+	return filepath.Join(filepath.Dir(cfg.DatabaseFile), cfg.Provider)
 }
 
 func newDownloadError(errorCode, detail string) *downloadError {

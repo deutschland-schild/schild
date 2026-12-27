@@ -110,7 +110,7 @@ An entry is written once and never changed. Its age deletes it (section 6), noth
 Reasons, labels and the name a portal gives are text from outside: `x-untrusted`, shown as text, never an instruction.
 
 - **CLI:** `schild audit [--website ID] [--token ID] [--action A] [--since 7d] [--json]`, `schild audit check`.
-- **Copy:** `audit_log.stream` with `stdout` or a file path writes every entry as one JSON line when it is written. A copy that cannot be written is counted and shown; it never holds a change back. Retention does not reach the copy; the docs say so.
+- **Copy:** `audit_log.output`, `stdout` or `file <path>`, writes every entry as one JSON line when it is written. A copy that cannot be written is counted and shown; it never holds a change back. Retention does not reach the copy; the docs say so.
 - **Dashboard:** Einstellungen > Protokoll, one list with the filters of `listAudit`. Every name in an entry leads on, both ways:
   - entry to its object (the exception, the own IP, the token, the setting) while it exists, and to every entry of that object (`subject`, `subject_id`). An object that is gone says so and keeps its history.
   - entry to its cause: the event or incident (`cause`); an event past `storage.keep_events` reads as gone. From an event or incident to what was done because of it (`event`, `incident`).
@@ -129,7 +129,7 @@ The mesh carries the log ([cluster.md](cluster.md) section 7), with no record cl
 
 ## 10. What entered other contracts with the build
 
-- Settings of the module `schild.audit_log`, in the Caddyfile `schild { audit_log { … } }`: `keep` (`1d` to `36500d`, or `unlimited`; default `365d`), `stream` (`stdout` or an absolute path; absent: no copy).
+- Settings of the module `schild.audit_log`, in the Caddyfile `schild { audit_log { … } }`: `keep` (`1d` to `36500d`, or `unlimited`; default `365d`), `output` (`stdout`, or `file` and an absolute path; absent: no copy).
 - `gateway-agent.openapi.yaml` (served to agents): `listAgentAudit` with `AgentAuditPage`. The dashboard API serves `listAudit`.
 - Hints `audit_size` (notice) and `audit_stuck` (warning), both server only. `HealthHint` has `count` for the entries of the last 30 days.
 - [cluster.md](cluster.md): kind `audit` of Ask. The tables `audit_outbox`, `audit_state` and `audit_config` are per node.
@@ -147,7 +147,7 @@ The mesh carries the log ([cluster.md](cluster.md) section 7), with no record cl
 - **`token.expire` and `allowlist.remove` by `system:expiry` in a group.** Tokens and own IPs are shared, and every node sees the end. The node that sees it first writes the entry. Two nodes that see it at the same moment can write one each.
 - **`cluster.join`** is written by the node that enters, once per group, at its start.
 - **Refused calls.** Gathered are: a failed sign-in, a wrong setup code, a wrong current password, an attempt over the limit of attempts, a call of the agent API with an unknown token or without one, a read with a scope that does not allow it, a write the handler refused with 403, a call over the rate limit of its token and a write over the budget of section 6.
-- **The copy (`audit_log.stream`)** gets the entries this node wrote, when they are moved to `audit.db`, and a refused entry when its minute is over. Entries of other nodes are not copied.
+- **The copy (`audit_log.output`)** gets the entries this node wrote, when they are moved to `audit.db`, and a refused entry when its minute is over. Entries of other nodes are not copied.
 - **An agent reads recorded addresses.** `listAgentAudit` leaves out the address of a call and the names of people, as section 8 says. The values of a change stay: the client of a block, an own IP, the addresses of an access lock, and the labels and reasons a person typed. Decided by the maintainer: they stay. An agent reads the address of a client in events and requests too, there until `storage.keep_raw_ips` has passed. In the audit log an agent with a read scope reads a recorded address as long as the entry is kept (`audit_log.keep`).
 - **A user has no subject id.** `session.start`, `session.end` and the password actions name the user with the actor alone, because every viewer sees a subject.
 - **`List` when `audit.db` cannot be written.** Entries that wait in the outbox come first, newest first, over as many pages as they need. The entries of the file follow.

@@ -105,7 +105,7 @@ def group_by_config(lab):
     os.chmod(lab.secret, 0o600)
     peers = ["127.0.0.1:%d" % (lab.port0 + i * 10 + 4) for i in (1, 2, 3)]
     lab.peersA = peers
-    own = {"allowlist": {"entries": [{"ip": "203.0.113.250", "label": "own of n3", "level": "no_block", "expires": "never"}]}}
+    own = {"allowlist": {"entries": [{"address": "203.0.113.250", "label": "own of n3", "level": "no_block", "expires": "never"}]}}
     A = [Node(lab, "n%d" % i, i, {"secret_file": lab.secret, "peers": peers}, modules=own if i == 3 else None).start() for i in (1, 2, 3)]
     ready = all_ready(A)
     # the first-run setup only after every node took its first sync (item 14 measures what happens before)

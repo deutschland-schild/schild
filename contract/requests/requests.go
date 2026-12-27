@@ -223,7 +223,7 @@ type RangeInfo struct {
 type VerificationSettings struct {
 	Ranges      bool `json:"ranges"`
 	FCrDNS      bool `json:"fcrdns"`
-	RangesFetch bool `json:"ranges_fetch"`
+	AutoUpdate bool `json:"auto_update"`
 }
 
 // BotOverview is the answer of getBotOverview.

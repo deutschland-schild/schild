@@ -6,7 +6,7 @@
 package config
 
 import (
-	"fmt"
+	"net/netip"
 	"regexp"
 	"unicode/utf8"
 
@@ -24,14 +24,13 @@ import (
 //
 // Nothing has a default: an entry says itself what it allows, and until when.
 type AllowlistConfig struct {
-	Entries []EntryConfig `json:"entries"`
+	Entries []EntryConfig `json:"entries" caddyfile:"each=entry"`
 }
 
-// EntryConfig is one own address for every website. It has exactly one of IP, CIDR and Host.
+// EntryConfig is one own address for every website.
 type EntryConfig struct {
-	IP      string       `json:"ip,omitempty"`
-	CIDR    string       `json:"cidr,omitempty"`
-	Host    string       `json:"host,omitempty"` // a DynDNS name
+	// Address is an IP address, a network such as 198.51.100.0/24, or a DynDNS name.
+	Address string       `json:"address" caddyfile:"argument"`
 	Label   string       `json:"label"`
 	Level   allow.Level  `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
 	Expires allow.Expiry `json:"expires"` // never, or a time in UTC such as 2026-11-30T00:00:00Z
@@ -42,39 +41,37 @@ const maxEntries = 1024
 // Check refuses a list with an entry that is wrong or says too little.
 func (a *AllowlistConfig) Check() error {
 	if len(a.Entries) > maxEntries {
-		return contract.Errf(contract.CodeConfig, "allowlist.entries: %d, and at most %d are possible", len(a.Entries), maxEntries)
+		return contract.Errf(contract.CodeConfig, "allowlist.entry: %d, and at most %d are possible", len(a.Entries), maxEntries)
 	}
 	for i := range a.Entries {
-		if err := a.Entries[i].check(fmt.Sprintf("allowlist.entries[%d]", i)); err != nil {
+		if err := a.Entries[i].check(); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (e *EntryConfig) check(entry string) error {
+// Parts are the address as the one of the three that it is.
+func (e *EntryConfig) Parts() (ip, cidr, host string) {
+	if _, err := netip.ParseAddr(e.Address); err == nil {
+		return e.Address, "", ""
+	}
+	if _, err := netip.ParsePrefix(e.Address); err == nil {
+		return "", e.Address, ""
+	}
+	return "", "", e.Address
+}
+
+func (e *EntryConfig) check() error {
+	entry := "allowlist.entry"
+	if e.Address == "" {
+		return contract.Errf(contract.CodeConfig, "%s needs an IP address, a network or a host name: entry <address> {", entry)
+	}
+	if _, _, host := e.Parts(); host != "" && !hostForm.MatchString(host) {
+		return contract.Errf(contract.CodeConfig, "%s: %q is no IP address, no network such as 198.51.100.0/24 and no host name", entry, e.Address)
+	}
 	invalid := func(key, format string, args ...any) error {
-		return contract.Errf(contract.CodeConfig, entry+"."+key+": "+format, args...)
-	}
-	addresses := 0
-	for _, a := range []struct {
-		key, value string
-		form       *regexp.Regexp
-	}{
-		{"ip", e.IP, ipForm},
-		{"cidr", e.CIDR, cidrForm},
-		{"host", e.Host, hostForm},
-	} {
-		if a.value == "" {
-			continue
-		}
-		addresses++
-		if !a.form.MatchString(a.value) {
-			return invalid(a.key, "%q is no %s", a.value, a.key)
-		}
-	}
-	if addresses != 1 {
-		return contract.Errf(contract.CodeConfig, "%s needs exactly one of ip, cidr and host", entry)
+		return contract.Errf(contract.CodeConfig, entry+" "+e.Address+"."+key+": "+format, args...)
 	}
 	if n := utf8.RuneCountInString(e.Label); n < 1 || n > 64 {
 		return invalid("label", "%d characters, and it takes 1 to 64", n)
@@ -88,8 +85,4 @@ func (e *EntryConfig) check(entry string) error {
 	return nil
 }
 
-var (
-	ipForm   = regexp.MustCompile(`^[0-9A-Fa-f.:]{2,45}$`)
-	cidrForm = regexp.MustCompile(`^[0-9A-Fa-f.:]{2,45}/[0-9]{1,3}$`)
-	hostForm = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)
-)
+var hostForm = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,62}\.)+[A-Za-z]{2,63}$`)

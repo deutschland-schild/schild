@@ -296,7 +296,7 @@
     schild_cluster_peers: >-
       {{ groups['gateway'] | map('extract', hostvars, 'lab_private_ip') | map('regex_replace', '$', ':' ~ lab_mesh_port) | list }}
     schild_cluster_secret_store: "{{ lab_out }}/cluster.secret"
-    schild_health_listen: "{{ lab_private_ip }}:{{ lab_health_port }}"
+    schild_health: "{{ lab_private_ip }}:{{ lab_health_port }}"
     schild_caddyfile_template: "{{ playbook_dir }}/../templates/Caddyfile.j2"
     schild_extra_files:
       - { src: "{{ lab_out }}/build/pebble.minica.pem", dest: /etc/schild/pebble.minica.pem }

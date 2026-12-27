@@ -94,7 +94,7 @@ func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 		{"9101", "", "metrics.listen 127.0.0.1:9101"},
 		{"8789", "", "agentapi.listen 127.0.0.1:8789"},
 		{"8788", "", "dashboard.listen 127.0.0.1:8788"},
-		{"9555", "health_listen 127.0.0.1:9555", "health_listen 127.0.0.1:9555"},
+		{"9555", "health 127.0.0.1:9555", "health 127.0.0.1:9555"},
 		{"9555", "dashboard 127.0.0.1:9555", "dashboard.listen 127.0.0.1:9555"},
 		{"8788", "dashboard 127.0.0.1:9555", ""},
 		{"8788", "dashboard off", ""}, // nobody listens there

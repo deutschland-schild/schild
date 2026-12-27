@@ -19,7 +19,7 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*BotsServiceFactory), nil
 	}
-	m, err := load(`{"verify": {"fcrdns": true}, "ranges_fetch": false}`)
+	m, err := load(`{"verify": {"fcrdns": true}, "auto_update": false}`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ Gives website operators visibility and deterministic per-website control over se
 
 - **Bot catalogue (`gateway/feature/bots/internal/catalogue.json`):** Embedded catalogue covering 11 named bot categories (`search_engine`, `ai_training`, `ai_search`, `ai_assistant`, `preview_social`, `feed_reader`, `monitoring`, `seo_tool`, `archive_research`, `security_scanner`, `tool_library`) plus 2 unmatched classes (`likely_automated`, `likely_browser`). Single-pass UA classification over the first 512 bytes with a 4,096-slot hash cache (zero allocations on cache hit).
 - **Verification:**
-  - **Published IP ranges:** Shipped snapshot plus automatic daily HTTPS fetches (`bots.ranges_fetch`, default `true`; no visitor data sent; failed fetches keep the last good list; snapshot turns `unknown_stale` after 30 days if never refreshed).
+  - **Published IP ranges:** Shipped snapshot plus automatic daily HTTPS fetches (`bots.auto_update`, default `true`; no visitor data sent; failed fetches keep the last good list; snapshot turns `unknown_stale` after 30 days if never refreshed).
   - **Optional fcrDNS:** `bots.verify.fcrdns` (default `false`; opt-in because reverse DNS sends visitor IPs to the configured resolver).
   - Verification outcomes: `verified`, `mismatch` (proven impersonator), `claimed` (the operator of the bot publishes nothing, or the check is off), `unknown_stale`.
 - **Per-website crawler policy (`contract/crawlers`, `gateway/feature/crawlers`):**
@@ -27,7 +27,7 @@ Gives website operators visibility and deterministic per-website control over se
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { bots { … } }`):** `ranges_fetch` (default `true`), `verify.ranges` (default `true`), `verify.fcrdns` (default `false`), `robots_upstream` (where the `robots.txt` of the websites is read when it is not the backend Schild finds in the Caddyfile). A change needs a reload.
+- **Config (Caddyfile, `schild { bots { … } }`):** `auto_update` (default `true`), `verify.ranges` (default `true`), `verify.fcrdns` (default `false`), `robots_upstream` (where the `robots.txt` of the websites is read when it is not the backend Schild finds in the Caddyfile). A change needs a reload.
 - **APIs:** Dashboard `GET/PUT /api/v0/websites/{website}/crawlers`, bot overview endpoints; Agent `GET/POST /agent/v0/crawlers` (`crawlers:write`), `GET /agent/v0/bots`.
 - **Contracts:** [`contracts/bot-catalogue.schema.json`](../../contracts/bot-catalogue.schema.json), [`contracts/bot-match.schema.json`](../../contracts/bot-match.schema.json), [`contracts/crawler-policy.schema.json`](../../contracts/crawler-policy.schema.json).
 

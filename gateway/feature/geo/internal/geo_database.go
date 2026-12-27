@@ -26,7 +26,7 @@ const imageDirectory = "/usr/share/schild/geo"
 // in use.
 type GeoDatabase struct {
 	// dependencies
-	configuredPath string // geo.db_path
+	configuredPath string // geo.database_file
 	provider       string // "" when nothing is downloaded
 	directory      string // holds <database name>.mmdb
 	databaseNames  []string
@@ -41,7 +41,7 @@ type GeoDatabase struct {
 
 // loadedDatabase is one set of open files.
 type loadedDatabase struct {
-	// The bundled database, or one like it at geo.db_path.
+	// The bundled database, or one like it at geo.database_file.
 	country *maxminddb.Reader
 	asn     *maxminddb.Reader
 

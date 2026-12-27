@@ -111,8 +111,8 @@ func TestAllowEntryStoredDuringAReloadIsLoaded(t *testing.T) {
 // resolved now, and a change through the old instance counts for the new one.
 func TestReloadOfTheConfig(t *testing.T) {
 	const home = "198.51.100.99"
-	host := config.EntryConfig{Host: "home.dyndns.example", Label: "home", Level: allow.NoBlock}
-	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{host, {IP: "192.0.2.10", Label: "admin", Level: allow.NoBlock}}}
+	host := config.EntryConfig{Address: "home.dyndns.example", Label: "home", Level: allow.NoBlock}
+	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{host, {Address: "192.0.2.10", Label: "admin", Level: allow.NoBlock}}}
 	core := newCore(t)
 	l := NewAllowlistState()
 	first := newService(t, cfg, core, l)
@@ -137,7 +137,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 	fails = true
 	mu.Unlock()
 
-	next := config.AllowlistConfig{Entries: []config.EntryConfig{host, {IP: "192.0.2.77", Label: "admin", Level: allow.NoBlock}}}
+	next := config.AllowlistConfig{Entries: []config.EntryConfig{host, {Address: "192.0.2.77", Label: "admin", Level: allow.NoBlock}}}
 	second := newService(t, next, core, l)
 	if !listed(second, "192.0.2.10", "") || listed(second, "192.0.2.77", "") {
 		t.Fatal("a config that does not run yet changed the list")
@@ -165,7 +165,7 @@ func TestReloadOfTheConfig(t *testing.T) {
 // Entries that cannot be read leave the list as it is, and the loop reads them
 // again.
 func TestReloadThatCannotRead(t *testing.T) {
-	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{{IP: "192.0.2.10", Label: "admin", Level: allow.NoBlock}}}
+	cfg := config.AllowlistConfig{Entries: []config.EntryConfig{{Address: "192.0.2.10", Label: "admin", Level: allow.NoBlock}}}
 	core := newCore(t)
 	l := newService(t, cfg, core, NewAllowlistState()).AllowlistState
 	s := newService(t, cfg, core, l)

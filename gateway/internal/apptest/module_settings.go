@@ -12,8 +12,8 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 	h.ModuleSettings = map[string]string{}
 	maps.Copy(h.ModuleSettings, o.ModuleSettings)
 	h.ownSettings = map[string]string{
-		"geo":       fmt.Sprintf(`{"db_path": %q}`, geoDatabase),
-		"allowlist": `{"entries": [{"ip": "192.0.2.10", "label": "Testlab admin", "level": "no_block", "expires": "never"}]}`,
+		"geo":       fmt.Sprintf(`{"database_file": %q}`, geoDatabase),
+		"allowlist": `{"entries": [{"address": "192.0.2.10", "label": "Testlab admin", "level": "no_block", "expires": "never"}]}`,
 	}
 	if o.Without != "schild.waf" {
 		rules, err := o.rulesJSON(h.Dir)

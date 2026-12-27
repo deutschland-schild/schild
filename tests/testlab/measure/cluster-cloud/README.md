@@ -32,7 +32,7 @@ Needs on this machine: `python3`, Go (for the load client and the ACME test serv
 | `SCHILD_LAB_LOCATION` | `nbg1` | location |
 | `SCHILD_LAB_VERSION` | `0.1.0-alpha.11` | version of the package `schild` from the channel `alpha`. It has to be newer than 0.1.0-alpha.17, because the role writes the settings of the modules into Caddy's JSON. Until there is such a release, `up` needs `SCHILD_LAB_DEV_BINARY` and refuses to start without it |
 | `SCHILD_LAB_DEV_BINARY` | none | path of a linux binary on this machine that replaces the one of the package on every gateway. TEST ONLY, for a recheck of a change; `info` says so |
-| `SCHILD_LAB_HEALTH_443` | `site` | where the health check of port 443 asks: `site` is `/.schild/readyz` on the website port over TLS, `health` is `health_listen` |
+| `SCHILD_LAB_HEALTH_443` | `site` | where the health check of port 443 asks: `site` is `/.schild/readyz` on the website port over TLS, `health` is the port of the setting `health` |
 | `SCHILD_LAB_SSH_FROM` | the public IPv4 address of this machine | networks SSH is let in from, comma separated |
 | `SCHILD_LAB_RUN` | `lab` | name of the run; the label of every resource is `schild-lab=<run>` |
 
@@ -42,7 +42,7 @@ The other defaults are in [vars.yml](vars.yml). The limits of a project (vCPUs, 
 
 | Server | What runs there |
 | --- | --- |
-| `gw-1` ... | one gateway each: the package `schild` from the apt repository, set up as [docs/gateway/03-cluster.md](../../../../docs/gateway/03-cluster.md) says for a deployment with one set of files. The template `Caddyfile.j2` has the settings of the gateway and of the modules `cluster` and `dashboard`. Only `cluster.listen` and `health_listen` differ |
+| `gw-1` ... | one gateway each: the package `schild` from the apt repository, set up as [docs/gateway/03-cluster.md](../../../../docs/gateway/03-cluster.md) says for a deployment with one set of files. The template `Caddyfile.j2` has the settings of the gateway and of the modules `cluster` and `dashboard`. Only `cluster.listen` and `health` differ |
 | `app-1` | the application behind the gateways (`app.py` of the lab harness) and the ACME test server pebble, which checks a name over the balancer |
 | `load-1` ... | the load client `loadgen` of the lab harness. The name of the test website resolves to the balancer there |
 
@@ -69,7 +69,7 @@ The facts lie in `out/<run>/cluster.md` and `cluster.json` (mode 0600, ignored b
 
 ## Seen at the builds of 2026-12-04 (two gateways)
 
-- With the PROXY protocol on for a service, the health check of this balancer sends a PROXY header too: `PROXY TCP4 <balancer> <target> <port> <port>`, version 1, before `GET /readyz` (captured with `tcpdump` on a gateway). `health_listen` of 0.1.0-alpha.11 answers it with 400 and the target is unhealthy. So the default check of port 443 asks `/.schild/readyz` over TLS with the name of the website, as the guide says. The check of port 80 (no PROXY protocol) asks `health_listen`.
+- With the PROXY protocol on for a service, the health check of this balancer sends a PROXY header too: `PROXY TCP4 <balancer> <target> <port> <port>`, version 1, before `GET /readyz` (captured with `tcpdump` on a gateway). `health` of 0.1.0-alpha.11 answers it with 400 and the target is unhealthy. So the default check of port 443 asks `/.schild/readyz` over TLS with the name of the website, as the guide says. The check of port 80 (no PROXY protocol) asks `health`.
 - With a development build of the fix (branch `fix/health-listener-proxy-header`, D112) and `SCHILD_LAB_HEALTH_443=health`, both services report both gateways as healthy and the smoke checks pass. Once a release holds the fix, `health` can become the default.
 - A health check may use another port and another protocol than its service.
 - The balancer and the servers take their private addresses from the same subnet. The servers get the low ones, so the balancer has a fixed one at the high end.

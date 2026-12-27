@@ -224,7 +224,7 @@ func TestSpoofedBotNeverVerified(t *testing.T) {
 			}
 		}
 	}
-	if !found || !o.Verification.Ranges || o.Verification.FCrDNS || !o.Verification.RangesFetch || len(o.Ranges) == 0 { // fetch on by default (FEAT-07)
+	if !found || !o.Verification.Ranges || o.Verification.FCrDNS || !o.Verification.AutoUpdate || len(o.Ranges) == 0 { // fetch on by default (FEAT-07)
 		t.Fatalf("overview: %+v", o)
 	}
 	bd := decode[monitoring.TrafficBreakdown](t, expect(t, h, "GET", "/monitoring/traffic/breakdown?by=bot_category&"+rng, nil, 200, "TrafficBreakdown"))

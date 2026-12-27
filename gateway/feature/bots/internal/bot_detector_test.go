@@ -81,7 +81,7 @@ func TestShippedCatalogue(t *testing.T) {
 		}
 	}
 	s := e.Settings()
-	if !s.Ranges || s.FCrDNS || s.RangesFetch {
+	if !s.Ranges || s.FCrDNS || s.AutoUpdate {
 		t.Errorf("default settings %+v", s)
 	}
 }

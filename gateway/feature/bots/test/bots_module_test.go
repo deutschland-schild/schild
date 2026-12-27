@@ -48,7 +48,7 @@ func lastRequest(t *testing.T, gw *core.Gateway, client netip.Addr) cr.Record {
 // reload, and everybody who asks the catalogue asks the new instance: the gate,
 // the monitoring, crawler control and the pages.
 func TestReloadOfBots(t *testing.T) {
-	const on, off = `{"ranges_fetch": false}`, `{"ranges_fetch": false, "verify": {"ranges": false}}`
+	const on, off = `{"auto_update": false}`, `{"auto_update": false, "verify": {"ranges": false}}`
 	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": on}})
 	h.Login()
 	website := h.Gateway.Websites().Websites[0].ID
@@ -111,7 +111,7 @@ func TestReloadOfBots(t *testing.T) {
 // not to read counts on the page about bots, and the list of requests names the
 // bot, after a reload too.
 func TestRobotsOfBots(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": `{"ranges_fetch": false}`}})
+	h := apptest.New(t, apptest.Options{Listeners: true, ModuleSettings: map[string]string{"bots": `{"auto_update": false}`}})
 	h.Login()
 	website := h.Gateway.Websites().Websites[0].ID
 	h.Backend.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

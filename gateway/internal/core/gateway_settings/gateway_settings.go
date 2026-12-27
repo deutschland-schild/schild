@@ -22,7 +22,7 @@ import (
 //		schild {
 //			node_name web-1
 //			data_dir /var/lib/schild
-//			health_listen 0.0.0.0:8081
+//			health 0.0.0.0:8081
 //		}
 //	}
 //
@@ -37,9 +37,9 @@ type GatewaySettings struct {
 	// DataDir is where the gateway keeps its databases, and the certificates unless the
 	// Caddyfile has a storage option. The variable SCHILD_DATA_DIR wins over it (DataDirectory).
 	DataDir string `json:"data_dir,omitempty"`
-	// HealthListen is the address of a listener that only answers whether the gateway is ready,
+	// Health is the address of a listener that only answers whether the gateway is ready,
 	// for a load balancer. Without it there is none.
-	HealthListen string `json:"health_listen,omitempty"`
+	Health string `json:"health,omitempty"`
 }
 
 // The values of Profile.
@@ -90,9 +90,9 @@ func (s *GatewaySettings) Check() error {
 	case !ValidNodeName(s.NodeName):
 		return contract.Errf(contract.CodeConfig, "node_name: %q is not a name of lowercase letters, digits and \"-\", at most 63 characters, not starting with \"-\"", s.NodeName)
 	}
-	if s.HealthListen != "" {
-		if _, _, err := net.SplitHostPort(s.HealthListen); err != nil {
-			return contract.Errf(contract.CodeConfig, "health_listen: %v", err)
+	if s.Health != "" {
+		if _, _, err := net.SplitHostPort(s.Health); err != nil {
+			return contract.Errf(contract.CodeConfig, "health: %v", err)
 		}
 	}
 	return nil
@@ -126,8 +126,8 @@ func (s *GatewaySettings) DataDirectory(override string) string {
 // The data directory is none of them: SCHILD_DATA_DIR may win over it. A running gateway is found
 // by its directory, so whoever looks for it notices another one.
 func (s *GatewaySettings) ChangedKeys(next *GatewaySettings) (keys []string) {
-	if s.HealthListen != next.HealthListen {
-		keys = append(keys, "health_listen")
+	if s.Health != next.Health {
+		keys = append(keys, "health")
 	}
 	if s.NodeName != next.NodeName {
 		keys = append(keys, "node_name")

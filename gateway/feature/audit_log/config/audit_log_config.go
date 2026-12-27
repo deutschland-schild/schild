@@ -16,8 +16,11 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
-// StreamStdout is the Stream that copies to the standard output.
-const StreamStdout = "stdout"
+// The first word of Output.
+const (
+	outputStdout = "stdout"
+	outputFile   = "file"
+)
 
 // unlimited is the Keep that deletes no change.
 const unlimited = "unlimited"
@@ -27,9 +30,9 @@ type AuditLogConfig struct {
 	// Keep is how long changes, credentials and privacy entries are kept: a number of days as in
 	// Caddy, 365d, or the word unlimited. "" is audit.DefaultKeepDays. Read it with Days.
 	Keep string `json:"keep,omitempty"`
-	// Stream gets a copy of every entry as one line of JSON: "stdout", or the path of a file.
-	// "" is no copy.
-	Stream string `json:"stream,omitempty"`
+	// Output gets a copy of every entry as one line of JSON, as the output of a log of Caddy:
+	// stdout, or file and its path. Without it there is no copy.
+	Output []string `json:"output,omitempty"`
 }
 
 // Days are the days a change is kept, 0 for unlimited. Call it after Check.
@@ -63,8 +66,24 @@ func (c *AuditLogConfig) Check() error {
 	if _, err := c.days(); err != nil {
 		return contract.Errf(contract.CodeConfig, "audit_log.keep: %v", err)
 	}
-	if s := c.Stream; s != "" && s != StreamStdout && (!filepath.IsAbs(s) || strings.ContainsRune(s, 0)) {
-		return contract.Errf(contract.CodeConfig, "audit_log.stream: %q is neither stdout nor an absolute path", s)
+	if len(c.Output) == 0 || c.OutputIsStdout() {
+		return nil
+	}
+	if path := c.OutputFile(); !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+		return contract.Errf(contract.CodeConfig, "audit_log.output: %q is neither stdout nor file and an absolute path", strings.Join(c.Output, " "))
 	}
 	return nil
+}
+
+// OutputIsStdout reports whether the copy goes to the standard output.
+func (c *AuditLogConfig) OutputIsStdout() bool {
+	return len(c.Output) == 1 && c.Output[0] == outputStdout
+}
+
+// OutputFile is the path of the file that gets the copy, "" for none.
+func (c *AuditLogConfig) OutputFile() string {
+	if len(c.Output) == 2 && c.Output[0] == outputFile {
+		return c.Output[1]
+	}
+	return ""
 }

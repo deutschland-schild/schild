@@ -12,9 +12,9 @@ def schild_option(gateway, modules):
 # What stands behind the name of a block, and which blocks are off without a word.
 _ARGUMENTS = {"dashboard": ["listen"], "agentapi": ["listen"], "integrationapi": ["listen"], "metrics": ["listen"],
               "cluster": ["listen"], "agents": ["listen"], "otlp": ["endpoint"], "nats": ["urls"],
-              "tls": ["cert_file", "key_file"], "key": ["keyid"]}
+              "tls": ["cert_file", "key_file"], "key": ["keyid"], "entry": ["address"]}
 _OFF_BY_DEFAULT = ("integrationapi", "cluster", "agents", "otlp", "nats")
-_ONE_OF = {"keys": "key"}
+_ONE_OF = {"keys": "key", "entries": "entry"}
 
 
 def _block(name, settings, indent):
@@ -59,8 +59,19 @@ def old_schild_yaml(gateway, modules, site):
         if name in ("dashboard", "metrics"):
             listen[name] = settings["listen"]
         elif name == "allowlist":
-            old["allowlist"] = settings["entries"]
+            old["allowlist"] = [_old_entry(e) for e in settings["entries"]]
+        elif name == "geo":
+            old["geo"] = {"db_path": settings["database_file"]}
+        elif name == "bots":
+            old["bots"] = {"ranges_fetch": settings["auto_update"]}
         else:
             old[{"agentapi": "agent_api", "waf": "rules"}.get(name, name)] = settings
     old["listen"] = listen
     return json.dumps(old, indent=2) + "\n"
+
+
+def _old_entry(entry):
+    entry = dict(entry)
+    address = entry.pop("address")
+    kind = "cidr" if "/" in address else "ip" if address.replace(".", "").isdigit() or ":" in address else "host"
+    return {kind: address, **entry}

@@ -10,7 +10,7 @@ import (
 	"github.com/pires/go-proxyproto"
 )
 
-// listenHealth opens the readiness listener (health_listen).
+// listenHealth opens the readiness listener (health).
 func listenHealth(addr string) (net.Listener, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -19,7 +19,7 @@ func listenHealth(addr string) (net.Listener, error) {
 	return HealthListener(ln), nil
 }
 
-// HealthListener wraps the listener of health_listen so that a connection
+// HealthListener wraps the listener of health so that a connection
 // may start with a PROXY protocol header (version 1 or 2). A layer 4
 // balancer that sends the PROXY protocol to its targets sends the header on
 // its health check as well, and a plain HTTP server answers it with 400, so
@@ -39,7 +39,7 @@ func HealthListener(ln net.Listener) net.Listener {
 }
 
 // HealthHandler returns the HTTP handler for the optional dedicated
-// load-balancer readiness listener (health_listen). It serves only /health,
+// load-balancer readiness listener (health). It serves only /health,
 // /readyz (reflecting TakesRequests.Ready: 200 when in service, 503 while draining
 // or clock-skewed) and /healthz (process liveness). It never exposes /metrics,
 // the dashboard or any control API.

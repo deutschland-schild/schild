@@ -29,7 +29,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | --- | --- |
   | `node_name`, `profile` | the same keys in `schild { … }` |
   | `storage.path` | `data_dir` in `schild { … }` |
-  | `listen.health` | `health_listen` in `schild { … }` |
+  | `listen.health` | `health` in `schild { … }` |
   | `listen.proxy`, `upstream.url` | a site with `reverse_proxy`, such as `http://:8080` |
   | `upstream.timeout_ms` | `response_header_timeout` of the `transport http` in `reverse_proxy` |
   | `ingress.caddyfile` | `import FILE`, or the sites themselves |
@@ -46,11 +46,13 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` is `mode`, `crowdsec.interval_s` is `auto_update_interval`, `crowdsec.settling_s` is `settling` |
   | `listen.dashboard`, `listen.metrics` | `dashboard.listen`, `metrics.listen` |
   | `retention` | `storage`. `raw_ip_days`, `events_days` and `summaries_days` are `keep_raw_ips`, `keep_events` and `keep_summaries` (`14d`), `max_size_mb` is `max_size` (`100MiB`) |
-  | `audit` | `audit_log`. `keep_days: 365` is `keep 365d` |
+  | `audit` | `audit_log`. `keep_days: 365` is `keep 365d`, `stream` is `output stdout` or `output file PATH` |
   | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
-  | `allowlist` (a list) | `allowlist`, one block `entries` each |
+  | `allowlist` (a list) | `allowlist`, one block `entry ADDRESS` each |
   | `behaviour` | the same name, with one block for each scenario, limit and detector: see "Breaking: one block for each scenario, limit and detector" |
-  | `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | the same name |
+  | `bots` | the same name. `ranges_fetch` is `auto_update` |
+  | `geo` | the same name. `db_path` is `database_file`, `database` is `databases`, `refresh_hours: 24` is `auto_update_interval 24h` |
+  | `cluster`, `dashboard`, `export`, `monitoring` | the same name |
   | `mode`, `config_version`, `upstream.site_hosts` | nowhere. If `mode` said `observe`, set each rule repository that must not block to `detect` |
 
 - Before, `schild.yaml`:
@@ -112,6 +114,38 @@ A mode that only detects is called `detect` everywhere: in the Caddyfile, the AP
 - **Breaking:** the event of a switched repository has `mode_source`, the status of a website `crs_mode`, and the annotation of a switched repository `enforcement_mode_from` and `enforcement_mode_to`. The audit log names the field `mode`.
 - **Breaking:** changes of the rule repositories made in the dashboard or by an agent before the update are not applied, the paranoia level and the threshold of the CRS included: `schild.db` holds them with `state`. The Caddyfile and the defaults count until they are set again. Update all gateways of a cluster: a gateway of an earlier release and one of this release refuse each other's settings where the words differ.
 - **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.
+
+### Breaking: names as in Caddy
+
+```caddyfile
+schild {
+	health 10.0.0.2:8081
+	allowlist {
+		entry 203.0.113.42 {
+			label Office
+			level no_block
+			expires never
+		}
+	}
+	audit_log {
+		output file /var/log/schild/audit.jsonl
+	}
+	bots {
+		auto_update off
+	}
+	geo {
+		provider ipinfo
+		databases ipinfo_lite
+		auto_update_interval 24h
+	}
+}
+```
+
+- **Breaking:** `health_listen` is `health`.
+- **Breaking:** an own address is `entry <address>`, with an IP address, a network or a host name, before `entries` with `ip`, `cidr` or `host`.
+- **Breaking:** `audit_log.stream` is `audit_log.output`, with `stdout` or `file <path>` as in a log of Caddy.
+- **Breaking:** `geo.db_path` is `database_file`, and `geo.database` is `databases`.
+- **Breaking:** `bots.ranges_fetch` is `auto_update`, also in the overview of the bots in both APIs.
 
 ### Breaking: one block for each scenario, limit and detector
 
@@ -189,7 +223,7 @@ behaviour {
 - The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health_listen`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.stream`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
+- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.output`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.

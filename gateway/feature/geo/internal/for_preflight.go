@@ -36,7 +36,7 @@ func PreflightChecks() preflight.Checks {
 }
 
 func (d databaseOnHost) databaseLine() string {
-	if file, ok := FindDatabaseFile(d.settings.DBPath); ok {
+	if file, ok := FindDatabaseFile(d.settings.DatabaseFile); ok {
 		return "ok        geo database " + file
 	}
 	return "note      " + missingDatabaseNote(d.settings)
@@ -50,7 +50,7 @@ func (d databaseOnHost) downloadLines() []string {
 		return nil
 	}
 	out := []string{fmt.Sprintf("ok        geo provider %s: downloads %s every %s into %s (outbound to the provider only, no visitor address)",
-		settings.Provider, strings.Join(settings.Database, ", "), duration_settings.Text(time.Duration(settings.AutoUpdateInterval)), downloadDirectory(settings))}
+		settings.Provider, strings.Join(settings.Databases, ", "), duration_settings.Text(time.Duration(settings.AutoUpdateInterval)), downloadDirectory(settings))}
 	src := "$" + config.TokenEnv
 	if settings.TokenFile != "" {
 		src = "token_file " + settings.TokenFile

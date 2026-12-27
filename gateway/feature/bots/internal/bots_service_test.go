@@ -82,7 +82,7 @@ func TestReloadKeepsRobots(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	service := func(monitoringOn bool) *BotsService {
 		t.Helper()
-		s, err := NewBotsService(bots_config.BotsConfig{RangesFetch: boolp(false), RobotsUpstream: up.URL}, func() *modules.WebsitesOfConfig { return running }, nil, log, learned)
+		s, err := NewBotsService(bots_config.BotsConfig{AutoUpdate: boolp(false), RobotsUpstream: up.URL}, func() *modules.WebsitesOfConfig { return running }, nil, log, learned)
 		if err != nil {
 			t.Fatal(err)
 		}

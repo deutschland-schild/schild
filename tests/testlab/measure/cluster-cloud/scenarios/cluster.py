@@ -49,7 +49,7 @@ def main():
         if all(x == 200 for x in h + w):
             break
         time.sleep(3)
-    R.check("cl.02", "every gateway is ready again (health_listen) and serves the website", all(x == 200 for x in h + w),
+    R.check("cl.02", "every gateway is ready again (health port) and serves the website", all(x == 200 for x in h + w),
             {"listen_health": h, "website_port": w})
     st = each(GATEWAYS, lambda g: ssh(g["ip"], "schild cluster status")[1])
     R.check("cl.03", "`schild cluster status` on gw-1 and on the last gateway after the change", "info",

@@ -42,7 +42,7 @@ func (gw *Gateway) Start() error {
 	if gw.opts.NoListeners {
 		return nil
 	}
-	return gw.openHealthListener(gw.opts.Settings.HealthListen)
+	return gw.openHealthListener(gw.opts.Settings.Health)
 }
 
 // openHealthListener binds the listener before it serves, so an address that cannot be bound

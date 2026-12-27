@@ -79,7 +79,7 @@ func (s *BotsService) Start() {
 		s.log.Info("bots.verify.fcrdns on: claimed bot addresses are sent to the resolver for reverse lookups")
 	}
 	if !s.fetchesRanges {
-		s.log.Info("bots.ranges_fetch off: range lists only come with a release; after 30 days no bot is checked against them")
+		s.log.Info("bots.auto_update off: range lists only come with a release; after 30 days no bot is checked against them")
 	}
 	var ctx context.Context
 	ctx, s.cancel = context.WithCancel(context.Background())

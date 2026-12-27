@@ -96,10 +96,10 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	t.Parallel()
 	h := apptest.New(t, apptest.Options{})
 	next := h.Settings
-	next.NodeName, next.HealthListen = "other", "127.0.0.1:8790"
+	next.NodeName, next.Health = "other", "127.0.0.1:8790"
 	_, err := h.Gateway.CheckLoad(t.Context(), next, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), h.AllModuleSettings()))
 	var start *core.StartOnlyError
-	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"health_listen", "node_name"}) {
+	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"health", "node_name"}) {
 		t.Fatalf("err %v", err)
 	}
 	// A module has such settings as well.

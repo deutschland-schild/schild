@@ -2342,7 +2342,7 @@
          "type": "string"
         },
         "source": {
-         "description": "Shipped with the release or fetched directly (bots.ranges_fetch).",
+         "description": "Shipped with the release or fetched directly (bots.auto_update).",
          "enum": [
           "release",
           "fetch"
@@ -2381,20 +2381,20 @@
       "additionalProperties": false,
       "description": "The settings of the module bots as running.",
       "properties": {
+       "auto_update": {
+        "type": "boolean"
+       },
        "fcrdns": {
         "type": "boolean"
        },
        "ranges": {
-        "type": "boolean"
-       },
-       "ranges_fetch": {
         "type": "boolean"
        }
       },
       "required": [
        "ranges",
        "fcrdns",
-       "ranges_fetch"
+       "auto_update"
       ],
       "type": "object"
      }

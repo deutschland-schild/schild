@@ -20,7 +20,7 @@ import (
 // listenersOfGateway are those of the gateway itself.
 func listenersOfGateway(s gateway_settings.GatewaySettings) []modules.OwnListener {
 	own := []modules.OwnListener{
-		{Setting: "health_listen", Address: s.HealthListen, Opens: true},
+		{Setting: "health", Address: s.Health, Opens: true},
 	}
 	return slices.DeleteFunc(own, withoutAddress)
 }

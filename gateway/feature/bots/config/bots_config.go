@@ -13,10 +13,10 @@ package config
 // A change needs a reload.
 type BotsConfig struct {
 	Verify VerifyConfig `json:"verify"`
-	// RangesFetch fetches the published address ranges from the operators of the bots once
+	// AutoUpdate fetches the published address ranges from the operators of the bots once
 	// a day. No data of clients is sent. Without it the ranges come with a release only, and
 	// after 30 days no bot is checked against them (D67). Default true.
-	RangesFetch *bool `json:"ranges_fetch"`
+	AutoUpdate *bool `json:"auto_update"`
 	// RobotsUpstream is the URL of the one application behind this gateway. Schild fetches
 	// the robots.txt of each website from there once an hour, for the page of the crawlers.
 	// Empty: nothing is fetched. With several backends there is no one to ask.
@@ -39,12 +39,12 @@ func (b *BotsConfig) RangesOn() bool { return b.Verify.Ranges == nil || *b.Verif
 func (b *BotsConfig) FCrDNSOn() bool { return b.Verify.FCrDNS != nil && *b.Verify.FCrDNS }
 
 // FetchOn reports whether ranges are fetched from the operators of the bots.
-func (b *BotsConfig) FetchOn() bool { return b.RangesFetch == nil || *b.RangesFetch }
+func (b *BotsConfig) FetchOn() bool { return b.AutoUpdate == nil || *b.AutoUpdate }
 
 // SetDefaults fills in what is not set.
 func (b *BotsConfig) SetDefaults() {
 	ranges, fcrdns, fetch := b.RangesOn(), b.FCrDNSOn(), b.FetchOn()
-	b.Verify.Ranges, b.Verify.FCrDNS, b.RangesFetch = &ranges, &fcrdns, &fetch
+	b.Verify.Ranges, b.Verify.FCrDNS, b.AutoUpdate = &ranges, &fcrdns, &fetch
 }
 
 // Check has nothing to refuse: every setting is a switch, and Caddy refuses unknown keys

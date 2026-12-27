@@ -20,14 +20,14 @@ func TestDashboardSettingsBeforeTheStart(t *testing.T) {
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	inJSON := func(settings string) string {
 		path := filepath.Join(dir, "caddy.json")
-		if err := os.WriteFile(path, fmt.Appendf(nil, `{"apps": {"schild": {"node_name": "t", "health_listen": "127.0.0.1:8790", "modules": {"dashboard": %s}}}}`, settings), 0o600); err != nil {
+		if err := os.WriteFile(path, fmt.Appendf(nil, `{"apps": {"schild": {"node_name": "t", "health": "127.0.0.1:8790", "modules": {"dashboard": %s}}}}`, settings), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return path
 	}
 	for settings, want := range map[string]string{
 		`{"listen": "10.8.0.1:8788"}`:  "needs a certificate",
-		`{"listen": "127.0.0.1:8790"}`: "dashboard.listen 127.0.0.1:8790 equals health_listen",
+		`{"listen": "127.0.0.1:8790"}`: "dashboard.listen 127.0.0.1:8790 equals health",
 		`{"session_ttl": "1m"}`:        "dashboard.session_ttl",
 		`{"no_such_key": 1}`:           "no_such_key",
 	} {
@@ -50,7 +50,7 @@ func TestDashboardSettingsBeforeTheStart(t *testing.T) {
 		if _, err := checkKeys(modules, path); err != nil {
 			t.Fatal(err)
 		}
-		lines, err := localChecks(modules, cfg.HealthListen, path, dir)
+		lines, err := localChecks(modules, cfg.Health, path, dir)
 		if out := strings.Join(lines, "\n"); err != nil || !strings.Contains(out, want) {
 			t.Errorf("%s: %s, %v\nwant a line with %q", settings, out, err, want)
 		}

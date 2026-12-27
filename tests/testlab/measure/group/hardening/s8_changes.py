@@ -766,7 +766,7 @@ def away_30_days(lab, nodes, ds):
     r3 = h3.wait_ready(40)
     t2, snaps = wait_same(ds, 20, settings=False)
     al = [snapshot(d, False)["allowlist"] for d in ds]
-    lines = [l[-240:] for l in h3.loglines(r"(?i)30 days|replaced|gave up|gives up|dropp|away", size0) if "ranges_fetch" not in l][:4]
+    lines = [l[-240:] for l in h3.loglines(r"(?i)30 days|replaced|gave up|gives up|dropp|away", size0) if "auto_update" not in l][:4]
     g3 = gstatus(d3)
     out.update({"setup_s": t, "alone_ready_s": alone, "write_alone": sa, "h1h2_ready_s": r, "delete_E": sd, "mark_before": old and old[0].decode() if old and isinstance(old[0], bytes) else old,
                 "h3_ready_s": r3 and round(r3, 2), "allowlists": al, "log": lines, "replaced": g3.get("replaced")})

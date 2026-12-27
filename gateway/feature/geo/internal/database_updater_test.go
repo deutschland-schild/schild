@@ -131,7 +131,7 @@ func newHarness(t *testing.T, providerName string, databases []string) *harness 
 	if err := os.WriteFile(tokFile, []byte(tok+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	g := config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: providerName, TokenFile: tokFile, Database: databases, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
+	g := config.GeoConfig{DatabaseFile: filepath.Join(root, "geo", "geo.mmdb"), Provider: providerName, TokenFile: tokFile, Databases: databases, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
 	var err error
 	var u *databaseUpdater
 	h.db, u, err = openConfiguredDatabase(g, slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -176,7 +176,7 @@ func (h *harness) update(want string) {
 func (h *harness) noSecrets() {
 	h.t.Helper()
 	ov, _ := json.Marshal(h.db.DatabaseSource())
-	cfg, _ := json.Marshal(config.GeoConfig{Provider: h.u.provider, TokenFile: h.u.tokenFile, Database: h.u.databaseNames})
+	cfg, _ := json.Marshal(config.GeoConfig{Provider: h.u.provider, TokenFile: h.u.tokenFile, Databases: h.u.databaseNames})
 	for _, where := range []struct{ name, text string }{{"log", h.logs.String()}, {"overview", string(ov)}, {"config", string(cfg)}} {
 		for _, s := range []string{testIPInfoToken, testMMKey, testMMAccount + ":"} {
 			if strings.Contains(where.text, s) {
@@ -490,7 +490,7 @@ func TestFallbackToBundled(t *testing.T) {
 	if err := WriteFixture(bundled); err != nil {
 		t.Fatal(err)
 	}
-	db, u, err := openConfiguredDatabase(config.GeoConfig{DBPath: bundled, Provider: cgeo.IPInfo, Database: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}, nil)
+	db, u, err := openConfiguredDatabase(config.GeoConfig{DatabaseFile: bundled, Provider: cgeo.IPInfo, Databases: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}, nil)
 	if err != nil || u == nil {
 		t.Fatal(err)
 	}
@@ -505,7 +505,7 @@ func TestFallbackToBundled(t *testing.T) {
 		t.Fatal(u.directory)
 	}
 	// dbip: no updater.
-	if _, u, _ := openConfiguredDatabase(config.GeoConfig{DBPath: bundled, Provider: cgeo.DBIP}, nil); u != nil {
+	if _, u, _ := openConfiguredDatabase(config.GeoConfig{DatabaseFile: bundled, Provider: cgeo.DBIP}, nil); u != nil {
 		t.Fatal("dbip must not download")
 	}
 }

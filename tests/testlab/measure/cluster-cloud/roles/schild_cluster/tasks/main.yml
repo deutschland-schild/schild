@@ -151,12 +151,12 @@
 - name: Restart now when a file changed
   ansible.builtin.meta: flush_handlers
 
-- name: The gateway is ready (health_listen)
+- name: The gateway is ready (health)
   ansible.builtin.uri:
-    url: "http://{{ schild_health_listen }}/readyz"
+    url: "http://{{ schild_health }}/readyz"
     status_code: 200
   register: schild_ready
   until: schild_ready.status == 200
   retries: 40
   delay: 3
-  when: schild_health_listen | length > 0
+  when: schild_health | length > 0

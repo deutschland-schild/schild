@@ -13,11 +13,10 @@
 		node_name dev
 		data_dir /tmp/schild-dev/data
 		geo {
-			db_path /tmp/schild-dev/geo/geo.mmdb
+			database_file /tmp/schild-dev/geo/geo.mmdb
 		}
 		allowlist {
-			entries {
-				ip 192.0.2.10
+			entry 192.0.2.10 {
 				label "Dev admin"
 				level no_block
 				expires never

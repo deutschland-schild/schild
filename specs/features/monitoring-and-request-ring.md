@@ -39,7 +39,7 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Config (Caddyfile, `schild { storage { … } }`):** `keep_raw_ips`, `keep_events`, `keep_summaries` (`14d`), `max_size` (`100MiB`). A length of time set there is fixed: the dashboard shows it (`fixed`) and answers 409 `config_limit` to a change. What is left out, or set to `dashboard`, can be changed there. `keep_raw_ips` and `keep_events` need a restart.
 - **Config (Caddyfile, `schild { metrics [<listen>] }`).**
 - **Config (Caddyfile, `schild { monitoring { … } }`; named `monitoring.*` here and in messages; `monitoring off` switches it off):** `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
-- **Config (Caddyfile, `schild { geo { … } }`):** `db_path`, `provider`, `token_file`, `database`, `auto_update_interval`.
+- **Config (Caddyfile, `schild { geo { … } }`):** `database_file`, `provider`, `token_file`, `database`, `auto_update_interval`.
 - **Config (Caddyfile, `schild { export { … } }`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval`, `otlp.*`, `nats.*`.
 - **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.
 - **Contracts:** [`contracts/storage-bounds.md`](../../contracts/storage-bounds.md), [`contracts/geo-map.schema.json`](../../contracts/geo-map.schema.json), `contract/monitoring/`, `contract/requests/`.

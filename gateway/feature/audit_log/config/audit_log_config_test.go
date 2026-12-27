@@ -10,18 +10,21 @@ func TestAuditLogConfig(t *testing.T) {
 		days  int64
 		valid bool
 	}{
-		`{}`:                                 {365, true},
-		`{"keep": "14d"}`:                    {14, true},
-		`{"keep": "36500d"}`:                 {36500, true},
-		`{"keep": "unlimited"}`:              {0, true},
-		`{"stream": "stdout"}`:               {365, true},
-		`{"stream": "/var/log/audit.jsonl"}`: {365, true},
-		`{"keep": "0d"}`:                     {},
-		`{"keep": "36501d"}`:                 {},
-		`{"keep": "36h"}`:                    {},
-		`{"keep": "14"}`:                     {},
-		`{"keep": "forever"}`:                {},
-		`{"stream": "audit.jsonl"}`:          {},
+		`{}`:                     {365, true},
+		`{"keep": "14d"}`:        {14, true},
+		`{"keep": "36500d"}`:     {36500, true},
+		`{"keep": "unlimited"}`:  {0, true},
+		`{"output": ["stdout"]}`: {365, true},
+		`{"output": ["file", "/var/log/audit.jsonl"]}`: {365, true},
+		`{"keep": "0d"}`:                                 {},
+		`{"keep": "36501d"}`:                             {},
+		`{"keep": "36h"}`:                                {},
+		`{"keep": "14"}`:                                 {},
+		`{"keep": "forever"}`:                            {},
+		`{"output": ["file", "audit.jsonl"]}`:            {},
+		`{"output": ["file"]}`:                           {},
+		`{"output": ["/var/log/audit.jsonl"]}`:           {},
+		`{"output": ["stdout", "/var/log/audit.jsonl"]}`: {},
 	} {
 		var c AuditLogConfig
 		if err := json.Unmarshal([]byte(text), &c); err != nil {

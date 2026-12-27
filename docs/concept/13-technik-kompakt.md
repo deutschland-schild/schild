@@ -364,14 +364,12 @@ Per Klick, CLI oder im Caddyfile ([Einstellungen der Module](../gateway/02-betri
 
 ```caddyfile
 allowlist {
-	entries {
-		ip 203.0.113.42
+	entry 203.0.113.42 {
 		label Office
 		level no_block
 		expires never
 	}
-	entries {
-		host home.example.net
+	entry home.example.net {
 		label "Home office"
 		level no_block
 		expires never

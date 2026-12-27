@@ -3502,7 +3502,7 @@ export interface components {
             verification: {
                 ranges: boolean;
                 fcrdns: boolean;
-                ranges_fetch: boolean;
+                auto_update: boolean;
             };
             ranges: {
                 id: components["schemas"]["BotId"];
@@ -3511,7 +3511,7 @@ export interface components {
                 /** @description Older than 30 days: its bots are unknown_stale. */
                 stale: boolean;
                 /**
-                 * @description Shipped with the release or fetched directly (bots.ranges_fetch).
+                 * @description Shipped with the release or fetched directly (bots.auto_update).
                  * @enum {string}
                  */
                 source: "release" | "fetch";

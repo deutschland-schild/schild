@@ -131,7 +131,7 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 | --- | --- | --- |
 | `agentapi` | [Agent-API](#agent-api-einrichten) | Reload |
 | `allowlist` | [eigene Adressen](#eigene-adressen-eintragen) | Reload |
-| `audit_log` | [Protokoll](#protokoll-wer-was-geändert-hat) | Reload, `stream` Neustart |
+| `audit_log` | [Protokoll](#protokoll-wer-was-geändert-hat) | Reload, `output` Neustart |
 | `behaviour` | [Szenarien, Limits und verteilte Angriffe](01-funktionen.md#szenarien-und-limits) | Reload |
 | `bots` | wie Schild Crawler überprüft | Reload |
 | `cluster` | [Cluster](03-cluster.md) | Neustart |
@@ -152,7 +152,7 @@ Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { �
 | --- | --- |
 | `node_name` | Name dieses Gateways im Dashboard und in den Logs. Ohne ihn nimmt Schild den ersten Teil des Hostnamens |
 | `data_dir` | Datenverzeichnis, ab Werk `/var/lib/schild` |
-| `health_listen` | [eigener Port für die Prüfung eines Load Balancers](03-cluster.md#was-der-loadbalancer-braucht), ab Werk aus |
+| `health` | [eigener Port für die Prüfung eines Load Balancers](03-cluster.md#was-der-loadbalancer-braucht), ab Werk aus |
 | `profile` | `production` (Standard) oder [`test`](#was-sperrt) |
 
 In dieser Anleitung steht der Name des Moduls vor dem Schlüssel: `dashboard.allowed_hosts` ist die Zeile `allowed_hosts` im Block `dashboard`. Die Adresse, auf der ein Modul hört, steht direkt hinter seinem Namen (`dashboard 127.0.0.1:8788`). Wir nennen sie `dashboard.listen`.
@@ -179,20 +179,17 @@ Eigene Adressen schaltest du im Dashboard oder mit `schild allow` frei. Sollen s
 
 ```caddyfile
 allowlist {
-	entries {
-		ip 203.0.113.42
+	entry 203.0.113.42 {
 		label "Büro"
 		level no_block
 		expires never
 	}
-	entries {
-		cidr 198.51.100.0/24
+	entry 198.51.100.0/24 {
 		label "Agentur"
 		level no_block
 		expires 2027-03-31T00:00:00Z
 	}
-	entries {
-		host home.example.net
+	entry home.example.net {
 		label "Homeoffice"
 		level no_block
 		expires never
@@ -200,7 +197,7 @@ allowlist {
 }
 ```
 
-- Jeder Eintrag nennt genau eins von `ip`, `cidr` und `host`. `host` ist ein DynDNS-Name.
+- Hinter `entry` steht eine IP-Adresse, ein Netz oder ein DynDNS-Name.
 - `label`, `level` und `expires` sind Pflicht. `expires` ist `never` oder eine Zeit in UTC.
 - `no_block` prüft weiter und sperrt nie. Mit `bypass_waf` prüft Schild Anfragen von dieser Adresse gar nicht.
 - Die Einträge gelten für alle Websites, zusätzlich zu denen aus dem Dashboard und von `schild allow`. Möglich sind höchstens 1024.
@@ -217,10 +214,10 @@ geo {
 }
 ```
 
-- `provider` ist `dbip` (Standard), `ipinfo` oder `maxmind`. `token_file`, `database` und `auto_update_interval` gehen nur mit den beiden letzten.
+- `provider` ist `dbip` (Standard), `ipinfo` oder `maxmind`. `token_file`, `databases` und `auto_update_interval` gehen nur mit den beiden letzten.
 - `auto_update_interval` ist der Abstand der Downloads, höchstens `7d`.
 - Das Token steht in einer eigenen Datei, die nur der Benutzer `schild` lesen kann. Für MaxMind steht darin `<Konto-ID>:<Lizenzschlüssel>`. Ohne `token_file` nimmt Schild die Umgebungsvariable `SCHILD_GEO_TOKEN`.
-- `db_path` nennt eine Datenbank, die du selbst ablegst (Standard: `/var/lib/schild/geo/geo.mmdb`).
+- `database_file` nennt eine Datenbank, die du selbst ablegst (Standard: `/var/lib/schild/geo/geo.mmdb`).
 
 Schild schlägt jede Adresse auf deinem Server nach. An den Anbieter geht nur der Abruf der Datenbank.
 
@@ -509,7 +506,7 @@ So gehst du vor:
 | --- | --- |
 | `node_name`, `profile` | dieselben Schlüssel in `schild { … }` |
 | `storage.path` | `data_dir` in `schild { … }` |
-| `listen.health` | `health_listen` in `schild { … }` |
+| `listen.health` | `health` in `schild { … }` |
 | `listen.proxy`, `upstream.url` | eine Website mit `reverse_proxy`, zum Beispiel `http://:8080` |
 | `upstream.timeout_ms` | `response_header_timeout` in `reverse_proxy` unter `transport http` |
 | `ingress.caddyfile` | `import /etc/caddy/Caddyfile` |
@@ -527,13 +524,15 @@ So gehst du vor:
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
 | `retention` | `storage`: `raw_ip_days`, `events_days` und `summaries_days` heißen `keep_raw_ips`, `keep_events` und `keep_summaries` (`14d`), `max_size_mb` heißt `max_size` (`100MiB`) |
-| `audit` | `audit_log`. `keep_days: 365` heißt `keep 365d` |
+| `audit` | `audit_log`. `keep_days: 365` heißt `keep 365d`, `stream` heißt `output stdout` oder `output file PFAD` |
 | `agent_api` | `agentapi` |
 | `integration_api` | `integrationapi` |
 | `host_check` | `servercheck` |
-| `allowlist` (eine Liste) | `allowlist`, je Eintrag ein Block `entries` |
+| `allowlist` (eine Liste) | `allowlist`, je Eintrag ein Block `entry ADRESSE` |
 | `behaviour` | derselbe Name. Je Szenario, Limit und Erkennung ein eigener Block, siehe [Szenarien und Limits](01-funktionen.md#szenarien-und-limits). `window_s: 60` und `per: 1m` heißen `window 1m`, `site` heißt `website`, bei Wellen heißt `respond` jetzt `block` |
-| `bots`, `cluster`, `dashboard`, `export`, `geo`, `monitoring` | derselbe Name |
+| `bots` | derselbe Name. `ranges_fetch` heißt `auto_update` |
+| `geo` | derselbe Name. `db_path` heißt `database_file`, `database` heißt `databases`, `refresh_hours: 24` heißt `auto_update_interval 24h` |
+| `cluster`, `dashboard`, `export`, `monitoring` | derselbe Name |
 | `mode`, `config_version`, `upstream.site_hosts` | entfallen. Zu `mode` siehe [Was sperrt](#was-sperrt) |
 
 Aus dieser `schild.yaml`
@@ -999,11 +998,11 @@ Wenn IP-Adressen schneller entfernt werden sollen, kannst du `audit_log.keep` ve
 
 ### Kopie in ein Log-System
 
-Über `audit_log.stream` schreibt Schild jeden Eintrag zusätzlich als JSON-Zeile auf `stdout` oder in eine Datei:
+Über `audit_log.output` schreibt Schild jeden Eintrag zusätzlich als JSON-Zeile auf `stdout` oder in eine Datei:
 
 ```caddyfile
 audit_log {
-	stream stdout   # oder ein absoluter Pfad, z. B. /var/log/schild/audit.jsonl
+	output stdout   # oder eine Datei: output file /var/log/schild/audit.jsonl
 }
 ```
 
@@ -1029,7 +1028,7 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 | Abruf | Wohin | Abschalten |
 | --- | --- | --- |
 | Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `waf.crowdsec.auto_update` auf `off` oder `waf.crowdsec.mode` auf `off` |
-| Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch` auf `off` |
+| Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.auto_update` auf `off` |
 | Geodaten, nur wenn du [IPinfo oder MaxMind einrichtest](#geodatenbank-wählen) | der jeweilige Anbieter | Anbieter nicht einrichten |
 | Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus |
 
@@ -1039,7 +1038,7 @@ Ohne aktivierten Export wird keine Besucheradresse übertragen. Schaltest du `ex
 
 ```caddyfile
 bots {
-	ranges_fetch off
+	auto_update off
 }
 waf {
 	crowdsec {

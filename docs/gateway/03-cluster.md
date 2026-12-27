@@ -135,12 +135,12 @@ Nur wenn beide Seiten denselben Eintrag haben, gilt der Wert des Clusters. Ein B
 
 Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem Stand, den er hat. Das gilt nur für einen Server, der schon einmal im Cluster abgeglichen war. Ein neuer Server, der den Cluster noch nie erreicht hat, bleibt auf 503. Das ändert sich erst, wenn er einen Server erreicht, der den Stand des Clusters hat. Ein ganz neuer Cluster wird erst bereit, wenn jeder Server aus `cluster.peers` einmal gestartet ist. Starte beim ersten Mal also alle Server.
 
-**Eigener Port für die Prüfung.** Mit `health_listen` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
+**Eigener Port für die Prüfung.** Mit `health` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
 
 ```caddyfile
 {
 	schild {
-		health_listen 10.0.0.2:8081   # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
+		health 10.0.0.2:8081   # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
 	}
 }
 ```
@@ -293,7 +293,7 @@ Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er glei
 
 Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
-**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health_listen`, `metrics.listen`, `bots.robots_upstream`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }` und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agentapi`, `audit_log`, `dashboard`, `export`, `integrationapi` und `servercheck`. Deine Websites und die Optionen von Caddy gehen in die Prüfsumme nicht ein. Halte sie mit deinem Deployment selbst gleich. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
 
 **Unterschiedliche Module.** Das betrifft dich nur, wenn du Schild [selbst baust](02-betrieb.md) und Module weglässt. Jedes Gateway nennt den anderen die Module, mit denen es gebaut ist. Haben zwei Server dieselbe Version, aber nicht dieselben Module, nennt das Dashboard den Server und das fehlende Modul. Bei verschiedenen Versionen steht dort nichts, denn dann läuft gerade ein Update.
 

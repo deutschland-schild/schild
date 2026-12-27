@@ -99,12 +99,12 @@ func TestAnAppliedConfigIsRecordedOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	apply(`{"node_name":"gw-1","modules":{"geo":{"db_path":"/var/lib/secret-place"}}}`)
-	apply(`{"modules":{"geo":{"db_path":"/var/lib/secret-place"}},"node_name":"gw-1"}`)
+	apply(`{"node_name":"gw-1","modules":{"geo":{"database_file":"/var/lib/secret-place"}}}`)
+	apply(`{"modules":{"geo":{"database_file":"/var/lib/secret-place"}},"node_name":"gw-1"}`)
 	if n := len(entriesOf(t, l.Log, "config.apply")); n != 1 {
 		t.Fatalf("%d entries for one config, want 1", n)
 	}
-	apply(`{"node_name":"gw-1","modules":{"geo":{"db_path":"/var/lib/other-place"}}}`)
+	apply(`{"node_name":"gw-1","modules":{"geo":{"database_file":"/var/lib/other-place"}}}`)
 	entries := entriesOf(t, l.Log, "config.apply")
 	if len(entries) != 2 || entries[0]["operation"] != "config:caddyfile" {
 		t.Fatalf("entries after a change: %v", entries)
@@ -113,7 +113,7 @@ func TestAnAppliedConfigIsRecordedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "/geo/db_path") || strings.Contains(string(raw), "/node_name") || strings.Contains(string(raw), "-place") {
+	if !strings.Contains(string(raw), "/geo/database_file") || strings.Contains(string(raw), "/node_name") || strings.Contains(string(raw), "-place") {
 		t.Errorf("the entry names not just the key that changed: %s", raw)
 	}
 }

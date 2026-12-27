@@ -36,7 +36,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected when Caddy loads or validates the config; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. No website, `health_listen`, `agentapi.listen` or `integrationapi.listen` has the address of the dashboard: the adapter checks against the default address, and the load, a reload and `caddy validate` check against the real one.
+- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected when Caddy loads or validates the config; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. No website, `health`, `agentapi.listen` or `integrationapi.listen` has the address of the dashboard: the adapter checks against the default address, and the load, a reload and `caddy validate` check against the real one.
 - **AC-2:** Every mutating `/api/v0` endpoint requires valid session + `X-CSRF-Token` + `Origin` check and is covered by `contracts/audit-actions.json`.
 - **AC-3:** Dashboard builds, typechecks, lints, unit tests, and Playwright mock E2E tests pass in CI (`cd dashboard && pnpm check && pnpm --filter @schild/client-dashboard test:e2e`).
 

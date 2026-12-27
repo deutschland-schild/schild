@@ -47,7 +47,7 @@ func runPreflight(args []string) error {
 		return err
 	}
 	printStoredSettings(dir, *cfgPath)
-	notes, modulesErr := localChecks(modules, settings.HealthListen, *cfgPath, dir)
+	notes, modulesErr := localChecks(modules, settings.Health, *cfgPath, dir)
 	for _, n := range notes {
 		fmt.Fprintf(os.Stdout, "  %s\n", n)
 	}

@@ -4,6 +4,7 @@ package caddymodule
 
 import (
 	"context"
+	"slices"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -39,8 +40,8 @@ func (m *AuditLogServiceFactory) Validate() error { return m.Check() }
 
 // StartOnlyChanges: the copy is opened once.
 func (m *AuditLogServiceFactory) StartOnlyChanges(running modules.SchildServiceFactory) []string {
-	if before, ok := running.(*AuditLogServiceFactory); ok && before.Stream != m.Stream {
-		return []string{"audit_log.stream"}
+	if before, ok := running.(*AuditLogServiceFactory); ok && !slices.Equal(before.Output, m.Output) {
+		return []string{"audit_log.output"}
 	}
 	return nil
 }

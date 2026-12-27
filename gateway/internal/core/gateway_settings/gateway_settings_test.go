@@ -14,7 +14,7 @@ func TestDefaults(t *testing.T) {
 	if err := s.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if s.Profile != ProfileProduction || s.Mode() != config.ModeAutoblock || s.DataDir != "/var/lib/schild" || s.HealthListen != "" {
+	if s.Profile != ProfileProduction || s.Mode() != config.ModeAutoblock || s.DataDir != "/var/lib/schild" || s.Health != "" {
 		t.Errorf("%+v", s)
 	}
 }
@@ -29,9 +29,9 @@ func TestNodeNameOf(t *testing.T) {
 
 func TestCheckRefuses(t *testing.T) {
 	for want, s := range map[string]GatewaySettings{
-		"profile":       {Profile: "staging"},
-		"node_name":     {NodeName: "Web"},
-		"health_listen": {HealthListen: "8081"},
+		"profile":   {Profile: "staging"},
+		"node_name": {NodeName: "Web"},
+		"health":    {Health: "8081"},
 	} {
 		s.SetDefaults()
 		if err := s.Check(); err == nil || !strings.Contains(err.Error(), want+": ") {
@@ -64,8 +64,8 @@ func TestDataDirectory(t *testing.T) {
 }
 
 func TestChangedKeys(t *testing.T) {
-	a, b := GatewaySettings{NodeName: "a", DataDir: "/a"}, GatewaySettings{NodeName: "b", DataDir: "/b", HealthListen: ":1", Profile: ProfileTest}
-	if got := a.ChangedKeys(&b); !slices.Equal(got, []string{"health_listen", "node_name", "profile"}) {
+	a, b := GatewaySettings{NodeName: "a", DataDir: "/a"}, GatewaySettings{NodeName: "b", DataDir: "/b", Health: ":1", Profile: ProfileTest}
+	if got := a.ChangedKeys(&b); !slices.Equal(got, []string{"health", "node_name", "profile"}) {
 		t.Errorf("%v", got)
 	}
 	if got := a.ChangedKeys(&a); got != nil {

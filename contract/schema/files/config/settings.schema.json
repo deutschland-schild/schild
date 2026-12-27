@@ -9,7 +9,7 @@
     "node_name": {},
     "profile": {},
     "data_dir": {},
-    "health_listen": {},
+    "health": {},
     "rules": {
       "properties": {
         "crs": {

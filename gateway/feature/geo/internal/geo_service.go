@@ -88,12 +88,12 @@ func (s *GeoService) Stop() {
 func (s *GeoService) logMissingDatabase() {
 	missing := ""
 	if s.openError != nil {
-		missing = s.cfg.DBPath + ": " + s.openError.Error()
+		missing = s.cfg.DatabaseFile + ": " + s.openError.Error()
 	}
 	if isNew := s.state.rememberMissingDatabase(missing); s.openError == nil || !isNew {
 		return
 	}
-	if _, ok := FindDatabaseFile(s.cfg.DBPath); !ok {
+	if _, ok := FindDatabaseFile(s.cfg.DatabaseFile); !ok {
 		s.log.Info(missingDatabaseNote(s.cfg))
 		return
 	}
@@ -131,7 +131,7 @@ func (s *GeoService) reloadChangedFiles(ctx context.Context) {
 		}
 		if err := s.reload(); err != nil {
 			// That there is none is in the log since the start.
-			if _, ok := FindDatabaseFile(s.cfg.DBPath); ok {
+			if _, ok := FindDatabaseFile(s.cfg.DatabaseFile); ok {
 				s.log.Warn("geo reload", "err", err)
 			}
 		}

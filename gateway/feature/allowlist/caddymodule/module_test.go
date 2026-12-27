@@ -55,7 +55,7 @@ func TestConfigsShareTheList(t *testing.T) {
 	endLater()
 }
 
-const office = `{"ip": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never"}`
+const office = `{"address": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never"}`
 
 // Caddy fills the module from its JSON.
 func TestSettingsFromCaddy(t *testing.T) {
@@ -68,13 +68,13 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*AllowlistServiceFactory), nil
 	}
-	if m, err := load(`{"entries": [` + office + `]}`); err != nil || len(m.Entries) != 1 || m.Entries[0].IP != "203.0.113.42" {
+	if m, err := load(`{"entries": [` + office + `]}`); err != nil || len(m.Entries) != 1 || m.Entries[0].Address != "203.0.113.42" {
 		t.Errorf("%v, %+v", err, m)
 	}
 	if m, err := load(`{}`); err != nil || len(m.Entries) != 0 {
 		t.Errorf("without settings: %v, %+v", err, m)
 	}
-	for _, refused := range []string{`{"entries": [{"ip": "203.0.113.42"}]}`, `{"no_such_key": 1}`, `[` + office + `]`} {
+	for _, refused := range []string{`{"entries": [{"address": "203.0.113.42"}]}`, `{"no_such_key": 1}`, `[` + office + `]`} {
 		if _, err := load(refused); err == nil {
 			t.Errorf("%s was not refused", refused)
 		}
@@ -100,7 +100,7 @@ func TestCountConfigEntries(t *testing.T) {
 	if n, err := count("Caddyfile", "http://a.example {\n\trespond ok\n}\n"); err != nil || n != 0 {
 		t.Errorf("no entries: %d, %v, want 0", n, err)
 	}
-	if _, err := count("caddy.json", inCaddy(`{"ip": "203.0.113.42"}`)); err == nil || !strings.Contains(err.Error(), "allowlist.entries[0].label") {
+	if _, err := count("caddy.json", inCaddy(`{"address": "203.0.113.42"}`)); err == nil || !strings.Contains(err.Error(), "allowlist.entry 203.0.113.42.label") {
 		t.Errorf("a wrong entry: %v", err)
 	}
 }
