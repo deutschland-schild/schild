@@ -11,6 +11,8 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
 
@@ -25,6 +27,26 @@ func (s *stubGroup) Lock(_ context.Context, name string) error {
 	return nil
 }
 func (s *stubGroup) Unlock(_ context.Context, name string) { s.unlocked = append(s.unlocked, name) }
+
+// asModules is a build whose module cluster is in the group s.
+func (s *stubGroup) asModules() modules.BuiltModules {
+	return modules.BuiltModules{stubCluster{group: stubMember{files: s}}}
+}
+
+type stubCluster struct {
+	modules.SchildService
+	cluster.Cluster
+	group cluster.Group
+}
+
+func (s stubCluster) Group() cluster.Group { return s.group }
+
+type stubMember struct {
+	cluster.Group
+	files cluster.Files
+}
+
+func (s stubMember) Files() cluster.Files { return s.files }
 
 func TestClusterStorageWritesTheFileFirstAndTellsTheGroup(t *testing.T) {
 	ctx := context.Background()
@@ -42,7 +64,7 @@ func TestClusterStorageWritesTheFileFirstAndTellsTheGroup(t *testing.T) {
 	g := &stubGroup{}
 	started := make(chan struct{})
 	close(started)
-	st.gateway = &gateway_of_config.Gateway{Started: started, Group: g}
+	st.useGateway(&gateway_of_config.Gateway{Started: started, Modules: g.asModules()})
 	if err := st.Store(ctx, "certificates/ca/shop.example/shop.example.key", []byte("k")); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +102,7 @@ func TestOrderWaitsForTheStart(t *testing.T) {
 	if err := st.Provision(caddy.Context{}); err != nil {
 		t.Fatal(err)
 	}
-	st.gateway = gw
+	st.useGateway(gw)
 	if err := st.Lock(t.Context(), "stek_check"); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +115,7 @@ func TestOrderWaitsForTheStart(t *testing.T) {
 		t.Fatalf("an order did not wait: %v", err)
 	}
 	g := &stubGroup{}
-	gw.Group = g
+	gw.Modules = g.asModules()
 	close(gw.Started)
 	if err := st.Lock(t.Context(), "issue_cert_shop.example"); err != nil {
 		t.Fatal(err)

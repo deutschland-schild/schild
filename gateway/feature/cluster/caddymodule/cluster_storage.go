@@ -2,10 +2,13 @@ package caddymodule
 
 import (
 	"context"
+	"sync"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/certmagic"
 
+	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster/internal"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
 )
@@ -21,6 +24,9 @@ type ClusterStorage struct {
 
 	fs      *certmagic.FileStorage
 	gateway *gateway_of_config.Gateway // nil: no group
+	// connect fills in cluster, once and after the start of the gateway only.
+	connect func()
+	cluster cluster.Cluster
 }
 
 func init() { caddy.RegisterModule(new(ClusterStorage)) }
@@ -31,23 +37,45 @@ func (*ClusterStorage) CaddyModule() caddy.ModuleInfo {
 }
 
 // Provision finds the gateway of the config. Its group is there after its start.
-func (s *ClusterStorage) Provision(ctx caddy.Context) (err error) {
+func (s *ClusterStorage) Provision(ctx caddy.Context) error {
 	s.fs = &certmagic.FileStorage{Path: s.Root}
-	s.gateway, err = gateway_of_config.IfConfigured(ctx)
+	g, err := gateway_of_config.IfConfigured(ctx)
+	if g != nil {
+		s.useGateway(g)
+	}
 	return err
 }
 
-// group is the group of the running gateway, nil before its start. Caddy
+func (s *ClusterStorage) useGateway(g *gateway_of_config.Gateway) {
+	s.gateway = g
+	s.connect = sync.OnceFunc(func() {
+		if err := s.Connect(g.Modules); err != nil { // two such modules: the start has refused the config
+			s.cluster = cluster.Alone
+		}
+	})
+}
+
+// Connect finds the module cluster of the gateway.
+func (s *ClusterStorage) Connect(builtModules modules.BuiltModules) (err error) {
+	s.cluster, err = builtModules.FindOrAbsent(cluster.Alone)
+	return err
+}
+
+// group shares the files of the running gateway, nil before its start and without a group. Caddy
 // writes the local CA and the keys of session tickets while it provisions a
 // config; the group gets them with the rest of the storage when this node
 // enters it (groupFiles.seed in internal).
-func (s *ClusterStorage) group() gateway_of_config.SharedFiles {
+func (s *ClusterStorage) group() cluster.Files {
 	if s.gateway == nil {
 		return nil
 	}
 	select {
 	case <-s.gateway.Started:
-		return s.gateway.Group
+		s.connect()
+		if g := s.cluster.Group(); g != nil {
+			return g.Files()
+		}
+		return nil
 	default:
 		return nil
 	}

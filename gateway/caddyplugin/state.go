@@ -13,7 +13,6 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 
-	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -150,14 +149,7 @@ func (a *App) hold() error {
 	if err != nil {
 		return err
 	}
-	a.gateway.HotPath = hotPath
-	with, err := a.st.app.RunningModules().FindOrAbsent(cluster.Alone)
-	if err != nil {
-		return err
-	}
-	if g := with.Group(); g != nil && g.Files() != nil {
-		a.gateway.Group = g.Files()
-	}
+	a.gateway.HotPath, a.gateway.Modules = hotPath, ofConfig
 	return nil
 }
 
