@@ -124,7 +124,7 @@ export const SCENARIO_ORDER: ScenarioId[] = ['login_bruteforce', 'credential_stu
 
 export const SCENARIO_MODES: Record<BehaviourMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Schild zählt nichts für dieses Szenario.' },
-  detect: { label: 'Beobachten', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
+  detect: { label: 'Erkennen', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
   block: { label: 'Sperren', explain: 'Wer auffällt, wird für eine Weile gesperrt und sieht die Sperrseite mit Vorfallnummer.' },
 }
 
@@ -138,7 +138,7 @@ export type BehaviourEffect = 'block' | 'would_block' | 'detect' | 'off'
 export const BEHAVIOUR_EFFECT: Record<BehaviourEffect, { label: string, tone: StatusTone }> = {
   block: { label: 'Sperrt', tone: 'signal' },
   would_block: { label: 'Würde sperren', tone: 'info' },
-  detect: { label: 'Beobachtet nur', tone: 'neutral' },
+  detect: { label: 'Erkennt nur', tone: 'neutral' },
   off: { label: 'Aus', tone: 'neutral' },
 }
 
@@ -173,11 +173,11 @@ export function behaviourStatus(s: Pick<BehaviourSettings, 'scenarios' | 'learni
   const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'detect' : 'off'
   const of = `${set.length} von ${s.scenarios.length} Szenarien`
   const scenarios = !set.length
-    ? (s.scenarios.some(x => x.mode !== 'off') ? 'Kein Szenario sperrt, alle beobachten nur' : 'Alle Szenarien sind aus')
+    ? (s.scenarios.some(x => x.mode !== 'off') ? 'Kein Szenario sperrt, alle erkennen nur' : 'Alle Szenarien sind aus')
     : acting.length === set.length
       ? `${of} sperren`
       : learning
-        ? `${of} stehen auf „Sperren“, Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} und beobachtet bis dahin nur`
+        ? `${of} stehen auf „Sperren“, Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} und erkennt bis dahin nur`
         : `${of} stehen auf „Sperren“, im Testprofil beobachten sie nur`
   const limitFact = !limits ? [] : [limits.length ? `${limiting} von ${limits.length} Limits begrenzen` : 'Keine Limits']
   const waveFact = !detectors ? [] : [`${answering} von ${detectors.length} Wellen-Erkennungen reagieren`]
@@ -200,7 +200,7 @@ export function recommendationChanges(s: Pick<BehaviourSettings, 'scenarios'>): 
 
 export const LIMIT_MODES: Record<LimitMode, { label: string, tone: StatusTone }> = {
   off: { label: 'Aus', tone: 'neutral' },
-  detect: { label: 'Beobachten', tone: 'info' },
+  detect: { label: 'Erkennen', tone: 'info' },
   block: { label: 'Begrenzen', tone: 'signal' },
 }
 
@@ -220,7 +220,7 @@ export const REASONS: Record<BehaviourReason, string> = {
   released: 'freigegeben',
   unverified_bot: 'gibt sich als Suchmaschine aus, wird nur gezählt',
   site_scope: 'über viele Adressen verteilt, keine einzelne Adresse zum Sperren',
-  learning: 'Schild lernt noch den Normalzustand dieser Website, deshalb nur beobachtet',
+  learning: 'Schild lernt noch den Normalzustand dieser Website, deshalb nur erkannt',
 }
 
 // ------------------------------------------------------------------ addresses
@@ -332,7 +332,7 @@ export function hitOutcome(hit: BehaviourHit): HitOutcome {
   }
   // Observe mode: "Erkannt" as everywhere else (initiator 2026-10-29), Probelauf says nothing was done.
   if (hit.would_action === 'block') return { label: 'Erkannt (Probelauf)', tone: 'warning', reason }
-  return { label: 'Nur beobachtet', tone: 'info', reason }
+  return { label: 'Nur erkannt', tone: 'info', reason }
 }
 
 /**

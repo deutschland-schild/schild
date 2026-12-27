@@ -384,6 +384,15 @@ Beide Zeiten stellst du unter `cluster.drain` ein (`delay_s`, `grace_s`). `delay
 
 Stellst du `delay_s` oder `grace_s` höher, gib systemd und Docker entsprechend mehr Zeit.
 
+## Von 0.1.0-alpha.17 oder älter aktualisieren
+
+Die Version nach 0.1.0-alpha.17 benennt viele Einstellungen um. Ein Server mit der alten und einer mit der neuen Version lehnen Einstellungen voneinander ab, in denen sich die Wörter unterscheiden.
+
+1. Aktualisiere alle Server direkt nacheinander, jeden wie unter [Einen Server geplant anhalten](#einen-server-geplant-anhalten).
+2. Ändere in dieser Zeit nichts im Dashboard.
+3. Prüfe danach die Einstellungen auf jedem Server. Was noch mit den alten Wörtern gespeichert ist, [gilt nicht mehr](02-betrieb.md#einstellungen-aus-dem-dashboard-prüfen), bis du es neu speicherst.
+4. Zeigt ein Server noch einen alten Wert, speichere die Einstellung auf diesem Server noch einmal.
+
 ## Von 0.1.0-alpha.6 aktualisieren
 
 Ab dieser Version teilen die Server Sperren in einem neuen Format. Ein Server mit 0.1.0-alpha.6 liest es nicht, und die neue Version liest das alte Format nicht. Aktualisiere deshalb alle Server eines Clusters zusammen. Sperren und Freigaben, die der Cluster vorher geteilt hat, übernimmt die neue Version nicht. Ein einzelnes Gateway ohne Cluster betrifft das nicht.

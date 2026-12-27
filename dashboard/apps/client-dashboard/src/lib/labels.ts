@@ -24,7 +24,7 @@ export const WOULD_BLOCK_REASON: Record<WouldBlockReason, string> = {
   gateway_observe: 'Testprofil',
   site_observe: 'diese Website wird nur beobachtet',
   learning: 'Lernphase',
-  scenario_detect: 'Verhaltensprüfung beobachtet nur',
+  scenario_detect: 'Verhaltensprüfung erkennt nur',
   source_detect: 'Regelquelle steht auf Erkennen',
   settling: 'Update wartet noch',
   allowlist: 'Freigabe',

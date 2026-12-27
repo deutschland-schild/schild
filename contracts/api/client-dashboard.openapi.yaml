@@ -1450,7 +1450,7 @@ paths:
     patch:
       tags: [behaviour]
       operationId: updateBehaviourSettings
-      summary: "Switch scenarios (aus / beobachten / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like the configuration."
+      summary: "Switch scenarios (aus / erkennen / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like the configuration."
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true
@@ -1639,7 +1639,7 @@ paths:
     patch:
       tags: [behaviour]
       operationId: updateDistributedSettings
-      summary: "Switch detectors (aus / beobachten / reagieren)."
+      summary: "Switch detectors (aus / erkennen / reagieren)."
       parameters: [{ $ref: "#/components/parameters/CSRF" }]
       requestBody:
         required: true

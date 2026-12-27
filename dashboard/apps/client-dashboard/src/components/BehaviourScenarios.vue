@@ -13,7 +13,7 @@ import Term from '@/components/Term.vue'
 import { activeBlocksText, formatDay, isLearning, ladderText, RECOMMENDED_WHY, recommendationChanges, SCENARIO_MODES, SCENARIO_ORDER, SCENARIOS, scenarioCountsText, thresholdsChanged, thresholdsText } from '@/lib/behaviour'
 
 /**
- * Per-scenario switches (Aus / Beobachten / Sperren), preset limits and the block ladder. Each switch marks its
+ * Per-scenario switches (Aus / Erkennen / Sperren), preset limits and the block ladder. Each switch marks its
  * recommended mode; "Empfehlung übernehmen" and the menu set several switches in one change, they are no mode
  * of their own (D92, D89).
  */
@@ -50,7 +50,7 @@ function bulk(title: string, list: RecommendationChange[]) {
 }
 const applyRecommendation = () => bulk('Empfehlung übernehmen?', changes.value)
 const blockAll = () => bulk('Alle Szenarien auf „Sperren“ stellen?', changesTo('block'))
-const detectAll = () => bulk('Alle Szenarien auf „Beobachten“ stellen?', changesTo('detect'))
+const detectAll = () => bulk('Alle Szenarien auf „Erkennen“ stellen?', changesTo('detect'))
 
 // ---------------------------------------------------------------- one pending change at a time
 type Pending = { kind: 'scenario', id: ScenarioId, mode: BehaviourMode } | { kind: 'bulk', title: string, changes: RecommendationChange[] }
@@ -173,7 +173,7 @@ async function confirm() {
                   </DropdownMenuItem>
                   <DropdownMenuItem :disabled="!changesTo('detect').length" data-testid="scenarios-detect-all" @select="detectAll">
                     <Eye aria-hidden="true" />
-                    Alle Szenarien beobachten
+                    Alle Szenarien nur erkennen
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

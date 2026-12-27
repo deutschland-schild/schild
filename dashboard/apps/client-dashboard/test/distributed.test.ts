@@ -93,7 +93,7 @@ describe('wave explanations', () => {
     expect(effectiveNote({ mode: 'respond', effective_mode: 'respond' }, settings)).toBeNull()
     expect(effectiveNote({ mode: 'respond', effective_mode: 'detect' }, { gateway_observe: true, learning_until: null })).toContain('Testprofil')
     expect(effectiveNote({ mode: 'respond', effective_mode: 'detect' }, { gateway_observe: false, learning_until: '2026-11-03T10:00:00Z' }))
-      .toBe(`Reagieren ist eingestellt. Schild lernt noch bis ${formatDay('2026-11-03T10:00:00Z')} den Normalzustand dieser Website, darum beobachtet diese Erkennung bis dahin nur.`)
+      .toBe(`Reagieren ist eingestellt. Schild lernt noch bis ${formatDay('2026-11-03T10:00:00Z')} den Normalzustand dieser Website, darum zeigt diese Erkennung bis dahin nur, wie sie reagiert hätte.`)
   })
 })
 

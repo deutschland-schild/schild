@@ -77,7 +77,7 @@ describe('behaviour explanations', () => {
     expect(hitOutcome({ ...byScenario('login_bruteforce'), active: false }).tone).toBe('neutral')
     expect(hitOutcome(byScenario('path_probing')).label).toBe('Erkannt (Probelauf)')
     const mobile = hitOutcome(hits[2]!)
-    expect(mobile.label).toBe('Nur beobachtet')
+    expect(mobile.label).toBe('Nur erkannt')
     expect(mobile.reason).toBe('Mobilfunk-, CGNAT- oder Tor-Adresse: viele Menschen teilen sie, deshalb nie gesperrt')
     expect(hitOutcome(byScenario('credential_stuffing')).reason).toBe('über viele Adressen verteilt, keine einzelne Adresse zum Sperren')
     expect(hitOutcome(byScenario('waf_repeat')).reason).toBe('freigegeben')
@@ -103,16 +103,16 @@ describe('behaviour explanations', () => {
   it('lists the switches that differ from the recommendation, scenarios first (D92)', () => {
     const settings = structuredClone(settingsFixture) as BehaviourSettings
     expect(recommendationChanges(settings).map(c => [c.name, c.from, c.to, c.mode])).toEqual([
-      ['Ausprobieren von Zugangsdaten', 'Beobachten', 'Sperren', 'block'],
-      ['Suche nach Schwachstellen', 'Beobachten', 'Sperren', 'block'],
+      ['Ausprobieren von Zugangsdaten', 'Erkennen', 'Sperren', 'block'],
+      ['Suche nach Schwachstellen', 'Erkennen', 'Sperren', 'block'],
     ])
     for (const sc of settings.scenarios) sc.mode = sc.recommended
     expect(recommendationChanges(settings)).toEqual([])
     // Preset limits have their own list (D95); own limits have no recommendation.
     const limits = structuredClone(limitsFixture.items) as RateLimit[]
     expect(limitRecommendationChanges(limits).map(c => [c.id, c.name, c.from, c.to])).toEqual([
-      ['preset-wordpress-login', 'WordPress Anmeldung', 'Beobachten', 'Begrenzen'],
-      ['preset-wordpress-xmlrpc', 'WordPress XML-RPC', 'Beobachten', 'Begrenzen'],
+      ['preset-wordpress-login', 'WordPress Anmeldung', 'Erkennen', 'Begrenzen'],
+      ['preset-wordpress-xmlrpc', 'WordPress XML-RPC', 'Erkennen', 'Begrenzen'],
     ])
   })
 
@@ -228,16 +228,16 @@ describe('Verhalten & Limits', () => {
     expect(mock.state.behaviour.hits[0]!.active).toBe(false)
   })
 
-  it('says why a scenario on Beobachten blocked nothing and switches it to Sperren from the hit', async () => {
+  it('says why a scenario on Erkennen blocked nothing and switches it to Sperren from the hit', async () => {
     const probing = byScenario('path_probing')
     Object.assign(mock.state.behaviour.settings.scenarios.find(s => s.id === 'path_probing')!, { mode: 'detect', effective_mode: 'detect' })
     await mountApp(`/behaviour?hit=${probing.id}`)
     await waitFor(() => !!byTestId('hit-observed-block'))
     expect(byTestId('hit-observed-now')).toBeNull()
-    expect(byTestId('hit-observed')!.textContent).toContain('Das Szenario „Suche nach Schwachstellen“ stand auf „Beobachten“')
+    expect(byTestId('hit-observed')!.textContent).toContain('Das Szenario „Suche nach Schwachstellen“ stand auf „Erkennen“')
     expect(byTestId('hit-observed')!.textContent).toContain('Jedes Szenario hat seinen eigenen Schalter.')
-    expect(bodyText()).toContain('Szenario: Beobachten')
-    expect(bodyText()).not.toContain('Modus: Beobachten')
+    expect(bodyText()).toContain('Szenario: Erkennen')
+    expect(bodyText()).not.toContain('Modus: Erkennen')
     await click(byTestId('hit-observed-block'))
     await waitFor(() => !!byTestId('confirm-submit'))
     await click(byTestId('confirm-submit'))
@@ -295,12 +295,12 @@ describe('Verhalten & Limits', () => {
     expect(behaviourStatus(base, null, now).facts).toEqual(['2 von 5 Szenarien sperren'])
     expect(behaviourStatus({ ...base, learning_until: '2026-11-03T10:00:00Z' }, lim('detect'), now)).toEqual({
       effect: 'would_block',
-      facts: ['2 von 5 Szenarien stehen auf „Sperren“, Schild lernt noch bis 3. November und beobachtet bis dahin nur', '0 von 1 Limits begrenzen'],
+      facts: ['2 von 5 Szenarien stehen auf „Sperren“, Schild lernt noch bis 3. November und erkennt bis dahin nur', '0 von 1 Limits begrenzen'],
     })
     expect(behaviourStatus({ ...base, learning_until: null }, [], now).effect).toBe('would_block')
     // Limits act from the first day, also while scenarios still learn.
     expect(behaviourStatus({ ...base, learning_until: null }, lim('block'), now).effect).toBe('block')
-    expect(behaviourStatus({ ...base, scenarios: all('detect') }, lim('detect'), now)).toEqual({ effect: 'detect', facts: ['Kein Szenario sperrt, alle beobachten nur', '0 von 1 Limits begrenzen'] })
+    expect(behaviourStatus({ ...base, scenarios: all('detect') }, lim('detect'), now)).toEqual({ effect: 'detect', facts: ['Kein Szenario sperrt, alle erkennen nur', '0 von 1 Limits begrenzen'] })
     expect(behaviourStatus({ ...base, scenarios: all('off') }, lim('off'), now)).toEqual({ effect: 'off', facts: ['Alle Szenarien sind aus', '0 von 1 Limits begrenzen'] })
     expect(behaviourStatus({ ...base, scenarios: all('off') }, [], now).facts).toEqual(['Alle Szenarien sind aus', 'Keine Limits'])
     expect(behaviourStatus({ ...base, scenarios: base.scenarios.map(x => ({ ...x, mode: 'block' as const, effective_mode: 'detect' as const })) }, [], now).facts[0])
@@ -315,7 +315,7 @@ describe('Verhalten & Limits', () => {
     await waitFor(() => !!byTestId('rules-behaviour-facts')?.textContent?.includes('Wellen-Erkennungen reagieren'))
     expect(byTestId('rules-behaviour-waves')!.getAttribute('href')).toBe('/settings/rules/behaviour?view=detectors')
     const det = (mode: string, effective_mode: string) => [{ mode, effective_mode }, { mode: 'detect', effective_mode: 'detect' }]
-    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('respond', 'respond'))).toEqual({ effect: 'block', facts: ['Kein Szenario sperrt, alle beobachten nur', 'Keine Limits', '1 von 2 Wellen-Erkennungen reagieren'] })
+    expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('respond', 'respond'))).toEqual({ effect: 'block', facts: ['Kein Szenario sperrt, alle erkennen nur', 'Keine Limits', '1 von 2 Wellen-Erkennungen reagieren'] })
     expect(behaviourStatus({ ...base, scenarios: all('detect') }, [], now, det('respond', 'detect')).effect).toBe('would_block')
     expect(behaviourStatus({ ...base, scenarios: all('off') }, [], now, det('detect', 'detect')).effect).toBe('detect')
     rules.wrapper.unmount()
@@ -370,7 +370,7 @@ describe('Verhalten & Limits', () => {
     expect(byTestId('scenario-path_probing-block')!.textContent).toContain('empfohlen')
     expect(byTestId('scenario-path_probing-detect')!.textContent).not.toContain('empfohlen')
     expect(byTestId('scenario-aggressive_crawl-detect')!.textContent).toContain('empfohlen')
-    expect(all('[data-testid="scenario-recommended-why"]').map(x => x.textContent)).toEqual([expect.stringContaining('Empfohlen: Beobachten. Suchmaschinen-Tools')])
+    expect(all('[data-testid="scenario-recommended-why"]').map(x => x.textContent)).toEqual([expect.stringContaining('Empfohlen: Erkennen. Suchmaschinen-Tools')])
   })
 
   it('takes over the recommendation in one change, after listing every switch it changes', async () => {
@@ -380,8 +380,8 @@ describe('Verhalten & Limits', () => {
     expect(byTestId('recommendation-text')!.textContent).toContain('2 Schalter weichen davon ab.')
     await click(byTestId('apply-recommendation'))
     await waitFor(() => !!byTestId('bulk-changes'))
-    expect(byTestId('bulk-changes')!.textContent).toContain('Ausprobieren von Zugangsdaten: Beobachten → Sperren')
-    expect(byTestId('bulk-changes')!.textContent).toContain('Suche nach Schwachstellen: Beobachten → Sperren')
+    expect(byTestId('bulk-changes')!.textContent).toContain('Ausprobieren von Zugangsdaten: Erkennen → Sperren')
+    expect(byTestId('bulk-changes')!.textContent).toContain('Suche nach Schwachstellen: Erkennen → Sperren')
     expect(byTestId('confirm-submit')!.textContent).toContain('2 Schalter ändern')
     await click(byTestId('confirm-submit'))
     await waitFor(() => byTestId('apply-recommendation') === null)
@@ -409,7 +409,7 @@ describe('Verhalten & Limits', () => {
     await waitFor(() => !!byTestId('limit-mode-preset-wordpress-login'))
     const login = byTestId('limit-mode-preset-wordpress-login') as HTMLSelectElement
     expect(login.value).toBe('detect')
-    expect([...login.options].map(o => o.textContent?.trim())).toEqual(['Aus', 'Beobachten', 'Begrenzen (empfohlen)'])
+    expect([...login.options].map(o => o.textContent?.trim())).toEqual(['Aus', 'Erkennen', 'Begrenzen (empfohlen)'])
     expect(byTestId('limit-mode-contact-form')).toBeNull()
     expect(byTestId('limit-recommendation')!.textContent).toContain('2 voreingestellte Limits stehen nicht auf der Empfehlung.')
     login.value = 'block'
@@ -419,7 +419,7 @@ describe('Verhalten & Limits', () => {
     await waitFor(() => !!byTestId('limit-recommendation')?.textContent?.includes('1 voreingestelltes Limit steht nicht auf der Empfehlung.'))
     await click(byTestId('limit-apply-recommendation'))
     await waitFor(() => !!byTestId('limit-bulk-changes'))
-    expect(byTestId('limit-bulk-changes')!.textContent).toContain('WordPress XML-RPC: Beobachten → Begrenzen')
+    expect(byTestId('limit-bulk-changes')!.textContent).toContain('WordPress XML-RPC: Erkennen → Begrenzen')
     await click(byTestId('confirm-submit'))
     await waitFor(() => mode('preset-wordpress-xmlrpc') === 'block')
     await waitFor(() => byTestId('limit-recommendation') === null)

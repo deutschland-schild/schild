@@ -102,7 +102,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 ### Breaking: one word for a mode
 
-A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`. What a rule repository is set to is called `mode` everywhere, no longer `state`.
+A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`. What a rule repository is set to is called `mode` everywhere, no longer `state`. The German dashboard says „Erkennen“ for it, for scenarios, limits and detectors too. „Beobachten“ is only what the whole gateway does in the test profile, or a website that is set to observe.
 
 - **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors `off`, `detect` and `respond`. A Caddyfile and an API call with `observe` are refused.
 - **Breaking:** the events of scenarios, rate limits and detectors have `detect` in `mode`, `action` and `would_action`. The reason `scenario_observe` is `scenario_detect`, and `observe_followed_by_2xx` is `detect_followed_by_2xx`.
@@ -176,7 +176,8 @@ A mode that only detects is called `detect` everywhere: in the Caddyfile, the AP
 
 - From `0.1.0-alpha.17`: with the package or the image and no start command of your own, update as usual. With the binary, install the new `schild.service` together with it: the old unit starts schild with a call that this version refuses.
 - Write `/etc/schild/Caddyfile` before the restart, see "Breaking: `schild.yaml` is gone". Without it schild does not start.
-- Update all gateways of a cluster to this version: they share the rule settings of the dashboard under a new key, which an older version does not know.
+- Check the settings you changed in the dashboard after the update: the rule repositories, scenarios, limits and detectors, and how long data is kept. Changes stored with the old words no longer apply. The Caddyfile and the defaults count until you save them again.
+- In a cluster, update all servers directly one after the other, and change nothing in the dashboard meanwhile: a server of an earlier release and one of this release refuse each other's settings where the words differ. Check the settings afterwards. Where a server still shows an old value, save that setting again on this server.
 - If you wrote your own systemd unit, drop-in with `ExecStart`, container command or `command:` in a compose file, change `-config` to `--config`, and `-data` and `-check` as above, before the restart.
 - If `<data>/ingress/sent.caddyfile` exists, compare it with your Caddyfile before the update. When it holds other websites or settings, the new version does not start and names both files. Take what you need into your Caddyfile and delete the copy. A copy that only adds the websites of `/api/v0/routes` is removed at the start, and these websites have to be set again.
 - If a program reads the log, change it to stderr and the new keys.

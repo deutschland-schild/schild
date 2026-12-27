@@ -343,7 +343,7 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
       <div v-if="limitChanges.length" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3" data-testid="limit-recommendation">
         <p class="min-w-48 flex-1 text-sm">
           {{ limitChanges.length === 1 ? '1 voreingestelltes Limit steht nicht auf der Empfehlung.' : `${limitChanges.length} voreingestellte Limits stehen nicht auf der Empfehlung.` }}
-          <span class="text-muted-foreground">Empfohlen: Anmeldung, Passwort vergessen und XML-RPC begrenzen, Suche, Kontaktformulare und APIs beobachten.</span>
+          <span class="text-muted-foreground">Empfohlen: „Begrenzen“ für Anmeldung, Passwort vergessen und XML-RPC, „Erkennen“ für Suche, Kontaktformulare und APIs.</span>
         </p>
         <Button size="sm" data-testid="limit-apply-recommendation" @click="recommendOpen = true">
           Empfehlung übernehmen
@@ -360,7 +360,7 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
         cursor
         :estimate-row-height="72"
         empty-title="Noch keine Limits"
-        empty-description="Leg ein Limit für eine Route an, z. B. für ein Kontaktformular. Starte mit „Beobachten“ und einem Probelauf."
+        empty-description="Leg ein Limit für eine Route an, z. B. für ein Kontaktformular. Starte mit „Erkennen“ und einem Probelauf."
         hide-column-menu
       />
       <p v-if="idleLimits" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" data-testid="limits-idle">

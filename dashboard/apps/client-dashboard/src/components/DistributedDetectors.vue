@@ -11,7 +11,7 @@ import DetectorThresholdsDialog from '@/components/DetectorThresholdsDialog.vue'
 import { formatDuration } from '@/lib/behaviour'
 import { DETECTOR_ORDER, DETECTORS, detectorThresholdsChanged, detectorThresholdsText, DISTRIBUTED_MODES, effectiveNote, FINGERPRINT_KINDS, formatDay, responseText, wavesCountText } from '@/lib/distributed'
 
-/** Per-detector switches (Aus / Beobachten / Reagieren), their thresholds (D97) and the responses, read-only. */
+/** Per-detector switches (Aus / Erkennen / Reagieren), their thresholds (D97) and the responses, read-only. */
 const q = useDistributedSettings()
 const s = computed(() => q.data.value)
 const detectors = computed(() => {
@@ -55,7 +55,7 @@ const dialog = computed(() => {
   return {
     title: `„${DETECTORS[p.id].name}“ auf „${DISTRIBUTED_MODES[p.mode].label}“ stellen?`,
     text: later
-      ? `${DISTRIBUTED_MODES.respond.explain} ${s.value!.gateway_observe ? 'Im Testprofil beobachtet die Erkennung nur.' : 'Solange Schild noch lernt, beobachtet die Erkennung nur.'}`
+      ? `${DISTRIBUTED_MODES.respond.explain} ${s.value!.gateway_observe ? 'Im Testprofil beobachtet die Erkennung nur.' : 'Solange Schild noch lernt, zeigt die Erkennung nur, wie sie reagiert hätte.'}`
       : DISTRIBUTED_MODES[p.mode].explain,
   }
 })
@@ -106,7 +106,7 @@ async function confirm() {
           </p>
           <p v-else-if="learning" class="flex items-start gap-2 rounded-lg bg-muted p-2.5 text-sm" data-testid="detectors-learning">
             <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>Schild lernt bis {{ formatDay(s.learning_until!) }}, was auf dieser Website normal ist (mindestens {{ s.learning_days }} Tage). Wo der Normalzustand noch fehlt, beobachten die Erkennungen nur.</span>
+            <span>Schild lernt bis {{ formatDay(s.learning_until!) }}, was auf dieser Website normal ist (mindestens {{ s.learning_days }} Tage). Wo der Normalzustand noch fehlt, zeigen die Erkennungen nur, wie sie reagiert hätten.</span>
           </p>
           <ul class="divide-y rounded-xl border" aria-label="Erkennungen">
             <li v-for="d in detectors" :key="d.id" class="grid gap-3 p-4" data-testid="detector-row" :data-detector="d.id">
@@ -173,7 +173,7 @@ async function confirm() {
         </div>
       </div>
       <p v-if="s.routes?.length" class="text-sm text-muted-foreground" data-testid="distributed-routes">
-        Zusätzlich beobachtete Routen: <span class="font-mono">{{ s.routes.join(', ') }}</span>
+        Zusätzlich überwachte Routen: <span class="font-mono">{{ s.routes.join(', ') }}</span>
       </p>
     </template>
 

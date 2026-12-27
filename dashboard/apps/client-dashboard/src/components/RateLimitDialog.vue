@@ -237,7 +237,7 @@ async function submit() {
           <span class="text-sm font-medium">Was soll passieren?</span>
           <SegmentedControl v-model="mode" :options="modeOptions" label="Schalter des Limits" />
           <p class="text-xs text-muted-foreground">
-            Mit „Beobachten“ zählt Schild nur mit und zeigt, was es begrenzt hätte. Ein guter Start für jedes neue Limit.
+            Mit „Erkennen“ zählt Schild nur mit und zeigt, was es begrenzt hätte. Ein guter Start für jedes neue Limit.
           </p>
         </div>
 

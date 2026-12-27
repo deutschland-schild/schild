@@ -226,7 +226,7 @@ const panelSwitch = reactive<Record<string, boolean>>({ hub: true, crs: true, ow
 const strength = ref<'block' | 'detect' | 'off'>('block')
 const strengthOptions: SegmentOption<'block' | 'detect' | 'off'>[] = [
   { value: 'block', label: 'Sperren', tone: 'ink', mark: 'empfohlen' },
-  { value: 'detect', label: 'Beobachten' },
+  { value: 'detect', label: 'Erkennen' },
   { value: 'off', label: 'Aus', tone: 'neutral' },
 ]
 const autoUpdates = ref(true)
@@ -302,7 +302,7 @@ const showError = ref(true)
           Probelauf
         </StatusPill>
         <StatusPill tone="neutral">
-          Beobachten
+          Erkennen
         </StatusPill>
         <LiveIndicator state="connecting" />
         <LiveIndicator state="paused" />

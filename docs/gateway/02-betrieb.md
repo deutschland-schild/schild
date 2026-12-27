@@ -484,6 +484,18 @@ ExecReload=/usr/local/bin/schild reload --config /etc/schild/Caddyfile
 
 Beim Paket heißt das Programm `/usr/bin/schild`. In einem Drop-in steht vor der neuen Zeile `ExecStart=` eine leere, die den alten Aufruf löscht.
 
+#### Einstellungen aus dem Dashboard prüfen
+
+In dieser Version heißen viele Einstellungen anders. Was du vorher im Dashboard geändert hast, steht in `schild.db` noch mit den alten Wörtern, und Schild übersetzt sie nicht. Eine solche Änderung gilt nach dem Update nicht mehr. Bis du sie neu speicherst, zählen dein Caddyfile und die Vorgaben.
+
+Sieh deshalb nach dem Update im Dashboard nach:
+
+- die Regel-Repositorys mit Schalter, Strenge und Sperrschwelle
+- die Szenarien, Limits und Wellen mit ihren Schwellen
+- wie lange Schild Daten aufbewahrt
+
+Betreibst du einen Cluster, lies vorher [Cluster von 0.1.0-alpha.17 oder älter aktualisieren](03-cluster.md#von-010-alpha17-oder-älter-aktualisieren).
+
 #### Einstellungen aus schild.yaml umziehen
 
 So gehst du vor:
@@ -733,13 +745,13 @@ Was gesperrt wird, entscheiden die Schalter der einzelnen Quellen:
 | Core Rule Set (`waf.crs.mode`) | aus, erkennen, sperren | sperren |
 | CrowdSec Hub (`waf.crowdsec.mode`) | aus, erkennen, sperren | erkennen |
 | eigene Regeln (`waf.local.mode`) | aus, erkennen, sperren | sperren |
-| Szenarien | aus, beobachten, sperren (erst nach 14 Tagen Lernzeit) | die Empfehlung: sperren, nur „Aggressives Abrufen“ beobachtet |
-| Limits | aus, beobachten, begrenzen, je Limit | die Empfehlung: Login, Passwort vergessen und `xmlrpc.php` begrenzen, die übrigen beobachten |
+| Szenarien | aus, erkennen, sperren (erst nach 14 Tagen Lernzeit) | die Empfehlung: sperren, „Aggressives Abrufen“ nur erkennen |
+| Limits | aus, erkennen, begrenzen, je Limit | die Empfehlung: Login, Passwort vergessen und `xmlrpc.php` begrenzen, bei den übrigen nur erkennen |
 | Crawler-Regeln je Website | erlauben, sperren | erlauben |
 
 Die [harten Grenzen](01-funktionen.md#harte-grenzen) gelten immer. Sperren, die du im Dashboard setzt oder ein Agent mit seinem Token, wirken auch immer. Das hat ja jemand bewusst entschieden, und mit „Sperre aufheben“ ist es wieder vorbei.
 
-Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für eine Weile sperrt nur ein Szenario, ein Limit oder du selbst. Was eine Quelle auf „erkennen“ oder „beobachten“ findet, steht im Dashboard als „Erkannt“, mit dem Grund dazu. Bei einem Szenario kannst du es direkt dort auf „sperren“ stellen. Unter „Regeln“ → „Szenarien und Limits“ ist an jedem Schalter die empfohlene Stellung markiert. „Empfehlung übernehmen“ stellt alle abweichenden Schalter auf einmal um, über das Menü daneben auch alle Szenarien auf „sperren“ oder „beobachten“. Das ist kein eigener Modus: Danach stellst du jeden Schalter wieder einzeln.
+Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für eine Weile sperrt nur ein Szenario, ein Limit oder du selbst. Was eine Quelle, ein Szenario oder ein Limit auf „erkennen“ findet, steht im Dashboard als „Erkannt“, mit dem Grund dazu. Bei einem Szenario kannst du es direkt dort auf „sperren“ stellen. Unter „Regeln“ → „Szenarien und Limits“ ist an jedem Schalter die empfohlene Stellung markiert. „Empfehlung übernehmen“ stellt alle abweichenden Schalter auf einmal um, über das Menü daneben auch alle Szenarien auf „sperren“ oder „erkennen“. Das ist kein eigener Modus: Danach stellst du jeden Schalter wieder einzeln.
 
 **Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (im Dashboard unter „Regeln“ oder mit `mode detect` im Block `waf`, `crs`). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
 
@@ -785,7 +797,7 @@ Lässt du den Schalter eines Repositorys weg, stellst du ihn im Dashboard unter 
 
 ### Ein Repository für eine einzelne Website einstellen
 
-Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa um eine neue Website erst im Erkennungsmodus zu beobachten, während alle anderen schon sperren. Die Einstellung steht im Caddyfile, im Block der Website:
+Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-Repositorys für einzelne Websites getrennt festlegen, etwa damit Schild auf einer neuen Website erst nur erkennt und auf allen anderen schon sperrt. Die Einstellung steht im Caddyfile, im Block der Website:
 
 ```caddyfile
 shop.example, www.shop.example {

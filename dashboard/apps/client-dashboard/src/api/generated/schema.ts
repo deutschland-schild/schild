@@ -973,7 +973,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Switch scenarios (aus / beobachten / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like the configuration. */
+        /** Switch scenarios (aus / erkennen / sperren), set their thresholds (D93) and switch preset limits one by one (D95). Written to the settings overlay and validated like the configuration. */
         patch: operations["updateBehaviourSettings"];
         trace?: never;
     };
@@ -1112,7 +1112,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Switch detectors (aus / beobachten / reagieren). */
+        /** Switch detectors (aus / erkennen / reagieren). */
         patch: operations["updateDistributedSettings"];
         trace?: never;
     };

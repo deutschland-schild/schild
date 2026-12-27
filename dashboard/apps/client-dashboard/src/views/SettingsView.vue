@@ -300,7 +300,7 @@ async function changePassword() {
               </RouterLink>
             </p>
             <p class="text-muted-foreground">
-              Willst du erst nur zusehen, stell die Regelquellen auf „Erkennen“ und die Szenarien auf „Beobachten“.
+              Willst du erst nur zusehen, stell die Regelquellen und die Szenarien auf „Erkennen“.
               <RouterLink :to="RULES_PATH" class="font-medium text-foreground underline-offset-4 hover:underline">
                 Regeln einstellen
               </RouterLink>

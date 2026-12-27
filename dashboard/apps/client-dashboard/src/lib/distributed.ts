@@ -54,7 +54,7 @@ export const DETECTOR_ORDER: DetectorId[] = ['route_wave', 'account_wave', 'shap
 
 export const DISTRIBUTED_MODES: Record<DistributedMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Diese Erkennung zählt nichts.' },
-  detect: { label: 'Beobachten', explain: 'Schild erkennt Wellen und zeigt, wie es reagiert hätte. Geändert wird nichts.' },
+  detect: { label: 'Erkennen', explain: 'Schild erkennt Wellen und zeigt, wie es reagiert hätte. Geändert wird nichts.' },
   respond: { label: 'Reagieren', explain: 'Bei einer Welle schränkt Schild die betroffene Route oder das Konto für kurze Zeit ein. Einzelne Adressen sperrt es nie.' },
 }
 
@@ -100,7 +100,7 @@ export function wavesCountText(count: number): string {
 export function effectiveNote(d: Pick<DetectorSetting, 'mode' | 'effective_mode'>, s: Pick<DistributedSettings, 'gateway_observe' | 'learning_until'>): string | null {
   if (d.mode !== 'respond' || d.effective_mode !== 'detect') return null
   if (s.gateway_observe) return 'Reagieren ist eingestellt. Das Gateway läuft im Testprofil, darum beobachtet diese Erkennung im Moment nur.'
-  return `Reagieren ist eingestellt. Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} den Normalzustand dieser Website, darum beobachtet diese Erkennung bis dahin nur.`
+  return `Reagieren ist eingestellt. Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} den Normalzustand dieser Website, darum zeigt diese Erkennung bis dahin nur, wie sie reagiert hätte.`
 }
 
 // ------------------------------------------------------------------ one wave in one sentence
