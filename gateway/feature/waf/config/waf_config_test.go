@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 )
 
 // load does what Caddy does with the JSON of the module.
@@ -25,9 +28,9 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := WAFConfig{
-		EvalTimeoutMS: 1000, QueueWaitMS: 100,
+		EvalTimeout: caddy.Duration(time.Second), QueueWait: caddy.Duration(100 * time.Millisecond),
 		CRS:      CRSConfig{LivewireException: new(true)},
-		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), AutoUpdateIntervalS: 3600, SettlingS: new(86400)},
+		Crowdsec: CrowdsecConfig{AutoUpdate: new(true), AutoUpdateInterval: caddy.Duration(time.Hour), Settling: new(caddy.Duration(24 * time.Hour))},
 		Local:    LocalConfig{Dir: "/etc/schild/rules.d"},
 	}
 	if !reflect.DeepEqual(c, want) {
@@ -37,8 +40,8 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("in force: %+v", crs)
 	}
 	// What is written out stays, also a zero that means something.
-	c, err = load(t, `{"crs": {"livewire_exception": false}, "crowdsec": {"auto_update": false, "settling_s": 0}}`)
-	if err != nil || *c.CRS.LivewireException || *c.Crowdsec.AutoUpdate || *c.Crowdsec.SettlingS != 0 {
+	c, err = load(t, `{"crs": {"livewire_exception": false}, "crowdsec": {"auto_update": false, "settling": 0}}`)
+	if err != nil || *c.CRS.LivewireException || *c.Crowdsec.AutoUpdate || *c.Crowdsec.Settling != 0 {
 		t.Errorf("%+v %v", c, err)
 	}
 }
@@ -89,13 +92,13 @@ func TestLimits(t *testing.T) {
 		{`{"crs": {"disabled_rules": ["9421000"]}}`, "waf.crs.disabled_rules"},
 		{`{"crs": {"disabled_rules": ["942100", "942100"]}}`, "waf.crs.disabled_rules"},
 		{`{"crs": {"disabled_rules": ` + many(func(i int) string { return strconv.Itoa(900000 + i) }) + `}}`, "waf.crs.disabled_rules"},
-		{`{"crowdsec": {"auto_update_interval_s": 300}}`, ""},
-		{`{"crowdsec": {"auto_update_interval_s": 604800}}`, ""},
-		{`{"crowdsec": {"auto_update_interval_s": 299}}`, "waf.crowdsec.auto_update_interval_s"},
-		{`{"crowdsec": {"auto_update_interval_s": 604801}}`, "waf.crowdsec.auto_update_interval_s"},
-		{`{"crowdsec": {"settling_s": 2592000}}`, ""},
-		{`{"crowdsec": {"settling_s": 2592001}}`, "waf.crowdsec.settling_s"},
-		{`{"crowdsec": {"settling_s": -1}}`, "waf.crowdsec.settling_s"},
+		{`{"crowdsec": {"auto_update_interval": "300s"}}`, ""},
+		{`{"crowdsec": {"auto_update_interval": "604800s"}}`, ""},
+		{`{"crowdsec": {"auto_update_interval": "299s"}}`, "waf.crowdsec.auto_update_interval"},
+		{`{"crowdsec": {"auto_update_interval": "604801s"}}`, "waf.crowdsec.auto_update_interval"},
+		{`{"crowdsec": {"settling": "2592000s"}}`, ""},
+		{`{"crowdsec": {"settling": "2592001s"}}`, "waf.crowdsec.settling"},
+		{`{"crowdsec": {"settling": "-1s"}}`, "waf.crowdsec.settling"},
 		{`{"crowdsec": {"pin": "` + strings.Repeat("a1", 20) + `"}}`, ""},
 		{`{"crowdsec": {"pin": "` + strings.Repeat("A1", 20) + `"}}`, "waf.crowdsec.pin"},
 		{`{"crowdsec": {"pin": "main"}}`, "waf.crowdsec.pin"},

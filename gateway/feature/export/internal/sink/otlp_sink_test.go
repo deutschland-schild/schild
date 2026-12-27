@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
 )
@@ -27,10 +29,10 @@ func TestOTLPSinkRefusesRedirect(t *testing.T) {
 	defer redirector.Close()
 
 	sink, err := NewOTLPSink(config.OTLPConfig{
-		Enabled:   true,
-		Endpoint:  redirector.URL + "/v1/logs",
-		Headers:   map[string]string{"X-Api-Key": "super-secret"},
-		TimeoutMS: 2000,
+		Enabled:  true,
+		Endpoint: redirector.URL + "/v1/logs",
+		Headers:  map[string]string{"X-Api-Key": "super-secret"},
+		Timeout:  caddy.Duration(2 * time.Second),
 	}, "gw-1")
 	if err != nil {
 		t.Fatalf("NewOTLPSink: %v", err)
@@ -79,7 +81,7 @@ func TestOTLPCountsRejectedRecords(t *testing.T) {
 		`ok`: {3, false},
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(answer)) }))
-		s, err := NewOTLPSink(config.OTLPConfig{Endpoint: server.URL, TimeoutMS: 2000}, "gw-1")
+		s, err := NewOTLPSink(config.OTLPConfig{Endpoint: server.URL, Timeout: caddy.Duration(2 * time.Second)}, "gw-1")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -23,7 +23,7 @@ func TestSharedNeverRateLimited(t *testing.T) {
 func TestNoClassExceedsTheWholeLimit(t *testing.T) {
 	for _, ct := range []string{"", "image/jpeg", "application/json", "multipart/form-data", "text/plain", "application/octet-stream"} {
 		if LimitOf(Classify(ct), 1<<30, 1<<20) != 1<<20 {
-			t.Errorf("%q exceeds request_body_limit_bytes", ct)
+			t.Errorf("%q exceeds request_body_limit", ct)
 		}
 	}
 }

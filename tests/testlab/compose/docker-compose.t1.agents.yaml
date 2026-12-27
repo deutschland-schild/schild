@@ -42,7 +42,7 @@ x-app-vm: &appvm
 x-app-vm-env: &appvmenv
   SCHILD_AGENT_GATEWAY: https://schild-api:8790
   SCHILD_AGENT_GATEWAY_NAME: site-api   # node_name of schild-api (Enrolment.gateway_name)
-  SCHILD_AGENT_INTERVAL: 5m             # = servercheck.agents.interval_minutes of schild-api
+  SCHILD_AGENT_INTERVAL: 5m             # = servercheck.agents.interval of schild-api
   SCHILD_AGENT_PIN_FILE: /etc/schild-testlab/gateway.pin
   SCHILD_ALLOW_TEST_KEYS: "1"            # TEST LAB ONLY: agents with test keys (D24 preflight)
   SCHILD_LOG_FORMAT: json

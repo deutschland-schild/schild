@@ -123,5 +123,5 @@ func (m *HostInventory) agentsEnabled() bool { return m.Available() && m.setting
 func (m *HostInventory) pin() string { return m.certificatePin }
 
 func (m *HostInventory) agentInterval() time.Duration {
-	return time.Duration(m.settings.Agents.IntervalMinutes) * time.Minute
+	return time.Duration(m.settings.Agents.Interval)
 }

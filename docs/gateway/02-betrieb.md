@@ -213,11 +213,12 @@ Ab Werk nutzt Schild die mitgelieferte Datenbank DB-IP Lite. Mit einem eigenen T
 geo {
 	provider ipinfo
 	token_file /etc/schild/ipinfo.token
-	refresh_hours 24
+	auto_update_interval 1d
 }
 ```
 
-- `provider` ist `dbip` (Standard), `ipinfo` oder `maxmind`. `token_file`, `database` und `refresh_hours` gehen nur mit den beiden letzten.
+- `provider` ist `dbip` (Standard), `ipinfo` oder `maxmind`. `token_file`, `database` und `auto_update_interval` gehen nur mit den beiden letzten.
+- `auto_update_interval` ist der Abstand der Downloads, höchstens `7d`.
 - Das Token steht in einer eigenen Datei, die nur der Benutzer `schild` lesen kann. Für MaxMind steht darin `<Konto-ID>:<Lizenzschlüssel>`. Ohne `token_file` nimmt Schild die Umgebungsvariable `SCHILD_GEO_TOKEN`.
 - `db_path` nennt eine Datenbank, die du selbst ablegst (Standard: `/var/lib/schild/geo/geo.mmdb`).
 
@@ -505,10 +506,12 @@ So gehst du vor:
 | `ingress.unprotected_sites` | `schild off` im Block der Website |
 | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
 | `websites.<name>.rules` | `rules` im [Block der Website](#ein-repository-für-eine-einzelne-website-einstellen) |
-| `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path` |
-| `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | dieselben Schlüssel in `waf` |
+| `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, mit Einheit: `12.5MiB` |
+| `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path`. In `body` heißt `max_in_flight_bytes` jetzt `max_in_flight_size`, `max_waiting_bytes…` heißt `max_waiting_size…` |
+| `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, mit Einheit: `1s`, `100ms` |
+| `waf.max_concurrent_evals` | derselbe Schlüssel |
 | `waiting_page.enabled` | `hot_path.waiting_page`, `on` oder `off` |
-| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode`, `crowdsec.interval_s` heißt `auto_update_interval_s` |
+| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode`, `crowdsec.interval_s` heißt `auto_update_interval`, `crowdsec.settling_s` heißt `settling` |
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
 | `retention` | `storage.retention` |
@@ -740,7 +743,7 @@ Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für ein
 
 **Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (im Dashboard unter „Regeln“ oder mit `mode detect` im Block `waf`, `crs`). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
 
-**Regeln aus Updates:** Neue oder geänderte Regeln aus dem CrowdSec Hub erkennen zuerst nur und sperren nach einer Wartezeit von selbst (`waf.crowdsec.settling_s`, Standard 24 Stunden), wenn der Hub auf „sperren“ steht. Willst du eine Regel nicht, schaltest du sie einzeln aus.
+**Regeln aus Updates:** Neue oder geänderte Regeln aus dem CrowdSec Hub erkennen zuerst nur und sperren nach einer Wartezeit von selbst (`waf.crowdsec.settling`, Standard 24 Stunden), wenn der Hub auf „sperren“ steht. Willst du eine Regel nicht, schaltest du sie einzeln aus.
 
 **Testprofil:** Mit `profile test` sperrt Schild gar nichts, egal wie die Schalter stehen, auch nicht von Hand. Das Profil ist für Testlabore gedacht, Release-Versionen lehnen es ab.
 
@@ -760,8 +763,8 @@ waf {
 	crowdsec {
 		mode detect
 		auto_update on
-		auto_update_interval_s 3600
-		settling_s 86400
+		auto_update_interval 1h
+		settling 1d
 	}
 	local {
 		mode block
@@ -772,7 +775,7 @@ waf {
 
 - `mode` ist `off` (aus), `detect` (nur erkennen) oder `block` (sperren).
 - `paranoia_level` ist die Strenge des Core Rule Sets, 1 bis 4. `inbound_anomaly_threshold` sind die Punkte, ab denen es sperrt.
-- `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `auto_update_interval_s` ist der Abstand der Update-Prüfungen, `settling_s` die Wartezeit, bis Regeln aus Updates sperren, beides in Sekunden.
+- `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `auto_update_interval` ist der Abstand der Update-Prüfungen, `settling` die Wartezeit, bis Regeln aus Updates sperren.
 - `dir` ist der Ordner mit deinen eigenen Regeln. Schild liest `*.conf` in der Reihenfolge der Dateinamen.
 - `disabled_rules` schaltet in jedem Repository einzelne Regeln aus. Es nimmt Nummern wie `942100`, beim CrowdSec Hub Namen wie `crowdsecurity/vpatch-CVE-2026-1207`, mehrere in einer Zeile.
 
@@ -1096,13 +1099,13 @@ export {
 	ip_mode truncated
 	queue_size 8192
 	batch_size 500
-	flush_interval_ms 1000
+	flush_interval 1s
 	otlp https://logs.example.internal/insert/opentelemetry/v1/logs {
 		bearer_token_file /etc/schild/otlp.token
 		headers {
 			AccountID 0
 		}
-		timeout_ms 5000
+		timeout 5s
 		resource_attributes {
 			deployment.environment prod
 		}
@@ -1111,7 +1114,7 @@ export {
 		subject_prefix schild
 		jetstream off
 		creds_file /etc/schild/nats.creds
-		timeout_ms 5000
+		timeout 5s
 	}
 }
 ```

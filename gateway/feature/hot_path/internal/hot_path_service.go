@@ -145,9 +145,9 @@ func (s *HotPathService) Ready() bool { return s.state.Gate.Ready() }
 
 func (s *HotPathService) MemoryLimit() int64 { return s.state.memory.Limit }
 
-func (s *HotPathService) BodyLimit() int64 { return s.settings.RequestBodyLimitBytes }
+func (s *HotPathService) BodyLimit() int64 { return s.settings.RequestBodyLimit }
 
-func (s *HotPathService) TempSpaceBytes() int64 { return s.settings.Body.MaxInFlightBytes }
+func (s *HotPathService) TempSpaceBytes() int64 { return s.settings.Body.MaxInFlightSize }
 
 func (s *HotPathService) RequestCounts(now time.Time) hot_path.RequestCounts {
 	return s.state.Gate.RequestCounts(now)

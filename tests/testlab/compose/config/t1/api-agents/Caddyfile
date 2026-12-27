@@ -20,8 +20,8 @@
 			keep_reports 30
 			agents 0.0.0.0:8790 {
 				tls /run/schild/agent-tls/cert.pem /run/schild/agent-tls/key.pem
-				interval_minutes 5
-				enrolment_code_minutes 30
+				interval 5m
+				enrolment_code_lifetime 30m
 				key test-agent-a {
 					public_key ed25519:k4Jo2i0t1jM/ypQ8qdG7m7mjuj/vAt6SWtdc0tTr3RM=
 					hostname smoke-agent-a
@@ -35,10 +35,10 @@
 		}
 		metrics 0.0.0.0:9101
 		hot_path {
-			request_body_limit_bytes 13107200
+			request_body_limit 12.5MiB
 		}
 		waf {
-			eval_timeout_ms 1000
+			eval_timeout 1s
 		}
 		storage {
 			retention {

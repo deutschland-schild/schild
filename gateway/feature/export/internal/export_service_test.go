@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
@@ -103,17 +104,17 @@ func TestOTLPSink(t *testing.T) {
 
 	on := true
 	cfg := config.ExportConfig{
-		Streams:         config.StreamsConfig{Events: &on, Requests: true},
-		IPMode:          config.IPTruncated,
-		QueueSize:       64,
-		BatchSize:       10,
-		FlushIntervalMS: 100,
+		Streams:       config.StreamsConfig{Events: &on, Requests: true},
+		IPMode:        config.IPTruncated,
+		QueueSize:     64,
+		BatchSize:     10,
+		FlushInterval: caddy.Duration(100 * time.Millisecond),
 		OTLP: config.OTLPConfig{
 			Enabled:            true,
 			Endpoint:           srv.URL + "/insert/opentelemetry/v1/logs",
 			BearerTokenFile:    tokFile,
 			Headers:            map[string]string{"AccountID": "42"},
-			TimeoutMS:          2000,
+			Timeout:            caddy.Duration(2 * time.Second),
 			ResourceAttributes: map[string]string{"deployment.environment": "prod"},
 		},
 	}
@@ -221,11 +222,11 @@ func (b *blockingSink) Close() error { return nil }
 func TestExporterNonBlockingOverflow(t *testing.T) {
 	on := true
 	cfg := config.ExportConfig{
-		Streams:         config.StreamsConfig{Events: &on},
-		IPMode:          config.IPNone,
-		QueueSize:       4,
-		BatchSize:       2,
-		FlushIntervalMS: 100,
+		Streams:       config.StreamsConfig{Events: &on},
+		IPMode:        config.IPNone,
+		QueueSize:     4,
+		BatchSize:     2,
+		FlushInterval: caddy.Duration(100 * time.Millisecond),
 	}
 	m := metrics.NewMetrics()
 	bs := &blockingSink{name: "slow", block: make(chan struct{})}
@@ -265,15 +266,15 @@ func TestOTLPErrorStatusCountsErrorAndDrop(t *testing.T) {
 
 	on := true
 	cfg := config.ExportConfig{
-		Streams:         config.StreamsConfig{Events: &on},
-		IPMode:          config.IPNone,
-		QueueSize:       16,
-		BatchSize:       10,
-		FlushIntervalMS: 100,
+		Streams:       config.StreamsConfig{Events: &on},
+		IPMode:        config.IPNone,
+		QueueSize:     16,
+		BatchSize:     10,
+		FlushInterval: caddy.Duration(100 * time.Millisecond),
 		OTLP: config.OTLPConfig{
-			Enabled:   true,
-			Endpoint:  srv.URL + "/v1/logs",
-			TimeoutMS: 2000,
+			Enabled:  true,
+			Endpoint: srv.URL + "/v1/logs",
+			Timeout:  caddy.Duration(2 * time.Second),
 		},
 	}
 	d, err := NewExportService(cfg, "gw-1", nil)

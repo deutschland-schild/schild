@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
@@ -129,7 +131,7 @@ func newHarness(t *testing.T, providerName string, databases []string) *harness 
 	if err := os.WriteFile(tokFile, []byte(tok+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	g := config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: providerName, TokenFile: tokFile, Database: databases, RefreshHours: 24}
+	g := config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: providerName, TokenFile: tokFile, Database: databases, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
 	var err error
 	var u *databaseUpdater
 	h.db, u, err = openConfiguredDatabase(g, slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -488,7 +490,7 @@ func TestFallbackToBundled(t *testing.T) {
 	if err := WriteFixture(bundled); err != nil {
 		t.Fatal(err)
 	}
-	db, u, err := openConfiguredDatabase(config.GeoConfig{DBPath: bundled, Provider: cgeo.IPInfo, Database: []string{"ipinfo_lite"}, RefreshHours: 24}, nil)
+	db, u, err := openConfiguredDatabase(config.GeoConfig{DBPath: bundled, Provider: cgeo.IPInfo, Database: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}, nil)
 	if err != nil || u == nil {
 		t.Fatal(err)
 	}

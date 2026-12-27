@@ -88,8 +88,8 @@
         "content_type": { "description": "The Content-Type header value; absent: none sent.", "type": "string", "maxLength": 256 },
         "content_types": { "description": "D44: every Content-Type value of a request that sent the header more than once. Wins over content_type.", "type": "array", "minItems": 2, "maxItems": 8, "items": { "type": "string", "maxLength": 256 } },
         "bytes": { "description": "The declared length, or what was read so far.", "$ref": "#/$defs/bytes" },
-        "raw_limit_bytes": { "description": "hot_path.raw_body_limit_bytes.", "type": "integer", "minimum": 1024, "maximum": 134217728 },
-        "body_limit_bytes": { "description": "hot_path.request_body_limit_bytes.", "type": "integer", "minimum": 1024, "maximum": 134217728 }
+        "raw_limit_bytes": { "description": "hot_path.raw_body_limit.", "type": "integer", "minimum": 1024, "maximum": 134217728 },
+        "body_limit_bytes": { "description": "hot_path.request_body_limit.", "type": "integer", "minimum": 1024, "maximum": 134217728 }
       }
     },
     "waiting": {
@@ -107,7 +107,7 @@
       "required": ["op", "memory_bytes"],
       "properties": {
         "op": { "const": "waiting_limit" },
-        "configured_bytes": { "description": "hot_path.body.max_waiting_bytes; absent: derived.", "type": "integer", "minimum": 1048576, "maximum": 1099511627776 },
+        "configured_bytes": { "description": "hot_path.body.max_waiting_size; absent: derived.", "type": "integer", "minimum": 1048576, "maximum": 1099511627776 },
         "memory_bytes": { "description": "Memory of the container or machine, GOMEMLIMIT when the operator set it; 0: unknown.", "$ref": "#/$defs/bytes" }
       }
     },

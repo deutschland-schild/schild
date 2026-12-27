@@ -153,7 +153,7 @@ func (b *BodyGuard) Read(p []byte) (int, error) {
 			b.meter.add(time.Since(b.start).Milliseconds(), int64(n))
 		}
 		if b.hold(bodylimit.Held(b.class, int64(n))) > b.max {
-			// Over max_in_flight_bytes: this body ends with the answer of a
+			// Over max_in_flight_size: this body ends with the answer of a
 			// full gateway, and its bytes go when its transaction closes.
 			b.busy = true
 			b.Finish()

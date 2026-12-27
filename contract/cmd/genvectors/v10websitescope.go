@@ -55,7 +55,7 @@ func genWebsiteScope(g *gen) {
 	g.retire(c, true) // scope-distributed (behaviour is not in the settings of this contract)
 	g.retire(c, true) // scope-distributed-below (behaviour is not in the settings of this contract)
 	g.retire(c, true) // scope-behaviour (behaviour is not in the settings of this contract)
-	ok("scope-body-limit", "Limits of the requests.", scope("hot_path.request_body_limit_bytes"))
+	ok("scope-body-limit", "Limits of the requests.", scope("hot_path.request_body_limit"))
 	g.retire(c, true) // scope-storage (storage.path is data_dir now)
 	g.retire(c, true) // scope-cluster (its settings lie in the JSON of Caddy, RFC-0153)
 	ok("scope-node-name", "A key at the top.", scope("node_name"))

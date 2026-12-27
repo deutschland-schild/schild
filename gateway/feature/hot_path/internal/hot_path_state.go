@@ -52,7 +52,7 @@ func NewHotPathState(c modules.SchildCore, settings config.HotPathConfig, resolv
 	s := &HotPathState{memory: mem, metrics: metrics.NoMetrics.Metrics(), dataDir: c.DataDir, log: c.Log, loops: background_loops.BackgroundLoops{Log: c.Log}}
 	bodies, requests := bodyLimits(settings, mem, c.Log)
 	s.Connections = s.newConnectionLimits(c, settings.Connections, requests)
-	s.Gate = request_path.New(request_path.Settings{Mode: c.GatewayMode, Limits: hard_limits.Limits{Body: settings.RequestBodyLimitBytes, Raw: settings.RawBodyLimitBytes, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
+	s.Gate = request_path.New(request_path.Settings{Mode: c.GatewayMode, Limits: hard_limits.Limits{Body: settings.RequestBodyLimit, Raw: settings.RawBodyLimit, Args: hard_limits.DefaultLimits.Args, JSONDepth: hard_limits.DefaultLimits.JSONDepth},
 		Body: bodies, Requests: requests, Resolver: resolver})
 	s.Gate.Metrics = s.metrics
 	s.Gate.Log = c.Log

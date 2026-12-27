@@ -47,8 +47,8 @@ func TestExportDefaults(t *testing.T) {
 	if s.BatchSize != DefaultBatchSize {
 		t.Fatalf("batch_size = %d, want %d", s.BatchSize, DefaultBatchSize)
 	}
-	if s.FlushIntervalMS != defaultFlushIntervalMS {
-		t.Fatalf("flush_interval_ms = %d, want %d", s.FlushIntervalMS, defaultFlushIntervalMS)
+	if s.FlushInterval != DefaultFlushInterval {
+		t.Fatalf("flush_interval = %d, want %d", s.FlushInterval, DefaultFlushInterval)
 	}
 	if s.NATS.SubjectPrefix != DefaultSubjectPrefix {
 		t.Fatalf("nats.subject_prefix = %q, want %q", s.NATS.SubjectPrefix, DefaultSubjectPrefix)
@@ -63,7 +63,7 @@ streams:
 ip_mode: full
 queue_size: 4096
 batch_size: 250
-flush_interval_ms: 500
+flush_interval: 500ms
 otlp:
   enabled: true
   endpoint: https://logs.example.internal/insert/opentelemetry/v1/logs
@@ -71,7 +71,7 @@ otlp:
   headers:
     AccountID: "0"
     ProjectID: "0"
-  timeout_ms: 3000
+  timeout: 3000ms
   resource_attributes:
     deployment.environment: prod
 nats:
@@ -82,7 +82,7 @@ nats:
   subject_prefix: schild.prod
   jetstream: true
   creds_file: /etc/schild/nats.creds
-  timeout_ms: 4000
+  timeout: 4000ms
 `
 	s, err := parse(yml)
 	if err != nil {
@@ -244,9 +244,9 @@ func TestExportRejectsValuesOutOfRange(t *testing.T) {
 		"ip_mode":                       "ip_mode: half",
 		"queue_size":                    "queue_size: 63",
 		"batch_size":                    "batch_size: 5001",
-		"flush_interval_ms":             "flush_interval_ms: 99",
-		"otlp.timeout_ms":               "otlp: {timeout_ms: 499}",
-		"nats.timeout_ms":               "nats: {timeout_ms: 60001}",
+		"flush_interval":                "flush_interval: 99ms",
+		"otlp.timeout":                  "otlp: {timeout: 499ms}",
+		"nats.timeout":                  "nats: {timeout: 60001ms}",
 		"otlp.endpoint":                 "otlp: {endpoint: http://" + long + "}",
 		"otlp.basic_auth.username":      "otlp: {basic_auth: {username: " + long + "}}",
 		"otlp.basic_auth.password_file": "otlp: {basic_auth: {password_file: pass}}",
@@ -264,7 +264,7 @@ func TestExportRejectsValuesOutOfRange(t *testing.T) {
 			t.Errorf("%s: %v, want an error that names %s", yml, err, key)
 		}
 	}
-	if _, err := parse("{queue_size: 64, batch_size: 1, flush_interval_ms: 100, otlp: {timeout_ms: 500}, nats: {timeout_ms: 60000}}"); err != nil {
+	if _, err := parse("{queue_size: 64, batch_size: 1, flush_interval: 100ms, otlp: {timeout: 500ms}, nats: {timeout: 60000ms}}"); err != nil {
 		t.Errorf("the limits themselves: %v", err)
 	}
 }

@@ -64,6 +64,7 @@ var librariesOfFeatures = []string{
 	"internal/lib/problem",
 	"internal/lib/ratelog",
 	"internal/lib/redact",
+	"internal/lib/size_settings",
 	"internal/lib/tlslisten",
 	"internal/lib/uaclass",
 	"internal/lib/useragent",

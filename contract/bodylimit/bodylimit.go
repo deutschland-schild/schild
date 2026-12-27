@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
-// Defaults of the settings hot_path.body and hot_path.raw_body_limit_bytes.
+// Defaults of the settings hot_path.body and hot_path.raw_body_limit.
 const (
 	DefaultMaxPerClient     = 8
 	DefaultMaxPerNetwork    = 32
@@ -56,7 +56,7 @@ const (
 )
 
 // MultipartWeight: a multipart body counts this many times against
-// max_in_flight_bytes, because it lies on disk twice while Coraza copies its
+// max_in_flight_size, because it lies on disk twice while Coraza copies its
 // file parts.
 const MultipartWeight = 2
 
@@ -87,7 +87,7 @@ const (
 	WaitingSendBytes       = int64(384) << 10
 )
 
-// hot_path.body.max_waiting_bytes when the config does not set it: 1/WaitingShare
+// hot_path.body.max_waiting_size when the config does not set it: 1/WaitingShare
 // of the memory, between MinWaitingBytes and MaxWaitingBytes;
 // FallbackWaitingBytes when the memory is unknown.
 const (
@@ -171,7 +171,7 @@ const (
 	CodeRequestBusy  = "request_busy"
 	// CodeBodyRead: reading the body failed and the client is still there.
 	CodeBodyRead = "body_read_error"
-	// CodeTooLarge is the existing limit code of request_body_limit_bytes.
+	// CodeTooLarge is the existing limit code of request_body_limit.
 	CodeTooLarge = "body_too_large"
 	// CodeClientGone: the client left while its body was read. No answer, no
 	// incident, no event, only a counter (E10).
@@ -577,20 +577,20 @@ func CheckConnections(perClient, perNetwork, maxOpen int) string {
 }
 
 // CheckConfig is the semantic check of hot_path.body: the limits nest, and one
-// multipart body of the largest size fits max_in_flight_bytes. maxInFlight and
+// multipart body of the largest size fits max_in_flight_size. maxInFlight and
 // maxWaiting 0: derived. It returns "" or the problem.
 func CheckConfig(perClient, perNetwork, maxInFlight int, maxBytes, bodyLimit, waitClient, waitNetwork, maxWaiting int64) string {
 	switch {
 	case waitClient > waitNetwork:
-		return "hot_path.body.max_waiting_bytes_per_client above max_waiting_bytes_per_network"
+		return "hot_path.body.max_waiting_size_per_client above max_waiting_size_per_network"
 	case maxWaiting != 0 && waitNetwork > maxWaiting:
-		return "hot_path.body.max_waiting_bytes_per_network above max_waiting_bytes"
+		return "hot_path.body.max_waiting_size_per_network above max_waiting_size"
 	case perClient > perNetwork:
 		return "hot_path.body.max_per_client above max_per_network"
 	case maxInFlight != 0 && perNetwork > maxInFlight:
 		return "hot_path.body.max_per_network above max_in_flight"
 	case maxBytes < bodyLimit*MultipartWeight:
-		return "hot_path.body.max_in_flight_bytes below twice request_body_limit_bytes"
+		return "hot_path.body.max_in_flight_size below twice request_body_limit"
 	}
 	return ""
 }
@@ -625,7 +625,7 @@ func LargeInFlightLimit(configured int, memoryBytes int64) int {
 	return max(int(memoryBytes*LargeInFlightPerGiB/gib), MinLargeInFlight)
 }
 
-// WaitingLimit is the effective max_waiting_bytes: the configured value, else
+// WaitingLimit is the effective max_waiting_size: the configured value, else
 // derived from memoryBytes (0: unknown).
 func WaitingLimit(configured, memoryBytes int64) int64 {
 	if configured > 0 {
@@ -685,8 +685,8 @@ func ClassifyValues(values []string) string {
 	return Classify("")
 }
 
-// LimitOf is the size limit of a body of class: request_body_limit_bytes, for
-// raw bodies at most raw_body_limit_bytes.
+// LimitOf is the size limit of a body of class: request_body_limit, for
+// raw bodies at most raw_body_limit.
 func LimitOf(class string, rawLimit, bodyLimit int64) int64 {
 	if class == BodyRaw && rawLimit < bodyLimit {
 		return rawLimit
@@ -707,7 +707,7 @@ func CheckSize(class string, n, rawLimit, bodyLimit int64) string {
 }
 
 // Held is what read bytes of a body of class count against
-// max_in_flight_bytes.
+// max_in_flight_size.
 func Held(class string, read int64) int64 {
 	if class == BodyMultipart {
 		return read * MultipartWeight

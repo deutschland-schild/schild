@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -108,7 +109,7 @@ func newExportServiceWithSinks(cfg config.ExportConfig, gatewayName string, m *m
 			sink:          s,
 			queue:         make(chan export_record.ExportRecord, queueSize),
 			maxBatchSize:  batchSize,
-			flushInterval: cfg.FlushInterval(),
+			flushInterval: time.Duration(cmp.Or(cfg.FlushInterval, config.DefaultFlushInterval)),
 			metrics:       m,
 			log:           log,
 		})

@@ -20,16 +20,16 @@ A request **has a body** when its declared length is above 0 or unknown (chunked
 | `hot_path.body.max_per_network` | 32 | bodies being read per IPv4 /24 and IPv6 /48 |
 | `hot_path.body.max_in_flight` | absent: 512 per GiB of memory, at least 64, at most 65536, 1024 when the memory is unknown (op `in_flight`) | bodies being read on the gateway |
 | `hot_path.body.max_large_in_flight` | absent: 128 per GiB of memory, at least 16, at most 16384, 256 when the memory is unknown (op `large_in_flight`) | large bodies being read on the gateway: declared over 128 KiB, or of unknown length (D45) |
-| `hot_path.body.max_in_flight_bytes` | 4 GiB | held bytes of the gateway, section 2 |
-| `hot_path.body.max_waiting_bytes_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
-| `hot_path.body.max_waiting_bytes_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
-| `hot_path.body.max_waiting_bytes` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
+| `hot_path.body.max_in_flight_size` | 4 GiB | held bytes of the gateway, section 2 |
+| `hot_path.body.max_waiting_size_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
+| `hot_path.body.max_waiting_size_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
+| `hot_path.body.max_waiting_size` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
 
 Memory is what `gateway/feature/hot_path/internal/admission/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
 
 Net classes `cgnat` and `mobile` get four times the client and network limits (`SharedFactor`, as for the evaluation slots), so 32 and 128 by default. `tor` keeps the plain limits. Without a valid client address only the gateway-wide limits apply.
 
-Semantic checks of the settings (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_in_flight` when set, `max_in_flight_bytes >= 2 × request_body_limit_bytes`, `max_waiting_bytes_per_client <= max_waiting_bytes_per_network`, `max_waiting_bytes_per_network <= max_waiting_bytes` when set.
+Semantic checks of the settings (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_in_flight` when set, `max_in_flight_size >= 2 × request_body_limit`, `max_waiting_size_per_client <= max_waiting_size_per_network`, `max_waiting_size_per_network <= max_waiting_size` when set.
 
 **Decision** (op `admit`), first match wins, so a client over its share gets its own answer whatever else is full:
 
@@ -39,7 +39,7 @@ Semantic checks of the settings (code `config`): `max_per_client <= max_per_netw
 | client at its waiting bytes | `body_waiting_share`, scope `client` | same | same | same |
 | network at its limit of bodies being read | `body_client_share`, scope `network` | same | same | same |
 | network at its waiting bytes | `body_waiting_share`, scope `network` | same | same | same |
-| `max_in_flight` reached, for a large body `max_large_in_flight`, held bytes at `max_in_flight_bytes`, waiting bytes at `max_waiting_bytes`, or memory pressure (section 2b) | `body_busy`, scope `gateway` | 503 | waiting page or problem | `fail_closed` + `body_busy` |
+| `max_in_flight` reached, for a large body `max_large_in_flight`, held bytes at `max_in_flight_size`, waiting bytes at `max_waiting_size`, or memory pressure (section 2b) | `body_busy`, scope `gateway` | 503 | waiting page or problem | `fail_closed` + `body_busy` |
 
 The limits apply to every request the gate reads a body for, also to the allowlist level `no_block`, as all hard limits do.
 
@@ -56,7 +56,7 @@ None of these answers writes an incident. Events follow "requests stopped by a r
 
 ## 2. Held bytes
 
-`max_in_flight_bytes` bounds memory and temp space together. **Waiting bytes** (below) bound the memory on their own, because 4 GiB of held bytes mean nothing to a gateway with 2 GiB of memory.
+`max_in_flight_size` bounds memory and temp space together. **Waiting bytes** (below) bound the memory on their own, because 4 GiB of held bytes mean nothing to a gateway with 2 GiB of memory.
 
 Held bytes:
 
@@ -154,15 +154,15 @@ Op `size`. The class comes from the `Content-Type` value before the first `;`, r
 
 | Class | Media types | Limit |
 | --- | --- | --- |
-| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `hot_path.request_body_limit_bytes` |
-| `multipart` | `multipart/form-data`, nothing else | `hot_path.request_body_limit_bytes` |
-| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `hot_path.raw_body_limit_bytes` (default 128 KiB), at most `request_body_limit_bytes` |
+| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `hot_path.request_body_limit` |
+| `multipart` | `multipart/form-data`, nothing else | `hot_path.request_body_limit` |
+| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `hot_path.raw_body_limit` (default 128 KiB), at most `request_body_limit` |
 
-**Only a form is multipart (D44).** Coraza parses a body as multipart only for this media type, and CRS reads any other body as text. So only this class counts as a cheap file in the cost estimate; every other body counts as text whole, under its class limit. Coraza's own test is a prefix (`multipart/form-data-x`): its parser runs there, here the class stays `raw`, which is stricter, never freer. A form that Go or Coraza cannot read (no or empty `boundary`, a broken or doubled parameter, a comma after the type) is `body_unparseable` before phase 2. `multipart/mixed` and `multipart/related` have real uses (batch APIs), and an application that takes them raises `raw_body_limit_bytes` as for any raw upload.
+**Only a form is multipart (D44).** Coraza parses a body as multipart only for this media type, and CRS reads any other body as text. So only this class counts as a cheap file in the cost estimate; every other body counts as text whole, under its class limit. Coraza's own test is a prefix (`multipart/form-data-x`): its parser runs there, here the class stays `raw`, which is stricter, never freer. A form that Go or Coraza cannot read (no or empty `boundary`, a broken or doubled parameter, a comma after the type) is `body_unparseable` before phase 2. `multipart/mixed` and `multipart/related` have real uses (batch APIs), and an application that takes them raises `raw_body_limit` as for any raw upload.
 
 Over the limit: 413 in every mode, `raw_body_too_large` for a raw body under the whole limit, `body_too_large` as today above it. Checked against the declared length in `Precheck` and against the bytes read while streaming. An incident as for `body_too_large`.
 
-Below the limit a raw body is inspected as it was. Until declared upload routes exist, an application with larger raw uploads raises `raw_body_limit_bytes` after its access logs were checked (D23).
+Below the limit a raw body is inspected as it was. Until declared upload routes exist, an application with larger raw uploads raises `raw_body_limit` after its access logs were checked (D23).
 
 ## 4. Client gone
 
@@ -225,4 +225,4 @@ These change no wire format, key or code, and are part of the P0 list:
 
 ## 10. Next, not in this version
 
-P1: a share of held bytes per client (one address can still fill `max_in_flight_bytes` with bodies on disk, and then every upload gets `body_busy`), enforcing the minimum rate and `max_duration_s` (408 `body_too_slow`), HTTP/3 back on, `text_body_limit_bytes`, declared upload routes with head inspection, dashboard tile, agent `body_status`, hints, event fields `body_inspection` and `upload_route`, the overlay `TrafficCounters.bodies_aborted_by`. P2: evicting the slowest body, checking the first bytes of raw uploads, upload rate limits per route.
+P1: a share of held bytes per client (one address can still fill `max_in_flight_size` with bodies on disk, and then every upload gets `body_busy`), enforcing the minimum rate and `max_duration_s` (408 `body_too_slow`), HTTP/3 back on, `text_body_limit_bytes`, declared upload routes with head inspection, dashboard tile, agent `body_status`, hints, event fields `body_inspection` and `upload_route`, the overlay `TrafficCounters.bodies_aborted_by`. P2: evicting the slowest body, checking the first bytes of raw uploads, upload rate limits per route.

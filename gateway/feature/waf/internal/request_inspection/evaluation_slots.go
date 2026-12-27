@@ -77,7 +77,7 @@ const (
 	defaultHeavyQuery    = 4 << 10
 	DefaultMemBudget     = 1 << 30
 	defaultBodyAllowance = 4 * time.Millisecond
-	defaultMaxBudget     = 10 * time.Second // the schema maximum of waf.eval_timeout_ms
+	defaultMaxBudget     = 10 * time.Second // the schema maximum of waf.eval_timeout
 	// sharedFactor multiplies PerClient for a cgnat or mobile address.
 	sharedFactor = 4
 )

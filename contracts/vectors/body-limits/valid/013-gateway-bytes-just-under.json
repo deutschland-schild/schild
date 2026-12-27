@@ -1,6 +1,6 @@
 {
   "contract": "body-limits",
-  "description": "D41: one byte under max_in_flight_bytes: admitted. Declared lengths are not reserved.",
+  "description": "D41: one byte under max_in_flight_size: admitted. Declared lengths are not reserved.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

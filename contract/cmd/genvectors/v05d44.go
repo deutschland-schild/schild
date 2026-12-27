@@ -38,7 +38,7 @@ func genBodyLimitsWaiting(g *gen) {
 	ok("waiting-client-just-under", "D44: one byte under the share: admitted.", adm(64*mib-1, 64*mib-1, 64*mib-1, "residential", true, 0), in)
 	ok("waiting-client-share", "D44: a client at its share of waiting bytes: 429 body_waiting_share, whatever it sends now.", adm(64*mib, 64*mib, 64*mib, "residential", true, 1), r429("client", 6))
 	ok("waiting-network-share", "D44: a network at its share: 429, scope network.", adm(0, 256*mib, 256*mib, "business", true, 3), r429("network", 8))
-	ok("waiting-gateway-full", "D44: the gateway at max_waiting_bytes: 503 body_busy for a client within its share.", adm(0, 0, 512*mib, "residential", true, 0), r503("body_busy", "gateway"))
+	ok("waiting-gateway-full", "D44: the gateway at max_waiting_size: 503 body_busy for a client within its share.", adm(0, 0, 512*mib, "residential", true, 0), r503("body_busy", "gateway"))
 	ok("waiting-cgnat-factor", "D44: cgnat counts four times: 255 MiB of 256 MiB, admitted.", adm(255*mib, 255*mib, 255*mib, "cgnat", true, 0), in)
 	ok("waiting-cgnat-share", "D44: cgnat at its share: 503 with the waiting page, never 429 (D29).", adm(256*mib, 256*mib, 256*mib, "cgnat", true, 0), r503("body_waiting_share", "client"))
 	ok("waiting-tor-share", "D44: tor keeps the plain share, but gets 503, never 429.", adm(64*mib, 64*mib, 64*mib, "tor", true, 0), r503("body_waiting_share", "client"))

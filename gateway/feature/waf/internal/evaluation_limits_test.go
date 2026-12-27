@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract/config"
 	waf_config "github.com/deutschland-schild/schild/gateway/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal/request_inspection"
@@ -27,14 +29,14 @@ func TestEvalLimitsFromEnv(t *testing.T) {
 	}
 }
 
-// waf.max_concurrent_evals and waf.queue_wait_ms (v0.4 addendum) set the
+// waf.max_concurrent_evals and waf.queue_wait (v0.4 addendum) set the
 // slots; the test lab's environment variables win over them.
 func TestEvalLimitsFromConfig(t *testing.T) {
 	t.Parallel()
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	cfg := waf_config.WAFConfig{}
 	cfg.MaxConcurrentEvals = 8
-	cfg.QueueWaitMS = 250
+	cfg.QueueWait = caddy.Duration(250 * time.Millisecond)
 	l, err := evalLimits(cfg, env(nil), false)
 	if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 250*time.Millisecond {
 		t.Fatalf("config: %+v %v", l, err)
@@ -76,7 +78,7 @@ func TestEvalLimitsReleaseIgnoresEnv(t *testing.T) {
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	cfg := waf_config.WAFConfig{}
 	cfg.MaxConcurrentEvals = 8
-	cfg.QueueWaitMS = 250
+	cfg.QueueWait = caddy.Duration(250 * time.Millisecond)
 	for _, e := range []map[string]string{{"SCHILD_WAF_MAX_EVALS": "3", "SCHILD_WAF_QUEUE_WAIT_MS": "40"}, {"SCHILD_WAF_MAX_EVALS": "x"}} {
 		l, err := evalLimits(cfg, env(e), true)
 		if err != nil || l.MaxConcurrent != 8 || l.QueueWait != 250*time.Millisecond {

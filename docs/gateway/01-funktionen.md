@@ -62,7 +62,7 @@ Was sich nicht prüfen lässt, erreicht deine Anwendung nie, egal wie die Schalt
 | mehr als 1000 Parameter, JSON tiefer als 64 Ebenen oder kaputtes JSON | 400 |
 | Query über 32 KiB, mehr als 100 Header oder 64 KiB Header, mehr als 150 Cookies | 400 |
 | Pfad und Query zusammen über 40 KiB | 414 |
-| Body ohne Text- oder Formularformat (z. B. ein Datei-Upload per `PUT`) über 128 KiB, `waf.raw_body_limit_bytes` | 413 |
+| Body ohne Text- oder Formularformat (z. B. ein Datei-Upload per `PUT`) über 128 KiB, `waf.raw_body_limit` | 413 |
 
 ## Regeln
 
@@ -98,7 +98,7 @@ Die öffentlichen virtuellen Patches aus dem CrowdSec Hub sind rund 200 Regeln g
 
 Eigene Regeln legst du als `*.conf` in SecLang (der Regelsprache von ModSecurity und Coraza) im Verzeichnis `waf.local.dir` ab (Standard: `/etc/schild/rules.d`). `schild rules sync local` oder ein `SIGHUP` an den Prozess lädt sie ohne Neustart neu. Lässt sich eine Datei nicht laden, bleiben die bisherigen Regeln aktiv und der Befehl nennt den Fehler. Die Nummernbereiche der anderen Repositories sind für eigene Regeln gesperrt.
 
-Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`request_body_limit_bytes`, `raw_body_limit_bytes` und `body` beim Modul `hot_path`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
+Zwei Einstellungen steuert Schild selbst; eigene Regeln können sie nicht überschreiben: ob ein Repository nur erkennt oder sperrt (über den jeweiligen Schalter) und wie viel vom Request-Body gelesen wird (`request_body_limit`, `raw_body_limit` und `body` beim Modul `hot_path`). `SecRuleEngine`, `SecRequestBodyAccess`, die `SecRequestBodyLimit`-Direktiven sowie `ctl:ruleEngine`, `ctl:requestBodyAccess` und `ctl:requestBodyLimit` lehnt Schild deshalb ab. Dasselbe gilt für `Include`, weil Schild jede Regel einzeln prüft und alle eigenen Regeln im Regelverzeichnis liegen müssen. Soll ein Pfad vom Core Rule Set ausgenommen sein (etwa ein Webhook), geht das über `ctl:ruleRemoveByTag=OWASP_CRS`:
 
 ```
 SecRule REQUEST_URI "@beginsWith /webhook" "id:1001,phase:1,pass,nolog,ctl:ruleRemoveByTag=OWASP_CRS"
@@ -126,7 +126,7 @@ Trifft eine Regel nur auf einem Feld echte Eingaben, ist eine [Ausnahme](#ausnah
 
 ### Regeln aus Updates
 
-Regeln, die ein Repository im laufenden Betrieb bekommt, wirken nicht sofort. Heute sind das nur neue oder geänderte Regeln aus dem CrowdSec Hub. Sie erkennen zuerst nur und sperren nach einer Wartezeit von selbst (Standard 24 Stunden, `waf.crowdsec.settling_s`), wenn das Repository auf „Sperren“ steht. Willst du eine Regel nicht, schaltest du sie [einzeln aus](#einzelne-regeln-ausschalten). Eine Freigabe für jede einzelne Regel gibt es nicht mehr: Wer vorsichtig sein will, lässt den CrowdSec Hub auf „Erkennen“.
+Regeln, die ein Repository im laufenden Betrieb bekommt, wirken nicht sofort. Heute sind das nur neue oder geänderte Regeln aus dem CrowdSec Hub. Sie erkennen zuerst nur und sperren nach einer Wartezeit von selbst (Standard 24 Stunden, `waf.crowdsec.settling`), wenn das Repository auf „Sperren“ steht. Willst du eine Regel nicht, schaltest du sie [einzeln aus](#einzelne-regeln-ausschalten). Eine Freigabe für jede einzelne Regel gibt es nicht mehr: Wer vorsichtig sein will, lässt den CrowdSec Hub auf „Erkennen“.
 
 ### Ausnahmen
 

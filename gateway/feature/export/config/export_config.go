@@ -13,8 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // ExportConfig says what this gateway sends of its own events and requests, and where
@@ -25,13 +28,13 @@ import (
 //
 // A change needs a reload.
 type ExportConfig struct {
-	Streams         StreamsConfig `json:"streams"`
-	IPMode          string        `json:"ip_mode"`
-	QueueSize       int           `json:"queue_size"`
-	BatchSize       int           `json:"batch_size"`
-	FlushIntervalMS int           `json:"flush_interval_ms"`
-	OTLP            OTLPConfig    `json:"otlp"`
-	NATS            NATSConfig    `json:"nats"`
+	Streams       StreamsConfig  `json:"streams"`
+	IPMode        string         `json:"ip_mode"`
+	QueueSize     int            `json:"queue_size"`
+	BatchSize     int            `json:"batch_size"`
+	FlushInterval caddy.Duration `json:"flush_interval"`
+	OTLP          OTLPConfig     `json:"otlp"`
+	NATS          NATSConfig     `json:"nats"`
 }
 
 // StreamsConfig selects which local streams are exported.
@@ -49,11 +52,11 @@ const (
 
 // Defaults of what is not set.
 const (
-	DefaultQueueSize       = 8192
-	DefaultBatchSize       = 500
-	defaultFlushIntervalMS = 1000
-	defaultTimeoutMS       = 5000
-	DefaultSubjectPrefix   = "schild"
+	DefaultQueueSize     = 8192
+	DefaultBatchSize     = 500
+	DefaultFlushInterval = caddy.Duration(time.Second)
+	DefaultTimeout       = caddy.Duration(5 * time.Second)
+	DefaultSubjectPrefix = "schild"
 )
 
 // OTLPConfig configures the OpenTelemetry OTLP/HTTP JSON (gzip) logs sink.
@@ -63,7 +66,7 @@ type OTLPConfig struct {
 	BearerTokenFile    string            `json:"bearer_token_file"`
 	BasicAuth          BasicAuthConfig   `json:"basic_auth"`
 	Headers            map[string]string `json:"headers"`
-	TimeoutMS          int               `json:"timeout_ms"`
+	Timeout            caddy.Duration    `json:"timeout"`
 	ResourceAttributes map[string]string `json:"resource_attributes"`
 }
 
@@ -75,15 +78,15 @@ type BasicAuthConfig struct {
 
 // NATSConfig configures the NATS sink (Core NATS or JetStream).
 type NATSConfig struct {
-	Enabled       bool     `json:"enabled" caddyfile:"switch"`
-	URLs          []string `json:"urls" caddyfile:"argument"`
-	SubjectPrefix string   `json:"subject_prefix"`
-	JetStream     bool     `json:"jetstream"`
-	CredsFile     string   `json:"creds_file"`
-	NKeyFile      string   `json:"nkey_file"`
-	TokenFile     string   `json:"token_file"`
-	CAFile        string   `json:"ca_file"`
-	TimeoutMS     int      `json:"timeout_ms"`
+	Enabled       bool           `json:"enabled" caddyfile:"switch"`
+	URLs          []string       `json:"urls" caddyfile:"argument"`
+	SubjectPrefix string         `json:"subject_prefix"`
+	JetStream     bool           `json:"jetstream"`
+	CredsFile     string         `json:"creds_file"`
+	NKeyFile      string         `json:"nkey_file"`
+	TokenFile     string         `json:"token_file"`
+	CAFile        string         `json:"ca_file"`
+	Timeout       caddy.Duration `json:"timeout"`
 }
 
 // Enabled reports whether at least one export sink is enabled.
@@ -96,30 +99,6 @@ func (e *ExportConfig) EventsEnabled() bool {
 	return e.Streams.Events == nil || *e.Streams.Events
 }
 
-// FlushInterval returns the configured flush interval as a time.Duration.
-func (e *ExportConfig) FlushInterval() time.Duration {
-	if e.FlushIntervalMS <= 0 {
-		return time.Duration(defaultFlushIntervalMS) * time.Millisecond
-	}
-	return time.Duration(e.FlushIntervalMS) * time.Millisecond
-}
-
-// Timeout returns the OTLP HTTP timeout.
-func (o *OTLPConfig) Timeout() time.Duration {
-	if o.TimeoutMS <= 0 {
-		return time.Duration(defaultTimeoutMS) * time.Millisecond
-	}
-	return time.Duration(o.TimeoutMS) * time.Millisecond
-}
-
-// Timeout returns the NATS publish/connect timeout.
-func (n *NATSConfig) Timeout() time.Duration {
-	if n.TimeoutMS <= 0 {
-		return time.Duration(defaultTimeoutMS) * time.Millisecond
-	}
-	return time.Duration(n.TimeoutMS) * time.Millisecond
-}
-
 // SetDefaults fills in what is not set.
 func (e *ExportConfig) SetDefaults() {
 	if e.Streams.Events == nil {
@@ -129,10 +108,10 @@ func (e *ExportConfig) SetDefaults() {
 	config_defaults.SetIfZero(&e.IPMode, IPTruncated)
 	config_defaults.SetIfZero(&e.QueueSize, DefaultQueueSize)
 	config_defaults.SetIfZero(&e.BatchSize, DefaultBatchSize)
-	config_defaults.SetIfZero(&e.FlushIntervalMS, defaultFlushIntervalMS)
-	config_defaults.SetIfZero(&e.OTLP.TimeoutMS, defaultTimeoutMS)
+	config_defaults.SetIfZero(&e.FlushInterval, DefaultFlushInterval)
+	config_defaults.SetIfZero(&e.OTLP.Timeout, DefaultTimeout)
 	config_defaults.SetIfZero(&e.NATS.SubjectPrefix, DefaultSubjectPrefix)
-	config_defaults.SetIfZero(&e.NATS.TimeoutMS, defaultTimeoutMS)
+	config_defaults.SetIfZero(&e.NATS.Timeout, DefaultTimeout)
 }
 
 // Check refuses settings that no export can run with. Call it after SetDefaults.
@@ -222,12 +201,22 @@ func (e *ExportConfig) checkLimits() error {
 	}{
 		{"queue_size", e.QueueSize, 64, 131072},
 		{"batch_size", e.BatchSize, 1, 5000},
-		{"flush_interval_ms", e.FlushIntervalMS, 100, 60000},
-		{"otlp.timeout_ms", e.OTLP.TimeoutMS, 500, 60000},
-		{"nats.timeout_ms", e.NATS.TimeoutMS, 500, 60000},
 	} {
 		if n.value < n.min || n.value > n.max {
 			return invalid(n.key, "%d is not between %d and %d", n.value, n.min, n.max)
+		}
+	}
+	for _, t := range []struct {
+		key   string
+		set   caddy.Duration
+		least time.Duration
+	}{
+		{"flush_interval", e.FlushInterval, 100 * time.Millisecond},
+		{"otlp.timeout", e.OTLP.Timeout, 500 * time.Millisecond},
+		{"nats.timeout", e.NATS.Timeout, 500 * time.Millisecond},
+	} {
+		if err := duration_settings.Check(t.set, time.Millisecond, t.least, time.Minute); err != nil {
+			return invalid(t.key, "%v", err)
 		}
 	}
 	for _, s := range []struct {

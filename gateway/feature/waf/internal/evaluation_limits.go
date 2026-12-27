@@ -22,10 +22,10 @@ func (s *WAFState) setEvaluationLimits(settings waf_config.WAFConfig, memoryLimi
 		return err
 	}
 	if keys.Release && (os.Getenv("SCHILD_WAF_MAX_EVALS") != "" || os.Getenv("SCHILD_WAF_QUEUE_WAIT_MS") != "") {
-		log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait_ms in the Caddyfile")
+		log.Warn("SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS are test lab switches and are ignored in release builds; set waf.max_concurrent_evals and waf.queue_wait in the Caddyfile")
 	}
 	limits.MemBudget = evalBudget(memoryLimit, request_inspection.DefaultMemBudget)
-	s.inspector.SetTimeout(time.Duration(settings.EvalTimeoutMS) * time.Millisecond)
+	s.inspector.SetTimeout(time.Duration(settings.EvalTimeout))
 	s.inspector.SetEvalLimits(limits)
 	inForce := s.inspector.EvalLimits()
 	log.Info("waf evaluation slots", "max_concurrent", inForce.MaxConcurrent, "max_heavy", inForce.MaxHeavy, "per_client", inForce.PerClient, "net_share", config.NetEvalShare(inForce.MaxHeavy),
@@ -43,7 +43,7 @@ func evalBudget(limit, def int64) int64 {
 }
 
 // evalLimits reads the WAF evaluation slots:
-// waf.max_concurrent_evals and waf.queue_wait_ms of the Caddyfile (v0.4
+// waf.max_concurrent_evals and waf.queue_wait of the Caddyfile (v0.4
 // addendum, FEAT-11, FEAT-13), overridden by the test lab's environment variables
 // SCHILD_WAF_MAX_EVALS and SCHILD_WAF_QUEUE_WAIT_MS, which win. Release
 // builds never read them (ADR-0012). Neither sets the expensive slots: the
@@ -51,7 +51,7 @@ func evalBudget(limit, def int64) int64 {
 func evalLimits(settings waf_config.WAFConfig, getenv func(string) string, release bool) (request_inspection.EvalLimits, error) {
 	var l request_inspection.EvalLimits
 	l.MaxConcurrent = settings.MaxConcurrentEvals
-	l.QueueWait = time.Duration(settings.QueueWaitMS) * time.Millisecond
+	l.QueueWait = time.Duration(settings.QueueWait)
 	if release {
 		return l, nil
 	}

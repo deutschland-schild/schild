@@ -25,9 +25,9 @@
           "properties": {
             "mode": {"x-scope": "website"},
             "auto_update": {},
-            "auto_update_interval_s": {},
+            "auto_update_interval": {},
             "pin": {},
-            "settling_s": {},
+            "settling": {},
             "disabled_rules": {"x-scope": "website", "items": {"type": "string"}}
           }
         },
@@ -44,16 +44,16 @@
       "properties": {
         "waiting_page": {},
         "expose_server_headers": {},
-        "request_body_limit_bytes": {},
+        "request_body_limit": {},
         "body": {
           "properties": {
             "max_per_client": {},
             "max_per_network": {},
             "max_in_flight": {},
-            "max_in_flight_bytes": {},
-            "max_waiting_bytes_per_client": {},
-            "max_waiting_bytes_per_network": {},
-            "max_waiting_bytes": {},
+            "max_in_flight_size": {},
+            "max_waiting_size_per_client": {},
+            "max_waiting_size_per_network": {},
+            "max_waiting_size": {},
             "max_large_in_flight": {}
           }
         },
@@ -71,14 +71,14 @@
             "max_open": {}
           }
         },
-        "raw_body_limit_bytes": {}
+        "raw_body_limit": {}
       }
     },
     "waf": {
       "properties": {
-        "eval_timeout_ms": {},
+        "eval_timeout": {},
         "max_concurrent_evals": {},
-        "queue_wait_ms": {}
+        "queue_wait": {}
       }
     }
   }

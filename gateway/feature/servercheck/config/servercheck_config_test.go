@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -32,7 +33,7 @@ func TestServerCheckDefaults(t *testing.T) {
 	if c.Agents.Enabled {
 		t.Errorf("agents on by default: %+v", c)
 	}
-	if c.ReportDir != "/var/lib/schild/host-check" || c.KeepReports != 30 || c.Agents.IntervalMinutes != 1440 || c.Agents.EnrolmentCodeMinutes != 30 {
+	if c.ReportDir != "/var/lib/schild/host-check" || c.KeepReports != 30 || c.Agents.Interval != caddy.Duration(24*time.Hour) || c.Agents.EnrolmentCodeLifetime != caddy.Duration(30*time.Minute) {
 		t.Errorf("defaults: %+v", c)
 	}
 	if c.Agents.Listen != "" {
@@ -45,7 +46,7 @@ func TestServerCheckAllSettings(t *testing.T) {
 	a, b, old := testkeys.Get("agent-a"), testkeys.Get("agent-b"), testkeys.Get("agent-c")
 	c, err := parse(fmt.Sprintf(`{"report_dir": "/var/lib/schild/host-check", "keep_reports": 365,
 		"agents": {"enabled": true, "listen": "0.0.0.0:8790", "tls": {"cert_file": "/etc/schild/tls/agents.crt", "key_file": "/etc/schild/tls/agents.key"},
-			"interval_minutes": 5, "enrolment_code_minutes": 1440,
+			"interval": "5m", "enrolment_code_lifetime": "1d",
 			"keys": [{"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q}, {"keyid": %q, "public_key": %q, "revoked": true, "hostname": "old-app.example"}]}}`,
 		a.KeyID, a.Public, b.KeyID, b.Public, old.KeyID, old.Public))
 	if err != nil {
@@ -76,10 +77,10 @@ func TestServerCheckLimits(t *testing.T) {
 		{"relative tls_key", `{"agents": {"tls": {"key_file": "a.key"}}}`, "servercheck.agents.tls.key_file"},
 		{"listen without a port", `{"agents": {"listen": "10.0.0.1"}}`, "servercheck.agents.listen"},
 		{"listen with a URL", `{"agents": {"listen": "https://10.0.0.1:8790"}}`, "servercheck.agents.listen"},
-		{"interval too short", `{"agents": {"interval_minutes": 4}}`, "servercheck.agents.interval_minutes"},
-		{"interval too long", `{"agents": {"interval_minutes": 10081}}`, "servercheck.agents.interval_minutes"},
-		{"code too short", `{"agents": {"enrolment_code_minutes": 4}}`, "servercheck.agents.enrolment_code_minutes"},
-		{"code too long", `{"agents": {"enrolment_code_minutes": 1441}}`, "servercheck.agents.enrolment_code_minutes"},
+		{"interval too short", `{"agents": {"interval": "4m"}}`, "servercheck.agents.interval"},
+		{"interval too long", `{"agents": {"interval": "169h"}}`, "servercheck.agents.interval"},
+		{"code too short", `{"agents": {"enrolment_code_lifetime": "4m"}}`, "servercheck.agents.enrolment_code_lifetime"},
+		{"code too long", `{"agents": {"enrolment_code_lifetime": "1441m"}}`, "servercheck.agents.enrolment_code_lifetime"},
 		{"too many keys", string(many), "servercheck.agents.keys: more than 256"},
 		{"no keyid", key("", a.Public, ""), "keyid"},
 		{"keyid in upper case", key("Agent", a.Public, ""), "keyid"},
@@ -97,7 +98,7 @@ func TestServerCheckLimits(t *testing.T) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
-	for _, valid := range []string{`{"keep_reports": 1}`, `{"agents": {"listen": ":8790"}}`, `{"agents": {"listen": "[fd00::1]:8790"}}`, `{"agents": {"interval_minutes": 10080, "enrolment_code_minutes": 5}}`} {
+	for _, valid := range []string{`{"keep_reports": 1}`, `{"agents": {"listen": ":8790"}}`, `{"agents": {"listen": "[fd00::1]:8790"}}`, `{"agents": {"interval": "7d", "enrolment_code_lifetime": "5m"}}`} {
 		if _, err := parse(valid); err != nil {
 			t.Errorf("%s: %v", valid, err)
 		}

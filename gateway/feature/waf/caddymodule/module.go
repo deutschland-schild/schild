@@ -55,7 +55,7 @@ func (m *WAFServiceFactory) Build(_ context.Context, c modules.SchildCore) (modu
 
 // EvalTimeout is for a command that has no gateway to ask.
 func (m *WAFServiceFactory) EvalTimeout() time.Duration {
-	return time.Duration(m.EvalTimeoutMS) * time.Millisecond
+	return time.Duration(m.WAFConfig.EvalTimeout)
 }
 
 // CheckCaddyConfig refuses modes of the rule repositories that no website can have.

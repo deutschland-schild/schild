@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 
@@ -71,11 +72,11 @@ func TestSettingsFromCaddy(t *testing.T) {
 		}
 		return m.(*GeoServiceFactory), nil
 	}
-	m, err := load(`{"provider": "ipinfo", "refresh_hours": 12}`)
+	m, err := load(`{"provider": "ipinfo", "auto_update_interval": "12h"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m.Downloads() || m.RefreshHours != 12 || len(m.Database) != 1 {
+	if !m.Downloads() || m.AutoUpdateInterval != caddy.Duration(12*time.Hour) || len(m.Database) != 1 {
 		t.Errorf("settings %+v", m.GeoConfig)
 	}
 	if m, err = load(`{}`); err != nil || m.Downloads() || m.DBPath == "" {
@@ -102,13 +103,13 @@ func TestPreflightReadsTheSettings(t *testing.T) {
 		out, err := new(GeoServiceFactory).PreflightChecks().Host(path, func(string) string { return "" })
 		return strings.Join(out, "\n"), err
 	}
-	if out, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"provider": "ipinfo"}}}}}`); err != nil || !strings.Contains(out, "geo provider ipinfo: downloads ipinfo_lite every 24 h") {
+	if out, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"provider": "ipinfo"}}}}}`); err != nil || !strings.Contains(out, "geo provider ipinfo: downloads ipinfo_lite every 1d into") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	if out, err := lines("Caddyfile", "http://a.example {\n\trespond ok\n}\n"); err != nil || strings.Contains(out, "geo provider") {
 		t.Errorf("no settings: %v\n%s", err, out)
 	}
-	if _, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"refresh_hours": 24}}}}}`); err == nil || !strings.Contains(err.Error(), "geo.refresh_hours") {
+	if _, err := lines("caddy.json", `{"apps": {"schild": {"modules": {"geo": {"auto_update_interval": "24h"}}}}}`); err == nil || !strings.Contains(err.Error(), "geo.auto_update_interval") {
 		t.Errorf("wrong settings: %v", err)
 	}
 }

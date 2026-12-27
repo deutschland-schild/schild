@@ -10,8 +10,8 @@ Only the fail-closed reasons of overload (the keys of `TrafficCounters.fail_clos
 
 | Reason | Cause | Waiting page |
 | --- | --- | --- |
-| `waf_busy` | no evaluation slot within `waf.queue_wait_ms`: all slots taken, the client's share of expensive slots taken, or the memory budget of expensive evaluations exhausted (the memory budget has no reason of its own) | yes |
-| `waf_timeout` | the evaluation did not finish within its budget (`waf.eval_timeout_ms`, plus the text-body allowance) | yes |
+| `waf_busy` | no evaluation slot within `waf.queue_wait`: all slots taken, the client's share of expensive slots taken, or the memory budget of expensive evaluations exhausted (the memory budget has no reason of its own) | yes |
+| `waf_timeout` | the evaluation did not finish within its budget (`waf.eval_timeout`, plus the text-body allowance) | yes |
 | `body_busy` (D41, D45) | the gateway-wide body or request limits are full, memory is under pressure, or a client on a shared address (`cgnat`, `mobile`, `tor`) is over its share ([body-limits.md](body-limits.md)) | yes |
 | `not_ready` | the gate is starting | no, unchanged |
 | `panic` | a recovered handler panic | no, unchanged (keeps the incident number for the operator) |

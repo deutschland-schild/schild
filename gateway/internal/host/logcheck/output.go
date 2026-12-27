@@ -5,6 +5,10 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
+	"time"
+
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/size_settings"
 )
 
 // HumanSize formats bytes as B, KiB or MiB.
@@ -82,8 +86,8 @@ func WriteText(w io.Writer, rep *Report) error {
 		if len(s.AppStatuses) > 0 {
 			fmt.Fprintf(w, "baseline, answered by the application itself: %v\n", s.AppStatuses)
 		}
-		fmt.Fprintf(w, "suggested for the Caddyfile: hot_path.request_body_limit_bytes: %d   waf.eval_timeout_ms: %d\n",
-			s.Suggest.RequestBodyLimitBytes, s.Suggest.EvalTimeoutMS)
+		fmt.Fprintf(w, "suggested for the Caddyfile: hot_path { request_body_limit %s }   waf { eval_timeout %s }\n",
+			size_settings.Text(s.Suggest.RequestBodyLimitBytes), duration_settings.Text(time.Duration(s.Suggest.EvalTimeoutMS)*time.Millisecond))
 		for _, n := range s.Suggest.Notes {
 			fmt.Fprintf(w, "  - %s\n", n)
 		}

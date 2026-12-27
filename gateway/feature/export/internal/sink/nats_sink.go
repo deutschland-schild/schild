@@ -1,6 +1,7 @@
 package sink
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -47,7 +49,7 @@ func NewNATSSink(cfg config.NATSConfig, gatewayName string, log *slog.Logger) (*
 		log = slog.Default()
 	}
 	connectOptions := []nats.Option{
-		nats.Timeout(cfg.Timeout()),
+		nats.Timeout(time.Duration(cmp.Or(cfg.Timeout, config.DefaultTimeout))),
 		nats.MaxReconnects(-1),
 		// While the connection is down a message fails and counts as dropped. With the buffer
 		// of nats.go it would arrive later and count as dropped all the same.
@@ -216,7 +218,7 @@ func (s *NATSSink) Send(ctx context.Context, batch []export_record.ExportRecord)
 			if err != nil {
 				return i, err
 			}
-			publishContext, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
+			publishContext, cancel := context.WithTimeout(ctx, time.Duration(cmp.Or(s.cfg.Timeout, config.DefaultTimeout)))
 			_, err = jetStream.Publish(publishContext, s.subject(record), payload)
 			cancel()
 			if err != nil {
@@ -235,7 +237,7 @@ func (s *NATSSink) Send(ctx context.Context, batch []export_record.ExportRecord)
 			return 0, err
 		}
 	}
-	flushContext, cancel := context.WithTimeout(ctx, s.cfg.Timeout())
+	flushContext, cancel := context.WithTimeout(ctx, time.Duration(cmp.Or(s.cfg.Timeout, config.DefaultTimeout)))
 	defer cancel()
 	if err := connection.FlushWithContext(flushContext); err != nil {
 		return 0, err

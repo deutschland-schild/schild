@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/dsse"
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
@@ -60,7 +62,7 @@ func newGW(t testing.TB, node string, now time.Time, keep int, keys ...config.Ag
 	t.Helper()
 	dir := t.TempDir()
 	settings := config.ServerCheckConfig{ReportDir: filepath.Join(dir, "reports"), KeepReports: keep,
-		Agents: config.AgentsConfig{Enabled: true, Listen: "0.0.0.0:8790", IntervalMinutes: 60, Keys: keys}}
+		Agents: config.AgentsConfig{Enabled: true, Listen: "0.0.0.0:8790", Interval: caddy.Duration(time.Hour), Keys: keys}}
 	settings.SetDefaults()
 	if err := settings.Check(); err != nil {
 		t.Fatal(err)

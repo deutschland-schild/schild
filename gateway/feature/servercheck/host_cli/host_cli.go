@@ -201,7 +201,7 @@ func Agent(sub string, args []string, log *slog.Logger) error {
 	case "run", "once":
 		var apps multiFlag
 		fs.Var(&apps, "app", "application path to inventory (repeatable; overrides agent.json apps)")
-		interval := fs.Duration("interval", 0, "check interval (default agent.json interval_minutes or 24h; keep it equal to servercheck.agents.interval_minutes on the gateway)")
+		interval := fs.Duration("interval", 0, "check interval (default agent.json interval_minutes or 24h; keep it equal to servercheck.agents.interval on the gateway)")
 		_ = fs.Parse(args)
 		a, err := host_agent.New(*dir, log)
 		if err != nil {

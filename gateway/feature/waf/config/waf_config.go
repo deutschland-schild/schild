@@ -13,10 +13,14 @@ package config
 import (
 	"regexp"
 	"slices"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // WAFConfig are the settings of the rule repositories (D73, contract/rules). In Caddy's
@@ -24,14 +28,14 @@ import (
 //
 //	apps.schild.modules.waf
 type WAFConfig struct {
-	// EvalTimeoutMS is how long the rules may take for one request. After it the request is
+	// EvalTimeout is how long the rules may take for one request. After it the request is
 	// answered with an error (ADR-0003).
-	EvalTimeoutMS int `json:"eval_timeout_ms"`
+	EvalTimeout caddy.Duration `json:"eval_timeout"`
 	// MaxConcurrentEvals is how many requests are inspected at once. 0: it follows from the
 	// processors.
 	MaxConcurrentEvals int `json:"max_concurrent_evals"`
-	// QueueWaitMS is how long a request waits for its turn.
-	QueueWaitMS int `json:"queue_wait_ms"`
+	// QueueWait is how long a request waits for its turn.
+	QueueWait caddy.Duration `json:"queue_wait"`
 
 	CRS      CRSConfig      `json:"crs"`
 	Crowdsec CrowdsecConfig `json:"crowdsec"`
@@ -67,14 +71,14 @@ func (c *CRSConfig) FixedNumbers() []string {
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
 // (contracts/crowdsec-hub.md).
 type CrowdsecConfig struct {
-	Mode                rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
-	AutoUpdate          *bool                 `json:"auto_update"`
-	AutoUpdateIntervalS int                   `json:"auto_update_interval_s"`
+	Mode               rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
+	AutoUpdate         *bool                 `json:"auto_update"`
+	AutoUpdateInterval caddy.Duration        `json:"auto_update_interval"`
 	// Pin is a commit of the hub: its rules are loaded once and no others.
 	Pin           string   `json:"pin"`
 	DisabledRules []string `json:"disabled_rules"`
-	// SettlingS is how long a rule from an update only detects.
-	SettlingS *int `json:"settling_s"`
+	// Settling is how long a rule from an update only detects.
+	Settling *caddy.Duration `json:"settling"`
 }
 
 // LocalConfig are the operator's own files.
@@ -86,11 +90,11 @@ type LocalConfig struct {
 
 // Defaults of what is not set.
 const (
-	defaultEvalTimeoutMS       = 1000
-	defaultQueueWaitMS         = 100
-	defaultAutoUpdateIntervalS = 3600
-	defaultSettlingS           = 86400
-	defaultLocalDir            = "/etc/schild/rules.d"
+	defaultEvalTimeout        = caddy.Duration(time.Second)
+	defaultQueueWait          = caddy.Duration(100 * time.Millisecond)
+	defaultAutoUpdateInterval = caddy.Duration(time.Hour)
+	defaultSettling           = caddy.Duration(duration_settings.Day)
+	defaultLocalDir           = "/etc/schild/rules.d"
 )
 
 // EnforcementMode returns the mode of a repository, none when nobody set it.
@@ -122,9 +126,9 @@ func (c *WAFConfig) Disabled(repository rules.Repository) []string {
 // SetDefaults fills in what is not set, but what people can change in the dashboard: With has
 // to see whether the config sets it.
 func (c *WAFConfig) SetDefaults() {
-	config_defaults.SetIfZero(&c.EvalTimeoutMS, defaultEvalTimeoutMS)
-	config_defaults.SetIfZero(&c.QueueWaitMS, defaultQueueWaitMS)
-	config_defaults.SetIfZero(&c.Crowdsec.AutoUpdateIntervalS, defaultAutoUpdateIntervalS)
+	config_defaults.SetIfZero(&c.EvalTimeout, defaultEvalTimeout)
+	config_defaults.SetIfZero(&c.QueueWait, defaultQueueWait)
+	config_defaults.SetIfZero(&c.Crowdsec.AutoUpdateInterval, defaultAutoUpdateInterval)
 	config_defaults.SetIfZero(&c.Local.Dir, defaultLocalDir)
 	if c.CRS.LivewireException == nil {
 		c.CRS.LivewireException = new(true)
@@ -132,8 +136,8 @@ func (c *WAFConfig) SetDefaults() {
 	if c.Crowdsec.AutoUpdate == nil {
 		c.Crowdsec.AutoUpdate = new(true)
 	}
-	if c.Crowdsec.SettlingS == nil {
-		c.Crowdsec.SettlingS = new(defaultSettlingS)
+	if c.Crowdsec.Settling == nil {
+		c.Crowdsec.Settling = new(defaultSettling)
 	}
 }
 
@@ -143,15 +147,25 @@ func (c *WAFConfig) Check() error {
 		return invalid("max_concurrent_evals", "at least 2: an expensive inspection must not hold up the others")
 	}
 	if err := checkNumbers(
-		number{"eval_timeout_ms", c.EvalTimeoutMS, 5, 10000},
 		number{"max_concurrent_evals", c.MaxConcurrentEvals, 0, 1024},
-		number{"queue_wait_ms", c.QueueWaitMS, 1, 10000},
 		number{"crs.paranoia_level", c.CRS.ParanoiaLevel, 0, maxParanoiaLevel},
 		number{"crs.inbound_anomaly_threshold", c.CRS.InboundAnomalyThreshold, 0, maxInboundAnomalyThreshold},
-		number{"crowdsec.auto_update_interval_s", c.Crowdsec.AutoUpdateIntervalS, 300, 604800},
-		number{"crowdsec.settling_s", *c.Crowdsec.SettlingS, 0, 2592000},
 	); err != nil {
 		return err
+	}
+	for _, t := range []struct {
+		key               string
+		set               caddy.Duration
+		unit, least, most time.Duration
+	}{
+		{"eval_timeout", c.EvalTimeout, time.Millisecond, 5 * time.Millisecond, 10 * time.Second},
+		{"queue_wait", c.QueueWait, time.Millisecond, time.Millisecond, 10 * time.Second},
+		{"crowdsec.auto_update_interval", c.Crowdsec.AutoUpdateInterval, time.Second, 5 * time.Minute, 7 * duration_settings.Day},
+		{"crowdsec.settling", *c.Crowdsec.Settling, time.Second, 0, 30 * duration_settings.Day},
+	} {
+		if err := duration_settings.Check(t.set, t.unit, t.least, t.most); err != nil {
+			return invalid(t.key, "%v", err)
+		}
 	}
 	if c.Crowdsec.Pin != "" && !commit.MatchString(c.Crowdsec.Pin) {
 		return invalid("crowdsec.pin", "%q is not a commit of 40 hex digits", c.Crowdsec.Pin)

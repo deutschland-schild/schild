@@ -38,10 +38,12 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `ingress.unprotected_sites` | `schild off` in the site block |
   | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
   | `websites.<id>.rules` | `schild { rules { … } }` in the site block |
-  | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | the same keys in `hot_path` |
-  | `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | the same keys in `waf` |
+  | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, with a unit: `12.5MiB` |
+  | `waf.body`, `waf.requests`, `waf.connections` | the same keys in `hot_path`. In `body`, `max_in_flight_bytes` is `max_in_flight_size`, and `max_waiting_bytes…` is `max_waiting_size…` |
+  | `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, with a unit: `1s`, `100ms` |
+  | `waf.max_concurrent_evals` | the same key |
   | `waiting_page.enabled` | `hot_path.waiting_page` |
-  | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local` |
+  | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` is `mode`, `crowdsec.interval_s` is `auto_update_interval`, `crowdsec.settling_s` is `settling` |
   | `listen.dashboard`, `listen.metrics` | `dashboard.listen`, `metrics.listen` |
   | `retention`, `audit` | `storage.retention`, `audit_log` |
   | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
@@ -104,7 +106,7 @@ A mode that only detects is called `detect` everywhere: in the Caddyfile, the AP
 - **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors `off`, `detect` and `respond`. A Caddyfile and an API call with `observe` are refused.
 - **Breaking:** the events of scenarios, rate limits and detectors have `detect` in `mode`, `action` and `would_action`. The reason `scenario_observe` is `scenario_detect`, and `observe_followed_by_2xx` is `detect_followed_by_2xx`.
 - **Breaking:** the rule repositories in both APIs have `mode`, `config_mode`, `mode_source`, `mode_set_at` and `mode_set_by` in place of `state`, `config_state`, `state_source`, `state_set_at` and `state_set_by`. A change sends `mode` or `reset_mode`. A call with `state` or `reset_state` is refused.
-- **Breaking:** `interval_s` of the CrowdSec Hub is `auto_update_interval_s` in both APIs, the name it has in the Caddyfile.
+- **Breaking:** `interval_s` of the CrowdSec Hub is `auto_update_interval_s` in both APIs. The Caddyfile has it as `auto_update_interval 1h`.
 - **Breaking:** the event of a switched repository has `mode_source`, the status of a website `crs_mode`, and the annotation of a switched repository `enforcement_mode_from` and `enforcement_mode_to`. The audit log names the field `mode`.
 - **Breaking:** changes of the rule repositories made in the dashboard or by an agent before the update are not applied, the paranoia level and the threshold of the CRS included: `schild.db` holds them with `state`. The Caddyfile and the defaults count until they are set again. Update all gateways of a cluster: a gateway of an earlier release and one of this release refuse each other's settings where the words differ.
 - **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.

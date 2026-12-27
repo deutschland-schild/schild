@@ -1,6 +1,6 @@
 {
   "contract": "rule-effect",
-  "description": "At the end of settling_s the update blocks on its own (D89: no approval).",
+  "description": "At the end of settling the update blocks on its own (D89: no approval).",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

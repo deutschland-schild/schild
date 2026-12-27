@@ -76,7 +76,7 @@ func (f Figures) Err() error {
 	if f.Verdict != storage.BudgetError {
 		return nil
 	}
-	return contract.Errf(contract.CodeConfig, "storage budget %s (storage.retention.max_size_mb + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower storage.retention.max_size_mb, monitoring.requests.max_size_mb or hot_path.body.max_in_flight_bytes",
+	return contract.Errf(contract.CodeConfig, "storage budget %s (storage.retention.max_size_mb + 10 %% + 2 x 64 MiB WAL + metrics.db bound %s + request ring %d MiB + body temp space %s) exceeds the file system of %s (%s): lower storage.retention.max_size_mb, monitoring.requests.max_size_mb or hot_path.body.max_in_flight_size",
 		MiB(f.BudgetBytes), MiB(f.MetricsBoundBytes), f.RequestsMaxSizeMB, MiB(f.BodySpoolBytes), f.Path, MiB(f.TotalBytes)).WithPointer(refusalPointer)
 }
 

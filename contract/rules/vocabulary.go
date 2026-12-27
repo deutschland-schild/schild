@@ -19,7 +19,7 @@ type Status struct{ word }
 
 var (
 	StatusActive   = Status{word{"active"}}
-	StatusSettling = Status{word{"settling"}} // an update waits for settling_s
+	StatusSettling = Status{word{"settling"}} // an update waits for settling
 	StatusDisabled = Status{word{"disabled"}}
 )
 

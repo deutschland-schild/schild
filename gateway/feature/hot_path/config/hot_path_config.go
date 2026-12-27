@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/size_settings"
 )
 
 // HotPathConfig are the limits every request meets, whatever the rules say of it
@@ -28,28 +29,28 @@ type HotPathConfig struct {
 	// ExposeServerHeaders keeps Server and Via in the answers. Without it they are removed from
 	// every website, the Server of the backend included.
 	ExposeServerHeaders bool `json:"expose_server_headers"`
-	// RequestBodyLimitBytes is the largest body of a request.
-	RequestBodyLimitBytes int64 `json:"request_body_limit_bytes"`
-	// RawBodyLimitBytes is the largest body that is neither text nor a form with files: the
+	// RequestBodyLimit is the largest body of a request.
+	RequestBodyLimit int64 `json:"request_body_limit" caddyfile:"size"`
+	// RawBodyLimit is the largest body that is neither text nor a form with files: the
 	// rules read it as one piece.
-	RawBodyLimitBytes int64             `json:"raw_body_limit_bytes"`
-	Body              BodyConfig        `json:"body"`
-	Requests          RequestsConfig    `json:"requests"`
-	Connections       ConnectionsConfig `json:"connections"`
+	RawBodyLimit int64             `json:"raw_body_limit" caddyfile:"size"`
+	Body         BodyConfig        `json:"body"`
+	Requests     RequestsConfig    `json:"requests"`
+	Connections  ConnectionsConfig `json:"connections"`
 }
 
 // BodyConfig bounds the bodies being read, and those that wait for the backend. 0 for a
 // limit of the whole gateway: it follows from the memory.
 type BodyConfig struct {
-	MaxPerClient     int   `json:"max_per_client"`
-	MaxPerNetwork    int   `json:"max_per_network"`
-	MaxInFlight      int   `json:"max_in_flight"`
-	MaxInFlightBytes int64 `json:"max_in_flight_bytes"`
+	MaxPerClient    int   `json:"max_per_client"`
+	MaxPerNetwork   int   `json:"max_per_network"`
+	MaxInFlight     int   `json:"max_in_flight"`
+	MaxInFlightSize int64 `json:"max_in_flight_size" caddyfile:"size"`
 	// A body that was checked waits for the backend in memory.
-	MaxWaitingBytesPerClient  int64 `json:"max_waiting_bytes_per_client"`
-	MaxWaitingBytesPerNetwork int64 `json:"max_waiting_bytes_per_network"`
-	MaxWaitingBytes           int64 `json:"max_waiting_bytes"`
-	MaxLargeInFlight          int   `json:"max_large_in_flight"`
+	MaxWaitingSizePerClient  int64 `json:"max_waiting_size_per_client" caddyfile:"size"`
+	MaxWaitingSizePerNetwork int64 `json:"max_waiting_size_per_network" caddyfile:"size"`
+	MaxWaitingSize           int64 `json:"max_waiting_size" caddyfile:"size"`
+	MaxLargeInFlight         int   `json:"max_large_in_flight"`
 }
 
 // RequestsConfig bounds the requests that wait for the backend. MaxWaiting 0: it follows
@@ -67,8 +68,8 @@ type ConnectionsConfig struct {
 	MaxOpen       int `json:"max_open"`
 }
 
-// defaultRequestBodyLimitBytes is 12.5 MiB.
-const defaultRequestBodyLimitBytes = 13107200
+// defaultRequestBodyLimit is 12.5 MiB.
+const defaultRequestBodyLimit = 13107200
 
 // WaitingPageOn reports whether visitors get the waiting page.
 func (c *HotPathConfig) WaitingPageOn() bool { return c.WaitingPage == nil || *c.WaitingPage }
@@ -78,23 +79,18 @@ func (c *HotPathConfig) SetDefaults() {
 	if c.WaitingPage == nil {
 		c.WaitingPage = new(true)
 	}
-	config_defaults.SetIfZero(&c.RequestBodyLimitBytes, defaultRequestBodyLimitBytes)
-	config_defaults.SetIfZero(&c.RawBodyLimitBytes, bodylimit.DefaultRawLimitBytes)
+	config_defaults.SetIfZero(&c.RequestBodyLimit, defaultRequestBodyLimit)
+	config_defaults.SetIfZero(&c.RawBodyLimit, bodylimit.DefaultRawLimitBytes)
 	config_defaults.SetIfZero(&c.Body.MaxPerClient, bodylimit.DefaultMaxPerClient)
 	config_defaults.SetIfZero(&c.Body.MaxPerNetwork, bodylimit.DefaultMaxPerNetwork)
-	config_defaults.SetIfZero(&c.Body.MaxInFlightBytes, bodylimit.DefaultMaxInFlightBytes)
-	config_defaults.SetIfZero(&c.Body.MaxWaitingBytesPerClient, bodylimit.DefaultMaxWaitingBytesPerClient)
-	config_defaults.SetIfZero(&c.Body.MaxWaitingBytesPerNetwork, bodylimit.DefaultMaxWaitingBytesPerNetwork)
+	config_defaults.SetIfZero(&c.Body.MaxInFlightSize, bodylimit.DefaultMaxInFlightBytes)
+	config_defaults.SetIfZero(&c.Body.MaxWaitingSizePerClient, bodylimit.DefaultMaxWaitingBytesPerClient)
+	config_defaults.SetIfZero(&c.Body.MaxWaitingSizePerNetwork, bodylimit.DefaultMaxWaitingBytesPerNetwork)
 	config_defaults.SetIfZero(&c.Requests.MaxWaitingPerClient, bodylimit.DefaultMaxWaitingPerClient)
 	config_defaults.SetIfZero(&c.Requests.MaxWaitingPerNetwork, bodylimit.DefaultMaxWaitingPerNetwork)
 	config_defaults.SetIfZero(&c.Connections.MaxPerClient, bodylimit.DefaultMaxConnsPerClient)
 	config_defaults.SetIfZero(&c.Connections.MaxPerNetwork, bodylimit.DefaultMaxConnsPerNetwork)
 }
-
-const (
-	mib = int64(1) << 20
-	tib = int64(1) << 40
-)
 
 // Check refuses limits no gateway can run with. Call it after SetDefaults.
 func (c *HotPathConfig) Check() error {
@@ -103,16 +99,17 @@ func (c *HotPathConfig) Check() error {
 		value, min, max int64
 		// derived: 0 stands for a limit that follows from the memory.
 		derived bool
+		size    bool
 	}{
-		{key: "request_body_limit_bytes", value: c.RequestBodyLimitBytes, min: 1024, max: 128 * mib},
-		{key: "raw_body_limit_bytes", value: c.RawBodyLimitBytes, min: 1024, max: 128 * mib},
+		{key: "request_body_limit", value: c.RequestBodyLimit, min: size_settings.KiB, max: 128 * size_settings.MiB, size: true},
+		{key: "raw_body_limit", value: c.RawBodyLimit, min: size_settings.KiB, max: 128 * size_settings.MiB, size: true},
 		{key: "body.max_per_client", value: int64(c.Body.MaxPerClient), min: 1, max: 4096},
 		{key: "body.max_per_network", value: int64(c.Body.MaxPerNetwork), min: 1, max: 65536},
 		{key: "body.max_in_flight", value: int64(c.Body.MaxInFlight), min: 1, max: 1 << 20, derived: true},
-		{key: "body.max_in_flight_bytes", value: c.Body.MaxInFlightBytes, min: mib, max: tib},
-		{key: "body.max_waiting_bytes_per_client", value: c.Body.MaxWaitingBytesPerClient, min: mib, max: tib},
-		{key: "body.max_waiting_bytes_per_network", value: c.Body.MaxWaitingBytesPerNetwork, min: mib, max: tib},
-		{key: "body.max_waiting_bytes", value: c.Body.MaxWaitingBytes, min: mib, max: tib, derived: true},
+		{key: "body.max_in_flight_size", value: c.Body.MaxInFlightSize, min: size_settings.MiB, max: size_settings.TiB, size: true},
+		{key: "body.max_waiting_size_per_client", value: c.Body.MaxWaitingSizePerClient, min: size_settings.MiB, max: size_settings.TiB, size: true},
+		{key: "body.max_waiting_size_per_network", value: c.Body.MaxWaitingSizePerNetwork, min: size_settings.MiB, max: size_settings.TiB, size: true},
+		{key: "body.max_waiting_size", value: c.Body.MaxWaitingSize, min: size_settings.MiB, max: size_settings.TiB, derived: true, size: true},
 		{key: "body.max_large_in_flight", value: int64(c.Body.MaxLargeInFlight), min: 1, max: 1 << 20, derived: true},
 		{key: "requests.max_waiting_per_client", value: int64(c.Requests.MaxWaitingPerClient), min: 1, max: 1 << 20},
 		{key: "requests.max_waiting_per_network", value: int64(c.Requests.MaxWaitingPerNetwork), min: 1, max: 1 << 22},
@@ -122,6 +119,12 @@ func (c *HotPathConfig) Check() error {
 		{key: "connections.max_open", value: int64(c.Connections.MaxOpen), min: 1, max: 1 << 22, derived: true},
 	} {
 		if n.derived && n.value == 0 {
+			continue
+		}
+		if n.size {
+			if err := size_settings.Check(n.value, n.min, n.max); err != nil {
+				return contract.Errf(contract.CodeConfig, "hot_path.%s: %v", n.key, err)
+			}
 			continue
 		}
 		if n.value < n.min || n.value > n.max {
@@ -136,8 +139,8 @@ func (c *HotPathConfig) Check() error {
 func (c *HotPathConfig) checkNested() error {
 	b, r, n := c.Body, c.Requests, c.Connections
 	for _, problem := range []string{
-		bodylimit.CheckConfig(b.MaxPerClient, b.MaxPerNetwork, b.MaxInFlight, b.MaxInFlightBytes, c.RequestBodyLimitBytes,
-			b.MaxWaitingBytesPerClient, b.MaxWaitingBytesPerNetwork, b.MaxWaitingBytes),
+		bodylimit.CheckConfig(b.MaxPerClient, b.MaxPerNetwork, b.MaxInFlight, b.MaxInFlightSize, c.RequestBodyLimit,
+			b.MaxWaitingSizePerClient, b.MaxWaitingSizePerNetwork, b.MaxWaitingSize),
 		bodylimit.CheckRequests(r.MaxWaitingPerClient, r.MaxWaitingPerNetwork, r.MaxWaiting),
 		bodylimit.CheckConnections(n.MaxPerClient, n.MaxPerNetwork, n.MaxOpen),
 	} {

@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // databaseOnHost looks at the files of the lookup without a service, for `schild preflight`.
@@ -47,8 +49,8 @@ func (d databaseOnHost) downloadLines() []string {
 	if !settings.Downloads() {
 		return nil
 	}
-	out := []string{fmt.Sprintf("ok        geo provider %s: downloads %s every %d h into %s (outbound to the provider only, no visitor address)",
-		settings.Provider, strings.Join(settings.Database, ", "), settings.RefreshHours, downloadDirectory(settings))}
+	out := []string{fmt.Sprintf("ok        geo provider %s: downloads %s every %s into %s (outbound to the provider only, no visitor address)",
+		settings.Provider, strings.Join(settings.Database, ", "), duration_settings.Text(time.Duration(settings.AutoUpdateInterval)), downloadDirectory(settings))}
 	src := "$" + config.TokenEnv
 	if settings.TokenFile != "" {
 		src = "token_file " + settings.TokenFile

@@ -760,7 +760,7 @@ func TestSwitch(t *testing.T) {
 }
 
 // Only updates settle (ADR-0004): the rules of the image snapshot are release and
-// act at once, a rule the hub brought later waits settling_s from changed_at
+// act at once, a rule the hub brought later waits settling from changed_at
 // in mode autoblock, and an approval of its version ends that at once.
 func TestSettlingCountsFromChangedAt(t *testing.T) {
 	e := newEnv(t, setup{mode: rules.EnforcementBlock, auto: true})

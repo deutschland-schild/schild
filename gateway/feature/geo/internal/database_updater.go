@@ -114,7 +114,7 @@ func openConfiguredDatabase(cfg config.GeoConfig, log *slog.Logger) (*GeoDatabas
 		databaseNames:   cfg.Database,
 		tokenFile:       cfg.TokenFile,
 		getenv:          os.Getenv,
-		refreshInterval: time.Duration(cfg.RefreshHours) * time.Hour,
+		refreshInterval: time.Duration(cfg.AutoUpdateInterval),
 		log:             log,
 	}, err
 }

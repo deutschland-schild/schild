@@ -19,6 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/contract/verify"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/checked_hosts"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/ratelog"
 )
 
@@ -37,7 +38,7 @@ func (m *HostInventory) NewEnrolment(ctx context.Context, label string, ttlMinut
 		return nil, checked_hosts.ErrAgentsDisabled
 	}
 	if ttlMinutes <= 0 {
-		ttlMinutes = m.settings.Agents.EnrolmentCodeMinutes
+		ttlMinutes = duration_settings.In(m.settings.Agents.EnrolmentCodeLifetime, time.Minute)
 	}
 	if ttlMinutes <= 0 {
 		ttlMinutes = 30

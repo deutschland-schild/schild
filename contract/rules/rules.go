@@ -52,7 +52,7 @@ type Rule struct {
 
 // Compute is the one function of status and effect. The repository mode
 // comes first (off loads nothing, detect never blocks), then what holds an
-// update back (settling_s, D89: no approvals), then the test profile (observe
+// update back (settling, D89: no approvals), then the test profile (observe
 // only logs what it would block). A disabled rule does nothing in any mode.
 func Compute(in Input) Rule {
 	var r Rule

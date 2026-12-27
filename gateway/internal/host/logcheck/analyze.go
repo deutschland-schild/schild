@@ -16,16 +16,16 @@ import (
 )
 
 // Defaults mirrored from the client: hard_limits.DefaultLimits (body, arguments) and
-// the default of waf.eval_timeout_ms (contract/config).
+// the default of waf.eval_timeout (contract/config).
 const (
 	DefaultEvalTimeoutMS = 1000
 	// MSPerKiB is the measured CRS cost of one urlencoded value in Coraza
 	// (gateway/README.md, "Large urlencoded fields": ~9 ms per KiB of a single
 	// form field). Used only to estimate the 503 risk.
 	MSPerKiB = 9.0
-	// MaxBodyLimit is the schema maximum of hot_path.request_body_limit_bytes.
+	// MaxBodyLimit is the schema maximum of hot_path.request_body_limit.
 	MaxBodyLimit = 134217728
-	// MaxEvalTimeoutMS is the schema maximum of waf.eval_timeout_ms.
+	// MaxEvalTimeoutMS is the schema maximum of waf.eval_timeout.
 	MaxEvalTimeoutMS = 10000
 )
 
@@ -595,7 +595,7 @@ func (lim Limits) suggest(s *site, sz SizeStats) Suggestion {
 			want = MaxBodyLimit
 		}
 		sg.RequestBodyLimitBytes = want
-		sg.Notes = append(sg.Notes, "raise hot_path.request_body_limit_bytes: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
+		sg.Notes = append(sg.Notes, "raise hot_path.request_body_limit: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
 		if maxBody > MaxBodyLimit {
 			sg.Notes = append(sg.Notes, "largest body exceeds the 128 MiB maximum: route that path around schild or leave the site out (runbook 6.2)")
 		}
@@ -608,10 +608,10 @@ func (lim Limits) suggest(s *site, sz SizeStats) Suggestion {
 		want := int(roundUp(int64(worst*1.5), 100))
 		if want > MaxEvalTimeoutMS {
 			want = MaxEvalTimeoutMS
-			sg.Notes = append(sg.Notes, "estimated evaluation time exceeds the 10 s maximum of waf.eval_timeout_ms: such requests would get 503")
+			sg.Notes = append(sg.Notes, "estimated evaluation time exceeds the 10 s maximum of waf.eval_timeout: such requests would get 503")
 		}
 		sg.EvalTimeoutMS = want
-		sg.Notes = append(sg.Notes, "raise waf.eval_timeout_ms only if these long values are legitimate (estimate 9 ms per KiB, x 1.5 headroom); every raise into the ops log")
+		sg.Notes = append(sg.Notes, "raise waf.eval_timeout only if these long values are legitimate (estimate 9 ms per KiB, x 1.5 headroom); every raise into the ops log")
 	}
 	if c := s.cats[CatTooManyArgs]; c != nil {
 		sg.Notes = append(sg.Notes, "more than 1000 query arguments is a fixed limit: bypass_waf for own admin addresses, route the path around schild, or change the application (runbook 6.2)")

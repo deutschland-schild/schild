@@ -89,7 +89,7 @@ func (l *logTarget) waitFor(ids ...string) {
 func exportTo(l *logTarget) string {
 	// The interval is longer than the test: a record arrives because the queue
 	// is sent at the end of its instance.
-	return fmt.Sprintf(`{"streams": {"requests": true}, "flush_interval_ms": 60000, "otlp": {"enabled": true, "endpoint": %q}}`, l.URL+"/v1/logs")
+	return fmt.Sprintf(`{"streams": {"requests": true}, "flush_interval": "1m", "otlp": {"enabled": true, "endpoint": %q}}`, l.URL+"/v1/logs")
 }
 
 func emit(gw *core.Gateway) string {

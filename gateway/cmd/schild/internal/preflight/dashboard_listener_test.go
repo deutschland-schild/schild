@@ -28,7 +28,7 @@ func TestDashboardSettingsBeforeTheStart(t *testing.T) {
 	for settings, want := range map[string]string{
 		`{"listen": "10.8.0.1:8788"}`:  "needs a certificate",
 		`{"listen": "127.0.0.1:8790"}`: "dashboard.listen 127.0.0.1:8790 equals health_listen",
-		`{"session_ttl": "1m"}`:   "dashboard.session_ttl",
+		`{"session_ttl": "1m"}`:        "dashboard.session_ttl",
 		`{"no_such_key": 1}`:           "no_such_key",
 	} {
 		if _, err := BeforeRun(inJSON(settings), slog.Default()); err == nil || !strings.Contains(err.Error(), want) {

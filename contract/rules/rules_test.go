@@ -61,7 +61,7 @@ func TestDetectNeverBlocks(t *testing.T) {
 	})
 }
 
-// D89: an update blocks only after settling_s, never before.
+// D89: an update blocks only after settling, never before.
 func TestUpdateSettlesFirst(t *testing.T) {
 	every(func(in Input, q Request, r Rule, a Action) {
 		if in.Origin == OriginUpdate && in.Now < in.SettlingUntil && a.Action == VerdictBlock {

@@ -1,6 +1,6 @@
 {
   "contract": "storage-bounds",
-  "description": "D41: a disk smaller than the budget refuses the start; lower hot_path.body.max_in_flight_bytes.",
+  "description": "D41: a disk smaller than the budget refuses the start; lower hot_path.body.max_in_flight_size.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

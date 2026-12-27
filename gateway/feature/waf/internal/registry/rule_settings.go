@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
@@ -15,6 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // RuleOwnersKey is the row of schild.db with who set the mode of each rule repository
@@ -315,5 +317,5 @@ func (r *RuleRegistry) SettingsDropped() bool { return r.settings.dropped.Load()
 // crowdsecSettings are those of the source of the crowdsec rules.
 func (r *RuleRegistry) crowdsecSettings() waf.CrowdsecSettings {
 	c := r.settings.inForce().Crowdsec
-	return waf.CrowdsecSettings{Mode: c.Mode, AutoUpdate: *c.AutoUpdate, AutoUpdateIntervalS: c.AutoUpdateIntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
+	return waf.CrowdsecSettings{Mode: c.Mode, AutoUpdate: *c.AutoUpdate, AutoUpdateIntervalS: duration_settings.In(c.AutoUpdateInterval, time.Second), Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: duration_settings.In(*c.Settling, time.Second)}
 }

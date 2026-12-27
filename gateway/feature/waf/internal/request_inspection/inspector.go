@@ -25,7 +25,7 @@ type Inspector struct {
 	rules rulesInForce
 
 	// state
-	timeout atomic.Int64 // waf.eval_timeout_ms, a time.Duration
+	timeout atomic.Int64 // waf.eval_timeout, a time.Duration
 	evals   atomic.Pointer[evalPool]
 	// TestHook runs inside the timed phases (tests only).
 	TestHook func(phase string)

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
+
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/geo/config"
@@ -49,7 +51,7 @@ func newReloads(t *testing.T, answer http.HandlerFunc) *reloads {
 	if err := os.WriteFile(token, []byte(testIPInfoToken), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r.cfg = config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, RefreshHours: 24}
+	r.cfg = config.GeoConfig{DBPath: filepath.Join(root, "geo", "geo.mmdb"), Provider: cgeo.IPInfo, TokenFile: token, Database: []string{"ipinfo_lite"}, AutoUpdateInterval: caddy.Duration(24 * time.Hour)}
 	return r
 }
 
@@ -184,7 +186,7 @@ func TestFailureOutlivesAReload(t *testing.T) {
 		t.Errorf("%d requests after a reload, want 1", n)
 	}
 	other := r.cfg
-	other.RefreshHours = 12
+	other.AutoUpdateInterval = caddy.Duration(12 * time.Hour)
 	changed := r.load(other)
 	changed.Start()
 	after.Stop()

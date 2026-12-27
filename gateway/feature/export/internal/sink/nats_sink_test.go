@@ -2,7 +2,9 @@ package sink
 
 import (
 	"testing"
+	"time"
 
+	"github.com/caddyserver/caddy/v2"
 	"github.com/nats-io/nats.go"
 
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
@@ -29,7 +31,7 @@ func TestNATSSinkStartsWhenBrokerDown(t *testing.T) {
 		Enabled:       true,
 		URLs:          []string{"nats://127.0.0.1:1"},
 		SubjectPrefix: "schild",
-		TimeoutMS:     500,
+		Timeout:       caddy.Duration(500 * time.Millisecond),
 	}
 	s, err := NewNATSSink(cfg, "gw-1", nil)
 	if err != nil {

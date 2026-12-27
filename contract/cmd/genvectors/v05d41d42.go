@@ -55,8 +55,8 @@ func genBodyLimits(g *gen) {
 	ok("mobile-network-over-share", "D41, E5: mobile network over its share: 503.", adm(st(0, 128, 128, 0), "mobile", true, 0), r503("body_client_share", "network"))
 	ok("tor-plain-limit", "D41, E5: tor keeps the plain limit, but gets 503, never 429.", adm(st(8, 8, 8, 0), "tor", true, 0), r503("body_client_share", "client"))
 	ok("gateway-count-full", "D41: max_in_flight reached: 503 body_busy for a client within its share.", adm(st(0, 0, 1024, 0), "residential", true, 0), r503("body_busy", "gateway"))
-	ok("gateway-bytes-full", "D41: the held bytes reached max_in_flight_bytes: 503 body_busy.", adm(st(0, 0, 3, int64(4)<<30), "residential", true, 0), r503("body_busy", "gateway"))
-	ok("gateway-bytes-just-under", "D41: one byte under max_in_flight_bytes: admitted. Declared lengths are not reserved.", adm(st(0, 0, 3, int64(4)<<30-1), "residential", true, 0), in)
+	ok("gateway-bytes-full", "D41: the held bytes reached max_in_flight_size: 503 body_busy.", adm(st(0, 0, 3, int64(4)<<30), "residential", true, 0), r503("body_busy", "gateway"))
+	ok("gateway-bytes-just-under", "D41: one byte under max_in_flight_size: admitted. Declared lengths are not reserved.", adm(st(0, 0, 3, int64(4)<<30-1), "residential", true, 0), in)
 	ok("client-before-gateway", "D41: a client over its share gets its own answer, also while the gateway is full.", adm(st(8, 8, 1024, int64(4)<<30), "residential", true, 1), r429("client", 6))
 	ok("unknown-client-skips-share", "D41: without a valid client address only the gateway-wide limits apply.", adm(st(99, 99, 99, 0), "unknown", false, 0), in)
 	ok("unknown-client-gateway", "D41: without a valid client address the gateway-wide limits still apply.", adm(st(0, 0, 1024, 0), "unknown", false, 0), r503("body_busy", "gateway"))
@@ -95,15 +95,15 @@ func genBodyLimits(g *gen) {
 	ok("raw-over-limit", "D41, E7: one byte more: 413 raw_body_too_large.", sz("application/octet-stream", rawL+1, rawL, whole), res("raw", rawL, "raw_body_too_large", rawL+1))
 	ok("raw-no-content-type", "D41: no Content-Type counts as raw.", sz("", rawL+1, rawL, whole), res("raw", rawL, "raw_body_too_large", rawL+1))
 	ok("raw-image-no-exemption", "D41, E8: a binary media type gets the raw limit like any other: no exemption by type.", sz("image/jpeg", rawL+1, rawL, live), res("raw", rawL, "raw_body_too_large", rawL+1))
-	ok("raw-over-whole-limit", "D41: over request_body_limit_bytes the existing code wins.", sz("application/pdf", whole+1, rawL, whole), res("raw", rawL, "body_too_large", whole+1))
-	ok("raw-limit-above-body-limit", "D41: a low request_body_limit_bytes stays the limit: min of both.", sz("application/octet-stream", 70000, rawL, 65536), res("raw", 65536, "body_too_large", 70000))
+	ok("raw-over-whole-limit", "D41: over request_body_limit the existing code wins.", sz("application/pdf", whole+1, rawL, whole), res("raw", rawL, "body_too_large", whole+1))
+	ok("raw-limit-above-body-limit", "D41: a low request_body_limit stays the limit: min of both.", sz("application/octet-stream", 70000, rawL, 65536), res("raw", 65536, "body_too_large", 70000))
 	ok("raw-limit-raised", "D41: the operator's way for an application with raw uploads until routes exist.", sz("application/zip", 5<<20, 10<<20, live), res("raw", 10<<20, nil, 5<<20))
 	ok("json-not-raw", "D41: JSON is text: the raw limit does not apply.", sz("application/json; charset=utf-8", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("json-suffix", "D41: +json is text.", sz("application/vnd.api+json", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("xml-suffix-upper", "D41: compared without case.", sz("Application/SOAP+XML", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("form", "D41: a urlencoded form is text.", sz("application/x-www-form-urlencoded", 200000, rawL, whole), res("text", whole, nil, 200000))
 	ok("text-plain", "D41: text/* is text.", sz("text/plain", 200000, rawL, whole), res("text", whole, nil, 200000))
-	ok("multipart-counts-twice", "D41: a multipart body counts twice against max_in_flight_bytes.", sz("multipart/form-data; boundary=x", 12<<20, rawL, whole), res("multipart", whole, nil, 24<<20))
+	ok("multipart-counts-twice", "D41: a multipart body counts twice against max_in_flight_size.", sz("multipart/form-data; boundary=x", 12<<20, rawL, whole), res("multipart", whole, nil, 24<<20))
 
 	rate := func(end int64, a ...[2]int64) m {
 		l := []any{}
@@ -290,7 +290,7 @@ func genStorageBudgetBody(g *gen) {
 	}
 	in("disk-budget-body-spool", "D41, E11: the temp space of bodies counts in the budget.", 100*gib, 90*gib, "ok")
 	in("disk-budget-body-spool-hint", "D41: the temp space can bring the budget under the reserve.", 100*gib, 8*gib, "hint")
-	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower hot_path.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
+	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower hot_path.body.max_in_flight_size.", 4*gib, 3*gib, "error")
 }
 
 func genEventsAgentBlocks(g *gen) {

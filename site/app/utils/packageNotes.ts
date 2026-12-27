@@ -229,6 +229,7 @@ export const packageNotes: Record<string, string> = {
   'internal/lib/process_log': 'Makes the logger of schild-agent and of the front proxy.',
   'internal/lib/ratelog': 'Limits repeated log messages during busy periods.',
   'internal/lib/redact': 'Removes sensitive values before local storage.',
+  'internal/lib/size_settings': 'Checks and prints the sizes in the settings: 10MB, 64MiB.',
   'internal/lib/tlslisten': 'Puts TLS on the listener of a management API.',
   'internal/lib/uaclass': 'Sorts User-Agent headers into the classes the monitoring counts.',
   'internal/lib/useragent': 'Reduces a User-Agent header to broad fields such as the browser family.',

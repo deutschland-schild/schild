@@ -2,6 +2,7 @@ package sink
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/deutschland-schild/schild/gateway/feature/export/config"
 	"github.com/deutschland-schild/schild/gateway/feature/export/internal/export_record"
@@ -81,7 +83,7 @@ func NewOTLPSink(cfg config.OTLPConfig, gatewayName string) (*OTLPSink, error) {
 		endpoint:    cfg.Endpoint,
 		gatewayName: gatewayName,
 		client: &http.Client{
-			Timeout: cfg.Timeout(),
+			Timeout: time.Duration(cmp.Or(cfg.Timeout, config.DefaultTimeout)),
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},

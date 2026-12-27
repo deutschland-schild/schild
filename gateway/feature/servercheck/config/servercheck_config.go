@@ -10,12 +10,16 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/preflight"
 	"github.com/deutschland-schild/schild/gateway/feature/servercheck/internal/host_check"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/config_defaults"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // ServerCheckConfig says where the reports about the servers come from
@@ -37,10 +41,11 @@ type AgentsConfig struct {
 	// Listen has no default: the listener starts only on an address the operator chose.
 	Listen string    `json:"listen" caddyfile:"argument"`
 	TLS    TLSConfig `json:"tls"`
-	// IntervalMinutes: an agent that is silent for twice as long shows as not reporting.
-	IntervalMinutes      int        `json:"interval_minutes"`
-	EnrolmentCodeMinutes int        `json:"enrolment_code_minutes"`
-	Keys                 []AgentKey `json:"keys" caddyfile:"each=key"`
+	// Interval is how often an agent reports. An agent that is silent for twice as long shows as not reporting.
+	Interval caddy.Duration `json:"interval"`
+	// EnrolmentCodeLifetime is how long a one-time code is valid.
+	EnrolmentCodeLifetime caddy.Duration `json:"enrolment_code_lifetime"`
+	Keys                  []AgentKey     `json:"keys" caddyfile:"each=key"`
 }
 
 // TLSConfig names the certificate files of the listener.
@@ -67,23 +72,20 @@ const allowAgentsEnv = "SCHILD_HOST_AGENTS"
 func (c *ServerCheckConfig) SetDefaults() {
 	config_defaults.SetIfZero(&c.ReportDir, host_check.DefaultReportDir)
 	config_defaults.SetIfZero(&c.KeepReports, 30)
-	config_defaults.SetIfZero(&c.Agents.IntervalMinutes, 1440)
-	config_defaults.SetIfZero(&c.Agents.EnrolmentCodeMinutes, 30)
+	config_defaults.SetIfZero(&c.Agents.Interval, caddy.Duration(duration_settings.Day))
+	config_defaults.SetIfZero(&c.Agents.EnrolmentCodeLifetime, caddy.Duration(30*time.Minute))
 }
 
 // Check refuses values out of range. Call it after SetDefaults. What a gateway may not run with, CheckAgentsAllowed and TestKeys say.
 func (c *ServerCheckConfig) Check() error {
-	for _, n := range []struct {
-		key             string
-		value, min, max int
-	}{
-		{"keep_reports", c.KeepReports, 1, 365},
-		{"agents.interval_minutes", c.Agents.IntervalMinutes, 5, 10080},
-		{"agents.enrolment_code_minutes", c.Agents.EnrolmentCodeMinutes, 5, 1440},
-	} {
-		if n.value < n.min || n.value > n.max {
-			return invalid(n.key, "%d is not between %d and %d", n.value, n.min, n.max)
-		}
+	if c.KeepReports < 1 || c.KeepReports > 365 {
+		return invalid("keep_reports", "%d is not between 1 and 365", c.KeepReports)
+	}
+	if err := duration_settings.Check(c.Agents.Interval, time.Minute, 5*time.Minute, 7*duration_settings.Day); err != nil {
+		return invalid("agents.interval", "%v", err)
+	}
+	if err := duration_settings.Check(c.Agents.EnrolmentCodeLifetime, time.Minute, 5*time.Minute, duration_settings.Day); err != nil {
+		return invalid("agents.enrolment_code_lifetime", "%v", err)
 	}
 	for _, p := range []struct{ key, path string }{
 		{"report_dir", c.ReportDir},

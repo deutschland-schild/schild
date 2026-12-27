@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caddyserver/caddy/v2"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
@@ -193,18 +194,18 @@ func TestNATSSinkCoreAndJetStream(t *testing.T) {
 
 			on := true
 			cfg := config.ExportConfig{
-				Streams:         config.StreamsConfig{Events: &on, Requests: true},
-				IPMode:          config.IPFull,
-				QueueSize:       64,
-				BatchSize:       10,
-				FlushIntervalMS: 100,
+				Streams:       config.StreamsConfig{Events: &on, Requests: true},
+				IPMode:        config.IPFull,
+				QueueSize:     64,
+				BatchSize:     10,
+				FlushInterval: caddy.Duration(100 * time.Millisecond),
 				NATS: config.NATSConfig{
 					Enabled:       true,
 					URLs:          []string{srv.URL()},
 					SubjectPrefix: "schild.prod",
 					JetStream:     jetstream,
 					TokenFile:     tokFile,
-					TimeoutMS:     2000,
+					Timeout:       caddy.Duration(2 * time.Second),
 				},
 			}
 			d, err := NewExportService(cfg, "gw-2", nil)
@@ -277,7 +278,7 @@ func TestNATSConnectsAtStart(t *testing.T) {
 			_ = c.Close()
 		}
 	}()
-	d, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 500}}, "gw-1", nil)
+	d, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, Timeout: caddy.Duration(500 * time.Millisecond)}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,8 +301,8 @@ func TestNATSConnectsAtStart(t *testing.T) {
 func TestJetStreamCountsWhatArrived(t *testing.T) {
 	srv := startMockNATS(t, "")
 	srv.acks = 2
-	e, err := NewExportService(config.ExportConfig{BatchSize: 5, FlushIntervalMS: 60_000, NATS: config.NATSConfig{
-		Enabled: true, URLs: []string{srv.URL()}, JetStream: true, TimeoutMS: 200,
+	e, err := NewExportService(config.ExportConfig{BatchSize: 5, FlushInterval: caddy.Duration(60 * time.Second), NATS: config.NATSConfig{
+		Enabled: true, URLs: []string{srv.URL()}, JetStream: true, Timeout: caddy.Duration(200 * time.Millisecond),
 	}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +327,7 @@ func TestStopInterruptsASilentServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	e, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, TimeoutMS: 30_000}}, "gw-1", nil)
+	e, err := NewExportService(config.ExportConfig{NATS: config.NATSConfig{Enabled: true, URLs: []string{"nats://" + ln.Addr().String()}, Timeout: caddy.Duration(30 * time.Second)}}, "gw-1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

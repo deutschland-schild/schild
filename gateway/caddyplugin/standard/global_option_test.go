@@ -59,13 +59,13 @@ func TestGlobalOption(t *testing.T) {
 
 func TestGlobalOptionRefuses(t *testing.T) {
 	for options, want := range map[string]string{
-		"nothing_like_this":                 `no module "nothing_like_this"`,
-		"metrics\nmetrics":                  "metrics is there twice",
-		"dashboard 127.0.0.1:1 x":           "wrong argument count",
-		"waf {\ncrs {\nmode loud\n}\n}":     "mode",
-		"waf {\ncrs {\nstate detect\n}\n}":  `no setting "state"`,
-		"crawlers {\nlisten_nowhere on\n}":  "crawlers has no settings",
-		"geo {\nrefresh_hours dashboard\n}": "refresh_hours is a whole number",
+		"nothing_like_this":                        `no module "nothing_like_this"`,
+		"metrics\nmetrics":                         "metrics is there twice",
+		"dashboard 127.0.0.1:1 x":                  "wrong argument count",
+		"waf {\ncrs {\nmode loud\n}\n}":            "mode",
+		"waf {\ncrs {\nstate detect\n}\n}":         `no setting "state"`,
+		"crawlers {\nlisten_nowhere on\n}":         "crawlers has no settings",
+		"geo {\nauto_update_interval dashboard\n}": "auto_update_interval",
 	} {
 		_, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\nschild {\n"+options+"\n}\n}\n"), nil)
 		if err == nil || !strings.Contains(err.Error(), want) {

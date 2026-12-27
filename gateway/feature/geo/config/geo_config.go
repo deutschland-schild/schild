@@ -8,9 +8,13 @@ package config
 import (
 	"regexp"
 	"slices"
+	"time"
+
+	"github.com/caddyserver/caddy/v2"
 
 	"github.com/deutschland-schild/schild/contract"
 	cgeo "github.com/deutschland-schild/schild/contract/geo"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
 
 // GeoConfig says which database tells where an address comes from. Every lookup is local
@@ -30,16 +34,17 @@ type GeoConfig struct {
 	// Without it the token comes from TokenEnv. The token itself is no setting.
 	TokenFile string `json:"token_file,omitempty"`
 	// Database are the names of the databases to download. The first that has a field wins.
-	Database     []string `json:"database,omitempty"`
-	RefreshHours int      `json:"refresh_hours,omitempty"`
+	Database []string `json:"database,omitempty"`
+	// AutoUpdateInterval is how often the gateway looks for a newer one.
+	AutoUpdateInterval caddy.Duration `json:"auto_update_interval,omitempty"`
 }
 
 // TokenEnv is the environment variable with the token when TokenFile is not set.
 const TokenEnv = "SCHILD_GEO_TOKEN"
 
 const (
-	defaultDBPath       = "/var/lib/schild/geo/geo.mmdb"
-	defaultRefreshHours = 24
+	defaultDBPath             = "/var/lib/schild/geo/geo.mmdb"
+	defaultAutoUpdateInterval = caddy.Duration(duration_settings.Day)
 )
 
 var defaultDatabases = map[string][]string{
@@ -63,8 +68,8 @@ func (g *GeoConfig) SetDefaults() {
 	if !g.Downloads() {
 		return
 	}
-	if g.RefreshHours == 0 {
-		g.RefreshHours = defaultRefreshHours
+	if g.AutoUpdateInterval == 0 {
+		g.AutoUpdateInterval = defaultAutoUpdateInterval
 	}
 	if g.Database == nil { // an empty list is refused, not replaced
 		g.Database = slices.Clone(defaultDatabases[g.Provider])
@@ -85,8 +90,8 @@ func (g *GeoConfig) Check() error {
 	if g.TokenFile != "" && !absolutePath.MatchString(g.TokenFile) {
 		return invalid("token_file", "%q is not an absolute path of letters, digits and ._/-", g.TokenFile)
 	}
-	if g.RefreshHours < 1 || g.RefreshHours > 168 {
-		return invalid("refresh_hours", "%d is not between 1 and 168", g.RefreshHours)
+	if err := duration_settings.Check(g.AutoUpdateInterval, time.Minute, time.Hour, 7*duration_settings.Day); err != nil {
+		return invalid("auto_update_interval", "%v", err)
 	}
 	if len(g.Database) < 1 || len(g.Database) > 4 {
 		return invalid("database", "%d names, and it takes 1 to 4", len(g.Database))
@@ -109,7 +114,7 @@ func (g *GeoConfig) checkNothingToDownload() error {
 	}{
 		{"token_file", g.TokenFile != ""},
 		{"database", g.Database != nil},
-		{"refresh_hours", g.RefreshHours != 0},
+		{"auto_update_interval", g.AutoUpdateInterval != 0},
 	} {
 		if s.set {
 			return invalid(s.key, "only with the provider ipinfo or maxmind, and it is %s", g.Provider)

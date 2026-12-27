@@ -54,10 +54,10 @@ func (m *HotPathServiceFactory) StartOnlyChanges(running modules.SchildServiceFa
 }
 
 // TempSpaceBytes is for the disk budget, which counts before anything is built.
-func (m *HotPathServiceFactory) TempSpaceBytes() int64 { return m.Body.MaxInFlightBytes }
+func (m *HotPathServiceFactory) TempSpaceBytes() int64 { return m.Body.MaxInFlightSize }
 
 // BodyLimit is for a command that has no gateway to ask.
-func (m *HotPathServiceFactory) BodyLimit() int64 { return m.RequestBodyLimitBytes }
+func (m *HotPathServiceFactory) BodyLimit() int64 { return m.RequestBodyLimit }
 
 // Build takes over the gate and the open connections of the config before.
 func (m *HotPathServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {

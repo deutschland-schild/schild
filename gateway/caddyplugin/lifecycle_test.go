@@ -83,7 +83,7 @@ func withoutWaitingPage(t *testing.T, dir string) {
 func settingsOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	settings := map[string]string{
-		"waf":      `{"eval_timeout_ms": 5000}`, // a busy machine
+		"waf":      `{"eval_timeout": "5s"}`, // a busy machine
 		"agentapi": fmt.Sprintf(`{"listen": %q}`, agentAddr(t, dir)),
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*"+settingsFile))

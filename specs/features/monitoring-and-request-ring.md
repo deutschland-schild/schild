@@ -25,7 +25,7 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Local GeoIP (`gateway/feature/geo/internal`, Caddy module `schild.geo`):**
   - Default image embeds pinned DB-IP Lite (country + ASN, CC BY 4.0) with AS-org net-class heuristic (`hosting`, `education`, etc.).
   - Its settings are the block `geo` of the global option `schild`.
-  - Optional BYOK enrichment (`provider: ipinfo | maxmind`, `token_file` or `SCHILD_GEO_TOKEN`, `refresh_hours` = 24): downloads database locally over HTTPS with zero visitor data sent outbound.
+  - Optional BYOK enrichment (`provider: ipinfo | maxmind`, `token_file` or `SCHILD_GEO_TOKEN`, `auto_update_interval 1d`): downloads database locally over HTTPS with zero visitor data sent outbound.
   - A reload takes over `geo`. The updater of the new config waits until the one before has ended, and after a failed download a reload with the same `geo` settings tries no sooner than an hour after the failure. In a build without the module every address is unknown (`ZZ`, net class `unknown`, also for `100.64.0.0/10`).
 - **Disk budget & fill projection (`gateway/feature/storage/internal/diskbudget`):**
   - Startup/preflight refuses if `retention.max_size_mb` (+10% + WALs) + `MetricsBoundBytes` + `monitoring.requests.max_size_mb` exceeds filesystem total capacity. Before a gateway runs, the factory of the module says what the monitoring may store (`monitoring.PlansStorage`), filled with the settings of the config; settings it cannot run with are refused.
@@ -39,8 +39,8 @@ Provides real-time and historical traffic/server visibility without external APM
 - **Config (Caddyfile, `schild { storage { retention { … } } }`):** `raw_ip_days`, `events_days`, `summaries_days`, `max_size_mb`. A number of days set there is fixed: the dashboard shows it (`fixed`) and answers 409 `config_limit` to a change. What is left out, or set to `dashboard`, can be changed there. `raw_ip_days` and `events_days` need a restart.
 - **Config (Caddyfile, `schild { metrics [<listen>] }`).**
 - **Config (Caddyfile, `schild { monitoring { … } }`; named `monitoring.*` here and in messages; `monitoring off` switches it off):** `host`, `mounts`, `interfaces`, `keep.*`, `websites.*`, `requests.*`. A change needs a restart: a reload with other settings is refused and names the keys. A build without the module counts nothing.
-- **Config (Caddyfile, `schild { geo { … } }`):** `db_path`, `provider`, `token_file`, `database`, `refresh_hours`.
-- **Config (Caddyfile, `schild { export { … } }`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval_ms`, `otlp.*`, `nats.*`.
+- **Config (Caddyfile, `schild { geo { … } }`):** `db_path`, `provider`, `token_file`, `database`, `auto_update_interval`.
+- **Config (Caddyfile, `schild { export { … } }`):** `streams.*`, `ip_mode`, `queue_size`, `batch_size`, `flush_interval`, `otlp.*`, `nats.*`.
 - **APIs:** Dashboard `/api/v0/monitoring/*`, `/api/v0/requests*`; Agent `/agent/v0/monitoring/*`, `/agent/v0/requests*`; Integration `/integration/v0/report`, `/breakdown`, `/realtime`.
 - **Contracts:** [`contracts/storage-bounds.md`](../../contracts/storage-bounds.md), [`contracts/geo-map.schema.json`](../../contracts/geo-map.schema.json), `contract/monitoring/`, `contract/requests/`.
 

@@ -15,10 +15,10 @@
 		dashboard 0.0.0.0:8788
 		metrics 0.0.0.0:9101
 		hot_path {
-			request_body_limit_bytes 13107200
+			request_body_limit 12.5MiB
 		}
 		waf {
-			eval_timeout_ms 1000
+			eval_timeout 1s
 		}
 		storage {
 			retention {

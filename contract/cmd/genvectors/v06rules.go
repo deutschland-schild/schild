@@ -49,8 +49,8 @@ func genRuleEffect(g *gen) {
 	eff("operator-detect", "The operator's rules in a repository set to detect.", map[string]any{"origin": "operator", "enforcement_mode": "detect"})
 	eff("update-settling", "An update settles (settling) and only detects, one second before its end.",
 		map[string]any{"origin": "update", "settling_until": until, "now": until - 1})
-	eff("update-settled", "At the end of settling_s the update blocks on its own (D89: no approval).", map[string]any{"origin": "update", "settling_until": until, "now": until})
-	eff("update-no-settling", "settling_s 0 blocks at once.", map[string]any{"origin": "update", "settling_until": 0})
+	eff("update-settled", "At the end of settling the update blocks on its own (D89: no approval).", map[string]any{"origin": "update", "settling_until": until, "now": until})
+	eff("update-no-settling", "settling 0 blocks at once.", map[string]any{"origin": "update", "settling_until": 0})
 	eff("update-observe", "Test profile: an update is not settling, it would block.", map[string]any{"origin": "update", "mode": "observe", "settling_until": until})
 	eff("update-settling-detect", "Repository detect wins over settling as the reason: settled, it would not block either.",
 		map[string]any{"origin": "update", "enforcement_mode": "detect", "settling_until": until})

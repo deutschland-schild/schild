@@ -12,7 +12,7 @@ One mode for the whole repository, in the settings of the module `waf` as `crowd
 | --- | --- | --- | --- | --- |
 | `off` | aus | none | none | - |
 | `detect` (default) | Erkannt | run | yes | the request passes, outcome `would_block` (`would_block_reason: source_detect`, D90) |
-| `block` | sperren | run | yes | blocks as section 8 says: rules of the image snapshot at once, rules received from the hub after `settling_s` |
+| `block` | sperren | run | yes | blocks as section 8 says: rules of the image snapshot at once, rules received from the hub after `settling` |
 
 **Change:** `PATCH /rule-repositories/crowdsec` in the dashboard (`updateRuleRepository`, session and CSRF header, no password on any transition) and in the agent API (`updateAgentRuleRepository`, scope `rules:write`), body `mode` or `reset_mode`. Stored in `schild.db` until `reset_mode`. A mode in the Caddyfile is fixed, and the call answers 409 `config_limit`; `mode_source` (`default`, `config`, `dashboard`, `agent`) and with `agent` `mode_set_by` say who set it. Who set it lives in the store row `rules_mode_by_v1`, one entry per repository. Every change of the effective mode writes `schild.rule.repository_switched.v1` and the annotation `rule_repository_changed`. Op `switch` of `rule-effect` fixes `changed` and `rebuild`.
 
@@ -210,13 +210,13 @@ Label and description are third-party text: cleaned of control characters, cappe
 | Rule | Mode `block` | Test profile |
 | --- | --- | --- |
 | in the image snapshot (origin `release`) | `block` | `would_block` |
-| received from the hub (origin `update`) | `settling`: detect until `changed_at + settling_s`, then `block` | `would_block` |
+| received from the hub (origin `update`) | `settling`: detect until `changed_at + settling`, then `block` | `would_block` |
 
 There is no protection mode and no approval of single updates (D89; this replaces the modes `review` and `autoblock` of D73). With mode `detect` every rule detects (`repository_detect`), with `off` none runs. Then per request: `bypass_waf` passes, an unblock excepts, and an allowlist `no_block` entry turns a block into `would_block`.
 
 **Never adds to the CRS anomaly score.** The rules carry no `setvar`, `waf.Analyze` recomputes the CRS score from CRS rules only, and a hub match gives no points, does not raise `Score` and does not set `LocalBlock`. **With `detect` it never blocks, directly or indirectly:** `counts_as_hit` is true only for a real block, so nothing else feeds `waf_repeat`, request shapes or any other behaviour counter. The source is not part of the lab network: hub ids are outside the network range and nothing of a hub match leaves the gateway.
 
-**Settling.** It counts from `changed_at`. A rule of the first set the gateway ever ran counts from when that set was made, so an image snapshot older than `settling_s` does not settle again when the operator switches to `block`. Settling applies to every update outside the test profile; nothing ends it early, a rule that should not block is disabled. There is no automatic brake on match share in this version; with `detect` as the default there is nothing to brake. The initiator decides it together with the move to `block`.
+**Settling.** It counts from `changed_at`. A rule of the first set the gateway ever ran counts from when that set was made, so an image snapshot older than `settling` does not settle again when the operator switches to `block`. Settling applies to every update outside the test profile; nothing ends it early, a rule that should not block is disabled. There is no automatic brake on match share in this version; with `detect` as the default there is nothing to brake. The initiator decides it together with the move to `block`.
 
 ## 9. Known limits
 
