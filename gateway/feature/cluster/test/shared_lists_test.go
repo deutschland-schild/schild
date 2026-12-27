@@ -93,12 +93,12 @@ func TestGroupSharesBehaviourSettings(t *testing.T) {
 			return s.Mode == mode && s.Thresholds.Count == count
 		}
 	}
-	change(a, map[string]string{config.ScenarioPathProbing: "observe"}, nil)
+	change(a, map[string]string{config.ScenarioPathProbing: "detect"}, nil)
 	change(b, nil, map[string]config.Thresholds{config.ScenarioPathProbing: {Count: 44}})
-	onBoth(t, nodes, key, "the mode and the threshold are not both on both gateways", holds("observe", 44))
+	onBoth(t, nodes, key, "the mode and the threshold are not both on both gateways", holds("detect", 44))
 	change(b, nil, map[string]config.Thresholds{config.ScenarioPathProbing: {}})
-	onBoth(t, nodes, key, "the threshold was not set back on both gateways", holds("observe", 0))
-	staysOnBoth(t, nodes, key, "the threshold came back", holds("observe", 0))
+	onBoth(t, nodes, key, "the threshold was not set back on both gateways", holds("detect", 0))
+	staysOnBoth(t, nodes, key, "the threshold came back", holds("detect", 0))
 	sameStored(t, nodes, key, "at the end")
 }
 
@@ -113,7 +113,7 @@ func TestGroupSharesRateLimits(t *testing.T) {
 	ctx := context.Background()
 	const key = apptest.DashboardLimitsKey
 	limit := func(id string, n int) config.RateLimit {
-		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: config.PeriodOf(time.Minute), Burst: n + 2, Mode: "observe"}
+		return config.RateLimit{ID: id, Route: "/api/" + id + "/*", Methods: []string{"POST"}, Limit: n, Per: config.PeriodOf(time.Minute), Burst: n + 2, Mode: "detect"}
 	}
 	// set stores the limits of a gateway the way the dashboard does: the
 	// list it holds, with one limit added, changed or left out.

@@ -39,17 +39,17 @@ const (
 // Why a would_block request was passed (events.WouldBlockReasons, v0.5 FEAT-04
 // open items), in precedence order: when several apply the first wins.
 const (
-	ReasonGatewayObserve  = "gateway_observe"
-	ReasonSiteObserve     = "site_observe"
-	ReasonLearning        = "learning"
-	ReasonScenarioObserve = "scenario_observe"
-	ReasonSourceDetect    = "source_detect" // ADR-0004: the rule source is on detect
-	ReasonSettling        = "settling"      // ADR-0004: a CrowdSec update still settles
-	ReasonAllowlist       = "allowlist"
-	ReasonSharedAddress   = "shared_address"
+	ReasonGatewayObserve = "gateway_observe"
+	ReasonSiteObserve    = "site_observe"
+	ReasonLearning       = "learning"
+	ReasonScenarioDetect = "scenario_detect"
+	ReasonSourceDetect   = "source_detect" // ADR-0004: the rule source is on detect
+	ReasonSettling       = "settling"      // ADR-0004: a CrowdSec update still settles
+	ReasonAllowlist      = "allowlist"
+	ReasonSharedAddress  = "shared_address"
 )
 
-var reasonRank = map[string]int{ReasonGatewayObserve: 1, ReasonSiteObserve: 2, ReasonLearning: 3, ReasonScenarioObserve: 4,
+var reasonRank = map[string]int{ReasonGatewayObserve: 1, ReasonSiteObserve: 2, ReasonLearning: 3, ReasonScenarioDetect: 4,
 	ReasonSourceDetect: 5, ReasonSettling: 6, ReasonAllowlist: 7, ReasonSharedAddress: 8}
 
 // FirstReason returns the reason that wins by precedence ("" for none;

@@ -175,7 +175,7 @@ func (*BehaviourService) StopSlot() modules.StopSlot { return modules.StopSlotFe
 
 func (m *BehaviourService) Start() {
 	if old := m.settings.Load().ObservedInsteadOfChallenge; len(old) > 0 {
-		m.core.Log.Warn("the mode challenge of behaviour scenarios is gone and read as observe: set block or observe instead", "scenarios", strings.Join(old, ", "))
+		m.core.Log.Warn("the mode challenge of behaviour scenarios is gone and read as detect: set block or detect instead", "scenarios", strings.Join(old, ", "))
 	}
 	m.loops.Start(context.Background(), "behaviour-blocks", m.kept.run)
 	m.loops.Start(context.Background(), "behaviour-sweep", every(sweepEvery, m.Engine.Sweep))

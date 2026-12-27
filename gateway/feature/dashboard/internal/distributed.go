@@ -177,7 +177,7 @@ func modeOf(m string) string {
 	if m == config.DistributedRespond {
 		return m
 	}
-	return config.DistributedObserve
+	return config.DistributedDetect
 }
 
 // waveOf builds a wave from its detected event, completed by the in-memory
@@ -345,8 +345,8 @@ func (s *DashboardService) updateDistributedSettings(w http.ResponseWriter, r *h
 			if v == nil {
 				continue
 			}
-			if *v != config.DistributedOff && *v != config.DistributedObserve && *v != config.DistributedRespond {
-				invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/detectors/" + id, Detail: "off, observe oder respond"})
+			if *v != config.DistributedOff && *v != config.DistributedDetect && *v != config.DistributedRespond {
+				invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/detectors/" + id, Detail: "off, detect oder respond"})
 				return
 			}
 			modes[id] = *v

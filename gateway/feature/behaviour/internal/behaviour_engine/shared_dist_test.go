@@ -282,7 +282,7 @@ func TestApplyDistIsBounded(t *testing.T) {
 	if _, ok := obs.ShapeBlocked("sha256:abc", g.c.t); ok {
 		t.Error("a node in the test profile enforces a wave of the group")
 	}
-	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.DistributedObserve || !w.Incident.IsZero() {
+	if w, ok := obs.WaveByID(note.ID); !ok || w.Action != config.DistributedDetect || !w.Incident.IsZero() {
 		t.Errorf("the observing node holds %+v (held %v)", w, ok)
 	}
 	if len(ro.waves()) != 0 {

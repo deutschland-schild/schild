@@ -78,7 +78,7 @@ func compileDistributed(d behaviourconfig.DistributedConfig, installed time.Time
 		det := d.Detectors.Get(id)
 		c.mode[id] = det.Mode
 		if c.mode[id] == "" {
-			c.mode[id] = config.DistributedObserve
+			c.mode[id] = config.DistributedDetect
 		}
 		t := DistributedDefaults[id]
 		if det.Thresholds.Count > 0 {
@@ -411,7 +411,7 @@ func (c *compiled) learning(t time.Time) bool { return t.Before(c.dist.learnUnti
 // gateway observes.
 func (e *Engine) distAction(c *compiled, t time.Time) string {
 	if c.observe || t.Before(c.dist.learnUntil) {
-		return config.DistributedObserve
+		return config.DistributedDetect
 	}
 	return config.DistributedRespond
 }

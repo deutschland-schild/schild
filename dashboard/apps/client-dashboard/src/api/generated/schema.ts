@@ -1310,7 +1310,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Per path template - alert rate next to traffic (detections / requests from the monitoring rings over the whole range) and, inside the request ring, status classes, p95 latency, the rules that fire and how many alerts in observe were followed by a 2xx answer (review = true highlights the page for a look). */
+        /** Per path template - alert rate next to traffic (detections / requests from the monitoring rings over the whole range) and, inside the request ring, status classes, p95 latency, the rules that fire and how many alerts in detect were followed by a 2xx answer (review = true highlights the page for a look). */
         get: operations["getPageAlerts"];
         put?: never;
         post?: never;
@@ -1407,10 +1407,10 @@ export interface components {
         /** @description The number shown on the block page. WAF and request-limit blocks of one client (behaviour client key), one rule key (sorted rule ids, or limit:<code>) and one UTC minute share one incident: the first such request draws the number, every later one in that minute shows the same number on its block page and its event carries it, so a number a visitor reports always finds its incident (Incident.count, first_seen, last_seen). Behaviour and rate-limit blocks keep one incident per block. Rules in contracts/storage-bounds.md. */
         IncidentNumber: string;
         /**
-         * @description Why a request schild would have blocked was passed, on events (outcome would_block) and alerts (outcome would_block or would_rate_limit), so the UI says "Erkannt, aber durchgelassen: ...". gateway_observe the gateway runs the test profile, in which nothing is blocked (before D89 also mode observe); site_observe the website is set to observe while the gateway blocks; learning the learning period of a fresh installation ("Lernphase"); scenario_observe the behaviour scenario, rate limit or detector is set to observe; source_detect the rule source that matched is set to detect ("Regelquelle steht auf Erkennen", D90); settling the rule is a CrowdSec update that still settles ("Update wartet noch", D90); allowlist the client is on the allowlist or an exception covers it ("Freigabe"); shared_address the address is shared (cgnat, mobile, tor) and never blocked by address ("geteilte Adresse"). When several apply the first in this order. Same enum as events.schema.json wouldBlockReason.
+         * @description Why a request schild would have blocked was passed, on events (outcome would_block) and alerts (outcome would_block or would_rate_limit), so the UI says "Erkannt, aber durchgelassen: ...". gateway_observe the gateway runs the test profile, in which nothing is blocked (before D89 also mode observe); site_observe the website is set to observe while the gateway blocks; learning the learning period of a fresh installation ("Lernphase"); scenario_detect the behaviour scenario, rate limit or detector is set to detect; source_detect the rule source that matched is set to detect ("Regelquelle steht auf Erkennen", D90); settling the rule is a CrowdSec update that still settles ("Update wartet noch", D90); allowlist the client is on the allowlist or an exception covers it ("Freigabe"); shared_address the address is shared (cgnat, mobile, tor) and never blocked by address ("geteilte Adresse"). When several apply the first in this order. Same enum as events.schema.json wouldBlockReason.
          * @enum {string}
          */
-        WouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_observe" | "source_detect" | "settling" | "allowlist" | "shared_address";
+        WouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_detect" | "source_detect" | "settling" | "allowlist" | "shared_address";
         /** @enum {string} */
         Health: "ok" | "slow" | "down" | "unknown";
         Session: {
@@ -2371,12 +2371,12 @@ export interface components {
             };
         };
         /**
-         * @description D92: no challenge, schild has no browser check. Hits of old events with challenge show observe.
+         * @description D92: no challenge, schild has no browser check. Hits of old events with challenge show detect.
          * @enum {string}
          */
-        BehaviourMode: "off" | "observe" | "block";
+        BehaviourMode: "off" | "detect" | "block";
         /** @enum {string} */
-        BehaviourAction: "observe" | "block";
+        BehaviourAction: "detect" | "block";
         /** @enum {string} */
         BehaviourHitKind: "scenario" | "rate_limit";
         /** @enum {string} */
@@ -2387,7 +2387,7 @@ export interface components {
          */
         BehaviourReason: "net_class" | "allowlisted" | "released" | "unverified_bot" | "site_scope" | "learning";
         /** @enum {string} */
-        LimitMode: "off" | "observe" | "block";
+        LimitMode: "off" | "detect" | "block";
         /** @description One hit. The UI explains it in plain German from these fields, e.g. "37 falsche Anmeldungen in 2 Minuten an wp-login.php von 198.51.100.7". */
         BehaviourHit: {
             /** @description Id of the local event. */
@@ -2413,7 +2413,7 @@ export interface components {
             /** @description Rate limits only. */
             per_s?: number;
             /** @enum {string} */
-            mode: "observe" | "block";
+            mode: "detect" | "block";
             action: components["schemas"]["BehaviourAction"];
             would_action?: components["schemas"]["BehaviourAction"];
             reason?: components["schemas"]["BehaviourReason"];
@@ -2471,16 +2471,16 @@ export interface components {
         ScenarioSetting: {
             id: components["schemas"]["ScenarioId"];
             mode: components["schemas"]["BehaviourMode"];
-            /** @description observe in the test profile, else mode. */
+            /** @description detect in the test profile, else mode. */
             effective_mode: components["schemas"]["BehaviourMode"];
             /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
             fixed: ("mode" | "count" | "window_s" | "slow_count" | "slow_window_s" | "baseline_factor")[];
-            /** @description D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl. */
+            /** @description D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, detect for aggressive_crawl. */
             recommended: components["schemas"]["BehaviourMode"];
             thresholds: components["schemas"]["ScenarioThresholds"];
             defaults: components["schemas"]["ScenarioThresholds"];
             hits_24h: number;
-            /** @description Hits in observe that block mode would have blocked. */
+            /** @description Hits in detect that block mode would have blocked. */
             would_block_24h: number;
             blocks_active: number;
         };
@@ -2573,14 +2573,14 @@ export interface components {
             site?: string;
             /** @description The system whose route this is; generic for a route several systems share (D95). */
             preset?: components["schemas"]["BehaviourPreset"];
-            /** @description D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, observe for search, contact forms and API writes. */
+            /** @description D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, detect for search, contact forms and API writes. */
             recommended?: components["schemas"]["LimitMode"];
             confirm_site_wide?: boolean;
             /** @enum {string} */
             source: "preset" | "config" | "dashboard";
             /** @description D96: requests that fell under the limit in the last 24 h, over it or not; 0 for a limit that is off. Shows whether the route exists on this server at all. */
             matched_24h: number;
-            /** @description Requests over the limit in the last 24 h (in observe "hätte begrenzt"). */
+            /** @description Requests over the limit in the last 24 h (in detect "hätte begrenzt"). */
             exceeded_24h: number;
             clients_24h: number;
         };
@@ -2617,7 +2617,7 @@ export interface components {
         /** @enum {string} */
         DetectorId: "route_wave" | "account_wave" | "shape_wave" | "fingerprint_cluster" | "inconsistency";
         /** @enum {string} */
-        DistributedMode: "off" | "observe" | "respond";
+        DistributedMode: "off" | "detect" | "respond";
         /** @description One wave. The UI explains it in plain German, e.g. "Verteilter Login-Angriff: 380 Adressen, gleicher Fingerabdruck. Login 20 Minuten nur eingeschränkt." */
         Wave: {
             /** @description Wave id. */
@@ -2642,9 +2642,9 @@ export interface components {
             /** @enum {string} */
             response: "route_tighten" | "account_slowdown" | "shape_block";
             /** @enum {string} */
-            mode: "observe" | "respond";
+            mode: "detect" | "respond";
             /** @enum {string} */
-            action: "observe" | "respond";
+            action: "detect" | "respond";
             /** @enum {string} */
             reason?: "learning" | "gateway_observe";
             until?: components["schemas"]["NullableTimestamp"];
@@ -2675,7 +2675,7 @@ export interface components {
         DetectorSetting: {
             id: components["schemas"]["DetectorId"];
             mode: components["schemas"]["DistributedMode"];
-            /** @description observe while learning or while the gateway observes. */
+            /** @description detect while learning or while the gateway observes. */
             effective_mode: components["schemas"]["DistributedMode"];
             /** @description The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`. */
             fixed: ("mode" | "count" | "window_s" | "factor")[];
@@ -3601,13 +3601,13 @@ export interface components {
             status?: components["schemas"]["StatusClasses"];
             /** @description Inside the request ring window. */
             latency_p95_ms?: components["schemas"]["NullableMs"];
-            /** @description Alerts in observe whose request was answered 2xx (inside the request ring window). */
-            observe_followed_by_2xx?: number;
+            /** @description Alerts in detect whose request was answered 2xx (inside the request ring window). */
+            detect_followed_by_2xx?: number;
             rules?: {
                 rule_id: string;
                 detections: number;
             }[];
-            /** @description Highlighted for review: alerts in observe followed by 2xx answers. */
+            /** @description Highlighted for review: alerts in detect followed by 2xx answers. */
             review: boolean;
         };
         PageAlerts: {
@@ -4359,10 +4359,10 @@ export interface components {
         /** @enum {string} */
         mode: "observe" | "review" | "autoblock";
         /**
-         * @description v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: "Erkannt, aber durchgelassen: ..."). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).
+         * @description v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: "Erkannt, aber durchgelassen: ..."). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_detect (the behaviour scenario, rate limit or detector is set to detect), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).
          * @enum {string}
          */
-        wouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_observe" | "source_detect" | "settling" | "allowlist" | "shared_address";
+        wouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_detect" | "source_detect" | "settling" | "allowlist" | "shared_address";
         /** @description Who changed it. With agent the token and its label are named, otherwise never. */
         ruleActor: Record<string, never>;
         /**
@@ -4495,17 +4495,17 @@ export interface components {
              * @description challenge appears only in events written before D92 (no browser check).
              * @enum {string}
              */
-            mode: "observe" | "challenge" | "block";
+            mode: "detect" | "challenge" | "block";
             /**
              * @description What schild did. challenge was never taken (no browser check, D92).
              * @enum {string}
              */
-            action: "observe" | "challenge" | "block";
+            action: "detect" | "challenge" | "block";
             /**
-             * @description What mode block would have done for this client (shown in observe as "hätte gesperrt").
+             * @description What mode block would have done for this client (shown in detect as "hätte gesperrt").
              * @enum {string}
              */
-            would_action?: "observe" | "challenge" | "block";
+            would_action?: "detect" | "challenge" | "block";
             reason?: components["schemas"]["behaviourReason"];
             /** @description Escalation step of a repeat offender (1 = first block). */
             level?: number;
@@ -4532,12 +4532,12 @@ export interface components {
             /** @description Requests over the limit since the last record. */
             count: number;
             /** @enum {string} */
-            mode: "observe" | "block";
+            mode: "detect" | "block";
             /**
-             * @description observe: counted ("hätte begrenzt"); block: answered 429 with Retry-After.
+             * @description detect: counted ("hätte begrenzt"); block: answered 429 with Retry-After.
              * @enum {string}
              */
-            action: "observe" | "block";
+            action: "detect" | "block";
             /** @description v0.4 addendum 2026-10-28: never learning; rate limits act from day 0 (D29). */
             reason?: components["schemas"]["behaviourReason"] & unknown;
             retry_after_s?: number;
@@ -4570,14 +4570,14 @@ export interface components {
             /** @enum {string} */
             response: "route_tighten" | "account_slowdown" | "shape_block";
             /** @enum {string} */
-            mode: "observe" | "respond";
+            mode: "detect" | "respond";
             /**
-             * @description respond: the response is enforced; observe: shown as "hätte reagiert".
+             * @description respond: the response is enforced; detect: shown as "hätte reagiert".
              * @enum {string}
              */
-            action: "observe" | "respond";
+            action: "detect" | "respond";
             /**
-             * @description Why the action stayed observe: learning (fresh install), gateway_observe (gateway mode observe).
+             * @description Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).
              * @enum {string}
              */
             reason?: "learning" | "gateway_observe";
@@ -4874,10 +4874,10 @@ export interface components {
                     would_block_reason?: components["schemas"]["wouldBlockReason"];
                 };
                 /**
-                 * @description v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: "Erkannt, aber durchgelassen: ..."). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).
+                 * @description v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: "Erkannt, aber durchgelassen: ..."). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_detect (the behaviour scenario, rate limit or detector is set to detect), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).
                  * @enum {string}
                  */
-                wouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_observe" | "source_detect" | "settling" | "allowlist" | "shared_address";
+                wouldBlockReason: "gateway_observe" | "site_observe" | "learning" | "scenario_detect" | "source_detect" | "settling" | "allowlist" | "shared_address";
                 /**
                  * @description v0.6 (D73): a rule repository.
                  * @enum {string}
@@ -5169,17 +5169,17 @@ export interface components {
                      * @description challenge appears only in events written before D92 (no browser check).
                      * @enum {string}
                      */
-                    mode: "observe" | "challenge" | "block";
+                    mode: "detect" | "challenge" | "block";
                     /**
                      * @description What schild did. challenge was never taken (no browser check, D92).
                      * @enum {string}
                      */
-                    action: "observe" | "challenge" | "block";
+                    action: "detect" | "challenge" | "block";
                     /**
-                     * @description What mode block would have done for this client (shown in observe as "hätte gesperrt").
+                     * @description What mode block would have done for this client (shown in detect as "hätte gesperrt").
                      * @enum {string}
                      */
-                    would_action?: "observe" | "challenge" | "block";
+                    would_action?: "detect" | "challenge" | "block";
                     reason?: components["schemas"]["behaviourReason"];
                     /** @description Escalation step of a repeat offender (1 = first block). */
                     level?: number;
@@ -5206,12 +5206,12 @@ export interface components {
                     /** @description Requests over the limit since the last record. */
                     count: number;
                     /** @enum {string} */
-                    mode: "observe" | "block";
+                    mode: "detect" | "block";
                     /**
-                     * @description observe: counted ("hätte begrenzt"); block: answered 429 with Retry-After.
+                     * @description detect: counted ("hätte begrenzt"); block: answered 429 with Retry-After.
                      * @enum {string}
                      */
-                    action: "observe" | "block";
+                    action: "detect" | "block";
                     /** @description v0.4 addendum 2026-10-28: never learning; rate limits act from day 0 (D29). */
                     reason?: components["schemas"]["behaviourReason"] & unknown;
                     retry_after_s?: number;
@@ -5244,14 +5244,14 @@ export interface components {
                     /** @enum {string} */
                     response: "route_tighten" | "account_slowdown" | "shape_block";
                     /** @enum {string} */
-                    mode: "observe" | "respond";
+                    mode: "detect" | "respond";
                     /**
-                     * @description respond: the response is enforced; observe: shown as "hätte reagiert".
+                     * @description respond: the response is enforced; detect: shown as "hätte reagiert".
                      * @enum {string}
                      */
-                    action: "observe" | "respond";
+                    action: "detect" | "respond";
                     /**
-                     * @description Why the action stayed observe: learning (fresh install), gateway_observe (gateway mode observe).
+                     * @description Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).
                      * @enum {string}
                      */
                     reason?: "learning" | "gateway_observe";

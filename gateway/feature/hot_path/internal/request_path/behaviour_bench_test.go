@@ -27,7 +27,7 @@ func BenchmarkGateBehaviour(b *testing.B) {
 	const ip = "203.0.113.7"
 	set := behaviourconfig.BehaviourConfig{Presets: []string{"wordpress"}, PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
-		set.Scenarios.Get(id).Mode = config.BehaviourObserve
+		set.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
 	limited := set
 	limited.RateLimits = []config.RateLimit{{ID: "rl", Route: "/**", Limit: 1, Per: config.PeriodOf(24 * time.Hour), Burst: 1, Mode: config.BehaviourBlock}}

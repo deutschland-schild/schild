@@ -192,7 +192,7 @@ func (s *DashboardService) wouldBlockContext() wouldBlockContext {
 // (would_action block, action below it) was passed. Its event keeps mode
 // observe when the gateway observes, so gateway_observe is the current
 // gateway mode; learning is the stored reason or the learning period at
-// the event's time; else the scenario observes (mode observe, or the old
+// the event's time; else the scenario observes (mode detect, or the old
 // mode challenge of events before FEAT-05). An exempt client never has would_action
 // block; allowlist and shared_address are mapped for completeness.
 func behaviourWouldReason(t time.Time, mode, reason string, rc wouldBlockContext) string {
@@ -204,13 +204,13 @@ func behaviourWouldReason(t time.Time, mode, reason string, rc wouldBlockContext
 		rs = append(rs, decide.ReasonLearning)
 	}
 	if mode != config.BehaviourBlock || reason == "challenge_unavailable" {
-		rs = append(rs, decide.ReasonScenarioObserve)
+		rs = append(rs, decide.ReasonScenarioDetect)
 	}
 	return decide.FirstReason(append(rs, exemptReason(reason))...)
 }
 
 // rateLimitWouldReason: why an exceeded rate limit was only observed.
-// Rate limits act from day 0 (no learning); mode is observe when the limit
+// Rate limits act from day 0 (no learning); mode is detect when the limit
 // or the gateway observes; reason names an exempt client.
 func rateLimitWouldReason(mode, reason string, rc wouldBlockContext) string {
 	var rs []string
@@ -218,7 +218,7 @@ func rateLimitWouldReason(mode, reason string, rc wouldBlockContext) string {
 		rs = append(rs, decide.ReasonGatewayObserve)
 	}
 	if mode != config.BehaviourBlock {
-		rs = append(rs, decide.ReasonScenarioObserve)
+		rs = append(rs, decide.ReasonScenarioDetect)
 	}
 	return decide.FirstReason(append(rs, exemptReason(reason))...)
 }
@@ -319,7 +319,7 @@ func alertBehaviour(it *websites.AlertItem, e *stored_events.EventRow, b *alertB
 // enforced).
 func alertRateLimit(it *websites.AlertItem, b *alertBody, rc wouldBlockContext) bool {
 	it.Kind, it.Category = "rate_limit", "rate_limit"
-	if b.Data.Action == "observe" {
+	if b.Data.Action == "detect" {
 		it.Outcome = "would_rate_limit"
 		it.WouldBlockReason = rateLimitWouldReason(b.Data.Mode, b.Data.Reason, rc)
 	} else {

@@ -102,7 +102,7 @@ func TestNewGroupSecretKeepsLiftsSettingsAndErasures(t *testing.T) {
 	b.H.WaitFor("web-2 holds both blocks", func() bool {
 		return b.Blocked(lifted) == decisions.IncidentOfRecord("S-LIFTED") && b.Blocked(kept) == decisions.IncidentOfRecord("S-KEPT")
 	})
-	first, second := "observe", "block"
+	first, second := "detect", "block"
 	if apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") == first {
 		first, second = second, first
 	}

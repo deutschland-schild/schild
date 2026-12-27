@@ -243,7 +243,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	}
 	action := e.distAction(c, now)
 	if c.dist.mode[detector] != config.DistributedRespond {
-		action = config.DistributedObserve
+		action = config.DistributedDetect
 	}
 	id := msg.NewID()
 	if e.share.Load() != nil {
@@ -259,7 +259,7 @@ func (e *Engine) fireWave(c *compiled, r *Request, detector, h, key string, t tr
 	w := &wave{Wave: behaviour.Wave{ID: id, Detector: detector, Host: h, Route: t.route, Response: detectorResponse[detector], Mode: c.dist.mode[detector], Action: action,
 		Started: now, Senders: t.senders, Count: t.count, Threshold: max(t.threshold, 1), WindowS: max(t.window, 1), Baseline: round2(t.baseline),
 		Fingerprint: t.fp, FPKind: t.fpKind, UserAgents: t.uas, RequestSig: t.sig, WAFRules: t.rules}, clusterFPs: map[string]bool{}, strongCluster: t.strong}
-	if action == config.DistributedObserve {
+	if action == config.DistributedDetect {
 		w.Reason = e.distReason(c, now)
 		w.Until = now.Add(mins).Truncate(time.Second) // cooldown reference only
 	} else {
@@ -356,7 +356,7 @@ func (e *Engine) emitWave(w *wave, t time.Time) {
 	if e.Sink.Emit == nil {
 		return
 	}
-	mode := config.DistributedObserve
+	mode := config.DistributedDetect
 	if w.Mode == config.DistributedRespond {
 		mode = config.DistributedRespond
 	}
@@ -455,7 +455,7 @@ func (e *Engine) DistributedMode(id string) (mode, effective string) {
 	mode = c.dist.mode[id]
 	effective = mode
 	if mode == config.DistributedRespond && e.distAction(c, e.now()) != config.DistributedRespond {
-		effective = config.DistributedObserve
+		effective = config.DistributedDetect
 	}
 	return mode, effective
 }

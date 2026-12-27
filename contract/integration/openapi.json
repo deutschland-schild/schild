@@ -757,7 +757,7 @@
        "gateway_observe",
        "site_observe",
        "learning",
-       "scenario_observe",
+       "scenario_detect",
        "source_detect",
        "settling",
        "allowlist",

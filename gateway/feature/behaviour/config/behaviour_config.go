@@ -83,14 +83,14 @@ func (b *BehaviourConfig) SetDefaults() {
 		scenario := b.Scenarios.Get(id)
 		if scenario.Mode == modeChallenge {
 			b.ObservedInsteadOfChallenge = append(b.ObservedInsteadOfChallenge, id)
-			scenario.Mode = config.BehaviourObserve
+			scenario.Mode = config.BehaviourDetect
 		}
 		config_defaults.SetIfZero(&scenario.Mode, config.ScenarioRecommended[id])
 	}
 	d := &b.Distributed
 	config_defaults.SetIfZero(&d.LearningDays, 14)
 	for _, id := range config.DetectorIDs {
-		config_defaults.SetIfZero(&d.Detectors.Get(id).Mode, config.DistributedObserve)
+		config_defaults.SetIfZero(&d.Detectors.Get(id).Mode, config.DistributedDetect)
 	}
 	config_defaults.SetIfZero(&d.Responses.RouteTighten.Minutes, 20)
 	config_defaults.SetIfZero(&d.Responses.RouteTighten.MaxMinutes, 120)
@@ -100,7 +100,7 @@ func (b *BehaviourConfig) SetDefaults() {
 	for i := range b.RateLimits {
 		l := &b.RateLimits[i]
 		config_defaults.SetIfZero(&l.ID, "config-"+strconv.Itoa(i+1))
-		config_defaults.SetIfZero(&l.Mode, config.BehaviourObserve)
+		config_defaults.SetIfZero(&l.Mode, config.BehaviourDetect)
 		config_defaults.SetIfZero(&l.Burst, l.Limit)
 	}
 }
@@ -310,8 +310,8 @@ func checkList(key string, names, allowed []string) error {
 }
 
 var (
-	limitModes    = []string{config.BehaviourOff, config.BehaviourObserve, config.BehaviourBlock}
-	detectorModes = []string{config.DistributedOff, config.DistributedObserve, config.DistributedRespond}
+	limitModes    = []string{config.BehaviourOff, config.BehaviourDetect, config.BehaviourBlock}
+	detectorModes = []string{config.DistributedOff, config.DistributedDetect, config.DistributedRespond}
 	methods       = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 
 	limitID       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

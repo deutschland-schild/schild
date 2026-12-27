@@ -35,7 +35,7 @@ func TestReloadOfSettings(t *testing.T) {
 	settings["hot_path"] = `{"waiting_page": false}`
 	settings["storage"] = `{"retention": {"max_size_mb": 300}}`
 	settings["allowlist"] = strings.Replace(settings["allowlist"], "192.0.2.10", "192.0.2.77", 1)
-	settings["behaviour"] = `{"rate_limits": [{"id": "shop-search", "route": "/suche", "limit": 5, "per": "1m", "mode": "observe"}]}`
+	settings["behaviour"] = `{"rate_limits": [{"id": "shop-search", "route": "/suche", "limit": 5, "per": "1m", "mode": "detect"}]}`
 	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)

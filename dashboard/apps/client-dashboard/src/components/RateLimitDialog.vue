@@ -43,7 +43,7 @@ const count = ref<number>(10)
 const perN = ref<number>(1)
 const perUnit = ref<Unit>('m')
 const burst = ref<number | ''>('')
-const mode = ref<LimitMode>('observe')
+const mode = ref<LimitMode>('detect')
 const site = ref('')
 const siteWide = ref(false)
 const touched = ref(false)
@@ -61,7 +61,7 @@ watch(open, (v) => {
   perN.value = m ? Number(m[1]) : 1
   perUnit.value = (m?.[2] as Unit | undefined) ?? 'm'
   burst.value = l && l.burst !== l.limit ? l.burst : ''
-  mode.value = l?.mode ?? 'observe'
+  mode.value = l?.mode ?? 'detect'
   site.value = l?.site ?? ''
   siteWide.value = !!l?.confirm_site_wide
   touched.value = false
@@ -71,7 +71,7 @@ watch(open, (v) => {
 
 const per = computed(() => `${perN.value}${perUnit.value}`)
 const wholeSite = computed(() => isSiteWide(route.value))
-const modeOptions: SegmentOption<LimitMode>[] = (['off', 'observe', 'block'] as const).map(m => ({ value: m, label: LIMIT_MODES[m].label, tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal', testid: `limit-mode-${m}` }))
+const modeOptions: SegmentOption<LimitMode>[] = (['off', 'detect', 'block'] as const).map(m => ({ value: m, label: LIMIT_MODES[m].label, tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal', testid: `limit-mode-${m}` }))
 
 const errors = computed(() => {
   const e: Record<string, string | null> = {}

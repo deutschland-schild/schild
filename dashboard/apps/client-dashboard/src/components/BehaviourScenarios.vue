@@ -28,7 +28,7 @@ const noneBlocking = computed(() => scenarios.value.length > 0 && !scenarios.val
 const learning = computed(() => !!s.value && isLearning(s.value))
 
 const RECOMMENDED = 'empfohlen'
-const scenarioOptions = (sc: ScenarioSetting): SegmentOption<BehaviourMode>[] => (['off', 'observe', 'block'] as const).map(m => ({
+const scenarioOptions = (sc: ScenarioSetting): SegmentOption<BehaviourMode>[] => (['off', 'detect', 'block'] as const).map(m => ({
   value: m,
   label: SCENARIO_MODES[m].label,
   tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal',
@@ -50,7 +50,7 @@ function bulk(title: string, list: RecommendationChange[]) {
 }
 const applyRecommendation = () => bulk('Empfehlung übernehmen?', changes.value)
 const blockAll = () => bulk('Alle Szenarien auf „Sperren“ stellen?', changesTo('block'))
-const observeAll = () => bulk('Alle Szenarien auf „Beobachten“ stellen?', changesTo('observe'))
+const detectAll = () => bulk('Alle Szenarien auf „Beobachten“ stellen?', changesTo('detect'))
 
 // ---------------------------------------------------------------- one pending change at a time
 type Pending = { kind: 'scenario', id: ScenarioId, mode: BehaviourMode } | { kind: 'bulk', title: string, changes: RecommendationChange[] }
@@ -171,7 +171,7 @@ async function confirm() {
                     <ShieldBan aria-hidden="true" />
                     Alle Szenarien sperren
                   </DropdownMenuItem>
-                  <DropdownMenuItem :disabled="!changesTo('observe').length" data-testid="scenarios-observe-all" @select="observeAll">
+                  <DropdownMenuItem :disabled="!changesTo('detect').length" data-testid="scenarios-detect-all" @select="detectAll">
                     <Eye aria-hidden="true" />
                     Alle Szenarien beobachten
                   </DropdownMenuItem>

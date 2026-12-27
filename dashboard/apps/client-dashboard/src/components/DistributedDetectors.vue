@@ -20,7 +20,7 @@ const detectors = computed(() => {
 })
 const learning = computed(() => !!s.value?.learning_until && Date.parse(s.value.learning_until) > Date.now())
 
-const options = (id: DetectorId): SegmentOption<DistributedMode>[] => (['off', 'observe', 'respond'] as const).map(m => ({
+const options = (id: DetectorId): SegmentOption<DistributedMode>[] => (['off', 'detect', 'respond'] as const).map(m => ({
   value: m,
   label: DISTRIBUTED_MODES[m].label,
   tone: m === 'respond' ? 'ink' : m === 'off' ? 'neutral' : 'signal',

@@ -20,7 +20,7 @@ import { createDistributedState, distributedHandlers } from './distributed'
 /** The behaviour fixtures are written around this instant (the running block ends at 09:29:02). */
 const FIXTURE_NOW = Date.parse('2026-10-28T09:20:00Z')
 const SCENARIO_IDS: ScenarioId[] = ['login_bruteforce', 'credential_stuffing', 'path_probing', 'aggressive_crawl', 'waf_repeat']
-const MODES: BehaviourMode[] = ['off', 'observe', 'block']
+const MODES: BehaviourMode[] = ['off', 'detect', 'block']
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 
 export interface BehaviourMock {
@@ -131,7 +131,7 @@ export function behaviourHandlers(t: BehaviourHandlerTools): HttpHandler[] {
     if (body.burst !== undefined && (!Number.isInteger(body.burst) || (body.burst as number) < 1 || (body.burst as number) > 100000)) errors.push({ pointer: '/burst', detail: 'between 1 and 100000' })
     if (body.methods !== undefined && (!Array.isArray(body.methods) || body.methods.some(m => !METHODS.includes(String(m))))) errors.push({ pointer: '/methods', detail: 'HTTP methods' })
     if (!draft) {
-      if (body.mode !== undefined && !['off', 'observe', 'block'].includes(String(body.mode))) errors.push({ pointer: '/mode', detail: 'off, observe or block' })
+      if (body.mode !== undefined && !['off', 'detect', 'block'].includes(String(body.mode))) errors.push({ pointer: '/mode', detail: 'off, detect or block' })
       if (body.label !== undefined && (typeof body.label !== 'string' || !body.label.trim() || body.label.length > 64)) errors.push({ pointer: '/label', detail: '1 to 64 characters' })
       if (/^[/*]+$/.test(route) && body.confirm_site_wide !== true) errors.push({ pointer: '/confirm_site_wide', detail: 'required for a limit on the whole site' })
     }
@@ -149,7 +149,7 @@ export function behaviourHandlers(t: BehaviourHandlerTools): HttpHandler[] {
       limit,
       per: String(body.per),
       burst: (body.burst as number | undefined) ?? limit,
-      mode: (body.mode as RateLimit['mode'] | undefined) ?? 'observe',
+      mode: (body.mode as RateLimit['mode'] | undefined) ?? 'detect',
       ...(typeof body.site === 'string' && body.site ? { site: body.site } : {}),
       ...(body.confirm_site_wide === true ? { confirm_site_wide: true } : {}),
       source: 'dashboard',
@@ -200,12 +200,12 @@ export function behaviourHandlers(t: BehaviourHandlerTools): HttpHandler[] {
       const scenarios = (body.scenarios ?? {}) as Record<string, unknown>
       for (const [id, mode] of Object.entries(scenarios)) {
         if (!SCENARIO_IDS.includes(id as ScenarioId)) errors.push({ pointer: `/scenarios/${id}`, detail: 'unknown scenario' })
-        else if (!MODES.includes(mode as BehaviourMode)) errors.push({ pointer: `/scenarios/${id}`, detail: 'off, observe or block' })
+        else if (!MODES.includes(mode as BehaviourMode)) errors.push({ pointer: `/scenarios/${id}`, detail: 'off, detect or block' })
       }
       const limitModes = (body.preset_limit_modes ?? {}) as Record<string, unknown>
       for (const [id, mode] of Object.entries(limitModes)) {
         if (!state().limits.some(l => l.id === id && l.source === 'preset')) errors.push({ pointer: `/preset_limit_modes/${id}`, detail: 'no preset limit' })
-        else if (!MODES.includes(mode as BehaviourMode)) errors.push({ pointer: `/preset_limit_modes/${id}`, detail: 'off, observe or block' })
+        else if (!MODES.includes(mode as BehaviourMode)) errors.push({ pointer: `/preset_limit_modes/${id}`, detail: 'off, detect or block' })
       }
       const thresholds = (body.thresholds ?? {}) as Record<string, Record<string, number>>
       for (const [id, t] of Object.entries(thresholds)) {

@@ -564,13 +564,13 @@
       }
     },
     "wouldBlockReason": {
-      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
+      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_detect (the behaviour scenario, rate limit or detector is set to detect), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
       "type": "string",
       "enum": [
         "gateway_observe",
         "site_observe",
         "learning",
-        "scenario_observe",
+        "scenario_detect",
         "source_detect",
         "settling",
         "allowlist",
@@ -1180,7 +1180,7 @@
           "description": "challenge appears only in events written before D92 (no browser check).",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
@@ -1189,16 +1189,16 @@
           "description": "What schild did. challenge was never taken (no browser check, D92).",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
         },
         "would_action": {
-          "description": "What mode block would have done for this client (shown in observe as \"hätte gesperrt\").",
+          "description": "What mode block would have done for this client (shown in detect as \"hätte gesperrt\").",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
@@ -1477,15 +1477,15 @@
         "mode": {
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "block"
           ]
         },
         "action": {
-          "description": "observe: counted (\"hätte begrenzt\"); block: answered 429 with Retry-After.",
+          "description": "detect: counted (\"hätte begrenzt\"); block: answered 429 with Retry-After.",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "block"
           ]
         },
@@ -1612,20 +1612,20 @@
         "mode": {
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "respond"
           ]
         },
         "action": {
-          "description": "respond: the response is enforced; observe: shown as \"hätte reagiert\".",
+          "description": "respond: the response is enforced; detect: shown as \"hätte reagiert\".",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "respond"
           ]
         },
         "reason": {
-          "description": "Why the action stayed observe: learning (fresh install), gateway_observe (gateway mode observe).",
+          "description": "Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).",
           "type": "string",
           "enum": [
             "learning",

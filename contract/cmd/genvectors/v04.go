@@ -27,24 +27,24 @@ func genEventsV04(g *gen) {
 	d := blockData()
 	d["client"].(map[string]any)["ip"] = "2001:db8:1:2::17"
 	d["key_bits"] = 64
-	d["mode"], d["action"], d["would_action"], d["reason"] = "observe", "observe", "challenge", "net_class"
+	d["mode"], d["action"], d["would_action"], d["reason"] = "detect", "detect", "challenge", "net_class"
 	d["client"].(map[string]any)["geo"].(map[string]any)["net_class"] = "mobile"
 	delete(d, "level")
 	delete(d, "duration_s")
 	delete(d, "until")
 	delete(d, "incident")
-	add(true, "", "behaviour-observe-mobile", "v0.4: mobile address, IPv6 /64 key: at most challenge, here observed.", cloudEvent("schild.behaviour.triggered.v1", "beh-mobile", d))
+	add(true, "", "behaviour-detect-mobile", "v0.4: mobile address, IPv6 /64 key: at most challenge, here observed.", cloudEvent("schild.behaviour.triggered.v1", "beh-mobile", d))
 	add(true, "", "behaviour-site-scope", "v0.4: credential stuffing across the whole site from a pool of addresses, no client.", cloudEvent("schild.behaviour.triggered.v1", "beh-site",
-		map[string]any{"scenario": "credential_stuffing", "scope": "site", "host": "verein.example", "route": "/wp-login.php", "count": 412, "threshold": 50, "window_s": 600, "mode": "block", "action": "observe", "reason": "site_scope"}))
+		map[string]any{"scenario": "credential_stuffing", "scope": "site", "host": "verein.example", "route": "/wp-login.php", "count": 412, "threshold": 50, "window_s": 600, "mode": "block", "action": "detect", "reason": "site_scope"}))
 	rl := func() map[string]any {
 		return map[string]any{"limit_id": "preset-wordpress-login", "source": "preset", "route": "/wp-login.php", "methods": []string{"POST"}, "host": "verein.example", "path": "/wp-login.php",
 			"client": cl(), "key_bits": 32, "limit": 10, "per_s": 60, "burst": 10, "count": 14, "mode": "block", "action": "block", "retry_after_s": 6}
 	}
 	add(true, "", "ratelimit-block", "v0.4: requests over a preset limit answered with 429.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-block", rl()))
 	r := rl()
-	r["mode"], r["action"], r["source"], r["limit_id"] = "observe", "observe", "dashboard", "contact-form"
+	r["mode"], r["action"], r["source"], r["limit_id"] = "detect", "detect", "dashboard", "contact-form"
 	delete(r, "retry_after_s")
-	add(true, "", "ratelimit-observe", "v0.4: own limit in observe (\"hätte begrenzt\").", cloudEvent("schild.ratelimit.exceeded.v1", "rl-observe", r))
+	add(true, "", "ratelimit-detect", "v0.4: own limit in detect (\"hätte begrenzt\").", cloudEvent("schild.ratelimit.exceeded.v1", "rl-detect", r))
 
 	d = blockData()
 	delete(d, "until")
@@ -69,7 +69,7 @@ func genEventsV04(g *gen) {
 	add(false, contract.CodeSchema, "ratelimit-body", "v0.4: no request body in a rate limit record.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-body", r))
 	r = rl()
 	r["action"] = "challenge"
-	add(false, contract.CodeSchema, "ratelimit-challenge", "v0.4: rate limits observe or block.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-challenge", r))
+	add(false, contract.CodeSchema, "ratelimit-challenge", "v0.4: rate limits detect or block.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-challenge", r))
 	r = rl()
 	delete(r, "client")
 	add(false, contract.CodeSchema, "ratelimit-without-client", "v0.4: a limit is always per client key.", cloudEvent("schild.ratelimit.exceeded.v1", "rl-noclient", r))

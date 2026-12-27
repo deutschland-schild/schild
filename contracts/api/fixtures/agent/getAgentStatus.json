@@ -40,16 +40,16 @@
     "behaviour": {
       "scenarios": {
         "login_bruteforce": "block",
-        "credential_stuffing": "observe",
+        "credential_stuffing": "detect",
         "path_probing": "block",
-        "aggressive_crawl": "observe",
-        "waf_repeat": "observe"
+        "aggressive_crawl": "detect",
+        "waf_repeat": "detect"
       },
       "scenarios_recommended": {
         "login_bruteforce": "block",
         "credential_stuffing": "block",
         "path_probing": "block",
-        "aggressive_crawl": "observe",
+        "aggressive_crawl": "detect",
         "waf_repeat": "block"
       },
       "rate_limits": 7,

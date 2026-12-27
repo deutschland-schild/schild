@@ -2116,10 +2116,10 @@
     "type": "object"
    },
    "BehaviourMode": {
-    "description": "D92: no challenge, schild has no browser check. Hits of old events with challenge show observe.",
+    "description": "D92: no challenge, schild has no browser check. Hits of old events with challenge show detect.",
     "enum": [
      "off",
-     "observe",
+     "detect",
      "block"
     ],
     "type": "string"
@@ -7205,12 +7205,12 @@
     "type": "object"
    },
    "WouldBlockReason": {
-    "description": "Why a request schild would have blocked was passed, on events (outcome would_block) and alerts (outcome would_block or would_rate_limit), so the UI says \"Erkannt, aber durchgelassen: ...\". gateway_observe the gateway runs the test profile, in which nothing is blocked (before D89 also mode observe); site_observe the website is set to observe while the gateway blocks; learning the learning period of a fresh installation (\"Lernphase\"); scenario_observe the behaviour scenario, rate limit or detector is set to observe; source_detect the rule source that matched is set to detect (\"Regelquelle steht auf Erkennen\", D90); settling the rule is a CrowdSec update that still settles (\"Update wartet noch\", D90); allowlist the client is on the allowlist or an exception covers it (\"Freigabe\"); shared_address the address is shared (cgnat, mobile, tor) and never blocked by address (\"geteilte Adresse\"). When several apply the first in this order. Same enum as events.schema.json wouldBlockReason.",
+    "description": "Why a request schild would have blocked was passed, on events (outcome would_block) and alerts (outcome would_block or would_rate_limit), so the UI says \"Erkannt, aber durchgelassen: ...\". gateway_observe the gateway runs the test profile, in which nothing is blocked (before D89 also mode observe); site_observe the website is set to observe while the gateway blocks; learning the learning period of a fresh installation (\"Lernphase\"); scenario_detect the behaviour scenario, rate limit or detector is set to detect; source_detect the rule source that matched is set to detect (\"Regelquelle steht auf Erkennen\", D90); settling the rule is a CrowdSec update that still settles (\"Update wartet noch\", D90); allowlist the client is on the allowlist or an exception covers it (\"Freigabe\"); shared_address the address is shared (cgnat, mobile, tor) and never blocked by address (\"geteilte Adresse\"). When several apply the first in this order. Same enum as events.schema.json wouldBlockReason.",
     "enum": [
      "gateway_observe",
      "site_observe",
      "learning",
-     "scenario_observe",
+     "scenario_detect",
      "source_detect",
      "settling",
      "allowlist",

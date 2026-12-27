@@ -24,7 +24,7 @@ const get = async <T>(path: string) => (await fetch(`${BASE}${path}`)).json() as
 
 describe('would_block_reason: "Erkannt, aber durchgelassen: …"', () => {
   it('has a calm German label for every reason of the contract', () => {
-    expect(Object.keys(WOULD_BLOCK_REASON).sort()).toEqual(['allowlist', 'gateway_observe', 'learning', 'scenario_observe', 'settling', 'shared_address', 'site_observe', 'source_detect'])
+    expect(Object.keys(WOULD_BLOCK_REASON).sort()).toEqual(['allowlist', 'gateway_observe', 'learning', 'scenario_detect', 'settling', 'shared_address', 'site_observe', 'source_detect'])
     for (const l of Object.values(WOULD_BLOCK_REASON)) expect(l).not.toMatch(/geschützt|sicher|anonym|Näherungswert/)
     expect(letThroughText('learning')).toBe('Erkannt, aber durchgelassen: Lernphase')
     expect(letThroughText(undefined)).toMatch(/^Erkannt, aber durchgelassen\./)

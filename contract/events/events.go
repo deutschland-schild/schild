@@ -334,7 +334,7 @@ type Request struct {
 
 // WouldBlockReasons (v0.5, D36 open items) in precedence order: when
 // several apply, the first wins.
-var WouldBlockReasons = []string{"gateway_observe", "site_observe", "learning", "scenario_observe", "source_detect", "settling", "allowlist", "shared_address"}
+var WouldBlockReasons = []string{"gateway_observe", "site_observe", "learning", "scenario_detect", "source_detect", "settling", "allowlist", "shared_address"}
 
 // AccessReset is the data of schild.dashboard.access_reset.v1 (D38): no
 // password, hash, setup code or session id, only what happened.
@@ -413,8 +413,8 @@ type BehaviourTriggeredData struct {
 	Threshold   int                `json:"threshold"`
 	WindowS     int                `json:"window_s"`
 	Baseline    float64            `json:"baseline,omitempty"`
-	Mode        string             `json:"mode"`   // observe | challenge | block
-	Action      string             `json:"action"` // observe | challenge | block
+	Mode        string             `json:"mode"`   // detect | challenge | block
+	Action      string             `json:"action"` // detect | challenge | block
 	WouldAction string             `json:"would_action,omitempty"`
 	Reason      string             `json:"reason,omitempty"`
 	Level       int                `json:"level,omitempty"`

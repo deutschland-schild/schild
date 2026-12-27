@@ -348,7 +348,7 @@ func validWaveID(id string) bool {
 // adoptWave holds a wave another node detected, under its id: its response
 // acts here too, and no event is written here. The node decides again with
 // what it holds: a detector that is off here adopts nothing, and a node
-// that observes (test profile, learning, detector on observe) enforces
+// that observes (test profile, learning, detector on detect) enforces
 // nothing.
 func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 	resp, h, started, until, ok := e.waveNoteWindow(c, wn, now)
@@ -377,7 +377,7 @@ func (e *Engine) adoptWave(c *compiled, wn *WaveNote, now time.Time) {
 	}
 	action := e.waveAction(c, wn, now)
 	w := newWaveFromNote(c, wn, resp, h, started, until, action)
-	if action == config.DistributedObserve {
+	if action == config.DistributedDetect {
 		w.Reason = e.distReason(c, now)
 	} else if wn.Detector == config.DetectorShapeWave {
 		w.Incident = wn.Incident
@@ -453,7 +453,7 @@ func (e *Engine) waveAction(c *compiled, wn *WaveNote, now time.Time) string {
 	if wn.Action == config.DistributedRespond && c.dist.mode[wn.Detector] == config.DistributedRespond && e.distAction(c, now) == config.DistributedRespond {
 		return config.DistributedRespond
 	}
-	return config.DistributedObserve
+	return config.DistributedDetect
 }
 
 // mergeClusterFPs adds the fingerprints of a note to a wave, within its

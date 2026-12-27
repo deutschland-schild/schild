@@ -227,7 +227,7 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	ctx := context.Background()
 
 	// A scenario mode set in the dashboard of web-1 holds on web-2.
-	mode := "observe"
+	mode := "detect"
 	if apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") == mode {
 		mode = "block"
 	}

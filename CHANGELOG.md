@@ -97,7 +97,15 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 - The host commands read the same Caddyfile: `--config`, else `$SCHILD_CONFIG`, else `/etc/schild/Caddyfile`.
 - In the Docker quickstarts the file `Caddyfile` takes the place of `schild.yaml`. It sets the `listen` of the dashboard and the agent API to `0.0.0.0` inside the container, and the compose files publish both ports on the loopback of the host.
 - The audit log names every setting that changed, those of the modules too, at a start and at a reload.
-- Settings changed in the dashboard are kept.
+- Settings changed in the dashboard are kept, except those with a mode that has a new word: see "One word for a mode" below.
+
+### Breaking: one word for a mode
+
+A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`.
+
+- **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors `off`, `detect` and `respond`. A Caddyfile and an API call with `observe` are refused.
+- **Breaking:** the events of scenarios, rate limits and detectors have `detect` in `mode`, `action` and `would_action`. The reason `scenario_observe` is `scenario_detect`, and `observe_followed_by_2xx` is `detect_followed_by_2xx`.
+- **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.
 
 ### Breaking: websites added over `/api/v0/routes`
 

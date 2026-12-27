@@ -20,9 +20,9 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
   - `login_bruteforce` (default `block` after `learning_days`): 5 failed logins / 1 min or 30 / 1 h.
   - `credential_stuffing` (default `block` after `learning_days`): 10 distinct usernames / 10 min per client (50 site-wide observed). Uses a keyed in-memory `userSketch` (16-bit hash digests for the first 32 names per window; plain usernames are never stored).
   - `path_probing` (default `block` after `learning_days`): 20 distinct 404/403 paths / 1 min (known scanner paths `.env`, `.git/`, `phpmyadmin`, etc. weigh 5; static files excluded).
-  - `aggressive_crawl` (default `observe`): 120 non-static GET/HEAD / 1 min and 10× the site's per-client baseline.
+  - `aggressive_crawl` (default `detect`): 120 non-static GET/HEAD / 1 min and 10× the site's per-client baseline.
   - `waf_repeat` (default `block` after `learning_days`): 2 distinct blocking-intent WAF rules across ≥2 requests / 1 min.
-- **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `observe`.
+- **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `detect`.
 - **Custom rate limits:** Configured in the Caddy config (`behaviour.rate_limits`) or dashboard; wildcard-only routes require `confirm_site_wide: true`. Dashboard offers 24 h dry-run replay (`POST /api/v0/behaviour/rate-limits/dry-run`).
 - **Escalation ladder & persistence:** `15 min → 1 h → 4 h → 24 h` within 24 h repeat memory; cap `24 h` (`7 days` `hostingBlockCap` for `net_class: hosting`). Blocks ≤24 h live in memory; blocks >24 h (`persistOver`) persist in `schild.db` across restarts.
 - **Shared-network & allowlist exemptions:** `net_class` `cgnat`, `mobile`, and `tor` are **never** blocked by behaviour or rate limits (reason `net_class`); allowlisted clients, trusted proxies, and released senders are exempted. Verified/unverified search-engine UAs are not blocked by `aggressive_crawl` unless proven impersonators (`bots.Mismatch`).
@@ -47,7 +47,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 
 - Custom rate-limit `site` currently matches a single `Host` string rather than a derived website ID (`Limit.matches` in `gateway/feature/behaviour/internal/behaviour_engine/rate.go`), requiring duplicate rules for multi-host websites.
 - The counts of a rate limit lie under its position in the list. When limits are added or removed, a client's count can go on under another limit (RFC-0153, "Older bugs").
-- Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `observe` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
+- Legacy `challenge` mode on behaviour scenarios is deprecated and mapped to `detect` (browser verification is configured per website via [`FEAT-08`](browser-check.md)).
 
 ## 6. Code & Verification Map
 

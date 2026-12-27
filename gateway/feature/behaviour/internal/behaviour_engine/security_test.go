@@ -162,7 +162,7 @@ func TestTrustedProxyNeverBlockedOrLimited(t *testing.T) {
 		c.add(time.Second)
 	}
 	for _, ev := range r.triggered() {
-		if ev.Action != actionObserve || ev.Reason != reasonAllowlisted {
+		if ev.Action != actionDetect || ev.Reason != reasonAllowlisted {
 			t.Fatalf("trusted proxy event not exempted: %+v", ev)
 		}
 	}

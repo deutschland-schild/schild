@@ -264,9 +264,9 @@ var presetKinds = map[string]struct{ label, recommended string }{
 	"login":          {"Anmeldung", config.BehaviourBlock},
 	"password-reset": {"Passwort vergessen", config.BehaviourBlock},
 	"xmlrpc":         {"XML-RPC", config.BehaviourBlock},
-	"search":         {"Suche", config.BehaviourObserve},
-	"contact":        {"Kontaktformular", config.BehaviourObserve},
-	"api-write":      {"API (schreibend)", config.BehaviourObserve},
+	"search":         {"Suche", config.BehaviourDetect},
+	"contact":        {"Kontaktformular", config.BehaviourDetect},
+	"api-write":      {"API (schreibend)", config.BehaviourDetect},
 }
 
 func pl(preset, name, label, route string, methods []string, limit int, per time.Duration, burst int, query string) presetLimit {

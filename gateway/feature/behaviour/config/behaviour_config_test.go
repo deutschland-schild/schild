@@ -47,7 +47,7 @@ func TestDefaults(t *testing.T) {
 		t.Errorf("defaults of the detectors of distributed attacks: %+v", d)
 	}
 	for _, id := range config.DetectorIDs {
-		if got := d.Detectors.Get(id).Mode; got != config.DistributedObserve {
+		if got := d.Detectors.Get(id).Mode; got != config.DistributedDetect {
 			t.Errorf("%s: %s", id, got)
 		}
 	}
@@ -66,7 +66,7 @@ func TestDefaults(t *testing.T) {
 func TestDefaultsOfARateLimit(t *testing.T) {
 	c := parsed(t, `{"rate_limits": [{"route": "/a", "limit": 5, "per": "1m"}, {"id": "b", "route": "/b", "limit": 5, "per": "1m", "burst": 9, "mode": "block"}]}`)
 	a, b := c.RateLimits[0], c.RateLimits[1]
-	if a.ID != "config-1" || a.Mode != config.BehaviourObserve || a.Burst != 5 || b.ID != "b" || b.Mode != config.BehaviourBlock || b.Burst != 9 {
+	if a.ID != "config-1" || a.Mode != config.BehaviourDetect || a.Burst != 5 || b.ID != "b" || b.Mode != config.BehaviourBlock || b.Burst != 9 {
 		t.Errorf("%+v", c.RateLimits)
 	}
 }
@@ -74,7 +74,7 @@ func TestDefaultsOfARateLimit(t *testing.T) {
 // The mode challenge was never built. It observes, and the log says so.
 func TestChallengeObserves(t *testing.T) {
 	c := parsed(t, `{"scenarios": {"path_probing": {"mode": "challenge"}, "waf_repeat": {"mode": "block"}}}`)
-	if c.Scenarios.PathProbing.Mode != config.BehaviourObserve || !slices.Equal(c.ObservedInsteadOfChallenge, []string{config.ScenarioPathProbing}) {
+	if c.Scenarios.PathProbing.Mode != config.BehaviourDetect || !slices.Equal(c.ObservedInsteadOfChallenge, []string{config.ScenarioPathProbing}) {
 		t.Errorf("%+v, said %v", c.Scenarios, c.ObservedInsteadOfChallenge)
 	}
 }
@@ -159,7 +159,7 @@ func TestRefused(t *testing.T) {
 		{`{"distributed": {"routes": ["/a", "/a"]}}`, "behaviour.distributed.routes"},
 		{`{"distributed": {"routes": [` + many(65, func(i int) string { return `"/` + number(i) + `"` }) + `]}}`, "more than 64"},
 		{`{"distributed": {"detectors": {"route_wave": {"mode": "block"}}}}`, "behaviour.distributed.detectors.route_wave.mode"},
-		{`{"distributed": {"detectors": {"wave": {"mode": "observe"}}}}`, "wave"},
+		{`{"distributed": {"detectors": {"wave": {"mode": "detect"}}}}`, "wave"},
 		{detector(`"count": 2`), "behaviour.distributed.detectors.route_wave.thresholds.count"},
 		{detector(`"window_s": 29`), "thresholds.window_s"},
 		{detector(`"window_s": 3601`), "thresholds.window_s"},

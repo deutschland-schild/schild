@@ -33,7 +33,7 @@
         "kind": { "description": "event: a row of events; incident: a row of incidents (aggregated); agent_call: a row of the agent API call log.", "type": "string", "enum": ["event", "incident", "agent_call"] },
         "type": { "description": "Event type (kind event only).", "type": "string", "pattern": "^schild\\.[a-z]+\\.[a-z_]+\\.v1$" },
         "outcome": { "description": "Request outcome (request events only).", "type": "string", "enum": ["passed", "logged", "challenged", "blocked", "would_block"] },
-        "action": { "description": "What a behaviour, rate-limit or distributed event did: observe = shown as \"hätte reagiert\", anything else enforced.", "type": "string", "pattern": "^[a-z_]{1,32}$" },
+        "action": { "description": "What a behaviour, rate-limit or distributed event did: detect = shown as \"hätte reagiert\", anything else enforced.", "type": "string", "pattern": "^[a-z_]{1,32}$" },
         "sampled": { "description": "The request was recorded as a sample (unremarkable, or stopped by a running block).", "type": "boolean" },
         "t": { "description": "Write time, unix ms.", "$ref": "#/$defs/bytes" },
         "bytes": { "description": "Bytes the row occupies (payload and index entries).", "type": "integer", "minimum": 1, "maximum": 67108864 }

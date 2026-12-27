@@ -36,7 +36,7 @@ func (s *DashboardService) getBehaviourSettings(w http.ResponseWriter, r *http.R
 	writeJSON(w, 200, s.behaviourSettings(r.Context()))
 }
 
-var behaviourModes = map[string]bool{config.BehaviourOff: true, config.BehaviourObserve: true, config.BehaviourBlock: true}
+var behaviourModes = map[string]bool{config.BehaviourOff: true, config.BehaviourDetect: true, config.BehaviourBlock: true}
 
 func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *http.Request) {
 	if !s.behaviourAvailable(w) {
@@ -52,7 +52,7 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 	}
 	for id, m := range modes {
 		if !behaviourModes[m] {
-			invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/scenarios/" + id, Detail: "off, observe oder block"})
+			invalid(w, "Unbekannter Modus.", dashboard.FieldError{Pointer: "/scenarios/" + id, Detail: "off, detect oder block"})
 			return
 		}
 	}
@@ -75,7 +75,7 @@ func (s *DashboardService) updateBehaviourSettings(w http.ResponseWriter, r *htt
 			case !preset[id]:
 				errs = append(errs, dashboard.FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "kein voreingestelltes Limit"})
 			case !behaviourModes[m]:
-				errs = append(errs, dashboard.FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "off, observe oder block"})
+				errs = append(errs, dashboard.FieldError{Pointer: "/preset_limit_modes/" + id, Detail: "off, detect oder block"})
 			}
 		}
 		if len(errs) > 0 {

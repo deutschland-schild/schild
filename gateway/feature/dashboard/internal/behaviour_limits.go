@@ -141,8 +141,8 @@ func (d rateLimitDraft) check() []dashboard.FieldError {
 
 func (s *DashboardService) limitFromInput(w http.ResponseWriter, in rateLimitInput, id string) (config.RateLimit, bool) {
 	fe := rateLimitDraft{Route: in.Route, Methods: in.Methods, Limit: in.Limit, Per: in.Per, Burst: in.Burst, Site: in.Site}.check()
-	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourObserve && in.Mode != config.BehaviourBlock {
-		fe = append(fe, dashboard.FieldError{Pointer: "/mode", Detail: "off, observe oder block"})
+	if in.Mode != "" && in.Mode != config.BehaviourOff && in.Mode != config.BehaviourDetect && in.Mode != config.BehaviourBlock {
+		fe = append(fe, dashboard.FieldError{Pointer: "/mode", Detail: "off, detect oder block"})
 	}
 	if len(in.Label) > 64 {
 		fe = append(fe, dashboard.FieldError{Pointer: "/label", Detail: "höchstens 64 Zeichen"})
@@ -161,7 +161,7 @@ func (s *DashboardService) limitFromInput(w http.ResponseWriter, in rateLimitInp
 		l.Burst = l.Limit
 	}
 	if l.Mode == "" {
-		l.Mode = config.BehaviourObserve
+		l.Mode = config.BehaviourDetect
 	}
 	return l, true
 }

@@ -247,7 +247,7 @@ func TestDistributedLearningAndGatewayObserve(t *testing.T) {
 			t.Fatalf("%s: no wave detected", tc.name)
 		}
 		for _, w := range ws {
-			if w.Action != config.DistributedObserve || w.Reason != tc.reason || w.Until != "" {
+			if w.Action != config.DistributedDetect || w.Reason != tc.reason || w.Until != "" {
 				t.Fatalf("%s: enforced: %+v", tc.name, w)
 			}
 		}

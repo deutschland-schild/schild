@@ -26,14 +26,14 @@ func genEventsV04Distributed(g *gen) {
 	}
 	add(true, "", "distributed-detected", "v0.4 MVP-18: login wave from 380 addresses with one fingerprint; the route is tightened for 20 minutes.", "schild.distributed.detected.v1", det())
 	d := det()
-	d["detector"], d["action"], d["reason"], d["baseline"] = "route_wave", "observe", "learning", 2.5
+	d["detector"], d["action"], d["reason"], d["baseline"] = "route_wave", "detect", "learning", 2.5
 	for _, k := range []string{"until", "fingerprint", "fingerprint_kind", "user_agents"} {
 		delete(d, k)
 	}
 	add(true, "", "distributed-learning", "v0.4 MVP-18: fresh install, still learning: shown as would have responded.", "schild.distributed.detected.v1", d)
 	add(true, "", "distributed-shape", "v0.4 MVP-18: one malicious request shape from many senders, blocked for any sender (here: gateway observes).", "schild.distributed.detected.v1",
 		map[string]any{"wave_id": uuid("wave-2"), "detector": "shape_wave", "route": "/wp-json/gallery/v1/upload", "senders": 120, "count": 120, "threshold": 20, "window_s": 60,
-			"request_sig": "sha256:" + strings.Repeat("ab", 32), "waf_rules": []int{933100, 949110}, "response": "shape_block", "mode": "respond", "action": "observe", "reason": "gateway_observe"})
+			"request_sig": "sha256:" + strings.Repeat("ab", 32), "waf_rules": []int{933100, 949110}, "response": "shape_block", "mode": "respond", "action": "detect", "reason": "gateway_observe"})
 	add(true, "", "distributed-ended", "v0.4 MVP-18: the operator ended a response early.", "schild.distributed.ended.v1",
 		map[string]any{"wave_id": uuid("wave-1"), "detector": "fingerprint_cluster", "host": "verein.example", "route": "/wp-login.php", "reason": "operator", "duration_s": 540, "stopped": 1830})
 	add(true, "", "distributed-expired", "v0.4 MVP-18: a response expired by itself.", "schild.distributed.ended.v1",

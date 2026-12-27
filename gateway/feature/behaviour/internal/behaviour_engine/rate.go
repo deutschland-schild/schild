@@ -76,7 +76,7 @@ func (l *Limit) compile() error {
 		l.Burst = l.Limit
 	}
 	if l.Mode == "" {
-		l.Mode = config.BehaviourObserve
+		l.Mode = config.BehaviourDetect
 	}
 	l.PerS = int(l.Per.Length() / time.Second)
 	l.rate = float64(l.Limit) / l.Per.Length().Seconds()
@@ -101,7 +101,7 @@ func (l *Limit) compile() error {
 // CompileLimit compiles a rate limit outside the engine (dry run).
 func CompileLimit(r config.RateLimit) (*Limit, error) {
 	l := &Limit{RateLimit: r}
-	l.Mode = config.BehaviourObserve
+	l.Mode = config.BehaviourDetect
 	return l, l.compile()
 }
 
@@ -235,7 +235,7 @@ func (l *Limit) action(enforce, observe bool, exempt string) (action string, blo
 	if l.Mode == config.BehaviourBlock && enforce && exempt == "" && !observe {
 		return actionBlock, true
 	}
-	return actionObserve, false
+	return actionDetect, false
 }
 
 // observeLimits takes one token from every matching limit. enforce=false
@@ -293,7 +293,7 @@ func (e *Engine) emitLimit(r *Request, bits int, h limitHit) {
 	if e.Sink.Emit == nil {
 		return
 	}
-	mode := actionObserve
+	mode := actionDetect
 	if h.l.Mode == config.BehaviourBlock && !h.observe {
 		mode = actionBlock
 	}

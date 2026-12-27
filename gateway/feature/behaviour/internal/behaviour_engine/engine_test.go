@@ -77,7 +77,7 @@ func (c *clock) add(d time.Duration) { c.t = c.t.Add(d) }
 func modes(m map[string]string) behaviourconfig.BehaviourConfig {
 	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
-		b.Scenarios.Get(id).Mode = config.BehaviourObserve
+		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
 	for id, v := range m {
 		b.Scenarios.Get(id).Mode = v
@@ -146,15 +146,15 @@ func TestDecideLadder(t *testing.T) {
 		action, would string
 		reason        string
 	}{
-		{"observe", netclass.Residential, "", "observe", "block", ""},
+		{"detect", netclass.Residential, "", "detect", "block", ""},
 		{"block", netclass.Residential, "", "block", "block", ""},
-		{"block", netclass.CGNAT, "", "observe", "observe", reasonNetClass},
-		{"block", netclass.Mobile, "", "observe", "observe", reasonNetClass},
-		{"block", netclass.Residential, reasonAllowlisted, "observe", "observe", reasonAllowlisted},
-		{"block", netclass.Hosting, reasonReleased, "observe", "observe", reasonReleased},
-		{"block", netclass.Residential, reasonUnverifiedBot, "observe", "observe", reasonUnverifiedBot},
-		{"observe", netclass.Mobile, "", "observe", "observe", ""},
-		{"block", netclass.Tor, "", "observe", "observe", reasonNetClass},
+		{"block", netclass.CGNAT, "", "detect", "detect", reasonNetClass},
+		{"block", netclass.Mobile, "", "detect", "detect", reasonNetClass},
+		{"block", netclass.Residential, reasonAllowlisted, "detect", "detect", reasonAllowlisted},
+		{"block", netclass.Hosting, reasonReleased, "detect", "detect", reasonReleased},
+		{"block", netclass.Residential, reasonUnverifiedBot, "detect", "detect", reasonUnverifiedBot},
+		{"detect", netclass.Mobile, "", "detect", "detect", ""},
+		{"block", netclass.Tor, "", "detect", "detect", reasonNetClass},
 	} {
 		a, w, r := decide(c.mode, c.nc, c.exempt)
 		if a != c.action || w != c.would || r != c.reason {
@@ -195,7 +195,7 @@ func TestScenariosObserveDuringLearning(t *testing.T) {
 				}
 				h := hits[0]
 				v := check(e, req(c, ip, netclass.Residential, "GET", "/"))
-				acted := h.Action != config.BehaviourObserve
+				acted := h.Action != config.BehaviourDetect
 				if acted != tc.blocks || (mode == config.BehaviourBlock && v.blocked != tc.blocks) {
 					t.Fatalf("%s: action %s, block %v; want acting=%v", mode, h.Action, v.blocked, tc.blocks)
 				}
@@ -407,7 +407,7 @@ func TestSlowLoginBruteforce(t *testing.T) {
 		c.add(100 * time.Second) // 1 per 100 s: never 5 per minute
 	}
 	hits := r.triggered()
-	if len(hits) != 1 || hits[0].Threshold != 30 || hits[0].WindowS != 3600 || hits[0].Action != actionObserve || hits[0].WouldAction != actionBlock {
+	if len(hits) != 1 || hits[0].Threshold != 30 || hits[0].WindowS != 3600 || hits[0].Action != actionDetect || hits[0].WouldAction != actionBlock {
 		t.Fatalf("slow variant: %+v", hits)
 	}
 }
@@ -454,7 +454,7 @@ func TestSharedAddressesNeverBlocked(t *testing.T) {
 		}
 	}
 	for _, x := range r.exceeded() {
-		if x.Action != actionObserve || x.Reason != reasonNetClass {
+		if x.Action != actionDetect || x.Reason != reasonNetClass {
 			t.Fatalf("rate limit on shared address: %+v", x)
 		}
 	}
@@ -477,7 +477,7 @@ func TestAllowlistedAndReleasedExempt(t *testing.T) {
 		c.add(time.Second)
 	}
 	for _, h := range r.triggered() {
-		if h.Action != actionObserve || h.Reason != reasonAllowlisted {
+		if h.Action != actionDetect || h.Reason != reasonAllowlisted {
 			t.Fatalf("allowlisted: %+v", h)
 		}
 	}
@@ -555,7 +555,7 @@ func TestRateLimit(t *testing.T) {
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{
 		{ID: "contact", Route: "/wp-json/contact-form-7/v1/contact-forms/*/feedback", Methods: []string{"POST"}, Limit: 3, Per: config.PeriodOf(time.Minute), Burst: 3, Mode: config.BehaviourBlock},
-		{ID: "search", Route: "/search/**", Limit: 2, Per: config.PeriodOf(time.Second), Burst: 2, Mode: config.BehaviourObserve},
+		{ID: "search", Route: "/search/**", Limit: 2, Per: config.PeriodOf(time.Second), Burst: 2, Mode: config.BehaviourDetect},
 	}
 	e, r, c := newEngine(b)
 	for i := 0; i < 3; i++ {
@@ -578,14 +578,14 @@ func TestRateLimit(t *testing.T) {
 	if v := check(e, req(c, "203.0.113.5", netclass.Residential, "POST", "/wp-json/contact-form-7/v1/contact-forms/12/feedback")); v.RateLimited {
 		t.Fatal("token not refilled")
 	}
-	// observe: counted, never answered with 429.
+	// detect: counted, never answered with 429.
 	for i := 0; i < 10; i++ {
 		if v := check(e, req(c, "203.0.113.7", netclass.Residential, "GET", "/search/a/b")); v.RateLimited {
-			t.Fatal("observe limit answered 429")
+			t.Fatal("detect limit answered 429")
 		}
 	}
 	ex := r.exceeded()
-	if len(ex) != 2 || ex[0].LimitID != "contact" || ex[0].Action != actionBlock || ex[0].RetryAfterS != 20 || ex[1].Action != actionObserve || ex[1].Count != 1 {
+	if len(ex) != 2 || ex[0].LimitID != "contact" || ex[0].Action != actionBlock || ex[0].RetryAfterS != 20 || ex[1].Action != actionDetect || ex[1].Count != 1 {
 		t.Fatalf("records: %+v", ex)
 	}
 	if n, cl := e.LimitCounts24h("search"); n != 8 || cl != 1 {
@@ -593,18 +593,18 @@ func TestRateLimit(t *testing.T) {
 	}
 }
 
-// An exceeded rate limit that is not enforced (mode observe, allowlisted)
+// An exceeded rate limit that is not enforced (mode detect, allowlisted)
 // is reported in the verdict, so the gate counts it as would_rate_limit.
 func TestObservedRateLimitInVerdict(t *testing.T) {
 	b := modes(nil)
-	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourObserve},
+	b.RateLimits = []config.RateLimit{{ID: "search", Route: "/search", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourDetect},
 		{ID: "login", Route: "/wp-login.php", Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock}}
 	e, _, c := newEngine(b)
 	would := 0
 	for i := 0; i < 10; i++ {
 		v := check(e, req(c, "203.0.113.7", netclass.Residential, "GET", "/search"))
 		if v.RateLimited {
-			t.Fatal("observe limit answered 429")
+			t.Fatal("detect limit answered 429")
 		}
 		if v.WouldRateLimit {
 			would++
@@ -707,7 +707,7 @@ func TestPresetLimitModes(t *testing.T) {
 	b.PresetLimits = ""
 	l := byID(b)
 	for id, want := range map[string]string{"preset-wordpress-login": "block", "preset-wordpress-password-reset": "block", "preset-wordpress-xmlrpc": "block",
-		"preset-wordpress-search": "observe", "preset-wordpress-contact": "observe", "preset-generic-api-write": "observe", "preset-generic-login": "block"} {
+		"preset-wordpress-search": "detect", "preset-wordpress-contact": "detect", "preset-generic-api-write": "detect", "preset-generic-login": "block"} {
 		if l[id] == nil || l[id].Mode != want || l[id].Recommended != want {
 			t.Fatalf("%s: %+v, want %s", id, l[id], want)
 		}
@@ -795,7 +795,7 @@ func TestCredentialStuffing(t *testing.T) {
 			site = append(site, h)
 		}
 	}
-	if len(site) != 1 || site[0].Client != nil || site[0].Reason != reasonSiteScope || site[0].Action != actionObserve || site[0].Count < 50 {
+	if len(site) != 1 || site[0].Client != nil || site[0].Reason != reasonSiteScope || site[0].Action != actionDetect || site[0].Count < 50 {
 		t.Fatalf("site stuffing: %+v", site)
 	}
 }
@@ -842,7 +842,7 @@ func TestAggressiveCrawl(t *testing.T) {
 	crawl("203.0.113.70", "python-requests/2.32", 150)
 	crawl("203.0.113.71", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", 150)
 	h := r.triggered()
-	if len(h) != 2 || h[0].Action != actionBlock || h[1].Action != actionObserve || h[1].Reason != reasonUnverifiedBot {
+	if len(h) != 2 || h[0].Action != actionBlock || h[1].Action != actionDetect || h[1].Reason != reasonUnverifiedBot {
 		t.Fatalf("crawl: %+v", h)
 	}
 }
@@ -862,14 +862,14 @@ func TestGatewayObserveCapsEverything(t *testing.T) {
 			t.Fatalf("observe gateway stopped a request: %+v", v)
 		}
 	}
-	if e.EffectiveMode(config.ScenarioLoginBruteforce) != config.BehaviourObserve || len(r.incidents) != 0 {
+	if e.EffectiveMode(config.ScenarioLoginBruteforce) != config.BehaviourDetect || len(r.incidents) != 0 {
 		t.Fatal("effective mode")
 	}
 	hits := r.triggered()
-	if len(hits) != 1 || hits[0].Mode != actionObserve || hits[0].Action != actionObserve || hits[0].WouldAction != actionBlock {
+	if len(hits) != 1 || hits[0].Mode != actionDetect || hits[0].Action != actionDetect || hits[0].WouldAction != actionBlock {
 		t.Fatalf("hits: %+v", hits)
 	}
-	if ex := r.exceeded(); len(ex) == 0 || ex[0].Mode != actionObserve || ex[0].Action != actionObserve {
+	if ex := r.exceeded(); len(ex) == 0 || ex[0].Mode != actionDetect || ex[0].Action != actionDetect {
 		t.Fatalf("limits: %+v", ex)
 	}
 }
@@ -891,12 +891,12 @@ func TestTorNeverBlockedOrLimited(t *testing.T) {
 		t.Fatal("tor exit must still be counted")
 	}
 	for _, h := range hits {
-		if h.Action != actionObserve || h.Reason != reasonNetClass {
+		if h.Action != actionDetect || h.Reason != reasonNetClass {
 			t.Fatalf("tor hit: %+v", h)
 		}
 	}
 	for _, x := range ex {
-		if x.Action != actionObserve || x.Reason != reasonNetClass {
+		if x.Action != actionDetect || x.Reason != reasonNetClass {
 			t.Fatalf("tor limit: %+v", x)
 		}
 	}

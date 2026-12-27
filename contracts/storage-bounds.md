@@ -17,7 +17,7 @@ What the gateway guarantees about the disk it uses, and what operators and agent
 | --- | --- | --- |
 | 1 | `sampled` | request events with `sampled: true` (unremarkable requests, requests stopped by a running block) |
 | 2 | `logged` | other request events with outcome `passed` or `logged`, `session.flagged`, `environment.anomaly` |
-| 3 | `would_block` | request events with outcome `would_block`; `behaviour.triggered` and `ratelimit.exceeded` with action `observe` |
+| 3 | `would_block` | request events with outcome `would_block`; `behaviour.triggered` and `ratelimit.exceeded` with action `detect` |
 | 4 | `blocked` | request events with outcome `blocked` or `challenged`; enforced `behaviour.triggered` and `ratelimit.exceeded` |
 | 5 | `incident` | rows of `incidents` (aggregated, section 3) |
 | 6 | `record` | waves (`distributed.*`), rule changes (`rule.*`), `request.unblocked`, `environment.changed`, `advisory.assessed`, `dashboard.access_reset` and every later event type |

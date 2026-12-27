@@ -70,7 +70,7 @@ func TestGatewayWithoutBehaviour(t *testing.T) {
 func TestSettingsOfAnOlderVersion(t *testing.T) {
 	apptest.Parallel(t)
 	const runtimeConfigKey = "behaviour_runtime_config_v1"
-	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"observe"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"retention":{"raw_ip_days":3}}`
+	old := `{"behaviour":{"scenarios":{"path_probing":{"mode":"off","thresholds":{"count":33}}},"preset_limit_modes":{"preset-wordpress-login":"detect"},"distributed":{"detectors":{"route_wave":{"mode":"respond"}}}},"retention":{"raw_ip_days":3}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(old)); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestSettingsOfAnOlderVersion(t *testing.T) {
 	check := func(h *apptest.Harness, mode string) {
 		t.Helper()
 		s := h.BehaviourSettings()
-		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "observe" || s.Detectors.RouteWave.Mode != "respond" {
+		if s.Scenarios.PathProbing.Mode != mode || s.Scenarios.PathProbing.Thresholds.Count != 33 || s.PresetLimitModes["preset-wordpress-login"] != "detect" || s.Detectors.RouteWave.Mode != "respond" {
 			t.Errorf("settings: %+v", s)
 		}
 		if h.Module[storage.Storage]().Retention().RawIPDays != 3 || apptest.SettingsDropped(h.Gateway) || h.Module[behaviour.Rules]().SettingsDropped() {

@@ -15,7 +15,7 @@ Residential-proxy botnets rotate IP addresses and User-Agents on every request, 
 
 ## 2. Behavior & Rules
 
-- **Five detectors (all default to `observe`; thresholds editable in dashboard under *Regeln › Szenarien und Limits › Wellen*):**
+- **Five detectors (all default to `detect`; thresholds editable in dashboard under *Regeln › Szenarien und Limits › Wellen*):**
   1. `route_wave`: ≥30 failed logins/min on a route, ≥5× its learned baseline, ≥70% failure or first-seen sender share (2-generation daily Bloom filter), from ≥3 distinct senders.
   2. `account_wave`: ≥10 failures on one keyed-hash account name from ≥3 senders within 10 min.
   3. `shape_wave`: same `request_sig` hitting blocking-intent WAF rules from ≥20 senders within 1 min.

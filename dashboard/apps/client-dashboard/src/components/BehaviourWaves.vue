@@ -42,7 +42,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 /** The second line: the running response, what it would have done, or how it ended. */
 function responseLine(w: Wave): string {
-  if (w.action === 'observe') return `Hätte reagiert mit: ${responseText({ ...w, until: null }, s.value)}`
+  if (w.action === 'detect') return `Hätte reagiert mit: ${responseText({ ...w, until: null }, s.value)}`
   if (w.active) return responseText(w, s.value)
   return `${RESPONSES[w.response]}, ${stoppedText(w.stopped)}`
 }

@@ -910,7 +910,7 @@ components:
         time: { $ref: "#/components/schemas/Timestamp" }
         kind: { $ref: "#/components/schemas/EventKind" }
         outcome: { $ref: "#/components/schemas/Outcome" }
-        would_block_reason: { type: string, enum: [gateway_observe, site_observe, learning, scenario_observe, source_detect, settling, allowlist, shared_address], description: "Why a request that matched was passed." }
+        would_block_reason: { type: string, enum: [gateway_observe, site_observe, learning, scenario_detect, source_detect, settling, allowlist, shared_address], description: "Why a request that matched was passed." }
         client: { $ref: "#/components/schemas/Client" }
         method: { type: string, maxLength: 16 }
         host: { $ref: "#/components/schemas/UntrustedHost" }

@@ -184,8 +184,8 @@ const repeatMemory = 24 * time.Hour
 
 // Actions and reasons (events.schema.json).
 const (
-	actionObserve = "observe"
-	actionBlock   = "block"
+	actionDetect = "detect"
+	actionBlock  = "block"
 
 	reasonNetClass      = "net_class"
 	reasonAllowlisted   = "allowlisted"
@@ -233,7 +233,7 @@ func (e *Engine) SetConfig(cfg Config) {
 		s := b.Scenarios.Get(id)
 		c.mode[id] = s.Mode
 		if c.mode[id] == "" {
-			c.mode[id] = config.BehaviourObserve
+			c.mode[id] = config.BehaviourDetect
 		}
 		c.thr[id] = effectiveThresholds(id, s.Thresholds)
 	}
@@ -279,7 +279,7 @@ func (e *Engine) Limits() []*Limit { return e.cfg.Load().limits }
 // Mode returns the configured mode of a scenario.
 func (e *Engine) Mode(id string) string { return e.cfg.Load().mode[id] }
 
-// EffectiveMode is the mode that acts: observe while the gateway observes.
+// EffectiveMode is the mode that acts: detect while the gateway observes.
 func (e *Engine) EffectiveMode(id string) string {
 	c := e.cfg.Load()
 	return c.effective(c.mode[id])
@@ -318,7 +318,7 @@ func blockDuration(netClass netclass.Class, level int) time.Duration {
 
 // decide is the action ladder of one hit (pure function).
 //
-//	mode:   configured mode (observe | block)
+//	mode:   configured mode (detect | block)
 //	exempt: "" or reasonAllowlisted / reasonReleased / reasonUnverifiedBot
 //
 // It returns the action taken, the action mode block would take for this
@@ -326,18 +326,18 @@ func blockDuration(netClass netclass.Class, level int) time.Duration {
 func decide(mode string, netClass netclass.Class, exempt string) (action, would, reason string) {
 	would = actionBlock
 	if netClass.Shared() || exempt != "" {
-		would = actionObserve
+		would = actionDetect
 	}
 	if mode == actionBlock {
 		switch {
 		case exempt != "":
-			return actionObserve, would, exempt
+			return actionDetect, would, exempt
 		case netClass.Shared():
-			return actionObserve, would, reasonNetClass
+			return actionDetect, would, reasonNetClass
 		}
 		return actionBlock, would, ""
 	}
-	return actionObserve, would, exempt
+	return actionDetect, would, exempt
 }
 
 // effectiveThresholds returns the thresholds of a scenario with defaults filled in.
@@ -366,7 +366,7 @@ func (c *compiled) effective(mode string) string {
 		return mode
 	}
 	if c.observe {
-		return config.BehaviourObserve
+		return config.BehaviourDetect
 	}
 	return mode
 }

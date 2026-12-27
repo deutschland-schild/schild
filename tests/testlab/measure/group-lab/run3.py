@@ -526,9 +526,9 @@ def s14(lab):
     # --- settings of the dashboard
     op("14.01", "updateSettings (retention.events_days 33)", lambda a: a.call("PATCH", "/settings", {"retention": {"events_days": 33}}),
        lambda d, i: J(d, "/settings").get("retention", {}).get("events_days") == 33)
-    op("14.02", "updateBehaviourSettings (scenario path_probing to observe)",
-       lambda a: a.call("PATCH", "/behaviour/settings", {"scenarios": {"path_probing": "observe"}}),
-       lambda d, i: scen(d, "path_probing")["mode"] == "observe")
+    op("14.02", "updateBehaviourSettings (scenario path_probing to detect)",
+       lambda a: a.call("PATCH", "/behaviour/settings", {"scenarios": {"path_probing": "detect"}}),
+       lambda d, i: scen(d, "path_probing")["mode"] == "detect")
     op("14.03", "updateBehaviourSettings (threshold login_bruteforce.count 7)",
        lambda a: a.call("PATCH", "/behaviour/settings", {"thresholds": {"login_bruteforce": {"count": 7}}}),
        lambda d, i: scen(d, "login_bruteforce")["thresholds"]["count"] == 7)

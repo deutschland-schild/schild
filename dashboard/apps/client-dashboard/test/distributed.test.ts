@@ -64,7 +64,7 @@ describe('wave explanations', () => {
     expect(learning.reason).toBe(`Schild lernt noch den Normalzustand dieser Website (bis ${formatDay('2026-10-14T10:00:00Z')})`)
     expect(observeReasonText('learning', null)).toBe('Schild lernt noch den Normalzustand dieser Website')
     expect(observeReasonText('gateway_observe')).toBe('Das Gateway läuft im Testprofil')
-    expect(waveOutcome({ ...base, action: 'observe', reason: 'gateway_observe' }).reason).toBe('Das Gateway läuft im Testprofil')
+    expect(waveOutcome({ ...base, action: 'detect', reason: 'gateway_observe' }).reason).toBe('Das Gateway läuft im Testprofil')
   })
 
   it('counts remaining time and stopped requests with plurals', () => {
@@ -91,8 +91,8 @@ describe('wave explanations', () => {
     expect(detectorThresholdsText('fingerprint_cluster', t('fingerprint_cluster').thresholds)).toBe('ein Fingerabdruck an mindestens 20 Adressen in 5 Minuten')
     expect(detectorThresholdsText('inconsistency', { count: 1, window_s: 300 })).toBe('mindestens 1 widersprüchliche Anfrage in 5 Minuten')
     expect(effectiveNote({ mode: 'respond', effective_mode: 'respond' }, settings)).toBeNull()
-    expect(effectiveNote({ mode: 'respond', effective_mode: 'observe' }, { gateway_observe: true, learning_until: null })).toContain('Testprofil')
-    expect(effectiveNote({ mode: 'respond', effective_mode: 'observe' }, { gateway_observe: false, learning_until: '2026-11-03T10:00:00Z' }))
+    expect(effectiveNote({ mode: 'respond', effective_mode: 'detect' }, { gateway_observe: true, learning_until: null })).toContain('Testprofil')
+    expect(effectiveNote({ mode: 'respond', effective_mode: 'detect' }, { gateway_observe: false, learning_until: '2026-11-03T10:00:00Z' }))
       .toBe(`Reagieren ist eingestellt. Schild lernt noch bis ${formatDay('2026-11-03T10:00:00Z')} den Normalzustand dieser Website, darum beobachtet diese Erkennung bis dahin nur.`)
   })
 })
@@ -139,9 +139,9 @@ describe('mock backend: waves', () => {
     mock.reset({ scenario: 'observe' })
     const s = await (await fetch(`${BASE}/distributed/settings`)).json() as DistributedSettings
     expect(s.gateway_observe).toBe(true)
-    expect(s.detectors.find(d => d.id === 'route_wave')!.effective_mode).toBe('observe')
+    expect(s.detectors.find(d => d.id === 'route_wave')!.effective_mode).toBe('detect')
     const page = await (await fetch(`${BASE}/distributed/waves`)).json() as { items: Wave[] }
-    expect(page.items.every(w => w.action === 'observe' && !w.active)).toBe(true)
+    expect(page.items.every(w => w.action === 'detect' && !w.active)).toBe(true)
   })
 })
 
@@ -196,7 +196,7 @@ describe('Verhalten & Limits: Wellen', () => {
     await click(byTestId('detector-shape_wave-respond'))
     await waitFor(() => !!byTestId('confirm-submit'))
     expect(bodyText()).toContain('„Gleiche Anfrage, viele Adressen“ auf „Reagieren“ stellen?')
-    expect(mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode).toBe('observe')
+    expect(mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode).toBe('detect')
     await click(byTestId('confirm-submit'))
     await waitFor(() => mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode === 'respond')
   })

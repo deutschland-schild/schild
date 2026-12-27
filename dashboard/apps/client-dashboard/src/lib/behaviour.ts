@@ -124,7 +124,7 @@ export const SCENARIO_ORDER: ScenarioId[] = ['login_bruteforce', 'credential_stu
 
 export const SCENARIO_MODES: Record<BehaviourMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Schild zählt nichts für dieses Szenario.' },
-  observe: { label: 'Beobachten', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
+  detect: { label: 'Beobachten', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
   block: { label: 'Sperren', explain: 'Wer auffällt, wird für eine Weile gesperrt und sieht die Sperrseite mit Vorfallnummer.' },
 }
 
@@ -134,11 +134,11 @@ export const RECOMMENDED_WHY: Partial<Record<ScenarioId, string>> = {
 }
 
 /** What scenarios and limits do as a whole, in the words of the rule sources (D94). */
-export type BehaviourEffect = 'block' | 'would_block' | 'observe' | 'off'
+export type BehaviourEffect = 'block' | 'would_block' | 'detect' | 'off'
 export const BEHAVIOUR_EFFECT: Record<BehaviourEffect, { label: string, tone: StatusTone }> = {
   block: { label: 'Sperrt', tone: 'signal' },
   would_block: { label: 'Würde sperren', tone: 'info' },
-  observe: { label: 'Beobachtet nur', tone: 'neutral' },
+  detect: { label: 'Beobachtet nur', tone: 'neutral' },
   off: { label: 'Aus', tone: 'neutral' },
 }
 
@@ -170,7 +170,7 @@ export function behaviourStatus(s: Pick<BehaviourSettings, 'scenarios' | 'learni
   const answering = (detectors ?? []).filter(d => d.effective_mode === 'respond').length
   const wouldAnswer = (detectors ?? []).some(d => d.mode === 'respond')
   const watching = s.scenarios.some(x => x.mode !== 'off') || (limits ?? []).some(l => l.mode !== 'off') || (detectors ?? []).some(d => d.mode !== 'off')
-  const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'observe' : 'off'
+  const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'detect' : 'off'
   const of = `${set.length} von ${s.scenarios.length} Szenarien`
   const scenarios = !set.length
     ? (s.scenarios.some(x => x.mode !== 'off') ? 'Kein Szenario sperrt, alle beobachten nur' : 'Alle Szenarien sind aus')
@@ -200,7 +200,7 @@ export function recommendationChanges(s: Pick<BehaviourSettings, 'scenarios'>): 
 
 export const LIMIT_MODES: Record<LimitMode, { label: string, tone: StatusTone }> = {
   off: { label: 'Aus', tone: 'neutral' },
-  observe: { label: 'Beobachten', tone: 'info' },
+  detect: { label: 'Beobachten', tone: 'info' },
   block: { label: 'Begrenzen', tone: 'signal' },
 }
 
@@ -314,7 +314,7 @@ export interface HitOutcome {
 export const LEARNING_REASON = REASONS.learning
 
 function learningHit(hit: BehaviourHit): boolean {
-  return hit.kind !== 'rate_limit' && !hit.reason && !hit.released && hit.action === 'observe' && hit.mode === 'block'
+  return hit.kind !== 'rate_limit' && !hit.reason && !hit.released && hit.action === 'detect' && hit.mode === 'block'
 }
 
 export function hitOutcome(hit: BehaviourHit): HitOutcome {

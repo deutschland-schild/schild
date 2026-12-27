@@ -404,16 +404,16 @@ func (e *Engine) observeSiteUsers(r *Request, c *compiled, s *siteState, lr *log
 		return
 	}
 	d := events.BehaviourTriggeredData{Scenario: config.ScenarioCredentialStuffing, Scope: "site", Host: trim(r.Host, 253), Route: lr.Path, Preset: lr.Preset,
-		Count: n, Threshold: thr, WindowS: t.WindowS, Mode: mode, Action: actionObserve, Reason: reasonSiteScope}
-	e.Sink.Emit("", events.BehaviourTriggered, r.Time, d, event_log.Index{Host: d.Host, Path: d.Route, Outcome: actionObserve,
-		Summary: "behaviour credential_stuffing site observe"})
+		Count: n, Threshold: thr, WindowS: t.WindowS, Mode: mode, Action: actionDetect, Reason: reasonSiteScope}
+	e.Sink.Emit("", events.BehaviourTriggered, r.Time, d, event_log.Index{Host: d.Host, Path: d.Route, Outcome: actionDetect,
+		Summary: "behaviour credential_stuffing site detect"})
 }
 
 // fire applies the ladder to one hit and records it.
 func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 	mode := c.mode[t.scenario]
 	if c.observe {
-		mode = config.BehaviourObserve // the gateway observes: count only
+		mode = config.BehaviourDetect // the gateway observes: count only
 	}
 	exempt := t.exempt
 	switch {
@@ -423,14 +423,14 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 		exempt = reasonReleased
 	}
 	action, would, reason := decide(mode, r.Client.Geo.NetClass, exempt)
-	if action != actionObserve && c.learning(r.Time) {
+	if action != actionDetect && c.learning(r.Time) {
 		// Learning period (FEAT-05 "all scenarios in observe for 14 days",
 		// ADR-0014): a scenario the operator set to block
 		// acts only after learning_days, like the distributed detectors.
 		// Until then it records what it would have done. The event keeps
 		// the configured mode, with reason learning (v0.4 addendum
 		// 2026-10-28). Rate limits never get here: they act from day 0.
-		action, reason = actionObserve, reasonLearning
+		action, reason = actionDetect, reasonLearning
 	}
 	id := msg.NewID()
 	d := events.BehaviourTriggeredData{Scenario: t.scenario, Scope: "client", KeyBits: bits, Host: trim(r.Host, 253), Route: trim(t.route, 512), Preset: t.preset,
@@ -443,7 +443,7 @@ func (e *Engine) fire(r *Request, c *compiled, key Key, bits int, t trigger) {
 		}
 	}
 	e.stats.add("hit:"+t.scenario, r.Time, 1)
-	if action == actionObserve && would == actionBlock {
+	if action == actionDetect && would == actionBlock {
 		e.stats.add("would:"+t.scenario, r.Time, 1)
 	}
 	if e.Sink.Emit == nil {

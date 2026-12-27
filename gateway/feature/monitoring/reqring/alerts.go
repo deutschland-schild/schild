@@ -42,7 +42,7 @@ type PageStats struct {
 	Status               [5]float64
 	Hist                 [cm.HistogramBuckets]float64
 	Rules                map[string]float64
-	ObserveFollowedBy2xx float64
+	DetectFollowedBy2xx  float64
 	FirstAlert           int64
 	AlertVisitors        map[string]map[[8]byte]bool // rule -> visitors
 	SampleEvents         map[string][][16]byte       // rule -> up to 5 event ids

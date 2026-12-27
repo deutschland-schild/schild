@@ -46,7 +46,7 @@ type AccountSlowdown struct {
 // Distributed modes and detector ids.
 const (
 	DistributedOff     = "off"
-	DistributedObserve = "observe"
+	DistributedDetect  = "detect"
 	DistributedRespond = "respond"
 
 	DetectorRouteWave          = "route_wave"
@@ -117,9 +117,9 @@ type RateLimit struct {
 
 // Behaviour modes.
 const (
-	BehaviourOff     = "off"
-	BehaviourObserve = "observe"
-	BehaviourBlock   = "block"
+	BehaviourOff    = "off"
+	BehaviourDetect = "detect"
+	BehaviourBlock  = "block"
 )
 
 // Scenario ids (fixed, MVP-17).
@@ -141,7 +141,7 @@ var ScenarioRecommended = map[string]string{
 	ScenarioLoginBruteforce:    BehaviourBlock,
 	ScenarioCredentialStuffing: BehaviourBlock,
 	ScenarioPathProbing:        BehaviourBlock,
-	ScenarioAggressiveCrawl:    BehaviourObserve,
+	ScenarioAggressiveCrawl:    BehaviourDetect,
 	ScenarioWAFRepeat:          BehaviourBlock,
 }
 

@@ -91,7 +91,7 @@ type RateLimitHit struct {
 	RetryAfter time.Duration
 	// WaveID names the wave (FEAT-06) whose route_tighten answered.
 	WaveID string
-	// Observed: the limit was exceeded but not enforced (mode observe, gateway
+	// Observed: the limit was exceeded but not enforced (mode detect, gateway
 	// observe, learning or an exemption). It is not named then; the request goes
 	// on and counts as would_rate_limit (FEAT-11).
 	Observed bool

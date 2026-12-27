@@ -23,7 +23,7 @@ func effective(t *testing.T, base BehaviourConfig, stored string, limits ...conf
 // The config wins field by field, and a change counts for what the config leaves out.
 func TestConfigWinsOverChange(t *testing.T) {
 	base := parsed(t, `{"presets": ["wordpress"], "preset_limit_modes": {"preset-a": "off", "preset-b": "off"},
-		"scenarios": {"path_probing": {"mode": "observe", "thresholds": {"count": 7, "window_s": 60}}, "waf_repeat": {"mode": "challenge"}, "login_bruteforce": {"mode": "challenge"}},
+		"scenarios": {"path_probing": {"mode": "detect", "thresholds": {"count": 7, "window_s": 60}}, "waf_repeat": {"mode": "challenge"}, "login_bruteforce": {"mode": "challenge"}},
 		"rate_limits": [{"route": "/a", "limit": 5, "per": "1m"}], "distributed": {"detectors": {"route_wave": {"thresholds": {"count": 50}}}}}`)
 	before, _ := json.Marshal(base)
 	s, err := effective(t, base, `{"preset_limit_modes": {"preset-b": "block", "preset-c": "block"},
@@ -36,16 +36,16 @@ func TestConfigWinsOverChange(t *testing.T) {
 	if want := map[string]string{"preset-a": "off", "preset-b": "off", "preset-c": "block"}; !reflect.DeepEqual(s.PresetLimitModes, want) {
 		t.Errorf("preset limits: %v", s.PresetLimitModes)
 	}
-	if want := (config.Scenario{Mode: "observe", Thresholds: config.Thresholds{Count: 7, WindowS: 60, SlowCount: 40}}); s.Scenarios.PathProbing != want {
+	if want := (config.Scenario{Mode: "detect", Thresholds: config.Thresholds{Count: 7, WindowS: 60, SlowCount: 40}}); s.Scenarios.PathProbing != want {
 		t.Errorf("path_probing: %+v", s.Scenarios.PathProbing)
 	}
-	if s.Scenarios.WAFRepeat.Mode != "observe" || s.Scenarios.AggressiveCrawl.Mode != "block" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioLoginBruteforce, config.ScenarioWAFRepeat}) {
+	if s.Scenarios.WAFRepeat.Mode != "detect" || s.Scenarios.AggressiveCrawl.Mode != "block" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioLoginBruteforce, config.ScenarioWAFRepeat}) {
 		t.Errorf("waf_repeat %s, observed instead of challenge %v", s.Scenarios.WAFRepeat.Mode, s.ObservedInsteadOfChallenge)
 	}
-	if d := s.Distributed.Detectors; d.RouteWave.Mode != "respond" || d.RouteWave.Thresholds.Count != 50 || d.ShapeWave.Mode != "observe" || d.ShapeWave.Thresholds.Factor != 3 {
+	if d := s.Distributed.Detectors; d.RouteWave.Mode != "respond" || d.RouteWave.Thresholds.Count != 50 || d.ShapeWave.Mode != "detect" || d.ShapeWave.Thresholds.Factor != 3 {
 		t.Errorf("detectors: %+v", d)
 	}
-	if len(s.RateLimits) != 2 || s.RateLimits[0].ID != "config-1" || s.RateLimits[1].ID != "form" || s.RateLimits[1].Burst != 3 || s.RateLimits[1].Mode != "observe" {
+	if len(s.RateLimits) != 2 || s.RateLimits[0].ID != "config-1" || s.RateLimits[1].ID != "form" || s.RateLimits[1].Burst != 3 || s.RateLimits[1].Mode != "detect" {
 		t.Errorf("rate limits: %+v", s.RateLimits)
 	}
 	if after, _ := json.Marshal(base); string(after) != string(before) {
@@ -55,7 +55,7 @@ func TestConfigWinsOverChange(t *testing.T) {
 
 // A request for another value than one of the config is refused, and one for the same is not.
 func TestAsksForFixed(t *testing.T) {
-	base := parsed(t, `{"preset_limit_modes": {"preset-a": "off"}, "scenarios": {"path_probing": {"mode": "observe", "thresholds": {"count": 7}}},
+	base := parsed(t, `{"preset_limit_modes": {"preset-a": "off"}, "scenarios": {"path_probing": {"mode": "detect", "thresholds": {"count": 7}}},
 		"distributed": {"detectors": {"route_wave": {"thresholds": {"factor": 4}}}}}`)
 	for name, c := range map[string]struct {
 		modes, presets map[string]string
@@ -65,7 +65,7 @@ func TestAsksForFixed(t *testing.T) {
 	}{
 		"nothing":                    {},
 		"another mode":               {modes: map[string]string{"path_probing": "block"}, refused: true},
-		"the same mode":              {modes: map[string]string{"path_probing": "observe"}},
+		"the same mode":              {modes: map[string]string{"path_probing": "detect"}},
 		"a mode the config leaves":   {modes: map[string]string{"waf_repeat": "off", "route_wave": "respond"}},
 		"another threshold":          {scenario: config.Thresholds{Count: 8}, refused: true},
 		"the same threshold":         {scenario: config.Thresholds{Count: 7, WindowS: 90}},
@@ -90,7 +90,7 @@ func TestNoChange(t *testing.T) {
 // A stored mode challenge comes from an old version and observes, as in the config.
 func TestStoredChallengeObserves(t *testing.T) {
 	s, err := effective(t, parsed(t, `{}`), `{"scenarios": {"path_probing": {"mode": "challenge"}}}`)
-	if err != nil || s.Scenarios.PathProbing.Mode != "observe" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioPathProbing}) {
+	if err != nil || s.Scenarios.PathProbing.Mode != "detect" || !slices.Equal(s.ObservedInsteadOfChallenge, []string{config.ScenarioPathProbing}) {
 		t.Errorf("%+v %v", s, err)
 	}
 }

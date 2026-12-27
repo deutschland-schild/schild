@@ -119,9 +119,9 @@ func TestHumanCheckMoments(t *testing.T) {
 	const blocked, limited = "203.0.113.60", "100.64.1.1" // the second is cgnat
 	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
-		b.Scenarios.Get(id).Mode = config.BehaviourObserve
+		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
-	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourObserve}}
+	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourDetect}}
 	useBehaviour(e.g, behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)}))
 	blockForWebsite(e.g, blocked_addressestest.BlockedAddress{ID: "wb-1", Website: "shop.example", IP: blocked})
 
@@ -178,7 +178,7 @@ func TestWebsiteScopeAllowlistPrecedenceAgainstManualBlocks(t *testing.T) {
 
 	b := behaviourconfig.BehaviourConfig{PresetLimits: config.BehaviourOff}
 	for _, id := range config.ScenarioIDs {
-		b.Scenarios.Get(id).Mode = config.BehaviourObserve
+		b.Scenarios.Get(id).Mode = config.BehaviourDetect
 	}
 	b.RateLimits = []config.RateLimit{{ID: "rl", Route: "/rl", Limit: 1, Per: config.PeriodOf(time.Minute), Burst: 1, Mode: config.BehaviourBlock}}
 	beh := behaviourtest.NewEmptyEngine(behaviourtest.EngineConfig{Behaviour: b, InstalledAt: time.Now().Add(-60 * 24 * time.Hour)})

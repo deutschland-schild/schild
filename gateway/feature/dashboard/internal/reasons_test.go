@@ -76,12 +76,12 @@ func TestAlertWouldBlockReason(t *testing.T) {
 		rc           wouldBlockContext
 		want         string
 	}{
-		{"gateway observe", after, "observe", "", observing, "gateway_observe"},
+		{"gateway observe", after, "detect", "", observing, "gateway_observe"},
 		{"gateway observe wins over learning", t0, "block", "learning", observing, "gateway_observe"},
 		{"learning reason", after, "block", "learning", blocking, "learning"},
-		{"learning wins over scenario observe", t0, "observe", "", blocking, "learning"},
-		{"scenario observe", after, "observe", "", blocking, "scenario_observe"},
-		{"old challenge event (before D92)", after, "challenge", "challenge_unavailable", blocking, "scenario_observe"},
+		{"learning wins over scenario observe", t0, "detect", "", blocking, "learning"},
+		{"scenario observe", after, "detect", "", blocking, "scenario_detect"},
+		{"old challenge event (before D92)", after, "challenge", "challenge_unavailable", blocking, "scenario_detect"},
 		{"released", after, "block", "released", blocking, "allowlist"},
 		{"shared address", after, "block", "net_class", blocking, "shared_address"},
 	}
@@ -95,9 +95,9 @@ func TestAlertWouldBlockReason(t *testing.T) {
 		rc                 wouldBlockContext
 		want               string
 	}{
-		{"gateway observe", "observe", "", observing, "gateway_observe"},
-		{"limit observes", "observe", "", blocking, "scenario_observe"},
-		{"limit observes wins over allowlist", "observe", "allowlisted", blocking, "scenario_observe"},
+		{"gateway observe", "detect", "", observing, "gateway_observe"},
+		{"limit observes", "detect", "", blocking, "scenario_detect"},
+		{"limit observes wins over allowlist", "detect", "allowlisted", blocking, "scenario_detect"},
 		{"allowlisted", "block", "allowlisted", blocking, "allowlist"},
 		{"released", "block", "released", blocking, "allowlist"},
 		{"shared address", "block", "net_class", blocking, "shared_address"},
@@ -146,9 +146,9 @@ func TestAlertOfReason(t *testing.T) {
 		{events.RequestEvaluated, "would_block", `{"data":{"would_block_reason":"allowlist"}}`, "would_block", "allowlist"},
 		{events.RequestEvaluated, "would_block", `{"data":{"would_block_reason":"bogus"}}`, "would_block", ""},
 		{events.RequestBlocked, "blocked", `{"data":{"would_block_reason":"allowlist"}}`, "blocked", ""},
-		{events.BehaviourTriggered, "", `{"data":{"scenario":"scan_404","mode":"observe","action":"observe","would_action":"block"}}`, "would_block", "scenario_observe"},
+		{events.BehaviourTriggered, "", `{"data":{"scenario":"scan_404","mode":"detect","action":"detect","would_action":"block"}}`, "would_block", "scenario_detect"},
 		{events.BehaviourTriggered, "", `{"data":{"scenario":"scan_404","mode":"block","action":"block","would_action":"block"}}`, "blocked", ""},
-		{events.RateLimitExceeded, "", `{"data":{"mode":"block","action":"observe","reason":"net_class"}}`, "would_rate_limit", "shared_address"},
+		{events.RateLimitExceeded, "", `{"data":{"mode":"block","action":"detect","reason":"net_class"}}`, "would_rate_limit", "shared_address"},
 		{events.RateLimitExceeded, "", `{"data":{"mode":"block","action":"block"}}`, "rate_limited", ""},
 	}
 	for _, c := range cases {

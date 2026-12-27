@@ -34,8 +34,8 @@
     },
     {
       "id": "shape_wave",
-      "mode": "observe",
-      "effective_mode": "observe",
+      "mode": "detect",
+      "effective_mode": "detect",
       "fixed": [],
       "thresholds": {
         "count": 20,
@@ -64,8 +64,8 @@
     },
     {
       "id": "inconsistency",
-      "mode": "observe",
-      "effective_mode": "observe",
+      "mode": "detect",
+      "effective_mode": "detect",
       "fixed": [],
       "thresholds": {
         "count": 20,

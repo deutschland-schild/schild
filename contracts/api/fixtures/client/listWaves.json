@@ -54,7 +54,7 @@
       "baseline": 2.5,
       "response": "route_tighten",
       "mode": "respond",
-      "action": "observe",
+      "action": "detect",
       "reason": "learning",
       "until": null,
       "active": false,

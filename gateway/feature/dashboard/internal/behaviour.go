@@ -287,13 +287,13 @@ var scenarioIDs = config.ScenarioIDs
 func (h *behaviourHit) dropChallenge() {
 	const challenge, unavailable = "challenge", "challenge_unavailable"
 	if h.Mode == challenge {
-		h.Mode = behaviourActionObserve
+		h.Mode = behaviourActionDetect
 	}
 	if h.Action == challenge {
-		h.Action = behaviourActionObserve
+		h.Action = behaviourActionDetect
 	}
 	if h.WouldAction == challenge {
-		h.WouldAction = behaviourActionObserve
+		h.WouldAction = behaviourActionDetect
 	}
 	if h.Reason == unavailable {
 		h.Reason = ""
@@ -320,7 +320,7 @@ func (h *behaviourHit) fillRateLimit(d *events.RateLimitExceededData, limits []b
 	h.KeyBits, h.Host, h.Route = d.KeyBits, d.Host, d.Route
 	h.Count, h.Threshold, h.WindowS, h.PerS = d.Count, d.Limit, d.PerS, d.PerS
 	h.Mode, h.Action, h.Reason = d.Mode, d.Action, d.Reason
-	if d.Action == behaviourActionObserve && d.Reason == "" {
+	if d.Action == behaviourActionDetect && d.Reason == "" {
 		h.WouldAction = behaviourActionBlock
 	}
 	for _, l := range limits {

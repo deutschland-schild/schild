@@ -169,7 +169,7 @@ func TestWireTypes(t *testing.T) {
 			Items: []RuleAlert{{RuleID: "942100", Detections: 410, Blocked: 0, WouldBlock: 410, Pages: []RulePage{{Path: "/kontakt/", Detections: 380, Requests: 1200, Rate: 0.32}},
 				Clients: RuleClients{Hit: 140, AlertOnly: 3, InSession: 137}, PossibleFalsePositive: true}}}, RuleAlerts{}},
 		{"PageAlerts", PageAlerts{From: "2026-10-28T11:00:00Z", To: "2026-10-29T11:00:00Z", Resolution: "1m", Items: []PageAlert{{Path: "/kontakt/", Requests: 1200, Detections: 380, Rate: 0.32,
-			WouldBlock: 380, Status: &StatusClasses{S2xx: 1150, S4xx: 50}, LatencyP95MS: f(180), ObserveFollowedBy2xx: i(371), Rules: []RuleCount{{"942100", 380}}, Review: true}}}, PageAlerts{}},
+			WouldBlock: 380, Status: &StatusClasses{S2xx: 1150, S4xx: 50}, LatencyP95MS: f(180), DetectFollowedBy2xx: i(371), Rules: []RuleCount{{"942100", 380}}, Review: true}}}, PageAlerts{}},
 		{"FalsePositiveHintList", FalsePositiveHintList{From: "2026-10-28T11:00:00Z", To: "2026-10-29T11:00:00Z", Items: []FalsePositiveHint{{RuleID: "942100", Path: "/kontakt/",
 			Target: "ARGS:nachricht", Detections: 380, ClientsHit: 140, ClientsInSession: 137, Since: "2026-10-27T12:00:00Z",
 			Exception: Exception{Language: "seclang", File: "rules.d/90-exceptions.conf", Snippet: `SecRule REQUEST_FILENAME "@streq /kontakt/" "id:1000301,phase:1,pass,nolog,t:none,ctl:ruleRemoveTargetById=942100;ARGS:nachricht"`}}}}, FalsePositiveHintList{}},

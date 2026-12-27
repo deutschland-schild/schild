@@ -159,7 +159,7 @@ async function doDelete() {
 }
 
 // Preset limits are switched one by one, each with its recommendation (D95). Own limits carry their switch in their form.
-const LIMIT_MODE_ORDER: LimitMode[] = ['off', 'observe', 'block']
+const LIMIT_MODE_ORDER: LimitMode[] = ['off', 'detect', 'block']
 const switchLimits = useUpdateBehaviourSettings()
 async function setPresetMode(l: RateLimit, mode: LimitMode) {
   if (mode === l.mode) return
@@ -238,7 +238,7 @@ const columns: ColumnDef<RateLimit, unknown>[] = [
     header: '24 h',
     accessorKey: 'exceeded_24h',
     meta: { label: '24 h', class: 'whitespace-normal' },
-    cell: ({ row }) => h('span', { 'class': row.original.exceeded_24h ? '' : 'text-muted-foreground', 'data-testid': 'limit-counts' }, `${limitUsageText(row.original)}${row.original.exceeded_24h && row.original.mode === 'observe' ? ' (erkannt, Probelauf)' : ''}`),
+    cell: ({ row }) => h('span', { 'class': row.original.exceeded_24h ? '' : 'text-muted-foreground', 'data-testid': 'limit-counts' }, `${limitUsageText(row.original)}${row.original.exceeded_24h && row.original.mode === 'detect' ? ' (erkannt, Probelauf)' : ''}`),
   },
   {
     id: 'actions',

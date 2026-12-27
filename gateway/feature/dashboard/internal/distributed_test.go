@@ -18,9 +18,9 @@ import (
 // that fails ten logins would otherwise be blocked by login_bruteforce (FEAT-05).
 var distSettings = map[string]string{"behaviour": `{
 	"presets": ["wordpress"],
-	"scenarios": {"login_bruteforce": {"mode": "observe"}, "credential_stuffing": {"mode": "observe"}},
+	"scenarios": {"login_bruteforce": {"mode": "detect"}, "credential_stuffing": {"mode": "detect"}},
 	"distributed": {"detectors": {"route_wave": {"mode": "respond"}, "account_wave": {"mode": "respond"}, "fingerprint_cluster": {"mode": "respond"},
-		"shape_wave": {"mode": "observe"}}}}`}
+		"shape_wave": {"mode": "detect"}}}}`}
 
 var stuffUAs = []string{
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
@@ -188,7 +188,7 @@ func TestDistributedGatewayObserve(t *testing.T) {
 		t.Fatal("no wave detected")
 	}
 	for _, w := range page.Items {
-		if w.Action != "observe" || w.Reason != "gateway_observe" || w.Active {
+		if w.Action != "detect" || w.Reason != "gateway_observe" || w.Active {
 			t.Fatalf("observe gateway enforced: %+v", w)
 		}
 	}

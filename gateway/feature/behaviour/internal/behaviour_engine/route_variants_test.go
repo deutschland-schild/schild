@@ -43,7 +43,7 @@ func TestRouteVariantsMatch(t *testing.T) {
 	b := modes(nil)
 	b.RateLimits = []config.RateLimit{
 		{ID: "xmlrpc", Route: "/xmlrpc.php", Methods: []string{"POST"}, Limit: 2, Per: config.PeriodOf(time.Minute), Burst: 2, Mode: config.BehaviourBlock},
-		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Per: config.PeriodOf(time.Minute), Burst: 100, Mode: config.BehaviourObserve},
+		{ID: "admin", Route: "/wp-admin/*", Limit: 100, Per: config.PeriodOf(time.Minute), Burst: 100, Mode: config.BehaviourDetect},
 	}
 	e, _, c := newEngine(b)
 	limited := 0

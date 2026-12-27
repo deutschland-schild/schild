@@ -93,7 +93,7 @@ async function confirmEnd() {
 
       <section class="space-y-2 rounded-xl border p-4" aria-labelledby="wave-response" data-testid="wave-response">
         <h3 id="wave-response" class="font-semibold">
-          {{ wave.action === 'observe' ? 'So hätte Schild reagiert' : 'Reaktion' }}
+          {{ wave.action === 'detect' ? 'So hätte Schild reagiert' : 'Reaktion' }}
         </h3>
         <p data-testid="wave-response-text">
           {{ responseText(wave, s) }}.

@@ -363,7 +363,7 @@ export function websiteFor(st: Partial<Pick<MockState, 'monitoring'>>, id: strin
 }
 
 const SHARED_NETS = new Set(['cgnat', 'mobile', 'tor'])
-const OTHER_REASONS: WouldBlockReason[] = ['allowlist', 'site_observe', 'scenario_observe', 'learning']
+const OTHER_REASONS: WouldBlockReason[] = ['allowlist', 'site_observe', 'scenario_detect', 'learning']
 
 /**
  * would_block_reason of a mock event (contracts v0.5, D36 open items): the gateway mode first, then

@@ -44,7 +44,7 @@ func TestOtherEvents(t *testing.T) {
 		New(AdvisoryAssessed, "web-1", now, AdvisoryAssessedData{AdvisoryID: "CVE-2026-12345", Result: "unclear"}),
 		New(BehaviourTriggered, "web-1", now, BehaviourTriggeredData{Scenario: "login_bruteforce", Scope: "client", Client: &c, KeyBits: 32, Route: "/wp-login.php", Preset: "wordpress",
 			Count: 6, Threshold: 5, WindowS: 60, Mode: "block", Action: "block", WouldAction: "block", Level: 1, DurationS: 900, Until: "2026-10-26T12:15:00Z", Incident: decisions.IncidentOfRecord("K7QM-4XWD")}),
-		New(BehaviourTriggered, "web-1", now, BehaviourTriggeredData{Scenario: "credential_stuffing", Scope: "site", Count: 120, Threshold: 50, WindowS: 600, Mode: "observe", Action: "observe", Reason: "site_scope"}),
+		New(BehaviourTriggered, "web-1", now, BehaviourTriggeredData{Scenario: "credential_stuffing", Scope: "site", Count: 120, Threshold: 50, WindowS: 600, Mode: "detect", Action: "detect", Reason: "site_scope"}),
 		New(DashboardAccessReset, "web-1", now, AccessReset{Via: "host_cli", UsersRemoved: 1, SessionsEnded: 2}),
 		New(IncidentExported, "web-1", now, IncidentExportedData{Incident: decisions.IncidentOfRecord("K7QM-4XWD"), By: "admin", Events: 3}),
 		New(RateLimitExceeded, "web-1", now, RateLimitExceededData{LimitID: "preset-wordpress-login", Source: "preset", Route: "/wp-login.php", Methods: []string{"POST"}, Client: c, KeyBits: 32,
@@ -68,7 +68,7 @@ func TestBehaviourEventRules(t *testing.T) {
 	if err := New(BehaviourTriggered, "web-1", now, block).Validate(); contract.CodeOf(err) != contract.CodeSchema {
 		t.Fatalf("block without until must fail: %v", err)
 	}
-	site := BehaviourTriggeredData{Scenario: "credential_stuffing", Scope: "site", Client: &c, KeyBits: 32, Count: 60, Threshold: 50, WindowS: 600, Mode: "observe", Action: "observe"}
+	site := BehaviourTriggeredData{Scenario: "credential_stuffing", Scope: "site", Client: &c, KeyBits: 32, Count: 60, Threshold: 50, WindowS: 600, Mode: "detect", Action: "detect"}
 	if err := New(BehaviourTriggered, "web-1", now, site).Validate(); contract.CodeOf(err) != contract.CodeSchema {
 		t.Fatalf("site scope with client must fail: %v", err)
 	}

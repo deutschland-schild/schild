@@ -1920,7 +1920,7 @@ paths:
       summary: >-
         Per path template - alert rate next to traffic (detections / requests from the monitoring
         rings over the whole range) and, inside the request ring, status classes, p95 latency, the rules that fire and
-        how many alerts in observe were followed by a 2xx answer (review = true highlights the page for a look).
+        how many alerts in detect were followed by a 2xx answer (review = true highlights the page for a look).
       parameters:
         - { $ref: "#/components/parameters/From" }
         - { $ref: "#/components/parameters/To" }
@@ -2187,14 +2187,14 @@ components:
         would_block) and alerts (outcome would_block or would_rate_limit), so the UI says "Erkannt, aber durchgelassen:
         ...". gateway_observe the gateway runs the test profile, in which nothing is blocked (before D89 also mode observe); site_observe the website is set to
         observe while the gateway blocks; learning the learning period of a fresh installation ("Lernphase");
-        scenario_observe the behaviour scenario, rate limit or detector is set to observe; source_detect
+        scenario_detect the behaviour scenario, rate limit or detector is set to detect; source_detect
         the rule source that matched is set to detect ("Regelquelle steht auf Erkennen", D90); settling the rule is a CrowdSec
         update that still settles ("Update wartet noch", D90); allowlist the client is on
         the allowlist or an exception covers it ("Freigabe"); shared_address the address is shared (cgnat, mobile, tor) and
         never blocked by address ("geteilte Adresse"). When several apply the first in this order. Same enum as
         events.schema.json wouldBlockReason.
       type: string
-      enum: [gateway_observe, site_observe, learning, scenario_observe, source_detect, settling, allowlist, shared_address]
+      enum: [gateway_observe, site_observe, learning, scenario_detect, source_detect, settling, allowlist, shared_address]
     Health: { type: string, enum: [ok, slow, down, unknown] }
     Session:
       type: object
@@ -3309,15 +3309,15 @@ components:
             synced_at: { $ref: "#/components/schemas/NullableTimestamp", description: "Time of the firewall's last call." }
             banned: { type: integer, minimum: 0, description: "Clients the table holds." }
             error: { type: string, maxLength: 300, x-untrusted: true, description: "The firewall's last failure in one line." }
-    BehaviourMode: { type: string, enum: [off, observe, block], description: "D92: no challenge, schild has no browser check. Hits of old events with challenge show observe." }
-    BehaviourAction: { type: string, enum: [observe, block] }
+    BehaviourMode: { type: string, enum: [off, detect, block], description: "D92: no challenge, schild has no browser check. Hits of old events with challenge show detect." }
+    BehaviourAction: { type: string, enum: [detect, block] }
     BehaviourHitKind: { type: string, enum: [scenario, rate_limit] }
     BehaviourPreset: { type: string, enum: [wordpress, joomla, drupal, nextcloud, typo3, laravel, generic] }
     BehaviourReason:
       type: string
       enum: [net_class, allowlisted, released, unverified_bot, site_scope, learning]
       description: "Why the action stayed below the mode (events.schema.json behaviourReason, without challenge_unavailable of old events, D92). learning: a scenario in block observes during the learning period; scenarios only, rate limits act from day 0."
-    LimitMode: { type: string, enum: [off, observe, block] }
+    LimitMode: { type: string, enum: [off, detect, block] }
     BehaviourHit:
       type: object
       additionalProperties: false
@@ -3341,7 +3341,7 @@ components:
         threshold: { type: integer, minimum: 1 }
         window_s: { type: integer, minimum: 1 }
         per_s: { type: integer, minimum: 1, description: Rate limits only. }
-        mode: { type: string, enum: [observe, block] }
+        mode: { type: string, enum: [detect, block] }
         action: { $ref: "#/components/schemas/BehaviourAction" }
         would_action: { $ref: "#/components/schemas/BehaviourAction" }
         reason: { $ref: "#/components/schemas/BehaviourReason" }
@@ -3415,16 +3415,16 @@ components:
       properties:
         id: { $ref: "#/components/schemas/ScenarioId" }
         mode: { $ref: "#/components/schemas/BehaviourMode" }
-        effective_mode: { $ref: "#/components/schemas/BehaviourMode", description: "observe in the test profile, else mode." }
+        effective_mode: { $ref: "#/components/schemas/BehaviourMode", description: "detect in the test profile, else mode." }
         fixed:
           type: array
           items: { type: string, enum: [mode, count, window_s, slow_count, slow_window_s, baseline_factor] }
           description: "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`."
-        recommended: { $ref: "#/components/schemas/BehaviourMode", description: "D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, observe for aggressive_crawl." }
+        recommended: { $ref: "#/components/schemas/BehaviourMode", description: "D92: the recommended mode, also the default when the configuration sets none. block for login_bruteforce, credential_stuffing, path_probing and waf_repeat, detect for aggressive_crawl." }
         thresholds: { $ref: "#/components/schemas/ScenarioThresholds" }
         defaults: { $ref: "#/components/schemas/ScenarioThresholds" }
         hits_24h: { type: integer, minimum: 0 }
-        would_block_24h: { type: integer, minimum: 0, description: Hits in observe that block mode would have blocked. }
+        would_block_24h: { type: integer, minimum: 0, description: Hits in detect that block mode would have blocked. }
         blocks_active: { type: integer, minimum: 0 }
     BehaviourSettings:
       type: object
@@ -3527,11 +3527,11 @@ components:
         mode: { $ref: "#/components/schemas/LimitMode" }
         site: { type: string }
         preset: { $ref: "#/components/schemas/BehaviourPreset", description: "The system whose route this is; generic for a route several systems share (D95)." }
-        recommended: { $ref: "#/components/schemas/LimitMode", description: "D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, observe for search, contact forms and API writes." }
+        recommended: { $ref: "#/components/schemas/LimitMode", description: "D95, preset limits only: the recommended mode, also the default when the configuration sets none. block for login, password reset and xmlrpc, detect for search, contact forms and API writes." }
         confirm_site_wide: { type: boolean }
         source: { type: string, enum: [preset, config, dashboard] }
         matched_24h: { type: integer, minimum: 0, description: "D96: requests that fell under the limit in the last 24 h, over it or not; 0 for a limit that is off. Shows whether the route exists on this server at all." }
-        exceeded_24h: { type: integer, minimum: 0, description: Requests over the limit in the last 24 h (in observe "hätte begrenzt"). }
+        exceeded_24h: { type: integer, minimum: 0, description: Requests over the limit in the last 24 h (in detect "hätte begrenzt"). }
         clients_24h: { type: integer, minimum: 0 }
     RateLimitPage:
       type: object
@@ -3564,7 +3564,7 @@ components:
 
     # ---- distributed attacks (address-free)
     DetectorId: { type: string, enum: [route_wave, account_wave, shape_wave, fingerprint_cluster, inconsistency] }
-    DistributedMode: { type: string, enum: [off, observe, respond] }
+    DistributedMode: { type: string, enum: [off, detect, respond] }
     Wave:
       type: object
       additionalProperties: false
@@ -3587,8 +3587,8 @@ components:
         request_sig: { type: string }
         waf_rules: { type: array, items: { type: integer } }
         response: { type: string, enum: [route_tighten, account_slowdown, shape_block] }
-        mode: { type: string, enum: [observe, respond] }
-        action: { type: string, enum: [observe, respond] }
+        mode: { type: string, enum: [detect, respond] }
+        action: { type: string, enum: [detect, respond] }
         reason: { type: string, enum: [learning, gateway_observe] }
         until: { $ref: "#/components/schemas/NullableTimestamp" }
         active: { type: boolean, description: The response is running now. }
@@ -3625,7 +3625,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/DetectorId" }
         mode: { $ref: "#/components/schemas/DistributedMode" }
-        effective_mode: { $ref: "#/components/schemas/DistributedMode", description: "observe while learning or while the gateway observes." }
+        effective_mode: { $ref: "#/components/schemas/DistributedMode", description: "detect while learning or while the gateway observes." }
         fixed:
           type: array
           items: { type: string, enum: [mode, count, window_s, factor] }
@@ -4889,7 +4889,7 @@ components:
         error: { type: integer, minimum: 0 }
         status: { $ref: "#/components/schemas/StatusClasses", description: "Inside the request ring window." }
         latency_p95_ms: { $ref: "#/components/schemas/NullableMs", description: "Inside the request ring window." }
-        observe_followed_by_2xx: { type: integer, minimum: 0, description: "Alerts in observe whose request was answered 2xx (inside the request ring window)." }
+        detect_followed_by_2xx: { type: integer, minimum: 0, description: "Alerts in detect whose request was answered 2xx (inside the request ring window)." }
         rules:
           type: array
           maxItems: 5
@@ -4900,7 +4900,7 @@ components:
             properties:
               rule_id: { type: string, maxLength: 32 }
               detections: { type: integer, minimum: 0 }
-        review: { type: boolean, description: "Highlighted for review: alerts in observe followed by 2xx answers." }
+        review: { type: boolean, description: "Highlighted for review: alerts in detect followed by 2xx answers." }
     PageAlerts:
       type: object
       additionalProperties: false

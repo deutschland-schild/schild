@@ -293,18 +293,18 @@ type RuleCount struct {
 
 // PageAlert is one page of getPageAlerts.
 type PageAlert struct {
-	Path                 string         `json:"path"`
-	Requests             int64          `json:"requests"`
-	Detections           int64          `json:"detections"`
-	Rate                 float64        `json:"rate"`
-	Blocked              int64          `json:"blocked"`
-	WouldBlock           int64          `json:"would_block"`
-	Error                int64          `json:"error"`
-	Status               *StatusClasses `json:"status,omitempty"`
-	LatencyP95MS         *float64       `json:"latency_p95_ms,omitempty"`
-	ObserveFollowedBy2xx *int64         `json:"observe_followed_by_2xx,omitempty"`
-	Rules                []RuleCount    `json:"rules,omitempty"`
-	Review               bool           `json:"review"`
+	Path                string         `json:"path"`
+	Requests            int64          `json:"requests"`
+	Detections          int64          `json:"detections"`
+	Rate                float64        `json:"rate"`
+	Blocked             int64          `json:"blocked"`
+	WouldBlock          int64          `json:"would_block"`
+	Error               int64          `json:"error"`
+	Status              *StatusClasses `json:"status,omitempty"`
+	LatencyP95MS        *float64       `json:"latency_p95_ms,omitempty"`
+	DetectFollowedBy2xx *int64         `json:"detect_followed_by_2xx,omitempty"`
+	Rules               []RuleCount    `json:"rules,omitempty"`
+	Review              bool           `json:"review"`
 }
 
 // PageAlerts is the answer of getPageAlerts.

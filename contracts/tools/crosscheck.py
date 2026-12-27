@@ -2986,7 +2986,7 @@ def sb_class(r):
     if t in ("schild.session.flagged.v1", "schild.environment.anomaly.v1"):
         return "logged"
     if t in ("schild.behaviour.triggered.v1", "schild.ratelimit.exceeded.v1"):
-        return "would_block" if r.get("action", "") == "observe" else "blocked"
+        return "would_block" if r.get("action", "") == "detect" else "blocked"
     return "record"
 
 

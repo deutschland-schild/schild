@@ -223,10 +223,10 @@ const panelItems = [
 ]
 const panelSelected = ref('hub')
 const panelSwitch = reactive<Record<string, boolean>>({ hub: true, crs: true, own: false })
-const strength = ref<'block' | 'observe' | 'off'>('block')
-const strengthOptions: SegmentOption<'block' | 'observe' | 'off'>[] = [
+const strength = ref<'block' | 'detect' | 'off'>('block')
+const strengthOptions: SegmentOption<'block' | 'detect' | 'off'>[] = [
   { value: 'block', label: 'Sperren', tone: 'ink', mark: 'empfohlen' },
-  { value: 'observe', label: 'Beobachten' },
+  { value: 'detect', label: 'Beobachten' },
   { value: 'off', label: 'Aus', tone: 'neutral' },
 ]
 const autoUpdates = ref(true)

@@ -212,7 +212,7 @@ func pageRingAgg(st *reqring.AlertStats, site, path string) *reqring.PageStats {
 			continue
 		}
 		agg.Requests += p.Requests
-		agg.ObserveFollowedBy2xx += p.ObserveFollowedBy2xx
+		agg.DetectFollowedBy2xx += p.DetectFollowedBy2xx
 		for i := range agg.Status {
 			agg.Status[i] += p.Status[i]
 		}
@@ -235,8 +235,8 @@ func applyPageStats(pa *cr.PageAlert, agg *reqring.PageStats) {
 	if p95, ok := agg.P95(); ok {
 		pa.LatencyP95MS = &p95
 	}
-	o := round(agg.ObserveFollowedBy2xx)
-	pa.ObserveFollowedBy2xx = &o
+	o := round(agg.DetectFollowedBy2xx)
+	pa.DetectFollowedBy2xx = &o
 	pa.Review = o > 0
 	for k, v := range agg.Rules {
 		pa.Rules = append(pa.Rules, cr.RuleCount{RuleID: k, Detections: round(v)})

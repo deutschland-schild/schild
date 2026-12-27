@@ -83,7 +83,7 @@ func genStorageBounds(g *gen) {
 	ok("value-order", "D38: deletion by value, not by age: sampled requests, then logged, then would_block, then blocked, then incidents, then records last, each class oldest first. The blocked request is the oldest row and still goes after every cheaper class.",
 		capPass(10, 0, 0, 0,
 			req("blocked-old", "blocked", t0, 2*mib, false),
-			ev("wave", "schild.distributed.detected.v1", t0+1, 2*mib, "action", "observe"),
+			ev("wave", "schild.distributed.detected.v1", t0+1, 2*mib, "action", "detect"),
 			row("incident-1", "incident", t0+2, 2*mib),
 			ev("rule-change", "schild.rule.repository_updated.v1", t0+3, 2*mib),
 			req("would-1", "would_block", t0+4, 2*mib, false),
@@ -115,10 +115,10 @@ func genStorageBounds(g *gen) {
 	ok("agent-calls-half-then-events", "D38: the call log loses at most half per pass (5 of 10); then the samples go, then logged requests.", capPass(10, 0, 0, 0, calls2...))
 	ok("wal-counts", "D38: the WAL left after the starting checkpoint counts against the cap (journal_size_limit bounds it at 64 MiB).",
 		capPass(10, 6*mib, 3*mib, 0, req("s-1", "passed", t0, 1*mib, true), req("s-2", "passed", t0+1, 1*mib, true), req("l-1", "logged", t0+2, 1*mib, false)))
-	ok("behaviour-observe-before-enforced", "D38: a behaviour or rate-limit event that only observed (action observe) is would_block class and goes before an enforced one; a flagged session is logged class.",
+	ok("behaviour-detect-before-enforced", "D38: a behaviour or rate-limit event that only observed (action detect) is would_block class and goes before an enforced one; a flagged session is logged class.",
 		capPass(10, 0, 0, 0,
 			ev("ratelimit-block", "schild.ratelimit.exceeded.v1", t0, 4*mib, "action", "block"),
-			ev("behaviour-observe", "schild.behaviour.triggered.v1", t0+1, 4*mib, "action", "observe"),
+			ev("behaviour-detect", "schild.behaviour.triggered.v1", t0+1, 4*mib, "action", "detect"),
 			ev("session", "schild.session.flagged.v1", t0+2, 4*mib),
 			ev("reset", "schild.dashboard.access_reset.v1", t0+3, 4*mib)))
 	ok("same-time-by-id", "D38: rows of one class written in the same millisecond go in id order (byte order).",

@@ -1185,7 +1185,7 @@ Die Prüfung von Access-Logs (`schild logcheck`) und alle Flags stehen in [gatew
 
 - Schild ist in der Alpha. Befehle, Konfiguration und Dashboard können sich noch ändern.
 - Pakete gibt es für Debian und Ubuntu (apt), für dnf noch nicht. Windows und Shared Hosting ohne Root werden nicht unterstützt.
-- Steht ein Szenario beim Modul `behaviour` noch auf dem alten Modus `challenge`, behandelt Schild es wie `observe` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
+- Steht ein Szenario beim Modul `behaviour` noch auf dem alten Modus `challenge`, behandelt Schild es wie `detect` und warnt beim Start. Die [Browser-Prüfung](01-funktionen.md#kurze-prüfung-im-browser-und-under-attack) schaltest du pro Website im Dashboard unter „Zugriffsschutz“ ein.
 - Sperren bis 24 Stunden liegen im Arbeitsspeicher, auch die von Hand gesetzten. Ein Neustart beendet sie früher, nie später. Sperren über 24 Stunden (7 Tage) überstehen einen Neustart.
 - Antworten deiner Anwendung prüft Schild nicht.
 - WebSockets gehen bei Websites mit `schild` nur über HTTP/1.1. Über HTTP/2 bietet Schild sie nicht an, Browser nehmen dafür von selbst HTTP/1.1.

@@ -24,8 +24,8 @@ import (
 // and nothing of it reaches a lab.
 func TestBehaviourEndToEnd(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{"behaviour": `{
-		"presets": ["wordpress"], "preset_limits": "observe",
-		"scenarios": {"login_bruteforce": {"mode": "block"}, "path_probing": {"mode": "observe"}},
+		"presets": ["wordpress"], "preset_limits": "detect",
+		"scenarios": {"login_bruteforce": {"mode": "block"}, "path_probing": {"mode": "detect"}},
 		"rate_limits": [{"id": "search", "label": "Suche", "route": "/search", "methods": ["GET"], "limit": 2, "per": "1m", "mode": "block"}]}`}})
 	h.Login()
 	// Scenarios act only after the learning period.
@@ -166,7 +166,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	b = expect(t, h, "GET", "/behaviour/settings", nil, 200, "BehaviourSettings")
 	set := decode[dashboard.BehaviourSettings](t, b)
 	for _, s := range set.Scenarios {
-		if s.ID == "path_probing" && (s.Mode != "observe" || s.EffectiveMode != "observe" || s.Recommended != "block") {
+		if s.ID == "path_probing" && (s.Mode != "detect" || s.EffectiveMode != "detect" || s.Recommended != "block") {
 			t.Fatalf("path_probing: %+v", s)
 		}
 		if s.ID == "login_bruteforce" && (s.BlocksActive != 1 || s.Hits24h < 1) {
@@ -181,7 +181,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		t.Fatalf("patch not applied: %s", b)
 	}
 
-	// Preset limits are switched one by one (FEAT-05): the config sets observe for
+	// Preset limits are switched one by one (FEAT-05): the config sets detect for
 	// all, the dashboard moves single ones and names what is recommended.
 	limitModes := func() map[string]dashboard.RateLimit {
 		t.Helper()
@@ -191,11 +191,11 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		}
 		return out
 	}
-	if l := limitModes(); l["preset-wordpress-login"].Mode != "observe" || l["preset-wordpress-login"].Recommended != "block" || l["preset-wordpress-search"].Recommended != "observe" {
+	if l := limitModes(); l["preset-wordpress-login"].Mode != "detect" || l["preset-wordpress-login"].Recommended != "block" || l["preset-wordpress-search"].Recommended != "detect" {
 		t.Fatalf("preset limits: %+v", l["preset-wordpress-login"])
 	}
 	expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"preset_limit_modes": map[string]any{"preset-wordpress-login": "block", "preset-wordpress-xmlrpc": "off"}}, 200, "BehaviourSettings")
-	if l := limitModes(); l["preset-wordpress-login"].Mode != "block" || l["preset-wordpress-xmlrpc"].Mode != "off" || l["preset-wordpress-search"].Mode != "observe" {
+	if l := limitModes(); l["preset-wordpress-login"].Mode != "block" || l["preset-wordpress-xmlrpc"].Mode != "off" || l["preset-wordpress-search"].Mode != "detect" {
 		t.Fatalf("preset limit modes not applied: %+v", l)
 	}
 	for _, bad := range []map[string]any{{"preset-nope-login": "block"}, {"preset-wordpress-login": "challenge"}} {
@@ -215,7 +215,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 		return dashboard.ScenarioSetting{}
 	}
 	b = expect(t, h, "PATCH", "/behaviour/settings", map[string]any{"thresholds": map[string]any{"path_probing": map[string]any{"count": 8, "window_s": 120}}}, 200, "BehaviourSettings")
-	if s := probing(b); s.Thresholds.Count != 8 || s.Thresholds.WindowS != 120 || s.Defaults.Count != 20 || s.Defaults.WindowS != 60 || s.Mode != "observe" {
+	if s := probing(b); s.Thresholds.Count != 8 || s.Thresholds.WindowS != 120 || s.Defaults.Count != 20 || s.Defaults.WindowS != 60 || s.Mode != "detect" {
 		t.Fatalf("thresholds not applied: %+v", s)
 	}
 	if got := engine(h).Thresholds("path_probing"); got.Count != 8 || got.WindowS != 120 {
@@ -278,7 +278,7 @@ func TestBehaviourEndToEnd(t *testing.T) {
 	expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m"}, 400, "Problem")
 	b = expect(t, h, "POST", "/behaviour/rate-limits", map[string]any{"route": "/**", "limit": 600, "per": "1m", "confirm_site_wide": true, "label": "Ganze Website"}, 201, "RateLimit")
 	created := decode[dashboard.RateLimit](t, b)
-	if created.Source != "dashboard" || created.Mode != "observe" || created.Burst != 600 {
+	if created.Source != "dashboard" || created.Mode != "detect" || created.Burst != 600 {
 		t.Fatalf("created: %s", b)
 	}
 	b = expect(t, h, "PATCH", "/behaviour/rate-limits/"+created.ID, map[string]any{"route": "/kontakt", "methods": []string{"POST"}, "limit": 3, "per": "10m", "mode": "block"}, 200, "RateLimit")
@@ -322,7 +322,7 @@ func TestBehaviourTorExit(t *testing.T) {
 		t.Fatalf("tor exit not counted: %s", b)
 	}
 	for _, x := range page.Items {
-		if x.Action != "observe" || x.Reason != "net_class" || x.Geo == nil || x.Geo.NetClass != netclass.Tor {
+		if x.Action != "detect" || x.Reason != "net_class" || x.Geo == nil || x.Geo.NetClass != netclass.Tor {
 			t.Fatalf("tor hit: %+v", x)
 		}
 	}

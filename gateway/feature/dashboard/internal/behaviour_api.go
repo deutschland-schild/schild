@@ -18,8 +18,8 @@ func (s *DashboardService) limitsInForce() []behaviour.LimitInForce {
 // Behaviour source and action names (contract/events carries the values;
 // they live here so the dashboard does not import feature/behaviour).
 const (
-	behaviourActionObserve = "observe"
-	behaviourActionBlock   = "block"
+	behaviourActionDetect = "detect"
+	behaviourActionBlock  = "block"
 
 	behaviourReasonLearning    = "learning"
 	behaviourReasonNetClass    = "net_class"

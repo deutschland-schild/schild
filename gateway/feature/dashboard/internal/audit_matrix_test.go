@@ -592,7 +592,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		}
 		now := "block"
 		if was == "block" {
-			now = "observe"
+			now = "detect"
 		}
 		body := map[string]any{"scenarios": map[string]any{"path_probing": now}, "thresholds": map[string]any{"login_bruteforce": map[string]any{"count": 7}}}
 		fields := map[string]field{
@@ -602,7 +602,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		if preset != "" {
 			mode := "off"
 			if presetMode == "off" {
-				mode = "observe"
+				mode = "detect"
 			}
 			body["preset_limit_modes"] = map[string]any{preset: mode}
 			fields["/preset_limit_modes/"+preset] = field{Change: "added", After: mode}
@@ -619,7 +619,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		body := map[string]any{"detectors": map[string]any{"shape_wave": "respond"}, "thresholds": map[string]any{"route_wave": map[string]any{"count": 50}}}
 		m.call(t, "PATCH", "/distributed/settings", body, 200)
 		m.entries(t, "updateDistributedSettings", want{Action: "distributed.set", Subject: "*", Fields: map[string]field{
-			"/detectors/shape_wave":        {Change: "changed", Before: "observe", After: "respond"},
+			"/detectors/shape_wave":        {Change: "changed", Before: "detect", After: "respond"},
 			"/thresholds/route_wave/count": {Change: "added", After: 50},
 		}})
 		m.call(t, "PATCH", "/distributed/settings", body, 200)
@@ -627,7 +627,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	var limitID string
-	limit := map[string]any{"route": "/api/orders/*", "methods": []string{"POST"}, "limit": 10, "per": "1m", "burst": 12, "mode": "observe", "site": auditSite}
+	limit := map[string]any{"route": "/api/orders/*", "methods": []string{"POST"}, "limit": 10, "per": "1m", "burst": 12, "mode": "detect", "site": auditSite}
 	t.Run("createRateLimit", func(t *testing.T) {
 		limit["label"] = m.marks.Listed("ratelimit.label")
 		var l dashboard.RateLimit
@@ -639,7 +639,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 			"/limit":   {Change: "added", After: 10},
 			"/per":     {Change: "added", After: "1m"},
 			"/burst":   {Change: "added", After: 12},
-			"/mode":    {Change: "added", After: "observe"},
+			"/mode":    {Change: "added", After: "detect"},
 			"/site":    {Change: "added", After: auditSite},
 			"/label":   {Change: "added", After: limit["label"]},
 		}})
@@ -653,7 +653,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		m.call(t, "PATCH", "/behaviour/rate-limits/"+limitID, limit, 200)
 		m.entries(t, "updateRateLimit", want{Action: "rate_limit.update", Subject: limitID, Fields: map[string]field{
 			"/limit": {Change: "changed", Before: 10, After: 20},
-			"/mode":  {Change: "changed", Before: "observe", After: "block"},
+			"/mode":  {Change: "changed", Before: "detect", After: "block"},
 		}, Absent: []string{"/route", "/label", "/per", "/site"}})
 		m.call(t, "PATCH", "/behaviour/rate-limits/"+limitID, limit, 200)
 		m.log.None(t, "updateRateLimit with the limit as it is")

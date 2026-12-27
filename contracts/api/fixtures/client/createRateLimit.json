@@ -8,7 +8,7 @@
   "limit": 3,
   "per": "10m",
   "burst": 3,
-  "mode": "observe",
+  "mode": "detect",
   "site": "verein.example",
   "source": "dashboard",
   "matched_24h": 0,

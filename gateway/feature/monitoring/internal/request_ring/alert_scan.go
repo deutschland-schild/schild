@@ -76,7 +76,7 @@ func addAlertRecord(st *reqring.AlertStats, k *dimensionKeys, x *ringRecord, w f
 	} else {
 		p.WouldBlock += w
 		if x.Status/100 == 2 {
-			p.ObserveFollowedBy2xx += w
+			p.DetectFollowedBy2xx += w
 		}
 	}
 	if p.FirstAlert == 0 || x.T < p.FirstAlert {

@@ -72,7 +72,7 @@ const (
 
 // ClassOfEvent maps a stored event to its value class. outcome is the
 // request outcome (request events), action what a behaviour, rate-limit or
-// distributed event did ("observe" = only shown), sampled the request
+// distributed event did ("detect" = only shown), sampled the request
 // event's sampled flag.
 func ClassOfEvent(typ, outcome, action string, sampled bool) string {
 	switch typ {
@@ -90,7 +90,7 @@ func ClassOfEvent(typ, outcome, action string, sampled bool) string {
 	case "schild.session.flagged.v1", "schild.environment.anomaly.v1":
 		return ClassLogged
 	case "schild.behaviour.triggered.v1", "schild.ratelimit.exceeded.v1":
-		if action == "observe" {
+		if action == "detect" {
 			return ClassWouldBlock
 		}
 		return ClassBlocked
