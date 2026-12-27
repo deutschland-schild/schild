@@ -128,7 +128,7 @@ describe('mock backend: waves', () => {
   })
 
   it('switches detectors and rejects unknown modes', async () => {
-    let res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'block' } }) })
+    let res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'respond' } }) })
     expect(res.status).toBe(400)
     res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'block' } }) })
     const s = await res.json() as DistributedSettings

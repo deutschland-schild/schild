@@ -85,7 +85,7 @@ function draft(): RateLimitDraft {
     limit: count.value,
     window_s: windowS.value,
     ...(burst.value !== '' ? { burst: burst.value } : {}),
-    ...(website.value.trim() ? { website: webwebsite.value.trim() } : {}),
+    ...(website.value.trim() ? { website: website.value.trim() } : {}),
   }
 }
 

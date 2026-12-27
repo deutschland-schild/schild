@@ -975,7 +975,7 @@ export interface components {
             status: number;
             detail?: string;
             instance?: string;
-            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while monitoring.enabled is false, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
+            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while the monitoring is off, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
             code?: string;
             /** @description Field errors for invalid input (RFC 9457 extension member), so forms can mark the field. */
             errors?: {

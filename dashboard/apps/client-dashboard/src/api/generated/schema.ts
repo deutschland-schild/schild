@@ -203,7 +203,7 @@ export interface paths {
         };
         /** D103: the switch of the agent API - whether it is on, where the value comes from (the dashboard or the configuration), the address of its listener, whether the listener is open, and how many tokens are valid. */
         get: operations["getAgentAPI"];
-        /** D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored in schild.db and holds until it is reset. agentapi.enabled false in the configuration is final: switching on against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener opens or closes, and calls in flight end. No password: every call of the agent API still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from getting blocks; the blocks it holds end by their own timeout. 409 `conflict`: the listener did not open (the port is in use, or the address names every interface outside a container); the switch stays as it was. */
+        /** D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored in schild.db and holds until it is reset. agentapi off in the configuration is final: switching on against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener opens or closes, and calls in flight end. No password: every call of the agent API still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from getting blocks; the blocks it holds end by their own timeout. 409 `conflict`: the listener did not open (the port is in use, or the address names every interface outside a container); the switch stays as it was. */
         put: operations["setAgentAPI"];
         post?: never;
         delete?: never;
@@ -219,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The agent API call log, read-only - every token (id, label, scope, created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.log_days. Index range on the call time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API off and no tokens: enabled false with empty lists. */
+        /** The agent API call log, read-only - every token (id, label, scope, created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.keep_log. Index range on the call time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API off and no tokens: enabled false with empty lists. */
         get: operations["listAgentCalls"];
         put?: never;
         post?: never;
@@ -352,7 +352,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether this gateway runs alone or as a node of a group (contracts/cluster.md), and the state of the group as this node sees it: the members with their last contact, what is shared, the counters of the sync and the members whose configuration differs. A gateway without `cluster.enabled` answers `mode: single` and nothing else. Read from the running node; nothing is asked of another node for this answer. */
+        /** Whether this gateway runs alone or as a node of a group (contracts/cluster.md), and the state of the group as this node sees it: the members with their last contact, what is shared, the counters of the sync and the members whose configuration differs. A gateway without the block `cluster` answers `mode: single` and nothing else. Read from the running node; nothing is asked of another node for this answer. */
         get: operations["getGroupStatus"];
         put?: never;
         post?: never;
@@ -1383,7 +1383,7 @@ export interface components {
             status: number;
             detail?: string;
             instance?: string;
-            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while monitoring.enabled is false, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
+            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while the monitoring is off, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
             code?: string;
             /** @description Field errors for invalid input (RFC 9457 extension member), so forms can mark the field. */
             errors?: {
@@ -2019,12 +2019,12 @@ export interface components {
                 open: string[];
             };
         };
-        /** @description The mode this gateway runs in. `single`: alone; without `state` the gateway has no `cluster.enabled` and no other field is set. `group`: a node of a group, with everything below as this node sees it. */
+        /** @description The mode this gateway runs in. `single`: alone; without `state` the gateway has no block `cluster` and no other field is set. `group`: a node of a group, with everything below as this node sees it. */
         GroupStatus: {
             /** @enum {string} */
             mode: "single" | "group";
             /**
-             * @description Absent without `cluster.enabled`. no_group (mode single): kept for clients; a gateway of this version does not answer it, since with `cluster.enabled` a node that cannot be set up or cannot run does not start (contracts/cluster.md section 6). syncing: the node has not taken the state of the group since its start. active: it is in step with every gateway. degraded: at least one gateway is not reached, at least one is. interrupted: no other gateway is reached; the node serves with the state it has. removed: a member said this node was removed; it serves with the state it has and shares nothing.
+             * @description Absent without the block `cluster`. no_group (mode single): kept for clients; a gateway of this version does not answer it, since with the block `cluster` a node that cannot be set up or cannot run does not start (contracts/cluster.md section 6). syncing: the node has not taken the state of the group since its start. active: it is in step with every gateway. degraded: at least one gateway is not reached, at least one is. interrupted: no other gateway is reached; the node serves with the state it has. removed: a member said this node was removed; it serves with the state it has and shares nothing.
              * @enum {string}
              */
             state?: "no_group" | "syncing" | "active" | "degraded" | "interrupted" | "removed";
@@ -3854,9 +3854,9 @@ export interface components {
         };
         /** @description D103, the switch of the agent API. */
         AgentAPISwitch: {
-            /** @description What holds: false when agentapi.enabled of the configuration is false, else the value set in the dashboard, else true. */
+            /** @description What holds: false when the configuration says agentapi off, else the value set in the dashboard, else true. */
             enabled: boolean;
-            /** @description agentapi.enabled of the configuration (on by default), what a reset gives back. false: nothing can be switched in the dashboard. */
+            /** @description What the configuration says (on by default, agentapi off), what a reset gives back. false: nothing can be switched in the dashboard. */
             config_enabled: boolean;
             /**
              * @description config: the configuration or its default decides, always so with config_enabled false. dashboard: the switch was set here.
@@ -3882,7 +3882,7 @@ export interface components {
         AgentAPIInput: {
             enabled?: boolean;
             /**
-             * @description Drop the value of the dashboard: agentapi.enabled of the configuration decides again.
+             * @description Drop the value of the dashboard: the configuration decides again.
              * @constant
              */
             reset?: true;
