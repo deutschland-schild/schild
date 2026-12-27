@@ -56,7 +56,7 @@ const loginShots: DashboardShot[] = [
     title: '1. Szenarien',
     summary: 'Muster über mehrere Anfragen',
     text: 'Passwort-Raten schlägt ab Werk bei 5 Fehlversuchen in einer Minute an, das Ausprobieren von Zugangsdaten bei 10 verschiedenen Benutzernamen in 10 Minuten. Vier von fünf Szenarien stehen ab Werk auf „Sperren“.',
-    benefit: 'Jede Schwelle passt du mit „Schwelle anpassen“ an. Bist du unsicher, stellst du ein Szenario erst auf „Beobachten“ und siehst, wen es gesperrt hätte.',
+    benefit: 'Jede Schwelle passt du mit „Schwelle anpassen“ an. Bist du unsicher, stellst du ein Szenario erst auf „Erkennen“ und siehst, wen es gesperrt hätte.',
     alt: 'Schild Dashboard, Szenarien und Limits, Reiter Szenarien: Alle Schalter stehen auf der Empfehlung. Passwort-Raten, Ausprobieren von Zugangsdaten und Suche nach Schwachstellen stehen auf Sperren, jeweils mit ihrer Schwelle und dem Knopf Schwelle anpassen. Testdaten.',
   },
   {
@@ -200,7 +200,7 @@ const examples = [
 // Built features without a worked example yet; each links to its section in the docs.
 const more = [
   { title: 'Ausnahmen bei Fehlalarm', text: 'Eng begrenzt auf einzelne Regeln und ein Feld auf einer Seite.', to: `${DOCS}#ausnahmen` },
-  { title: 'Verteilte Angriffe', text: 'Wellen über viele Adressen erkennt Schild am Ziel, etwa viele Fehlversuche auf ein Konto. Ab Werk beobachtet es nur.', to: `${DOCS}#verteilte-angriffe` },
+  { title: 'Verteilte Angriffe', text: 'Wellen über viele Adressen erkennt Schild am Ziel, etwa viele Fehlversuche auf ein Konto. Ab Werk meldet es sie nur und sperrt nicht.', to: `${DOCS}#verteilte-angriffe` },
   { title: 'Eigene IPs', text: 'Dich und dein Team freischalten, dauerhaft oder befristet.', to: `${DOCS}#eigene-ips` },
   { title: 'Wartungsmodus', text: 'Alle sehen eine Wartungsseite, nur deine eigenen IPs kommen durch.', to: `${DOCS}#wartungsmodus` },
   { title: 'Server-Check', text: 'Prüft Updates, offene Ports, Firewall, SSH und Zertifikate, ohne etwas zu ändern.', to: `${DOCS}#server-check` },
