@@ -455,7 +455,7 @@ paths:
       operationId: setAgentAPI
       summary: >-
         D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored
-        in schild.db and holds until it is reset. agentapi off in the configuration is final: switching on
+        in schild.db and holds until it is reset. agent_api off in the configuration is final: switching on
         against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener
         opens or closes, and calls in flight end. No password: every call of the agent API
         still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from
@@ -484,7 +484,7 @@ paths:
       summary: >-
         The agent API call log, read-only - every token (id, label, scope,
         created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest
-        first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.keep_log. Index range on the call
+        first (token id, operation or MCP tool, status, rows, bytes), kept agent_api.keep_log. Index range on the call
         time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API
         off and no tokens: enabled false with empty lists.
       parameters:
@@ -3141,7 +3141,7 @@ components:
           oneOf:
             - { $ref: "../host-report.schema.json" }
             - { type: "null" }
-        history: { type: array, maxItems: 365, description: "Kept reports, newest first (servercheck.keep_reports). The newest is `report`.", items: { $ref: "#/components/schemas/HostReportRef" } }
+        history: { type: array, maxItems: 365, description: "Kept reports, newest first (server_check.keep_reports). The newest is `report`.", items: { $ref: "#/components/schemas/HostReportRef" } }
         last_rejected: { type: [object, "null"], additionalProperties: false, required: [at, code], properties: { at: { $ref: "#/components/schemas/Timestamp" }, code: { type: string }, detail: { type: string, maxLength: 300, description: "Value-free: the contract code and, when known, the JSON pointer of the offending place (\"schema at /report/findings/3/evidence/value\"); never a value from the rejected message." } }, description: Newest delivery of this agent the gateway rejected (contract code). }
         annotations:
           description: >-
@@ -3214,7 +3214,7 @@ components:
         keyid: { $ref: "../common.schema.json#/$defs/keyid" }
         fingerprint: { $ref: "../common.schema.json#/$defs/sha256", description: "sha256 of the 32 public key bytes; `schild agent enrol` prints the same value." }
         status: { $ref: "#/components/schemas/AgentStatus" }
-        source: { type: string, enum: [code, config], description: "code: one-time enrolment code; config: servercheck.agents.keys in the configuration." }
+        source: { type: string, enum: [code, config], description: "code: one-time enrolment code; config: server_check.agents.keys in the configuration." }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         confirmed_at: { $ref: "#/components/schemas/NullableTimestamp" }
         revoked_at: { $ref: "#/components/schemas/NullableTimestamp" }
@@ -3232,7 +3232,7 @@ components:
       additionalProperties: false
       properties:
         label: { type: string, minLength: 1, maxLength: 64, description: Shown with the agent once it enrols. }
-        ttl_minutes: { type: integer, minimum: 5, maximum: 1440, description: Defaults to servercheck.agents.enrolment_code_minutes. }
+        ttl_minutes: { type: integer, minimum: 5, maximum: 1440, description: Defaults to server_check.agents.enrolment_code_lifetime. }
     Enrolment:
       type: object
       additionalProperties: false
@@ -5237,10 +5237,10 @@ components:
       additionalProperties: false
       required: [enabled, config_enabled, source, listen, listening, active_tokens, firewall_tokens, updated_at, actor]
       properties:
-        enabled: { type: boolean, description: "What holds: false when the configuration says agentapi off, else the value set in the dashboard, else true." }
-        config_enabled: { type: boolean, description: "What the configuration says (on by default, agentapi off), what a reset gives back. false: nothing can be switched in the dashboard." }
+        enabled: { type: boolean, description: "What holds: false when the configuration says agent_api off, else the value set in the dashboard, else true." }
+        config_enabled: { type: boolean, description: "What the configuration says (on by default, agent_api off), what a reset gives back. false: nothing can be switched in the dashboard." }
         source: { type: string, enum: [config, dashboard], description: "config: the configuration or its default decides, always so with config_enabled false. dashboard: the switch was set here." }
-        listen: { type: string, maxLength: 64, description: "agentapi.listen, e.g. 127.0.0.1:8789." }
+        listen: { type: string, maxLength: 64, description: "agent_api.listen, e.g. 127.0.0.1:8789." }
         listening: { type: boolean, description: "The listener is open. false with enabled true: it did not open (error), or this process serves no listeners." }
         error: { type: string, maxLength: 300, description: "Why the listener is not open while enabled: the port is in use, or the address names every interface outside a container. Absent otherwise." }
         active_tokens: { type: integer, minimum: 0, description: "Tokens that are neither revoked nor expired." }
@@ -5266,10 +5266,10 @@ components:
     AgentCallLog:
       type: object
       additionalProperties: false
-      required: [enabled, log_days, tokens, items, next_cursor]
+      required: [enabled, keep_log_days, tokens, items, next_cursor]
       properties:
         enabled: { type: boolean, description: "The agent API is on (AgentAPISwitch.enabled)." }
-        log_days: { type: integer, minimum: 1, maximum: 90 }
+        keep_log_days: { type: integer, minimum: 1, maximum: 90 }
         tokens: { type: array, maxItems: 256, items: { $ref: "#/components/schemas/AgentTokenInfo" } }
         items: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/AgentCall" } }
         next_cursor: { type: [string, "null"] }

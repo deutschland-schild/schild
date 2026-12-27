@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/preflight"
-	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"
+	_ "github.com/deutschland-schild/schild/gateway/feature/agent_api/caddymodule"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"

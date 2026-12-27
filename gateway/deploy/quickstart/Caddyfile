@@ -29,7 +29,7 @@
 		# publishes their ports. compose.yaml publishes them on the loopback of
 		# the host only: never change that to a public address.
 		dashboard 0.0.0.0:8788
-		agentapi 0.0.0.0:8789
+		agent_api 0.0.0.0:8789
 
 		# Every rule repository has its own switch: off, detect (record only)
 		# or block. By default the OWASP CRS and your own rules block, CrowdSec

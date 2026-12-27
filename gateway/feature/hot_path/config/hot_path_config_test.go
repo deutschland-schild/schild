@@ -36,18 +36,18 @@ func TestDefaultsFit(t *testing.T) {
 func TestLimitsThatAreRefused(t *testing.T) {
 	t.Parallel()
 	for key, change := range map[string]func(*HotPathConfig){
-		"hot_path.request_body_limit":                      func(c *HotPathConfig) { c.RequestBodyLimit = 1023 },
-		"hot_path.raw_body_limit":                          func(c *HotPathConfig) { c.RawBodyLimit = 128<<20 + 1 },
-		"hot_path.body.max_per_client: -1":                 func(c *HotPathConfig) { c.Body.MaxPerClient = -1 },
-		"hot_path.body.max_per_client above":               func(c *HotPathConfig) { c.Body.MaxPerClient = 33 },
-		"hot_path.body.max_per_network above":              func(c *HotPathConfig) { c.Body.MaxInFlight = 31 },
-		"hot_path.body.max_in_flight_size below":           func(c *HotPathConfig) { c.Body.MaxInFlightSize = 1 << 20 },
-		"hot_path.body.max_waiting_size_per_client above":  func(c *HotPathConfig) { c.Body.MaxWaitingSizePerClient = 1 << 30 },
-		"hot_path.body.max_waiting_size_per_network above": func(c *HotPathConfig) { c.Body.MaxWaitingSize = 1 << 20 },
-		"hot_path.requests.max_waiting_per_client above":   func(c *HotPathConfig) { c.Requests.MaxWaitingPerClient = 5000 },
-		"hot_path.requests.max_waiting_per_network above":  func(c *HotPathConfig) { c.Requests.MaxWaiting = 4000 },
-		"hot_path.connections.max_per_client above":        func(c *HotPathConfig) { c.Connections.MaxPerClient = 9000 },
-		"hot_path.connections.max_per_network above":       func(c *HotPathConfig) { c.Connections.MaxOpen = 8000 },
+		"limits.request_body_limit":                      func(c *HotPathConfig) { c.RequestBodyLimit = 1023 },
+		"limits.raw_body_limit":                          func(c *HotPathConfig) { c.RawBodyLimit = 128<<20 + 1 },
+		"limits.body.max_per_client: -1":                 func(c *HotPathConfig) { c.Body.MaxPerClient = -1 },
+		"limits.body.max_per_client above":               func(c *HotPathConfig) { c.Body.MaxPerClient = 33 },
+		"limits.body.max_per_network above":              func(c *HotPathConfig) { c.Body.MaxInFlight = 31 },
+		"limits.body.max_in_flight_size below":           func(c *HotPathConfig) { c.Body.MaxInFlightSize = 1 << 20 },
+		"limits.body.max_waiting_size_per_client above":  func(c *HotPathConfig) { c.Body.MaxWaitingSizePerClient = 1 << 30 },
+		"limits.body.max_waiting_size_per_network above": func(c *HotPathConfig) { c.Body.MaxWaitingSize = 1 << 20 },
+		"limits.requests.max_waiting_per_client above":   func(c *HotPathConfig) { c.Requests.MaxWaitingPerClient = 5000 },
+		"limits.requests.max_waiting_per_network above":  func(c *HotPathConfig) { c.Requests.MaxWaiting = 4000 },
+		"limits.connections.max_per_client above":        func(c *HotPathConfig) { c.Connections.MaxPerClient = 9000 },
+		"limits.connections.max_per_network above":       func(c *HotPathConfig) { c.Connections.MaxOpen = 8000 },
 	} {
 		err := withDefaults(change).Check()
 		if contract.CodeOf(err) != contract.CodeConfig || !strings.Contains(err.Error(), key) {
@@ -65,7 +65,7 @@ func TestChangedLimits(t *testing.T) {
 		t.Errorf("the waiting page, the headers and a default written out: %v", got)
 	}
 	next := withDefaults(func(c *HotPathConfig) { c.RawBodyLimit, c.Connections.MaxOpen = 65536, 10000 })
-	if got := running.ChangedLimits(next); !slices.Equal(got, []string{"hot_path.connections.max_open", "hot_path.raw_body_limit"}) {
+	if got := running.ChangedLimits(next); !slices.Equal(got, []string{"limits.connections.max_open", "limits.raw_body_limit"}) {
 		t.Errorf("%v", got)
 	}
 }

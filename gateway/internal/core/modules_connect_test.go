@@ -24,7 +24,7 @@ func (needsClock) Connect(builtModules modules.BuiltModules) error {
 // A build that lacks a required module is refused, and the error says which module needs
 // what.
 func TestMissingRequiredModuleIsNamed(t *testing.T) {
-	set := &moduleSet{ids: []string{"schild.alarm", "schild.hot_path"}, running: modules.BuiltModules{needsClock{}, hotPathStub{}}}
+	set := &moduleSet{ids: []string{"schild.alarm", "schild.limits"}, running: modules.BuiltModules{needsClock{}, hotPathStub{}}}
 	err := set.connect()
 	if err == nil || !strings.Contains(err.Error(), "module schild.alarm: ") || !strings.Contains(err.Error(), "core.clock") {
 		t.Fatalf("%v, want an error that names both", err)

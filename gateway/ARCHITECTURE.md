@@ -15,25 +15,25 @@ features that a build can leave out.
 | `core/` | Mechanism only: what runs a gateway, whatever its modules do. `internal/core` itself takes the modules through their steps, opens `health`, and puts a reload in force. Below it lie what the core and its modules know of each other (`modules`), the config of Caddy for one application and the modules of the build (`caddymodule`), the way of a config to Caddy with the checks of a Caddyfile and `schild ingress validate` (`caddy_config`), how a Caddy module finds the gateway of its config (`gateway_of_config`), what outlives a reload (`state_pool`), the commands to a running gateway (`host_commands`) and the command line (`command_line`) |
 | `feature/` | One folder for each capability, see below |
 | `lib/` | Libraries that know neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent`. State of a gateway belongs to the core or to a feature; what a library keeps belongs to the whole process, such as the open listeners of `own_listener` |
-| `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/servercheck` |
+| `host/` | What runs outside the gateway: `nftfw`, `logcheck`, `failopen` (`schild front`). The server check and its agent lie in `feature/server_check` |
 | `apptest/`, `tools/` | Helpers for tests and builds |
 
 The features:
 
 | Kind | Folders |
 | --- | --- |
-| The way of a request | `hot_path`: the pipeline (`internal/request_path`), who sent a request and for which website (`internal/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`internal/admission`), and several checks of one request (`internal/recheck`) |
+| The way of a request | `hot_path`, the module `schild.limits`: the pipeline (`internal/request_path`), who sent a request and for which website (`internal/attribution`), the limits of requests, bodies, connections and memory and the waiting page (`internal/admission`), and several checks of one request (`internal/recheck`) |
 | What decides about a request | `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`, `waf` |
 | What others are built on | `storage` (`schild.db`; `store`: SQLite, `retention`: what deletes old data, `diskbudget`: the space on the disk), `events` (writes what happened), `audit_log` (who changed what), `metrics` (the counters for Prometheus), `jobs` (what is done once per period, in a group by one gateway for all), `cluster` (this gateway as a node of its group) |
-| APIs on listeners of their own | `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
-| Knowledge and reports | `bots`, `certificates` (what of a Caddyfile stands in the way of a certificate), `geo`, `monitoring`, `servercheck`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
+| APIs on listeners of their own | `dashboard` (`/api/v0`), `agent_api` (`/agent/v0`), `integration_api` |
+| Knowledge and reports | `bots`, `certificates` (what of a Caddyfile stands in the way of a certificate), `geo`, `monitoring`, `server_check`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
 | Commands only | `preflight` (`schild preflight` and the checks of `schild run`), `setup_wizard` (`schild init`), `status_command` (`schild status` and `schild health`). Their `caddymodule` registers a command, and they have no service |
 
 `waf_crowdsec` is a part of `waf` in a folder of its own, and no module yet.
 
 Caddy starts everything. `caddyplugin` holds the app module `schild`, which checks a config in
 `Provision`, starts `internal/core` in `Start`, keeps it across reloads in a pool keyed by the
-data directory, and hands the module `schild.hot_path` to the handlers of the config. The
+data directory, and hands the module `schild.limits` to the handlers of the config. The
 `schild` binary is Caddy's command line with this module and those of `caddyplugin/standard`
 compiled in. An own build can take single modules, and modules from other repositories
 ([caddyplugin/README.md](caddyplugin/README.md#single-modules)).
@@ -46,7 +46,7 @@ on, and it does not know what happens to a request.
 ## 2. How a request travels
 
 Caddy terminates HTTP and calls the module `http.handlers.schild`
-(`feature/hot_path/caddymodule`), which takes the gate from the module `schild.hot_path` of
+(`feature/hot_path/caddymodule`), which takes the gate from the module `schild.limits` of
 its config. The gate outlives a reload; which features it asks belongs to the config
 (`HotPathService.Connect`, `TakeOver`).
 Inside `Gate.Serve` the request moves through these stages:
@@ -130,7 +130,7 @@ have.
 `Connect(builtModules modules.BuiltModules)`, and nowhere else:
 
 - `builtModules.FindRequired` finds the one module, and a build without it is refused. The app
-  module `schild` requires `schild.hot_path` and `schild.storage` this way before the gateway
+  module `schild` requires `schild.limits` and `schild.storage` this way before the gateway
   starts: nothing else checks the requests, and nothing is kept without the storage.
 - `builtModules.FindOrAbsent` finds the one, or returns the value for "not there". The package of
   the interface offers that value, and it does nothing, such as `cluster.Alone`.
@@ -190,12 +190,12 @@ asks lies in the folder of that feature, also when the hot path asks it.
   ([core/caddy_config](internal/core/caddy_config/doc.go)), at a start, at every reload and in a
   command that only checks. A factory sets its own part with `modules.ChangesCaddyConfig` and
   refuses a config with `modules.ChecksCaddyConfig`. Every module changes before the first one
-  checks, so a check sees the config as it will run, and `schild.hot_path` refuses it when a site
+  checks, so a check sees the config as it will run, and `schild.limits` refuses it when a site
   lost the handler `schild`. The core sets the admin API last. Both hooks are on the factory,
   because no service exists while a config is checked. The rules themselves lie in
   `internal/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
   `cluster` shares the certificates, `accesslock` keeps the routes of a locked website, and `waf`
-  refuses two different `waf` of one website. `servercheck` warns about log files that Caddy
+  refuses two different `waf` of one website. `server_check` warns about log files that Caddy
   does not rotate, and `certificates` refuses `acme_server` and warns about a DNS token. A Caddy
   built with the plugin can run sites that schild does not know. For such a config a factory is
   only asked whether it may be loaded now (`modules.ChecksUnknownSites`).
@@ -263,7 +263,7 @@ column one module that has it.
 | `modules.ChangesCaddyConfig` | factory | Sets its own part of the config of Caddy. Before `Build`, at every start and every reload, and in a command that checks | `cluster` |
 | `modules.ChecksCaddyConfig` | factory | Refuses a config of Caddy, or warns. After every module has made its changes, and at a reload once more next to the config that runs | `accesslock` |
 | `modules.ChecksUnknownSites` | factory | Refuses a config with sites that schild does not know. Before `Build`, only at a reload of a Caddy that was built with the plugin | `accesslock` |
-| `modules.ProvidesOwnListener` | factory | Names the address its service listens on, so that no two are the same. Before `Build`, once the settings are checked | `agentapi` |
+| `modules.ProvidesOwnListener` | factory | Names the address its service listens on, so that no two are the same. Before `Build`, once the settings are checked | `agent_api` |
 | `modules.ChecksOwnListener` | factory | Refuses a listener that would not open, such as one with a bad certificate. Before `Build`, once the settings are checked | `dashboard` |
 | `modules.HasStartOnlySettings` | factory | Names the settings a reload must not change. At a reload, before `Build` | `cluster` |
 | `modules.ConnectsToOthers` | service | Finds the modules it needs. This is the step `Connect`, once for each config | `export` |
@@ -294,7 +294,7 @@ column one module that has it.
 | `cluster.ProvidesSharedValues` | service | Values that all gateways of the group share. From `Start` on, whenever the group syncs or compares | `crawlers` |
 | `cluster.ProvidesSharedTables` | service | The same for tables of `schild.db` | `allowlist` |
 | `cluster.ProvidesFollowedKeys` | service | Values that the group shares field by field. In `Connect` | `waf` |
-| `cluster.ProvidesGroupExchanges` | service | Calls between the instances of one module on two gateways. Taken in `Connect`, run from `Start` on | `servercheck` |
+| `cluster.ProvidesGroupExchanges` | service | Calls between the instances of one module on two gateways. Taken in `Connect`, run from `Start` on | `server_check` |
 | `cluster.ProvidesSharedRequests` | service | The single requests, which every gateway keeps for all. In `Connect` | `monitoring` |
 | `cluster.ProvidesLocalRulesText` | service | The rules of this gateway alone, to see whether the group runs different ones. From `Start` on, when this gateway tells its state | `waf` |
 | `cluster.AddsVitals` | service | How this gateway is doing. From `Start` on, when this gateway tells its state | `monitoring` |
@@ -308,8 +308,8 @@ column one module that has it.
 | Interface | On | What for, and when | For example |
 | --- | --- | --- | --- |
 | `dashboard.ProvidesDashboardEndpoints` | service | Operations of the dashboard API. When the dashboard opens its listener, in `Start` | `humancheck` |
-| `agentapi.ProvidesAgentEndpoints` | service | Operations of the agent API. When its listener opens, in `Start` or later with the switch in the dashboard | `crawlers` |
-| `integrationapi.ProvidesIntegrationEndpoints` | service | Operations of the integration API. When its listener opens, in `Start` | `blocked_addresses` |
+| `agent_api.ProvidesAgentEndpoints` | service | Operations of the agent API. When its listener opens, in `Start` or later with the switch in the dashboard | `crawlers` |
+| `integration_api.ProvidesIntegrationEndpoints` | service | Operations of the integration API. When its listener opens, in `Start` | `blocked_addresses` |
 
 ### Asked by other features
 
@@ -319,8 +319,8 @@ column one module that has it.
 | `jobs.ProvidesGroupJobs` | service | Work that is done once per period, in a group by one gateway for all. Taken in `Connect`, run from `Start` on | `humancheck` |
 | `events.EventLogObserver` | service | Gets the events this gateway writes. It says so itself in `Connect`, and gets each batch once it is stored | `export` |
 | `monitoring.RequestObserver` | service | Gets the requests this gateway served. Found in `Connect`, called with every request | `export` |
-| `monitoring.ProvidesOperatingSystemSource` | service | Who knows the operating system of the server. In `Connect` | `servercheck` |
-| `monitoring.OperatingSystemSource` | service | The answer of the one above. From `Start` on, in the background and seldom | `servercheck` |
+| `monitoring.ProvidesOperatingSystemSource` | service | Who knows the operating system of the server. In `Connect` | `server_check` |
+| `monitoring.OperatingSystemSource` | service | The answer of the one above. From `Start` on, in the background and seldom | `server_check` |
 
 ### What a module offers to those who look for it
 
@@ -360,8 +360,8 @@ without a prefix.
 | `allowlist.EditsAllowlist` | service | The own addresses, for those who change them together with something else. The dashboard asks, others only read | `allowlist` |
 | `allowlist.CountsConfigEntries` | factory | How many own addresses the config has. `schild status` asks, before any `Build` | `allowlist` |
 | `released_clients.EditsReleasedClients` | service | Whom the operator let in again. The dashboard changes them, `waf`, `behaviour` and the agent API read | `released_clients` |
-| `servercheck.Servers` | service | The summary of the servers. The overview of the dashboard asks | `servercheck` |
-| `agentapi.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agentapi` |
+| `server_check.Servers` | service | The summary of the servers. The overview of the dashboard asks | `server_check` |
+| `agent_api.AgentAPI` | service | The switch of the agent API. The dashboard asks | `agent_api` |
 | `dashboard.Pages` | service | Answers of the dashboard that the agent API and the integration API give too | `dashboard` |
 | `dashboard.ReadsListener` | factory | Where the dashboard listens. `schild status` asks, before any `Build` | `dashboard` |
 

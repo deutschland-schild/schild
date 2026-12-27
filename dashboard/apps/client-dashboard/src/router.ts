@@ -45,12 +45,12 @@ export const routes: RouteRecordRaw[] = [
   // ---------------------------------------------------------------- start page, cluster and server
   { path: '/', name: 'websites', component: view.websites, meta: { title: 'Alle Websites' } },
   { path: '/cluster', name: 'cluster', component: view.group, meta: { title: 'Cluster' } },
-  { path: '/cluster/checks', name: 'cluster-checks', component: view.clusterChecks, meta: { title: 'Server-Checks', module: 'servercheck' } },
+  { path: '/cluster/checks', name: 'cluster-checks', component: view.clusterChecks, meta: { title: 'Server-Checks', module: 'server_check' } },
   { path: '/server/load', name: 'server-load', component: view.load, meta: { title: 'Auslastung' } },
-  { path: '/server/check', name: 'server-check', component: view.check, meta: { title: 'Server-Check', module: 'servercheck' } },
+  { path: '/server/check', name: 'server-check', component: view.check, meta: { title: 'Server-Check', module: 'server_check' } },
   { path: '/server/group', name: 'server-group', redirect: '/cluster' },
   { path: '/server/:node/load', name: 'server-node-load', component: view.load, meta: { title: 'Auslastung' } },
-  { path: '/server/:node/check', name: 'server-node-check', component: view.check, meta: { title: 'Server-Check', module: 'servercheck' } },
+  { path: '/server/:node/check', name: 'server-node-check', component: view.check, meta: { title: 'Server-Check', module: 'server_check' } },
   { path: '/server/:node', name: 'server-node', component: view.server, meta: { title: 'Server' } },
   { path: '/server', name: 'server', component: view.server, meta: { title: 'Server' } },
 

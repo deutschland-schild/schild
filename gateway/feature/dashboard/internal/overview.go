@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/buildinfo"
 )
@@ -24,7 +24,7 @@ type Overview struct {
 	Series24h   *overviewSeries24h `json:"series_24h,omitempty"`
 	// Servers is the v0.3 Server card (FEAT-16); nil while the
 	// server check is missing and before the first report.
-	Servers *servercheck.ServersSummary `json:"servers,omitempty"`
+	Servers *server_check.ServersSummary `json:"servers,omitempty"`
 }
 
 // overviewSeries24h holds hourly counts for the overview sparklines (contracts

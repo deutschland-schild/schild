@@ -13,8 +13,8 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
-	agent_config "github.com/deutschland-schild/schild/gateway/feature/agentapi/config"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
+	agent_config "github.com/deutschland-schild/schild/gateway/feature/agent_api/config"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	allowlist_config "github.com/deutschland-schild/schild/gateway/feature/allowlist/config"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
@@ -48,7 +48,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 		t.Fatal(err)
 	}
 	gw.modules.Store(set)
-	api := agentapitest.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agentapitest.AgentAPIState))
+	api := agent_apitest.NewAgentAPIService(agent_config.AgentAPIConfig{}, gw.core(), new(agent_apitest.AgentAPIState))
 	if err := api.Connect(set.running); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestFirewallBlocksLeaveOutOwnAndCapByPriority(t *testing.T) {
 	}
 }
 
-// hotPathBehindProxy is the module schild.hot_path as far as the firewall asks it.
+// hotPathBehindProxy is the module schild.limits as far as the firewall asks it.
 type hotPathBehindProxy struct {
 	hotPathStub
 	proxies *clientip.Resolver

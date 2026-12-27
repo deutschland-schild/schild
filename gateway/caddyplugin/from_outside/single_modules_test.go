@@ -31,11 +31,11 @@ var commandsOfFeature = map[string]string{
 // settingsOfModule keep the modules off the ports of a gateway on this machine, and off the
 // network.
 var settingsOfModule = map[string]func(t *testing.T) string{
-	"agentapi":       listensOnFreePort,
-	"dashboard":      listensOnFreePort,
-	"integrationapi": listensOnFreePort,
-	"metrics":        listensOnFreePort,
-	"waf":            func(*testing.T) string { return "{\n\t\t\tcrowdsec {\n\t\t\t\tauto_update off\n\t\t\t}\n\t\t}" },
+	"agent_api":       listensOnFreePort,
+	"dashboard":       listensOnFreePort,
+	"integration_api": listensOnFreePort,
+	"metrics":         listensOnFreePort,
+	"waf":             func(*testing.T) string { return "{\n\t\t\tcrowdsec {\n\t\t\t\tauto_update off\n\t\t\t}\n\t\t}" },
 }
 
 func listensOnFreePort(t *testing.T) string { return testport.Free(t) }
@@ -118,7 +118,7 @@ http://:%s {
 // along would hide that a build without it does not work.
 func wantModulesOrCommand(t *testing.T, caddy *ownCaddy, feature string) {
 	t.Helper()
-	want := []string{"schild.hot_path", "schild.storage"}
+	want := []string{"schild.limits", "schild.storage"}
 	if command := commandsOfFeature[feature]; command != "" {
 		if help := caddy.output(t, "help"); !regexp.MustCompile(`(?m)^  ` + command + ` `).MatchString(help) {
 			t.Errorf("the program has no command %s:\n%s", command, help)

@@ -17,7 +17,7 @@ import (
 	contractaudit "github.com/deutschland-schild/schild/contract/audit"
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/internal"
@@ -210,7 +210,7 @@ func TestAuditList(t *testing.T) {
 	}
 	var err error
 	shown := test_commands.CaptureStdout(t, func() {
-		err = agentapitest.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
+		err = agent_apitest.TokenCommand.Run([]string{"add", "--label", "Laptop", "-config", cfg, "-data", data})
 	})
 	if err != nil {
 		t.Fatal(err)

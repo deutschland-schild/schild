@@ -32,7 +32,7 @@ func checkedIngress(caddyfile, dataDir string) (*Ingress, error) {
 }
 
 func onlyHotPath() map[string]modules.SchildServiceFactory {
-	return map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}
+	return map[string]modules.SchildServiceFactory{"schild.limits": new(hot_path.HotPathServiceFactory)}
 }
 
 func TestPrepareIngress(t *testing.T) {

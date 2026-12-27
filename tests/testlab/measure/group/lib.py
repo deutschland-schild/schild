@@ -197,7 +197,7 @@ class Node:
             "dashboard": {"listen": "127.0.0.1:%d" % self.dash},
             "metrics": {"listen": "127.0.0.1:%d" % self.metrics},
             "geo": {"database_file": self.lab.geo},
-            "agentapi": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
+            "agent_api": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
             # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
             "waf": {"crowdsec": {"mode": "off"}},
             "bots": {"auto_update": False},

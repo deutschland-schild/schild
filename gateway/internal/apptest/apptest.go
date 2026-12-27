@@ -215,7 +215,7 @@ func New(t testing.TB, o Options) *Harness {
 		proxyAddr, dashAddr, metricsAddr = FreeAddr(t), FreeAddr(t), FreeAddr(t)
 	}
 	h.ProxyAddr, h.DashAddr, h.MetricsAddr = proxyAddr, dashAddr, metricsAddr
-	if _, own := o.ModuleSettings["agentapi"]; o.Listeners && !own {
+	if _, own := o.ModuleSettings["agent_api"]; o.Listeners && !own {
 		h.AgentAddr = FreeAddr(t)
 	}
 	h.Backend = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -350,7 +350,7 @@ func (h *Harness) dashboard(gw *core.Gateway) http.Handler {
 func needed() map[string]modules.SchildServiceFactory {
 	all := caddymodule.Modules()
 	only := map[string]modules.SchildServiceFactory{}
-	for _, id := range []string{"schild.hot_path", "schild.audit_log", "schild.agentapi", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.released_clients", "schild.storage"} {
+	for _, id := range []string{"schild.limits", "schild.audit_log", "schild.agent_api", "schild.dashboard", "schild.waf", "schild.behaviour", "schild.events", "schild.metrics", "schild.monitoring", "schild.released_clients", "schild.storage"} {
 		only[id] = all[id]
 	}
 	return only

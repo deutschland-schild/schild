@@ -25,8 +25,8 @@ func TestBuildWithoutHotPathIsRefused(t *testing.T) {
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	const site = "http://a.example:8080 {\n\treverse_proxy 127.0.0.1:9\n}\n"
 	_, _, err := caddyconfig.GetAdapter("schild").Adapt([]byte(site), map[string]any{"filename": filepath.Join(dir, "Caddyfile")})
-	if err == nil || !strings.Contains(err.Error(), "schild.hot_path") {
-		t.Errorf("the adapter: %v, want an error that names schild.hot_path", err)
+	if err == nil || !strings.Contains(err.Error(), "schild.limits") {
+		t.Errorf("the adapter: %v, want an error that names schild.limits", err)
 	}
 
 	t.Cleanup(func() { _ = caddy.Stop() })

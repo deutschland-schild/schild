@@ -335,8 +335,8 @@ async function changePassword() {
       </div>
 
       <!-- D103: the switch of the agent API -->
-      <AgentApiCard v-if="hasModule('agentapi')" />
-      <MissingModule v-else module="agentapi" />
+      <AgentApiCard v-if="hasModule('agent_api')" />
+      <MissingModule v-else module="agent_api" />
 
       <ErrorState v-if="q.isError.value" title="Die Einstellungen lassen sich gerade nicht laden" :description="errorMessage(q.error.value)" @retry="q.refetch()" />
       <div v-else-if="!s" class="space-y-4">

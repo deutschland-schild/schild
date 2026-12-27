@@ -28,8 +28,8 @@ describe('a build without a module', () => {
     ['events', '/blocks?view=requests'],
     ['events', '/events'],
     ['audit_log', '/settings/audit'],
-    ['agentapi', '/settings'],
-    ['servercheck', '/server/check'],
+    ['agent_api', '/settings'],
+    ['server_check', '/server/check'],
   ] as const)('says that %s is missing on %s', async (name, path) => {
     without(name)
     await mountApp(path)

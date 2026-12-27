@@ -26,19 +26,19 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 		refused      []string // what the error names, nil: valid
 	}{
 		{name: "the defaults"},
-		{"integration API and dashboard", "", map[string]string{"integrationapi": portalOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"integrationapi.listen 127.0.0.1:9555", "dashboard.listen"}},
-		{"integration API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "integrationapi": portalOn}, []string{"metrics.listen 127.0.0.1:9555", "integrationapi.listen"}},
-		{"integration API and health", "127.0.0.1:9555", map[string]string{"integrationapi": portalOn}, []string{"integrationapi.listen 127.0.0.1:9555", "health"}},
-		{"integration API and agent API", "", map[string]string{"integrationapi": portalOn, "agentapi": agentOn}, []string{"integrationapi.listen 127.0.0.1:9555", "agentapi.listen"}},
-		{"integration API and cluster", "", map[string]string{"integrationapi": portalOn, "cluster": `{"enabled": true, "listen": "127.0.0.1:9555", "secret_file": "/etc/schild/secret"}`}, []string{"integrationapi.listen 127.0.0.1:9555", "cluster.listen"}},
-		{"another spelling of an IPv6 address", "[0:0:0:0:0:0:0:1]:9555", map[string]string{"integrationapi": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integrationapi.listen [::1]:9555", "health"}},
-		{"agent API and dashboard", "", map[string]string{"agentapi": agentOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"agentapi.listen", "dashboard.listen 127.0.0.1:9555"}},
-		{"agent API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agentapi": agentOn}, []string{"metrics.listen 127.0.0.1:9555", "agentapi.listen"}},
-		{"agent API and health", "127.0.0.1:9555", map[string]string{"agentapi": agentOn}, []string{"agentapi.listen 127.0.0.1:9555", "health"}},
-		{"agent API and the default of the dashboard", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`}, []string{"agentapi.listen", "dashboard.listen 127.0.0.1:8788"}},
-		{"agent API switched off, and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agentapi": `{"enabled": false, "listen": "127.0.0.1:9555"}`}, []string{"metrics.listen 127.0.0.1:9555", "agentapi.listen"}},
-		{"agent API on the port of a dashboard that moved", "", map[string]string{"agentapi": `{"listen": "127.0.0.1:8788"}`, "dashboard": `{"listen": "127.0.0.1:9556"}`}, nil},
-		{"integration API switched off", "", map[string]string{"integrationapi": `{"listen": "127.0.0.1:9555"}`, "dashboard": `{"listen": "127.0.0.1:9555"}`}, nil},
+		{"integration API and dashboard", "", map[string]string{"integration_api": portalOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"integration_api.listen 127.0.0.1:9555", "dashboard.listen"}},
+		{"integration API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "integration_api": portalOn}, []string{"metrics.listen 127.0.0.1:9555", "integration_api.listen"}},
+		{"integration API and health", "127.0.0.1:9555", map[string]string{"integration_api": portalOn}, []string{"integration_api.listen 127.0.0.1:9555", "health"}},
+		{"integration API and agent API", "", map[string]string{"integration_api": portalOn, "agent_api": agentOn}, []string{"integration_api.listen 127.0.0.1:9555", "agent_api.listen"}},
+		{"integration API and cluster", "", map[string]string{"integration_api": portalOn, "cluster": `{"enabled": true, "listen": "127.0.0.1:9555", "secret_file": "/etc/schild/secret"}`}, []string{"integration_api.listen 127.0.0.1:9555", "cluster.listen"}},
+		{"another spelling of an IPv6 address", "[0:0:0:0:0:0:0:1]:9555", map[string]string{"integration_api": `{"enabled": true, "listen": "[::1]:9555"}`}, []string{"integration_api.listen [::1]:9555", "health"}},
+		{"agent API and dashboard", "", map[string]string{"agent_api": agentOn, "dashboard": `{"listen": "127.0.0.1:9555"}`}, []string{"agent_api.listen", "dashboard.listen 127.0.0.1:9555"}},
+		{"agent API and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agent_api": agentOn}, []string{"metrics.listen 127.0.0.1:9555", "agent_api.listen"}},
+		{"agent API and health", "127.0.0.1:9555", map[string]string{"agent_api": agentOn}, []string{"agent_api.listen 127.0.0.1:9555", "health"}},
+		{"agent API and the default of the dashboard", "", map[string]string{"agent_api": `{"listen": "127.0.0.1:8788"}`}, []string{"agent_api.listen", "dashboard.listen 127.0.0.1:8788"}},
+		{"agent API switched off, and metrics", "", map[string]string{"metrics": `{"listen": "127.0.0.1:9555"}`, "agent_api": `{"enabled": false, "listen": "127.0.0.1:9555"}`}, []string{"metrics.listen 127.0.0.1:9555", "agent_api.listen"}},
+		{"agent API on the port of a dashboard that moved", "", map[string]string{"agent_api": `{"listen": "127.0.0.1:8788"}`, "dashboard": `{"listen": "127.0.0.1:9556"}`}, nil},
+		{"integration API switched off", "", map[string]string{"integration_api": `{"listen": "127.0.0.1:9555"}`, "dashboard": `{"listen": "127.0.0.1:9555"}`}, nil},
 	} {
 		err := caddy_config.CheckModuleListeners(gateway_settings.GatewaySettings{Health: c.health}, apptest.LoadModulesWith(t, caddymodule.Modules(), c.settings).Factories)
 		if (err == nil) != (c.refused == nil) {
@@ -55,9 +55,9 @@ func TestListenersOfModulesHaveTheirOwnAddress(t *testing.T) {
 // Without Caddy the core refuses such a config itself.
 func TestStartRefusedByTheAddressOfAnotherListener(t *testing.T) {
 	apptest.Parallel(t)
-	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: map[string]string{"integrationapi": api_clients.IntegrationAPIOn("127.0.0.1:9555")["integrationapi"], "agentapi": `{"listen": "127.0.0.1:9555"}`}})
-	if !strings.Contains(h.NewErr.Error(), "agentapi.listen") {
-		t.Errorf("%v does not name agentapi.listen", h.NewErr)
+	h := apptest.New(t, apptest.Options{NewFails: true, ModuleSettings: map[string]string{"integration_api": api_clients.IntegrationAPIOn("127.0.0.1:9555")["integration_api"], "agent_api": `{"listen": "127.0.0.1:9555"}`}})
+	if !strings.Contains(h.NewErr.Error(), "agent_api.listen") {
+		t.Errorf("%v does not name agent_api.listen", h.NewErr)
 	}
 }
 
@@ -72,8 +72,8 @@ func TestNoWebsiteOnTheListenerOfAModule(t *testing.T) {
 	}
 	website := "{\n\tauto_https off\n}\nhttp://a.example:" + port + " {\n\tschild\n\treverse_proxy {backend}\n}\n"
 	for module, settings := range map[string]map[string]string{
-		"integrationapi": api_clients.IntegrationAPIOn(addr),
-		"agentapi":       api_clients.AgentAPIOn(addr),
+		"integration_api": api_clients.IntegrationAPIOn(addr),
+		"agent_api":       api_clients.AgentAPIOn(addr),
 	} {
 		t.Run(module, func(t *testing.T) {
 			refusal := module + ".listen " + addr + " is also the address of a website"

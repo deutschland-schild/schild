@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/bots"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
@@ -190,6 +190,6 @@ var (
 	_ modules.HasWebsiteSettings           = (*CrawlersService)(nil)
 	_ crawlers.CalledFromHotPath           = (*CrawlersService)(nil)
 	_ dashboard.ProvidesDashboardEndpoints = (*CrawlersService)(nil)
-	_ agentapi.ProvidesAgentEndpoints      = (*CrawlersService)(nil)
+	_ agent_api.ProvidesAgentEndpoints     = (*CrawlersService)(nil)
 	_ cluster.ProvidesSharedValues         = (*CrawlersService)(nil)
 )

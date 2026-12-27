@@ -14,13 +14,13 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/author"
 	cc "github.com/deutschland-schild/schild/contract/crawlers"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/problem"
 )
 
-func (s *CrawlersService) AgentEndpoints() []agentapi.Endpoint {
-	return []agentapi.Endpoint{
+func (s *CrawlersService) AgentEndpoints() []agent_api.Endpoint {
+	return []agent_api.Endpoint{
 		{Method: "GET", Path: "/crawlers", Operation: "getAgentCrawlers", Handler: s.getAgentCrawlers},
 		{Method: "POST", Path: "/crawlers", Operation: contractapi.OpSetCrawlers, Handler: s.setAgentCrawlers, Writes: true,
 			Scope:   contractapi.ScopeCrawlersWrite,

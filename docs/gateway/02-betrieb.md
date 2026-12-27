@@ -129,7 +129,7 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 
 | Block | Was du dort einstellst | Eine Änderung gilt nach |
 | --- | --- | --- |
-| `agentapi` | [Agent-API](#agent-api-einrichten) | Reload |
+| `agent_api` | [Agent-API](#agent-api-einrichten) | Reload |
 | `allowlist` | [eigene Adressen](#eigene-adressen-eintragen) | Reload |
 | `audit_log` | [Protokoll](#protokoll-wer-was-geändert-hat) | Reload, `output` Neustart |
 | `behaviour` | [Szenarien, Limits und verteilte Angriffe](01-funktionen.md#szenarien-und-limits) | Reload |
@@ -138,11 +138,11 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 | `dashboard` | [Adresse, Namen und Zertifikat des Dashboards](#dashboard-von-außen-erreichen) | Reload |
 | `export` | [Export von Ereignissen und Anfragen](#ereignisse-und-anfragen-exportieren-otlp-und-nats) | Reload |
 | `geo` | [Geodatenbank](#geodatenbank-wählen) | Reload |
-| `hot_path` | Grenzen für Anfragen und Verbindungen, Warteseite | Neustart, `waiting_page` und `expose_server_headers` Reload |
-| `integrationapi` | [Integration-API](04-integration-api.md) | Reload |
+| `limits` | Grenzen für Anfragen und Verbindungen, Warteseite | Neustart, `waiting_page` und `expose_server_headers` Reload |
+| `integration_api` | [Integration-API](04-integration-api.md) | Reload |
 | `metrics` | [Adresse der Metriken](#monitoring-und-alarme) | Reload |
 | `monitoring` | Kennzahlen und die Liste der Anfragen | Neustart |
-| `servercheck` | [Server-Check](#server-check-einrichten) | Reload |
+| `server_check` | [Server-Check](#server-check-einrichten) | Reload |
 | `storage` | wie lange Ereignisse bleiben | Reload, `keep_raw_ips` und `keep_events` Neustart |
 | `waf` | [Regeln](#regeln-einstellen) | Neustart |
 
@@ -159,7 +159,7 @@ In dieser Anleitung steht der Name des Moduls vor dem Schlüssel: `dashboard.all
 
 So schreibst du Werte:
 
-- **Schalter:** `on` oder `off`, zum Beispiel `auto_update off`. Einen ganzen Block schaltest du mit `off` hinter seinem Namen aus, zum Beispiel `agentapi off`. Steht der Block da, ist er an.
+- **Schalter:** `on` oder `off`, zum Beispiel `auto_update off`. Einen ganzen Block schaltest du mit `off` hinter seinem Namen aus, zum Beispiel `agent_api off`. Steht der Block da, ist er an.
 - **Listen:** alle Werte hintereinander in einer Zeile, zum Beispiel `allowed_hosts a.example b.example`.
 - **Einträge mit mehreren Angaben:** ein Block je Eintrag, wie bei [eigenen Adressen](#eigene-adressen-eintragen).
 - **Text mit Leerzeichen:** in Anführungszeichen.
@@ -168,7 +168,7 @@ Im Bridge-Netz von Docker hören Dashboard und Agent-API ab Werk nur im Containe
 
 ```caddyfile
 dashboard 0.0.0.0:8788
-agentapi 0.0.0.0:8789
+agent_api 0.0.0.0:8789
 ```
 
 Für das Dashboard gehört `SCHILD_DASHBOARD_ANY_INTERFACE=1` dazu (siehe [Dashboard von außen erreichen](#dashboard-von-außen-erreichen)). Veröffentliche beide Ports nur auf `127.0.0.1` des Servers.
@@ -513,21 +513,20 @@ So gehst du vor:
 | `ingress.storage` | Option `storage file_system ORDNER` von Caddy; ohne sie `caddy` im Datenverzeichnis |
 | `ingress.trusted_proxies`, `ingress.client_ip_headers` | Optionen von Caddy in `servers { … }` ([Echte Adresse](#echte-adresse-der-besucherinnen)) |
 | `ingress.unprotected_sites` | `schild off` im Block der Website |
-| `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
+| `ingress.expose_server_headers` | `limits.expose_server_headers` |
 | `websites.<name>.rules` | `waf` im [Block der Website](#ein-repository-für-eine-einzelne-website-einstellen) |
-| `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, mit Einheit: `12.5MiB` |
-| `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path`. In `body` heißt `max_in_flight_bytes` jetzt `max_in_flight_size`, `max_waiting_bytes…` heißt `max_waiting_size…` |
+| `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `limits.request_body_limit`, `limits.raw_body_limit`, mit Einheit: `12.5MiB` |
+| `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `limits`. In `body` heißt `max_in_flight_bytes` jetzt `max_in_flight_size`, `max_waiting_bytes…` heißt `max_waiting_size…` |
 | `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, mit Einheit: `1s`, `100ms` |
 | `waf.max_concurrent_evals` | derselbe Schlüssel |
-| `waiting_page.enabled` | `hot_path.waiting_page`, `on` oder `off` |
+| `waiting_page.enabled` | `limits.waiting_page`, `on` oder `off` |
 | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode`, `crowdsec.interval_s` heißt `auto_update_interval`, `crowdsec.settling_s` heißt `settling` |
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
 | `retention` | `storage`: `raw_ip_days`, `events_days` und `summaries_days` heißen `keep_raw_ips`, `keep_events` und `keep_summaries` (`14d`), `max_size_mb` heißt `max_size` (`100MiB`) |
 | `audit` | `audit_log`. `keep_days: 365` heißt `keep 365d`, `stream` heißt `output stdout` oder `output file PFAD` |
-| `agent_api` | `agentapi` |
-| `integration_api` | `integrationapi` |
-| `host_check` | `servercheck` |
+| `agent_api`, `integration_api` | derselbe Name |
+| `host_check` | `server_check` |
 | `allowlist` (eine Liste) | `allowlist`, je Eintrag ein Block `entry ADRESSE` |
 | `behaviour` | derselbe Name. Je Szenario, Limit und Erkennung ein eigener Block, siehe [Szenarien und Limits](01-funktionen.md#szenarien-und-limits). `window_s: 60` und `per: 1m` heißen `window 1m`, `site` heißt `website`, bei Wellen heißt `respond` jetzt `block` |
 | `bots` | derselbe Name. `ranges_fetch` heißt `auto_update` |
@@ -563,7 +562,7 @@ wird dieses Caddyfile:
 	schild {
 		node_name web-1
 		dashboard 127.0.0.1:9788
-		agentapi off
+		agent_api off
 		waf {
 			crs {
 				mode detect
@@ -603,11 +602,11 @@ In einem Cluster aktualisierst du alle Server auf diese Version. Eine ältere Ve
 
 Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anleitung stehen die Schalter jetzt mit zwei Strichen, die Form mit einem funktioniert bei ihnen weiter.
 
-**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken bei `schild run` nicht mehr. Stattdessen zählen die `log`-Optionen in den globalen Optionen des Caddyfiles. Die Startzeile heißt immer `schild running as ingress` und nennt jeden Port, den ein Modul öffnet. Das Feld heißt wie das Modul, zum Beispiel `dashboard` oder `agentapi`. Ist das Dashboard aus, fehlt sein Feld. Lehnt ein Modul eine Konfiguration ab, steht es in der Meldung, zum Beispiel `module schild.hot_path: …`.
+**Auswertung der Logs.** Wertest du die Logs mit einem Programm aus, pass es an: Die Zeit steht in `ts` statt in `time`, `level` ist klein geschrieben, und statt `component` gibt es `logger`. `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken bei `schild run` nicht mehr. Stattdessen zählen die `log`-Optionen in den globalen Optionen des Caddyfiles. Die Startzeile heißt immer `schild running as ingress` und nennt jeden Port, den ein Modul öffnet. Das Feld heißt wie das Modul, zum Beispiel `dashboard` oder `agent_api`. Ist das Dashboard aus, fehlt sein Feld. Lehnt ein Modul eine Konfiguration ab, steht es in der Meldung, zum Beispiel `module schild.limits: …`.
 
 **Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
-- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Er startet nicht, denn ihm fehlen der Weg einer Anfrage (Modul `schild.hot_path`) und der Speicher für `schild.db` (Modul `schild.storage`). Außerdem fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API.
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Er startet nicht, denn ihm fehlen der Weg einer Anfrage (Modul `schild.limits`) und der Speicher für `schild.db` (Modul `schild.storage`). Außerdem fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API.
 - Die Einstellungen stehen im Block `schild` der globalen Optionen deines Caddyfiles. Die Angabe `config` mit dem Pfad einer `schild.yaml` gibt es nicht mehr.
 - Geänderte Einstellungen übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Was nur ein Start liest, lehnt der Reload ab und nennt es.
 - Steht dein Caddy hinter einem Proxy, brauchst du in `servers` neben `trusted_proxies` auch `trusted_proxies_strict`. Sonst nimmt Schild die Adresse des Proxys.
@@ -627,10 +626,10 @@ Mehr dazu steht in der [Anleitung des Plugins](../../gateway/caddyplugin/README.
 
 Im Dashboard unter „Einstellungen“ steht die Karte „Agent-API“ mit dem Schalter, der Adresse und den Tokens. Der Schalter wirkt sofort, ohne Neustart, und gilt, bis du ihn mit „Wert aus der Konfiguration einsetzen“ zurückgibst.
 
-Willst du sie fest aus haben, trägst du das [beim Modul `agentapi`](#einstellungen-der-module) ein und lädst die Datei neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
+Willst du sie fest aus haben, trägst du das [beim Modul `agent_api`](#einstellungen-der-module) ein und lädst die Datei neu. Dann lässt sie sich auch im Dashboard nicht einschalten, nur wieder in der Datei:
 
 ```caddyfile
-agentapi off
+agent_api off
 ```
 
 Ob die API läuft, siehst du auf dem Server so:
@@ -639,7 +638,7 @@ Ob die API läuft, siehst du auf dem Server so:
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8789/agent/v0/status
 ```
 
-`401` heißt: Sie läuft und wartet auf ein Token. Kommt keine Verbindung zustande, ist sie aus oder der Port 8789 war beim Start belegt. Dann zeigt die Karte „Nicht offen“, und du gibst ihr mit `agentapi.listen` einen anderen, zum Beispiel `127.0.0.1:8799`. Läuft Schild in einem Container, lies [Agent-API mit Docker](#agent-api-mit-docker).
+`401` heißt: Sie läuft und wartet auf ein Token. Kommt keine Verbindung zustande, ist sie aus oder der Port 8789 war beim Start belegt. Dann zeigt die Karte „Nicht offen“, und du gibst ihr mit `agent_api.listen` einen anderen, zum Beispiel `127.0.0.1:8799`. Läuft Schild in einem Container, lies [Agent-API mit Docker](#agent-api-mit-docker).
 
 Ist die Agent-API aus, holt auch `schild firewall run` keine Sperren mehr ab ([Sperren in der Firewall](#sperren-in-der-firewall)). Das Dashboard fragt deshalb nach, bevor es sie ausschaltet, wenn es ein Token für die Firewall gibt.
 
@@ -687,7 +686,7 @@ Läuft dein Agent auf dem Server, spricht er direkt mit `http://127.0.0.1:8789/a
 ssh -N -L 8789:127.0.0.1:8789 du@dein-server
 ```
 
-Lass den Port im Tunnel bei 8789. Schild lehnt Anfragen ab, die einen anderen Host oder Port nennen (Schutz gegen DNS-Rebinding). Eine Adresse aus deinem Netz nimmt `agentapi.listen` nicht an, und einen direkten Zugang über die VPN-Adresse des Servers gibt es noch nicht.
+Lass den Port im Tunnel bei 8789. Schild lehnt Anfragen ab, die einen anderen Host oder Port nennen (Schutz gegen DNS-Rebinding). Eine Adresse aus deinem Netz nimmt `agent_api.listen` nicht an, und einen direkten Zugang über die VPN-Adresse des Servers gibt es noch nicht.
 
 Prüf den Zugang einmal von Hand:
 
@@ -707,10 +706,10 @@ Ausnahmen vor, bevor du sie anlegst.
 
 ### Agent-API mit Docker
 
-Im Container zeigt `127.0.0.1` auf den Container selbst. Damit du die Agent-API vom Server aus erreichst, hört sie im Container auf allen Schnittstellen, und Docker veröffentlicht den Port nur auf `127.0.0.1` des Servers. Die Adresse trägst du [beim Modul `agentapi`](#einstellungen-der-module) ein:
+Im Container zeigt `127.0.0.1` auf den Container selbst. Damit du die Agent-API vom Server aus erreichst, hört sie im Container auf allen Schnittstellen, und Docker veröffentlicht den Port nur auf `127.0.0.1` des Servers. Die Adresse trägst du [beim Modul `agent_api`](#einstellungen-der-module) ein:
 
 ```caddyfile
-agentapi 0.0.0.0:8789
+agent_api 0.0.0.0:8789
 ```
 
 Den Port veröffentlicht die Vorlage `compose.yaml` aus der Installation schon. Fehlt er bei dir, trägst du ihn nach:
@@ -724,7 +723,7 @@ Mit `docker run` ist es `-p 127.0.0.1:8789:8789`. Danach `docker compose up -d`,
 
 - Das `127.0.0.1` vor dem Port muss bleiben. Ohne es wäre die Agent-API aus dem Internet erreichbar, und ein Token ginge im Klartext über die Leitung.
 - Die Portnummer bleibt auf beiden Seiten gleich, sonst lehnt Schild die Aufrufe ab.
-- `0.0.0.0` gilt nur im Container. Läuft Schild direkt auf dem Server, öffnet es die Agent-API mit dieser Adresse nicht, und die Karte im Dashboard nennt den Grund. Dort bleibt es bei `127.0.0.1`. Außer Loopback und „alle Schnittstellen“ nimmt `agentapi.listen` nichts an.
+- `0.0.0.0` gilt nur im Container. Läuft Schild direkt auf dem Server, öffnet es die Agent-API mit dieser Adresse nicht, und die Karte im Dashboard nennt den Grund. Dort bleibt es bei `127.0.0.1`. Außer Loopback und „alle Schnittstellen“ nimmt `agent_api.listen` nichts an.
 - Mit `network_mode: host` brauchst du nichts davon: Dann ist `127.0.0.1:8789` schon die Adresse auf dem Server.
 
 ### Wenn es nicht klappt
@@ -735,7 +734,7 @@ Mit `docker run` ist es `-p 127.0.0.1:8789:8789`. Danach `docker compose up -d`,
 | 401 `unauthenticated` | Token fehlt, ist abgelaufen oder widerrufen. `schild token list` zeigt den Stand |
 | 403 `forbidden` | Die Anfrage nennt einen anderen Host oder Port als `127.0.0.1:8789`, oder sie kommt aus einem Browser |
 | 403 `scope_required` | Das Token darf das nicht. Leg eines mit dem passenden Scope an |
-| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agentapi.requests_per_minute_per_token`, `agentapi.max_concurrent_per_token`) |
+| 429 `rate_limited` | mehr als 120 Anfragen pro Minute oder mehr als 2 gleichzeitig je Token (`agent_api.requests_per_minute_per_token`, `agent_api.max_concurrent_per_token`) |
 
 ## Was sperrt
 
@@ -922,7 +921,7 @@ Danach startest du Schild neu (`sudo systemctl restart schild`). In der Konfigur
 
 - **Der Check liest nur.** Er ändert nichts am Server. Seine Unit lässt ihm dafür auch keine Rechte: Schreiben darf er nur in das Verzeichnis der Berichte. Was er nicht lesen kann, meldet er als „nicht lesbar“. `schild check --privileges` zeigt, was jede Prüfung liest.
 - **Anwendungen nennst du selbst.** WordPress, TYPO3, Laravel und Nextcloud sucht der Check nur unter Pfaden, die du angibst: `sudo schild check install --app /var/www/shop`, mehrere Pfade mit mehreren `--app`.
-- **Berichte bleiben auf dem Server.** Sie liegen in `/var/lib/schild/host-check`, aufbewahrt werden die letzten 30 (`servercheck.report_dir` und `servercheck.keep_reports`).
+- **Berichte bleiben auf dem Server.** Sie liegen in `/var/lib/schild/host-check`, aufbewahrt werden die letzten 30 (`server_check.report_dir` und `server_check.keep_reports`).
 - **Von Hand starten:** `sudo systemctl start schild-check.service`. Wann der nächste Lauf ansteht, zeigt `systemctl list-timers schild-check.timer`.
 - **Vorher ansehen:** `schild check install --dry-run` zeigt alle Dateien und Befehle und ändert nichts.
 - **Wieder entfernen:** `sudo schild check uninstall` nimmt die Units heraus. Berichte und Binary bleiben liegen.

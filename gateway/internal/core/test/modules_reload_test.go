@@ -27,11 +27,11 @@ func TestReloadMakesModulesAnew(t *testing.T) {
 	section := func(addr string, writes int) string {
 		return fmt.Sprintf(`{"enabled": true, "listen": %q, "writes_per_hour_per_website": %d}`, addr, writes)
 	}
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites, ModuleSettings: map[string]string{"integrationapi": section(addr, 1)}})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: apptest.TwoWebsites, ModuleSettings: map[string]string{"integration_api": section(addr, 1)}})
 	path := h.CaddyfilePath()
 	reload := func(settings string) {
 		t.Helper()
-		h.ModuleSettings["integrationapi"] = settings
+		h.ModuleSettings["integration_api"] = settings
 		if _, err := h.Reload(); err != nil {
 			t.Fatal(err)
 		}

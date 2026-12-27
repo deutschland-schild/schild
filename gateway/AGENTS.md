@@ -20,15 +20,15 @@ The request path is one chain, top-down, and imports only point down:
 | Core | `internal/core/*` | Changing how a gateway runs, whatever its modules do: the steps of a module, reloads, the config of Caddy. `caddy_config`, `caddymodule`, `gateway_of_config`, `host_commands`; the public part is `core/*` with `command_line`, `modules`, `state_pool`. It imports no feature |
 | What decides about a request | `feature/*` | Adding or changing one protection: `accesslock`, `allowlist`, `behaviour`, `blocked_addresses`, `crawlers`, `humancheck`, `waf` (with `ruleset`), `waf_crowdsec` |
 | What others are built on | `feature/*` | `storage` (`schild.db`, with `store`), `events`, `audit_log`, `metrics`, `jobs` |
-| Knowledge and reports | `feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `servercheck`, `export`, `released_clients`, `dynamic_routes` |
+| Knowledge and reports | `feature/*` | `bots`, `geo`, `monitoring` (with `reqring`), `server_check`, `export`, `released_clients`, `dynamic_routes` |
 | Commands only | `feature/*` | `preflight`, `setup_wizard`, `status_command`: they have no service |
-| Management APIs | `feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agentapi` (`/agent/v0`), `integrationapi` |
+| Management APIs | `feature/*` | Operator and agent APIs on their own listeners: `dashboard` (`/api/v0`), `agent_api` (`/agent/v0`), `integration_api` |
 | Libraries | `internal/lib/*` | Adding a helper that knows neither the gateway nor a feature: `background_loops`, `blockpage`, `body_temp`, `buildinfo`, `clientip`, `config_defaults`, `decide`, `listenaddr`, `own_listener`, `pagekit`, `passhash`, `pathtpl`, `php_form`, `problem`, `process_log`, `ratelog`, `redact`, `tlslisten`, `uaclass`, `useragent` |
-| Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `feature/servercheck` |
+| Host | `internal/host/*` | nftables, log check, `schild front`: what runs outside the gateway. The server check and its agent lie in `feature/server_check` |
 | Cluster | `feature/cluster` | The group of gateways: `internal/` what it shares, `internal/mesh/` peers and signed changes in the background |
 
 One request: Caddy calls `http.handlers.schild` (`feature/hot_path/caddymodule`), which
-has the one `request_path.Gate` from the module `schild.hot_path`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
+has the one `request_path.Gate` from the module `schild.limits`. A build without it is refused. `Gate.Serve` runs the stages, each reading compiled state
 from an `atomic.Pointer`; a rule swap is compile-once, swap-once in the
 background. Management packages never wrap the hot path. The hot-path packages
 (`hotPathPackages` in `arch_test.go`) never import `store` or a management package. The request path
@@ -50,7 +50,7 @@ Decision table — pick the row before creating a file:
 | New protection | `feature/<name>` as a module | `CalledFromHotPath` in `called_from_hot_path.go` of the feature, its place in the order in `feature/hot_path/internal/request_path`; brings its own endpoints |
 | New hot-path helper (attribution, limit, page) | `feature/hot_path/internal/<name>`; without state and of use to others too `internal/lib/<name>` | Add it to `hotPathPackages` in `arch_test.go`: never `store` or a management API |
 | New management endpoint | the module it belongs to, `internal/for_dashboard_api.go`, `for_integration_api.go` or `for_agent_api.go`, as in `allowlist`; what belongs to an API itself, such as the login, in the `internal` of that API | OpenAPI contract first, then handler |
-| New check of the server | `feature/servercheck/internal/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
+| New check of the server | `feature/server_check/internal/host_check`; its command line in `host_cli`, its systemd units in `host_setup` | Read-only, `contract/host-check.md` |
 | New check before a start | `internal/for_preflight.go` of the module it belongs to (`preflight.ProvidesPreflightChecks`); of the Caddyfile or the addresses `internal/core/caddy_config` | Writes nothing on the host; no secret in a line |
 | Something new the group shares | `internal/for_cluster.go` of the module it belongs to (`cluster.ProvidesSharedValues`, `ProvidesSharedTables`, `ProvidesGroupExchanges`); a new class of records in `feature/cluster/internal` | `contract/cluster.md`, `Roster.Check` |
 | New background loop | the service of the module it belongs to, in a `background_loops.BackgroundLoops` | `Start` begins it, `Stop` ends it and waits |
@@ -66,7 +66,7 @@ and its code lies in `cmd/schild/internal/preflight`. What the tests of others n
 management API. The rules name their packages one by one, and every folder of
 `feature/` is in a list. The packages in `notYetModules` have no rule until they
 become a module. Features expose endpoints by returning `[]Endpoint`, never
-by importing the `internal` of `dashboard` or `agentapi`. If you need something from another
+by importing the `internal` of `dashboard` or `agent_api`. If you need something from another
 feature, put it into the contract of that feature. `core/modules` holds only what the core
 asks any module.
 

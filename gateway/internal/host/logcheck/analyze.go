@@ -23,7 +23,7 @@ const (
 	// (gateway/README.md, "Large urlencoded fields": ~9 ms per KiB of a single
 	// form field). Used only to estimate the 503 risk.
 	MSPerKiB = 9.0
-	// MaxBodyLimit is the schema maximum of hot_path.request_body_limit.
+	// MaxBodyLimit is the schema maximum of limits.request_body_limit.
 	MaxBodyLimit = 134217728
 	// MaxEvalTimeoutMS is the schema maximum of waf.eval_timeout.
 	MaxEvalTimeoutMS = 10000
@@ -595,7 +595,7 @@ func (lim Limits) suggest(s *site, sz SizeStats) Suggestion {
 			want = MaxBodyLimit
 		}
 		sg.RequestBodyLimitBytes = want
-		sg.Notes = append(sg.Notes, "raise hot_path.request_body_limit: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
+		sg.Notes = append(sg.Notes, "raise limits.request_body_limit: largest body seen x 2, rounded up to a MiB (only if those bodies are legitimate)")
 		if maxBody > MaxBodyLimit {
 			sg.Notes = append(sg.Notes, "largest body exceeds the 128 MiB maximum: route that path around schild or leave the site out (runbook 6.2)")
 		}

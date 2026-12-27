@@ -92,7 +92,7 @@ func TestAdapterRefusesSiteOnOwnListener(t *testing.T) {
 	for _, c := range []struct{ port, options, refused string }{
 		{"9555", "", ""},
 		{"9101", "", "metrics.listen 127.0.0.1:9101"},
-		{"8789", "", "agentapi.listen 127.0.0.1:8789"},
+		{"8789", "", "agent_api.listen 127.0.0.1:8789"},
 		{"8788", "", "dashboard.listen 127.0.0.1:8788"},
 		{"9555", "health 127.0.0.1:9555", "health 127.0.0.1:9555"},
 		{"9555", "dashboard 127.0.0.1:9555", "dashboard.listen 127.0.0.1:9555"},
@@ -113,7 +113,7 @@ func TestDashboardAddressRefusedAtTheLoad(t *testing.T) {
 	agent := agentAddr(t, site.dir)
 	t.Setenv("SCHILD_DASHBOARD_ANY_INTERFACE", "")
 	for addr, want := range map[string]string{
-		agent:          "dashboard.listen " + agent + " equals agentapi.listen",
+		agent:          "dashboard.listen " + agent + " equals agent_api.listen",
 		"0.0.0.0:8788": "SCHILD_DASHBOARD_ANY_INTERFACE",
 		"10.8.0.1:1":   "needs a certificate",
 	} {

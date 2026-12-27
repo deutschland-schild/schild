@@ -99,11 +99,11 @@ func monitoringBounds(path string) (monitoring.StorageBounds, error) {
 
 // tempSpaceBytes is monitoringBounds for the bodies of requests.
 func tempSpaceBytes(path string) (int64, error) {
-	m, ok := caddymodule.Modules()["schild.hot_path"].(hot_path.PlansTempSpace)
+	m, ok := caddymodule.Modules()["schild.limits"].(hot_path.PlansTempSpace)
 	if !ok {
 		return 0, nil // a build without the module
 	}
-	if err := caddy_config.ModuleSettings(path, "hot_path", m); err != nil {
+	if err := caddy_config.ModuleSettings(path, "limits", m); err != nil {
 		return 0, err
 	}
 	m.SetDefaults()

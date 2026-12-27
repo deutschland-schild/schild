@@ -1,6 +1,7 @@
 package gateway_test
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -531,12 +532,14 @@ func (s *gatewaySource) packageCommentProblems(folder string) []string {
 	return problems
 }
 
+// moduleOfFeature is the name of a module whose feature has another one. Everybody who writes a
+// Caddyfile reads the first, and the code of the feature is the way of a request.
+var moduleOfFeature = map[string]string{"hot_path": "limits"}
+
 // fileOfHost is the name of a host in internal/for_<host>.go where the folder of the host has another
 // name. Any other feature is its own host.
 var fileOfHost = map[string]string{
-	"agentapi":       "agent_api",
-	"dashboard":      "dashboard_api",
-	"integrationapi": "integration_api",
+	"dashboard": "dashboard_api",
 }
 
 // aboutCaddyConfig are the interfaces of core/modules about the config of Caddy, which is
@@ -707,6 +710,7 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 	const code = "internal"
 	var registered []string
 	var id, factoryGuard bool
+	module := cmp.Or(moduleOfFeature[name], name)
 	built := map[string]bool{} // what Build calls of code
 	for _, file := range s.code(folder+"/caddymodule", false) {
 		ast.Inspect(file.syntax, func(node ast.Node) bool {
@@ -720,7 +724,7 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 					}
 				}
 			case *ast.BasicLit:
-				id = id || node.Value == `"schild.`+name+`"`
+				id = id || node.Value == `"schild.`+module+`"`
 			case *ast.FuncDecl:
 				if node.Name.Name == "Build" && node.Recv != nil {
 					ast.Inspect(node, func(inner ast.Node) bool {
@@ -743,7 +747,7 @@ func (s *gatewaySource) factoryAndServiceProblems(name, folder string) []string 
 		return append(problems, fmt.Sprintf("caddymodule registers %q, it has to be one type, <Name>ServiceFactory", registered))
 	}
 	if !id {
-		problems = append(problems, "the ID of the Caddy module is not schild."+name)
+		problems = append(problems, "the ID of the Caddy module is not schild."+module)
 	}
 	service := prefix + "Service"
 	if !built["New"+service] {

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/events"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -198,17 +198,17 @@ func every(d time.Duration, f func()) func(context.Context) {
 }
 
 var (
-	_ modules.SchildService                       = (*BehaviourService)(nil)
-	_ modules.LoadsStoredState                    = (*BehaviourService)(nil)
-	_ modules.ConnectsToOthers                    = (*BehaviourService)(nil)
-	_ behaviour.CalledFromHotPath                 = (*BehaviourService)(nil)
-	_ modules.ComesIntoForce                      = (*BehaviourService)(nil)
-	_ behaviour.Blocks                            = (*BehaviourService)(nil)
-	_ behaviour.EndsBlocks                        = (*BehaviourService)(nil)
-	_ behaviour.ReleasesIncidents                 = (*BehaviourService)(nil)
-	_ integrationapi.ProvidesIntegrationEndpoints = (*BehaviourService)(nil)
-	_ behaviour.Rules                             = (*BehaviourService)(nil)
-	_ cluster.SharedBlocks                        = (*BehaviourService)(nil)
-	_ cluster.SharedCounts                        = (*BehaviourService)(nil)
-	_ cluster.ProvidesSharedValues                = (*BehaviourService)(nil)
+	_ modules.SchildService                        = (*BehaviourService)(nil)
+	_ modules.LoadsStoredState                     = (*BehaviourService)(nil)
+	_ modules.ConnectsToOthers                     = (*BehaviourService)(nil)
+	_ behaviour.CalledFromHotPath                  = (*BehaviourService)(nil)
+	_ modules.ComesIntoForce                       = (*BehaviourService)(nil)
+	_ behaviour.Blocks                             = (*BehaviourService)(nil)
+	_ behaviour.EndsBlocks                         = (*BehaviourService)(nil)
+	_ behaviour.ReleasesIncidents                  = (*BehaviourService)(nil)
+	_ integration_api.ProvidesIntegrationEndpoints = (*BehaviourService)(nil)
+	_ behaviour.Rules                              = (*BehaviourService)(nil)
+	_ cluster.SharedBlocks                         = (*BehaviourService)(nil)
+	_ cluster.SharedCounts                         = (*BehaviourService)(nil)
+	_ cluster.ProvidesSharedValues                 = (*BehaviourService)(nil)
 )

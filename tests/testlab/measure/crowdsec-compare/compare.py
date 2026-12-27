@@ -53,7 +53,7 @@ CADDYFILE = """# TEST ONLY
 		data_dir "%(data)s"
 		dashboard 127.0.0.1:%(dashboard)d
 		metrics 127.0.0.1:%(metrics)d
-		agentapi off
+		agent_api off
 		waf {
 			max_concurrent_evals 64
 			crs {

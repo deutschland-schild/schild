@@ -16,14 +16,14 @@ A request **has a body** when its declared length is above 0 or unknown (chunked
 
 | Setting | Default | Counts |
 | --- | --- | --- |
-| `hot_path.body.max_per_client` | 8 | bodies being read per client key (IPv4 address, IPv6 /64, as D29). Requests, not connections: one HTTP/2 connection carries many |
-| `hot_path.body.max_per_network` | 32 | bodies being read per IPv4 /24 and IPv6 /48 |
-| `hot_path.body.max_in_flight` | absent: 512 per GiB of memory, at least 64, at most 65536, 1024 when the memory is unknown (op `in_flight`) | bodies being read on the gateway |
-| `hot_path.body.max_large_in_flight` | absent: 128 per GiB of memory, at least 16, at most 16384, 256 when the memory is unknown (op `large_in_flight`) | large bodies being read on the gateway: declared over 128 KiB, or of unknown length (D45) |
-| `hot_path.body.max_in_flight_size` | 4 GiB | held bytes of the gateway, section 2 |
-| `hot_path.body.max_waiting_size_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
-| `hot_path.body.max_waiting_size_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
-| `hot_path.body.max_waiting_size` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
+| `limits.body.max_per_client` | 8 | bodies being read per client key (IPv4 address, IPv6 /64, as D29). Requests, not connections: one HTTP/2 connection carries many |
+| `limits.body.max_per_network` | 32 | bodies being read per IPv4 /24 and IPv6 /48 |
+| `limits.body.max_in_flight` | absent: 512 per GiB of memory, at least 64, at most 65536, 1024 when the memory is unknown (op `in_flight`) | bodies being read on the gateway |
+| `limits.body.max_large_in_flight` | absent: 128 per GiB of memory, at least 16, at most 16384, 256 when the memory is unknown (op `large_in_flight`) | large bodies being read on the gateway: declared over 128 KiB, or of unknown length (D45) |
+| `limits.body.max_in_flight_size` | 4 GiB | held bytes of the gateway, section 2 |
+| `limits.body.max_waiting_size_per_client` | 64 MiB | waiting bytes per client key, section 2 (D44) |
+| `limits.body.max_waiting_size_per_network` | 256 MiB | waiting bytes per IPv4 /24 and IPv6 /48 (D44) |
+| `limits.body.max_waiting_size` | absent: a quarter of the memory, at least 32 MiB, at most 16 GiB, 256 MiB when the memory is unknown (op `waiting_limit`) | waiting bytes of the gateway (D44) |
 
 Memory is what `gateway/feature/hot_path/internal/admission/memlimit` derived from: the container limit or the machine, or `GOMEMLIMIT` when the operator set it.
 
@@ -84,9 +84,9 @@ A running request costs about 100 KiB with or without a body (section 2). Every 
 
 | Setting | Default | Counts |
 | --- | --- | --- |
-| `hot_path.requests.max_waiting_per_client` | 1024 | requests per client key. Requests, not connections: one HTTP/2 connection carries many |
-| `hot_path.requests.max_waiting_per_network` | 4096 | requests per IPv4 /24 and IPv6 /48 |
-| `hot_path.requests.max_waiting` | absent: a quarter of the memory at 128 KiB each, at least 256, at most 1048576, 4096 when the memory is unknown (op `request_limit`). 4096 at 2 GiB (D60) | requests on the gateway |
+| `limits.requests.max_waiting_per_client` | 1024 | requests per client key. Requests, not connections: one HTTP/2 connection carries many |
+| `limits.requests.max_waiting_per_network` | 4096 | requests per IPv4 /24 and IPv6 /48 |
+| `limits.requests.max_waiting` | absent: a quarter of the memory at 128 KiB each, at least 256, at most 1048576, 4096 when the memory is unknown (op `request_limit`). 4096 at 2 GiB (D60) | requests on the gateway |
 
 `cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, without a valid client address only the gateway limit applies, as in section 1.
 
@@ -122,11 +122,11 @@ A connection without a running request holds memory that sections 1 to 2a do not
 
 | Setting | Default | Counts |
 | --- | --- | --- |
-| `hot_path.connections.max_per_client` | 2048 | open connections per client key (IPv4 address, IPv6 /64) |
-| `hot_path.connections.max_per_network` | 8192 | open connections per IPv4 /24 and IPv6 /48 |
-| `hot_path.connections.max_open` | absent: a quarter of the memory at 64 KiB each, at least 1024, at most 1048576, 8192 when the memory is unknown (op `conn_limit`). 8192 at 2 GiB (D60) | open connections of the gateway, all ports together |
+| `limits.connections.max_per_client` | 2048 | open connections per client key (IPv4 address, IPv6 /64) |
+| `limits.connections.max_per_network` | 8192 | open connections per IPv4 /24 and IPv6 /48 |
+| `limits.connections.max_open` | absent: a quarter of the memory at 64 KiB each, at least 1024, at most 1048576, 8192 when the memory is unknown (op `conn_limit`). 8192 at 2 GiB (D60) | open connections of the gateway, all ports together |
 
-`cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, as in section 1. Semantic checks (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_open` when set. `schild run` warns when a limit lies below the same limit of `hot_path.requests`, because a client on HTTP/1.1 would then meet the closed connection first, not the answer of section 2a.
+`cgnat` and `mobile` get four times the client and network limits, `tor` keeps the plain ones, as in section 1. Semantic checks (code `config`): `max_per_client <= max_per_network`, `max_per_network <= max_open` when set. `schild run` warns when a limit lies below the same limit of `limits.requests`, because a client on HTTP/1.1 would then meet the closed connection first, not the answer of section 2a.
 
 **The peer is not always the client.** The listener sees only the address of the connection, before any header. A peer in Caddy's `trusted_proxies`, and every peer of a server with `proxy_protocol` in its listener wrappers, counts for the gateway alone (op `conn_admit`, `proxy`). Behind a proxy the client and network limits of this section therefore do not act: there the proxy's own limits and sections 1 and 2a do. With a list that is too broad (G5) nobody is a proxy, as for client attribution. A proxy that is missing from the list meets the client limit; the log says so, at most once per minute.
 
@@ -154,9 +154,9 @@ Op `size`. The class comes from the `Content-Type` value before the first `;`, r
 
 | Class | Media types | Limit |
 | --- | --- | --- |
-| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `hot_path.request_body_limit` |
-| `multipart` | `multipart/form-data`, nothing else | `hot_path.request_body_limit` |
-| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `hot_path.raw_body_limit` (default 128 KiB), at most `request_body_limit` |
+| `text` | `application/x-www-form-urlencoded`, `application/json`, `application/xml`, `text/*`, `+json`, `+xml` | `limits.request_body_limit` |
+| `multipart` | `multipart/form-data`, nothing else | `limits.request_body_limit` |
+| `raw` | everything else, also no `Content-Type` and every other `multipart/*` | `limits.raw_body_limit` (default 128 KiB), at most `request_body_limit` |
 
 **Only a form is multipart (D44).** Coraza parses a body as multipart only for this media type, and CRS reads any other body as text. So only this class counts as a cheap file in the cost estimate; every other body counts as text whole, under its class limit. Coraza's own test is a prefix (`multipart/form-data-x`): its parser runs there, here the class stays `raw`, which is stricter, never freer. A form that Go or Coraza cannot read (no or empty `boundary`, a broken or doubled parameter, a comma after the type) is `body_unparseable` before phase 2. `multipart/mixed` and `multipart/related` have real uses (batch APIs), and an application that takes them raises `raw_body_limit` as for any raw upload.
 

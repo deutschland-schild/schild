@@ -31,7 +31,7 @@ import (
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check/server_checktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -126,10 +126,10 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"getSettings": {"Settings", dashboard.Settings{}}, "getSession": {"Session", dashboard.Session{}}, "privacySearch": {"PrivacySummary", dashboard.PrivacySummary{}},
 		"privacyDelete": {"PrivacyDeleteResult", dashboard.PrivacyDeleteResult{}},
 		// v0.3 (FEAT-16): types of the hosts package, served unchanged.
-		"listHosts": {"HostPage", serverchecktest.CheckedHostPage{}}, "getHost": {"HostDetail", serverchecktest.CheckedHostDetail{}}, "acceptHostFinding": {"HostDetail", serverchecktest.CheckedHostDetail{}}, "reopenHostFinding": {"HostDetail", serverchecktest.CheckedHostDetail{}},
-		"runLocalCheck": {"LocalCheckRun", serverchecktest.LocalCheckRun{}},
-		"listAgents":    {"AgentPage", serverchecktest.CheckAgentPage{}}, "createEnrolment": {"Enrolment", serverchecktest.CheckAgentEnrolment{}}, "confirmAgent": {"Agent", serverchecktest.CheckAgent{}},
-		"revokeAgent": {"Agent", serverchecktest.CheckAgent{}},
+		"listHosts": {"HostPage", server_checktest.CheckedHostPage{}}, "getHost": {"HostDetail", server_checktest.CheckedHostDetail{}}, "acceptHostFinding": {"HostDetail", server_checktest.CheckedHostDetail{}}, "reopenHostFinding": {"HostDetail", server_checktest.CheckedHostDetail{}},
+		"runLocalCheck": {"LocalCheckRun", server_checktest.LocalCheckRun{}},
+		"listAgents":    {"AgentPage", server_checktest.CheckAgentPage{}}, "createEnrolment": {"Enrolment", server_checktest.CheckAgentEnrolment{}}, "confirmAgent": {"Agent", server_checktest.CheckAgent{}},
+		"revokeAgent": {"Agent", server_checktest.CheckAgent{}},
 		// v0.4 (FEAT-05)
 		"listBehaviourHits": {"BehaviourHitPage", dashboard.BehaviourHitPage{}}, "getBehaviourHit": {"BehaviourHitDetail", dashboard.BehaviourHitDetail{}},
 		"getBehaviourSettings": {"BehaviourSettings", dashboard.BehaviourSettings{}}, "listRateLimits": {"RateLimitPage", dashboard.RateLimitPage{}},

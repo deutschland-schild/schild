@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/lib/blockpage"
 )
 
-// SetWaitingPage switches the waiting page (hot_path.waiting_page,
+// SetWaitingPage switches the waiting page (limits.waiting_page,
 // FEAT-03; on by default).
 func (g *Gate) SetWaitingPage(on bool) { g.waitingOff.Store(!on) }
 

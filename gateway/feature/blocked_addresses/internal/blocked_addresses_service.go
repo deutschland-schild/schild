@@ -14,7 +14,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
@@ -193,10 +193,10 @@ func storedBlocks(ctx context.Context, st *store.Store) ([]BlockedAddress, error
 }
 
 var (
-	_ modules.SchildService                       = (*BlockedAddressesService)(nil)
-	_ modules.ConnectsToOthers                    = (*BlockedAddressesService)(nil)
-	_ modules.LoadsStoredState                    = (*BlockedAddressesService)(nil)
-	_ blocked_addresses.CalledFromHotPath         = (*BlockedAddressesService)(nil)
-	_ cluster.ProvidesSharedValues                = (*BlockedAddressesService)(nil)
-	_ integrationapi.ProvidesIntegrationEndpoints = (*BlockedAddressesService)(nil)
+	_ modules.SchildService                        = (*BlockedAddressesService)(nil)
+	_ modules.ConnectsToOthers                     = (*BlockedAddressesService)(nil)
+	_ modules.LoadsStoredState                     = (*BlockedAddressesService)(nil)
+	_ blocked_addresses.CalledFromHotPath          = (*BlockedAddressesService)(nil)
+	_ cluster.ProvidesSharedValues                 = (*BlockedAddressesService)(nil)
+	_ integration_api.ProvidesIntegrationEndpoints = (*BlockedAddressesService)(nil)
 )

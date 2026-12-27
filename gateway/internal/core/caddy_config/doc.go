@@ -18,7 +18,7 @@
 //  4. Let every module change its part (modules.ChangesCaddyConfig).
 //  5. Close the admin API, and give each site the name of its website.
 //  6. Let every module check the result, also against the config that runs
-//     (modules.ChecksCaddyConfig). So schild.hot_path sees whether a site lost the handler
+//     (modules.ChecksCaddyConfig). So schild.limits sees whether a site lost the handler
 //     schild.
 //  7. Compare the addresses of all listeners: those of the sites, of schild and of its modules.
 //  8. Add the app schild and the admin API on a socket that only the user of schild opens

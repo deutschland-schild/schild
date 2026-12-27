@@ -16,7 +16,7 @@
 			allowed_hosts gateway schild-api
 		}
 		metrics 0.0.0.0:9101
-		hot_path {
+		limits {
 			request_body_limit 12.5MiB
 		}
 		waf {

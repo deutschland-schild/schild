@@ -43,7 +43,7 @@
         }
       }
     },
-    "hot_path": {
+    "limits": {
       "properties": {
         "waiting_page": {},
         "expose_server_headers": {},

@@ -37,7 +37,7 @@ var importsNoThirdPartyCouldMake = map[string]string{
 	"feature/hot_path/internal/no_backend_without_schild -> internal/core/caddy_config/site_routes": "open: site_routes becomes public with caddy_config, or the two features get the routes another way",
 	"feature/cluster/caddymodule -> internal/core/gateway_of_config":                                "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
 	"feature/hot_path/caddymodule -> internal/core/gateway_of_config":                               "gateway_of_config stays internal (decided 2026-12-26). Open: how a Caddy module outside of schild.* finds its gateway",
-	"feature/servercheck/host_cli -> internal/core/gateway_settings":                                "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
+	"feature/server_check/host_cli -> internal/core/gateway_settings":                               "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/setup_wizard/internal -> internal/core/gateway_settings":                               "gateway_settings stays internal (decided 2026-12-26). Open: how a command next to the gateway learns the data directory",
 	"feature/behaviour/internal -> internal/host/nftfw":                                             "open: the firewall runner is no contract",
 	"feature/waf/internal/registry -> feature/waf_crowdsec":                                         "when the crowdsec rules are a module",
@@ -72,7 +72,7 @@ var librariesOfFeatures = []string{
 
 // publicConfigPackages hold the settings of a module, for who writes them into a config.
 var publicConfigPackages = []string{
-	"feature/agentapi/config",
+	"feature/agent_api/config",
 	"feature/allowlist/config",
 	"feature/audit_log/config",
 	"feature/behaviour/config",
@@ -82,10 +82,10 @@ var publicConfigPackages = []string{
 	"feature/export/config",
 	"feature/geo/config",
 	"feature/hot_path/config",
-	"feature/integrationapi/config",
+	"feature/integration_api/config",
 	"feature/metrics/config",
 	"feature/monitoring/config",
-	"feature/servercheck/config",
+	"feature/server_check/config",
 	"feature/storage/config",
 	"feature/waf/config",
 }
@@ -100,7 +100,7 @@ var publicStoragePackages = []string{
 // testPackages are what the features offer the tests of others (TestTestPackagesAreForTests).
 var testPackages = []string{
 	"feature/accesslock/accesslocktest",
-	"feature/agentapi/agentapitest",
+	"feature/agent_api/agent_apitest",
 	"feature/allowlist/allowlisttest",
 	"feature/audit_log/audittest",
 	"feature/behaviour/behaviourtest",
@@ -114,12 +114,12 @@ var testPackages = []string{
 	"feature/geo/geotest",
 	"feature/hot_path/hot_pathtest",
 	"feature/humancheck/humanchecktest",
-	"feature/integrationapi/integrationapitest",
+	"feature/integration_api/integration_apitest",
 	"feature/jobs/jobstest",
 	"feature/metrics/metricstest",
 	"feature/monitoring/monitoringtest",
 	"feature/released_clients/released_clientstest",
-	"feature/servercheck/serverchecktest",
+	"feature/server_check/server_checktest",
 	"feature/storage/storagetest",
 	"feature/waf/waftest",
 	"feature/waf/waftest/enginetest",
@@ -129,13 +129,13 @@ var testPackages = []string{
 // that stays. OPEN: each line says what the package is. It leaves this list when it is public for
 // good, or when it is moved to where Go refuses the import.
 var publicPackagesStillOpen = map[string]string{
-	"feature/audit_log/outbox":     "commands on the host write their audit entries with Open and ForStore",
-	"feature/events/stored_events": "what an EventLog takes and the APIs answer with",
-	"feature/hot_path/hard_limits": "the fixed limits of a request, which waf reads too",
-	"feature/monitoring/reqring":   "one request as the ring stores it, which other features read",
-	"feature/servercheck/host_cli": "the commands of the server check, which schild-agent links too",
-	"feature/waf/ruleset":          "the rule repositories with their states and updates, which the APIs show",
-	"feature/waf_crowdsec":         "it is no module yet, and comes with the crowdsec rules as one",
+	"feature/audit_log/outbox":      "commands on the host write their audit entries with Open and ForStore",
+	"feature/events/stored_events":  "what an EventLog takes and the APIs answer with",
+	"feature/hot_path/hard_limits":  "the fixed limits of a request, which waf reads too",
+	"feature/monitoring/reqring":    "one request as the ring stores it, which other features read",
+	"feature/server_check/host_cli": "the commands of the server check, which schild-agent links too",
+	"feature/waf/ruleset":           "the rule repositories with their states and updates, which the APIs show",
+	"feature/waf_crowdsec":          "it is no module yet, and comes with the crowdsec rules as one",
 }
 
 // unstableAPI is the sentence every public contract has in its package comment.

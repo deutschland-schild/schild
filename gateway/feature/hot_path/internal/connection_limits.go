@@ -17,7 +17,7 @@ func (s *HotPathState) newConnectionLimits(c modules.SchildCore, settings config
 	// Over HTTP/1.1 a running request holds a connection, so this limit would
 	// answer first, and with a closed connection instead of a page.
 	if lim.MaxPerClient < requests.MaxPerClient || lim.MaxPerNetwork < requests.MaxPerNetwork || lim.Max < requests.Max {
-		c.Log.Warn("hot_path.connections is below hot_path.requests: clients on HTTP/1.1 meet the connection limit first and get a closed connection, not a page")
+		c.Log.Warn("limits.connections is below limits.requests: clients on HTTP/1.1 meet the connection limit first and get a closed connection, not a page")
 	}
 	return connlimit.New(connlimit.Options{Limits: lim, Trusted: func(address netip.Addr) bool { return s.resolver().Trusted(address) }, Log: c.Log,
 		NetClass: s.netClass,

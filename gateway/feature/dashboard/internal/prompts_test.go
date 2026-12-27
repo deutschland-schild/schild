@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/deutschland-schild/schild/contract/keys"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check/server_checktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -14,9 +14,9 @@ import (
 // confirm field, the decoder refuses it as unknown.
 func TestNoPasswordPrompt(t *testing.T) {
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + serverchecktest.AllowAgentsEnv + ", which release builds ignore (D77)")
+		t.Skip("app servers with schild-agent need the test switch " + server_checktest.AllowAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(serverchecktest.AllowAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
+	t.Setenv(server_checktest.AllowAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckWithAgents(t.TempDir(), "0.0.0.0:0")})
 	h.Login()
 	confirm := map[string]string{"password": h.Password}

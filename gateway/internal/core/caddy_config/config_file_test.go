@@ -38,7 +38,7 @@ func TestCaddyJSON(t *testing.T) {
 // A Caddyfile has the same settings in its global option schild.
 func TestSettingsOfACaddyfile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Caddyfile")
-	text := "{\n\tschild {\n\t\tnode_name gw-7\n\t\thot_path {\n\t\t\twaiting_page off\n\t\t}\n\t}\n}\nhttp://a.example.test {\n\tschild\n\trespond ok\n}\n"
+	text := "{\n\tschild {\n\t\tnode_name gw-7\n\t\tlimits {\n\t\t\twaiting_page off\n\t\t}\n\t}\n}\nhttp://a.example.test {\n\tschild\n\trespond ok\n}\n"
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestSettingsOfACaddyfile(t *testing.T) {
 		t.Fatalf("%v, %+v", err, settings)
 	}
 	var hotPath map[string]any
-	if err := ModuleSettings(path, "hot_path", &hotPath); err != nil || len(hotPath) != 1 {
+	if err := ModuleSettings(path, "limits", &hotPath); err != nil || len(hotPath) != 1 {
 		t.Errorf("module: %v, %+v", err, hotPath)
 	}
 	if CaddyfileAt(path) != path || CaddyfileAt("caddy.json") != "" {

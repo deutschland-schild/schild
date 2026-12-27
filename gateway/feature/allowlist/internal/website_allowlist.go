@@ -16,7 +16,7 @@ import (
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/msg"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
@@ -68,7 +68,7 @@ func (s *AllowlistService) CheckWebsiteEntry(e WebsiteAllowlistEntry, now time.T
 			return e, "host must be a valid DNS hostname."
 		}
 	} else {
-		prefix, err := integrationapi.ParseWebsitePrefix(e.IP, e.CIDR)
+		prefix, err := integration_api.ParseWebsitePrefix(e.IP, e.CIDR)
 		if err != nil {
 			return e, err.Error()
 		}

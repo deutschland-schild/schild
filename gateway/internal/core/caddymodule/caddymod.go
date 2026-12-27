@@ -31,7 +31,7 @@ import (
 // config of schild names that handler, and Caddy would only say that it does not know it.
 func CheckHandler() error {
 	if _, err := caddy.GetModule("http.handlers.schild"); err != nil {
-		return errors.New("schild: this build has no module schild.hot_path, and it is required: nothing would check the requests. Build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard")
+		return errors.New("schild: this build has no module schild.limits, and it is required: nothing would check the requests. Build it with github.com/deutschland-schild/schild/gateway/caddyplugin/standard")
 	}
 	return nil
 }

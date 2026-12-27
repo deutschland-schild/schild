@@ -118,7 +118,7 @@ func genWaitingPage(g *gen) {
 	ok("panic-unchanged", "D37: a recovered panic keeps its answer (with incident number for the operator).", m, unchanged)
 	m = in("waf_busy", "GET", nav(""), 0)
 	m["enabled"] = false
-	ok("disabled-unchanged", "D37: hot_path.waiting_page false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
+	ok("disabled-unchanged", "D37: limits.waiting_page false: the answer before D37 (block page or problem by Accept, Retry-After 5).", m, unchanged)
 
 	// Accept-Language -> language.
 	lang := func(name, desc, al, want string) {

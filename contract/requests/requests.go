@@ -221,8 +221,8 @@ type RangeInfo struct {
 
 // VerificationSettings are the bots switches as running.
 type VerificationSettings struct {
-	Ranges      bool `json:"ranges"`
-	FCrDNS      bool `json:"fcrdns"`
+	Ranges     bool `json:"ranges"`
+	FCrDNS     bool `json:"fcrdns"`
 	AutoUpdate bool `json:"auto_update"`
 }
 

@@ -9,7 +9,7 @@ import type { WebsiteHandlerTools } from './websites'
 import { http, HttpResponse } from 'msw'
 
 export interface AgentApiMock {
-  /** agentapi.enabled of the configuration (on by default, D103). */
+  /** agent_api.enabled of the configuration (on by default, D103). */
   configEnabled: boolean
   /** What the dashboard set; null while the configuration decides. */
   override: { enabled: boolean, updated_at: string, actor: string } | null
@@ -70,7 +70,7 @@ export function agentApiHandlers(t: WebsiteHandlerTools): HttpHandler[] {
         return problem(400, 'invalid', 'Entweder enabled oder reset: true.', [{ pointer: '/enabled', detail: 'genau eines von enabled und reset' }])
       const m = mock()
       if (body.enabled === true && !m.configEnabled)
-        return problem(409, 'config_limit', 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agentapi) und lässt sich nur dort wieder einschalten.')
+        return problem(409, 'config_limit', 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agent_api) und lässt sich nur dort wieder einschalten.')
       const next = reset ? m.configEnabled : body.enabled as boolean
       const was = effective(m)
       if (next && !was && m.portBusy)
@@ -83,7 +83,7 @@ export function agentApiHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       const m = mock()
       const token = new URL(request.url).searchParams.get('token')
       if (token && !m.tokens.some(x => x.id === token)) return problem(404, 'not_found', 'Token nicht gefunden')
-      return json({ enabled: effective(m), log_days: 30, tokens: m.tokens, items: [], next_cursor: null })
+      return json({ enabled: effective(m), keep_log_days: 30, tokens: m.tokens, items: [], next_cursor: null })
     })),
   ]
 }

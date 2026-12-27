@@ -10,10 +10,10 @@ def schild_option(gateway, modules):
 
 
 # What stands behind the name of a block, and which blocks are off without a word.
-_ARGUMENTS = {"dashboard": ["listen"], "agentapi": ["listen"], "integrationapi": ["listen"], "metrics": ["listen"],
+_ARGUMENTS = {"dashboard": ["listen"], "agent_api": ["listen"], "integration_api": ["listen"], "metrics": ["listen"],
               "cluster": ["listen"], "agents": ["listen"], "otlp": ["endpoint"], "nats": ["urls"],
               "tls": ["cert_file", "key_file"], "key": ["keyid"], "entry": ["address"]}
-_OFF_BY_DEFAULT = ("integrationapi", "cluster", "agents", "otlp", "nats")
+_OFF_BY_DEFAULT = ("integration_api", "cluster", "agents", "otlp", "nats")
 _ONE_OF = {"keys": "key", "entries": "entry"}
 
 
@@ -65,7 +65,7 @@ def old_schild_yaml(gateway, modules, site):
         elif name == "bots":
             old["bots"] = {"ranges_fetch": settings["auto_update"]}
         else:
-            old[{"agentapi": "agent_api", "waf": "rules"}.get(name, name)] = settings
+            old[{"server_check": "host_check", "waf": "rules"}.get(name, name)] = settings
     old["listen"] = listen
     return json.dumps(old, indent=2) + "\n"
 

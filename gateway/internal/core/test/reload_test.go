@@ -32,7 +32,7 @@ func TestReloadOfSettings(t *testing.T) {
 	store, gate, counters := apptest.DatabaseOf(h.Gateway), apptest.GateOf(h.Gateway), apptest.BehaviourOf(h.Gateway).Engine.EngineState
 
 	settings := h.AllModuleSettings()
-	settings["hot_path"] = `{"waiting_page": false}`
+	settings["limits"] = `{"waiting_page": false}`
 	settings["storage"] = `{"max_size": 314572800}`
 	settings["allowlist"] = strings.Replace(settings["allowlist"], "192.0.2.10", "192.0.2.77", 1)
 	settings["behaviour"] = `{"rate_limits": [{"id": "shop-search", "route": "/suche", "limit": 5, "window": "1m", "mode": "detect"}]}`
@@ -74,7 +74,7 @@ func TestConfigVersionOfAReload(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	before := apptest.ConfigHashOf(h.Gateway)
 	settings := h.AllModuleSettings()
-	settings["hot_path"] = `{"waiting_page": false}`
+	settings["limits"] = `{"waiting_page": false}`
 	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatal(err)
@@ -105,13 +105,13 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	// A module has such settings as well.
 	settings := h.AllModuleSettings()
 	settings["storage"] = `{"keep_raw_ips": "3d", "max_size": 314572800}`
-	settings["hot_path"] = `{"waiting_page": false, "connections": {"max_open": 9000}}`
+	settings["limits"] = `{"waiting_page": false, "connections": {"max_open": 9000}}`
 	_, err = h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
-	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"hot_path.connections.max_open", "storage.keep_raw_ips"}) {
+	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"limits.connections.max_open", "storage.keep_raw_ips"}) {
 		t.Fatalf("err %v", err)
 	}
 	// A default written out is no change.
-	settings["hot_path"], settings["storage"] = `{"waiting_page": false, "expose_server_headers": true}`, `{"max_size": 314572800}`
+	settings["limits"], settings["storage"] = `{"waiting_page": false, "expose_server_headers": true}`, `{"max_size": 314572800}`
 	change, err := h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
 	if err != nil {
 		t.Fatalf("a default written out: %v", err)

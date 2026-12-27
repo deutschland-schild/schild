@@ -203,7 +203,7 @@ export interface paths {
         };
         /** D103: the switch of the agent API - whether it is on, where the value comes from (the dashboard or the configuration), the address of its listener, whether the listener is open, and how many tokens are valid. */
         get: operations["getAgentAPI"];
-        /** D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored in schild.db and holds until it is reset. agentapi off in the configuration is final: switching on against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener opens or closes, and calls in flight end. No password: every call of the agent API still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from getting blocks; the blocks it holds end by their own timeout. 409 `conflict`: the listener did not open (the port is in use, or the address names every interface outside a container); the switch stays as it was. */
+        /** D103: switch the agent API on or off, or give the switch back to the configuration (reset). The value is stored in schild.db and holds until it is reset. agent_api off in the configuration is final: switching on against it answers 409 `config_limit`. In force before the answer returns, without a restart: the listener opens or closes, and calls in flight end. No password: every call of the agent API still needs a token, and tokens are created on the host only. Off also stops `schild firewall run` from getting blocks; the blocks it holds end by their own timeout. 409 `conflict`: the listener did not open (the port is in use, or the address names every interface outside a container); the switch stays as it was. */
         put: operations["setAgentAPI"];
         post?: never;
         delete?: never;
@@ -219,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The agent API call log, read-only - every token (id, label, scope, created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest first (token id, operation or MCP tool, status, rows, bytes), kept agentapi.keep_log. Index range on the call time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API off and no tokens: enabled false with empty lists. */
+        /** The agent API call log, read-only - every token (id, label, scope, created, expiry, revoked, last use; never the token or its hash) and the calls with time in [from, to), newest first (token id, operation or MCP tool, status, rows, bytes), kept agent_api.keep_log. Index range on the call time. Nothing here creates, changes or revokes a token: that stays `schild token` on the host. The agent API off and no tokens: enabled false with empty lists. */
         get: operations["listAgentCalls"];
         put?: never;
         post?: never;
@@ -2203,7 +2203,7 @@ export interface components {
             accepted: components["schemas"]["AcceptedFinding"][];
             /** @description The newest host report exactly as stored (schild.host_report/0.1); null before the first report. */
             report: components["schemas"]["host-report.schema"] | null;
-            /** @description Kept reports, newest first (servercheck.keep_reports). The newest is `report`. */
+            /** @description Kept reports, newest first (server_check.keep_reports). The newest is `report`. */
             history: components["schemas"]["HostReportRef"][];
             /** @description Newest delivery of this agent the gateway rejected (contract code). */
             last_rejected?: {
@@ -2262,7 +2262,7 @@ export interface components {
             fingerprint: components["schemas"]["sha256"];
             status: components["schemas"]["AgentStatus"];
             /**
-             * @description code: one-time enrolment code; config: servercheck.agents.keys in the configuration.
+             * @description code: one-time enrolment code; config: server_check.agents.keys in the configuration.
              * @enum {string}
              */
             source: "code" | "config";
@@ -2279,7 +2279,7 @@ export interface components {
         EnrolmentInput: {
             /** @description Shown with the agent once it enrols. */
             label?: string;
-            /** @description Defaults to servercheck.agents.enrolment_code_minutes. */
+            /** @description Defaults to server_check.agents.enrolment_code_lifetime. */
             ttl_minutes?: number;
         };
         Enrolment: {
@@ -3854,16 +3854,16 @@ export interface components {
         };
         /** @description D103, the switch of the agent API. */
         AgentAPISwitch: {
-            /** @description What holds: false when the configuration says agentapi off, else the value set in the dashboard, else true. */
+            /** @description What holds: false when the configuration says agent_api off, else the value set in the dashboard, else true. */
             enabled: boolean;
-            /** @description What the configuration says (on by default, agentapi off), what a reset gives back. false: nothing can be switched in the dashboard. */
+            /** @description What the configuration says (on by default, agent_api off), what a reset gives back. false: nothing can be switched in the dashboard. */
             config_enabled: boolean;
             /**
              * @description config: the configuration or its default decides, always so with config_enabled false. dashboard: the switch was set here.
              * @enum {string}
              */
             source: "config" | "dashboard";
-            /** @description agentapi.listen, e.g. 127.0.0.1:8789. */
+            /** @description agent_api.listen, e.g. 127.0.0.1:8789. */
             listen: string;
             /** @description The listener is open. false with enabled true: it did not open (error), or this process serves no listeners. */
             listening: boolean;
@@ -3894,7 +3894,7 @@ export interface components {
         AgentCallLog: {
             /** @description The agent API is on (AgentAPISwitch.enabled). */
             enabled: boolean;
-            log_days: number;
+            keep_log_days: number;
             tokens: components["schemas"]["AgentTokenInfo"][];
             items: components["schemas"]["AgentCall"][];
             next_cursor: string | null;

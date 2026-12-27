@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/schema"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
@@ -50,14 +50,14 @@ func syncFirewall(t *testing.T, h *apptest.Harness, tok string, req firewall.Syn
 	r.Header.Set("Authorization", "Bearer "+tok)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	h.Module[*agentapitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
+	h.Module[*agent_apitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	var ans firewall.SyncResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &ans)
 	return w.Code, ans
 }
 
 // manyAgentCalls are the module settings for a test that calls the agent API often.
-var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute_per_token": 600}`}
+var manyAgentCalls = map[string]string{"agent_api": `{"requests_per_minute_per_token": 600}`}
 
 // FEAT-10: every block that runs is in the list and in the answer for the
 // firewall; the list says what the firewall applied.
@@ -86,7 +86,7 @@ func TestBlocksListAndFirewallSync(t *testing.T) {
 	}
 	// The firewall applied that revision: banned. The call waits for a change
 	// and comes back with the same revision after its wait.
-	h.Module[*agentapitest.AgentAPIService]().Firewall.Wait = 200 * time.Millisecond
+	h.Module[*agent_apitest.AgentAPIService]().Firewall.Wait = 200 * time.Millisecond
 	start := time.Now()
 	code, again := syncFirewall(t, h, tok, firewall.SyncRequest{Applied: ans.Revision, Held: 2, Table: firewall.Table, Version: "test"})
 	if code != 200 || again.Revision != ans.Revision || time.Since(start) < 150*time.Millisecond {
@@ -113,7 +113,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 		r.Host = agentListen
 		r.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
-		h.Module[*agentapitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
+		h.Module[*agent_apitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 		if w.Code != 403 {
 			t.Errorf("%s with firewall:sync: %d", path, w.Code)
 		}
@@ -133,7 +133,7 @@ func TestFirewallScopeIsNarrow(t *testing.T) {
 // list and the next answer to the firewall, at once.
 func TestUnblockTakesTheBlockOutOfTheFirewall(t *testing.T) {
 	h := apptest.New(t, apptest.Options{Mode: "review", ModuleSettings: map[string]string{
-		"agentapi":  manyAgentCalls["agentapi"],
+		"agent_api": manyAgentCalls["agent_api"],
 		"behaviour": `{"presets": ["wordpress"], "scenarios": {"login_bruteforce": {"mode": "block"}}}`,
 	}})
 	h.Login()

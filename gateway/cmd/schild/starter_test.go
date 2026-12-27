@@ -37,7 +37,7 @@ func TestServerCheckIsOnAfterInit(t *testing.T) {
 	if err := json.Unmarshal(b, &adapted); err != nil {
 		t.Fatal(err)
 	}
-	if _, listed := adapted.Apps.Schild.Modules["servercheck"]; !listed {
+	if _, listed := adapted.Apps.Schild.Modules["server_check"]; !listed {
 		t.Errorf("no server check after schild init: %s", b)
 	}
 }

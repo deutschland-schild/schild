@@ -10,7 +10,7 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -44,7 +44,7 @@ func TestGatewayWithoutMonitoring(t *testing.T) {
 			r.Host = apptest.AgentListen
 			r.Header.Set("Authorization", "Bearer "+tok)
 			w := httptest.NewRecorder()
-			h.Module[*agentapitest.AgentAPIService]().Handler(apptest.AgentListen).ServeHTTP(w, r)
+			h.Module[*agent_apitest.AgentAPIService]().Handler(apptest.AgentListen).ServeHTTP(w, r)
 			if status != http.StatusConflict || !strings.Contains(string(body), code) || w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), code) {
 				t.Errorf("%s: %s: dashboard %d %s, agent API %d %s, want 409 %s", name, path, status, body, w.Code, w.Body, code)
 			}

@@ -18,7 +18,7 @@ export const AGENT_API_COPY = {
   switchOffLabel: 'Agent-API ausschalten',
   offText: 'Die Agent-API ist aus. Schild nimmt keine Aufrufe von Agenten an, auch nicht mit Token.',
   notOpenText: 'Die Agent-API ist eingeschaltet, aber ihr Listener ist nicht offen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt.',
-  lockedText: 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agentapi). Einschalten kannst du sie nur dort, danach lädst du Schild neu.',
+  lockedText: 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agent_api). Einschalten kannst du sie nur dort, danach lädst du Schild neu.',
   withoutToken: 'Ohne Token lehnt Schild jeden Aufruf ab.',
   confirmTitle: 'Agent-API ausschalten?',
   confirmText: 'Der Firewall-Container holt seine Sperren über die Agent-API. Ist sie aus, kommen keine neuen Sperren mehr in der Firewall an. Die laufenden enden von selbst.',

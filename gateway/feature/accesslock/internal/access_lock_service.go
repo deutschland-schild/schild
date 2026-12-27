@@ -21,7 +21,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	event_log "github.com/deutschland-schild/schild/gateway/feature/events"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
@@ -323,12 +323,12 @@ func auditedMaintenance(maintenance *StoredMaintenance) map[string]any {
 }
 
 var (
-	_ modules.SchildService                       = (*AccessLockService)(nil)
-	_ modules.ConnectsToOthers                    = (*AccessLockService)(nil)
-	_ modules.LoadsStoredState                    = (*AccessLockService)(nil)
-	_ modules.PausesChangesDuringReload           = (*AccessLockService)(nil)
-	_ accesslock.CalledFromHotPath                = (*AccessLockService)(nil)
-	_ dashboard.ProvidesDashboardEndpoints        = (*AccessLockService)(nil)
-	_ integrationapi.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
-	_ cluster.ProvidesSharedValues                = (*AccessLockService)(nil)
+	_ modules.SchildService                        = (*AccessLockService)(nil)
+	_ modules.ConnectsToOthers                     = (*AccessLockService)(nil)
+	_ modules.LoadsStoredState                     = (*AccessLockService)(nil)
+	_ modules.PausesChangesDuringReload            = (*AccessLockService)(nil)
+	_ accesslock.CalledFromHotPath                 = (*AccessLockService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints         = (*AccessLockService)(nil)
+	_ integration_api.ProvidesIntegrationEndpoints = (*AccessLockService)(nil)
+	_ cluster.ProvidesSharedValues                 = (*AccessLockService)(nil)
 )

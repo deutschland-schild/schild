@@ -75,7 +75,7 @@ const settingsFile = ".settings.json"
 // whether it is in force.
 func withoutWaitingPage(t *testing.T, dir string) {
 	t.Helper()
-	settingsAt(t, dir, "hot_path", `{"waiting_page": false}`)
+	settingsAt(t, dir, "limits", `{"waiting_page": false}`)
 }
 
 // settingsOf are the settings of the modules in dir (settingsAt), by their name. The agent
@@ -83,8 +83,8 @@ func withoutWaitingPage(t *testing.T, dir string) {
 func settingsOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	settings := map[string]string{
-		"waf":      `{"eval_timeout": "5s"}`, // a busy machine
-		"agentapi": fmt.Sprintf(`{"listen": %q}`, agentAddr(t, dir)),
+		"waf":       `{"eval_timeout": "5s"}`, // a busy machine
+		"agent_api": fmt.Sprintf(`{"listen": %q}`, agentAddr(t, dir)),
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*"+settingsFile))
 	if err != nil {

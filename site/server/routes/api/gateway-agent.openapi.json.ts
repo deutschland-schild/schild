@@ -11,5 +11,5 @@ export default defineEventHandler(() => {
   // "see repository" without a link says nothing on the website.
   delete doc.info.license
   doc.info.title = 'Schild Gateway API'
-  return { ...doc, servers: [{ url: AGENT_API_SERVER, description: 'Your gateway, on the server itself (listen of the module agentapi)' }] }
+  return { ...doc, servers: [{ url: AGENT_API_SERVER, description: 'Your gateway, on the server itself (listen of the module agent_api)' }] }
 })

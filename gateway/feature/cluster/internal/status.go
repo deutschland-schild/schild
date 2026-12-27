@@ -101,7 +101,7 @@ var notComparedSettings = []string{"node_name", "data_dir", "health",
 
 // notComparedModules are the modules whose settings the nodes of a group do not compare: they
 // open a listener or do work for one node only.
-var notComparedModules = []string{"agentapi", "audit_log", "dashboard", "export", "integrationapi", "servercheck"}
+var notComparedModules = []string{"agent_api", "audit_log", "dashboard", "export", "integration_api", "server_check"}
 
 // groupConfigVersion is the config version a node tells its group: SHA-256 over the settings of
 // the gateway and its modules (SchildCore.SettingsJSON) without notComparedSettings and

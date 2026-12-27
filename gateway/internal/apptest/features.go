@@ -12,7 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/accesslocktest"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
 	"github.com/deutschland-schild/schild/gateway/feature/crawlers/crawlerstest"
@@ -60,7 +60,7 @@ func ConfigHashOf(gw *core.Gateway) string {
 	if rules, ok := moduleOf[waf.Rules](gw); ok {
 		local = rules.LocalRulesText()
 	}
-	return agentapitest.AgentConfigVersion(gw.Core().SettingsJSON(), local)
+	return agent_apitest.AgentConfigVersion(gw.Core().SettingsJSON(), local)
 }
 
 // SettingsDropped: settings stored by the dashboard were not applied at the start, and have

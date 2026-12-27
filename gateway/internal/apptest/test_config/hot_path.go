@@ -5,10 +5,10 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 )
 
-// testHotPath stands in for the module schild.hot_path.
+// testHotPath stands in for the module schild.limits.
 type testHotPath struct{ hot_path.HotPath }
 
-// HotPath is the module schild.hot_path for others: it is ready, and no request comes.
+// HotPath is the module schild.limits for others: it is ready, and no request comes.
 func HotPath() modules.SchildService { return testHotPath{} }
 
 func (testHotPath) Ready() bool { return true }

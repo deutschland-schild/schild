@@ -17,7 +17,7 @@ import (
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
 	"github.com/deutschland-schild/schild/contract/integration"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api/integration_apitest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/api_clients"
 	"github.com/deutschland-schild/schild/gateway/internal/core/host_commands"
@@ -97,17 +97,17 @@ func TestIntegrationAPIWithoutTheDashboard(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{Without: noDashboard, ModuleSettings: api_clients.IntegrationAPIOn("127.0.0.1:8792")})
 	server := httptest.NewUnstartedServer(nil)
-	server.Config.Handler = h.Module[*integrationapitest.IntegrationAPIService]().Handler(server.Listener.Addr().String())
+	server.Config.Handler = h.Module[*integration_apitest.IntegrationAPIService]().Handler(server.Listener.Addr().String())
 	server.Start()
 	defer server.Close()
 	p := &api_clients.Portal{T: t, Base: server.URL + integration.Prefix, Called: map[string]bool{}}
 	website := h.Gateway.Websites().Websites[0].ID
 	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{website}, integration.CapTrafficRead)
 	session := p.Session(key, website, "u-anna", integration.CapTrafficRead)
-	if b := p.Ok(integrationapitest.OperationGetWebsite, http.StatusNotFound, "GET", "/website", session, nil); !strings.Contains(b, "built without the dashboard") {
+	if b := p.Ok(integration_apitest.OperationGetWebsite, http.StatusNotFound, "GET", "/website", session, nil); !strings.Contains(b, "built without the dashboard") {
 		t.Errorf("getWebsite: %s", b)
 	}
-	p.Ok(integrationapitest.OperationGetReport, http.StatusOK, "GET", "/report?"+apptest.Last5m(), session, nil)
+	p.Ok(integration_apitest.OperationGetReport, http.StatusOK, "GET", "/report?"+apptest.Last5m(), session, nil)
 }
 
 // Switched off, nobody listens, and the agent API still has the

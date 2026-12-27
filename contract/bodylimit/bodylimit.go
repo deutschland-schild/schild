@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
-// Defaults of the settings hot_path.body and hot_path.raw_body_limit.
+// Defaults of the settings limits.body and limits.raw_body_limit.
 const (
 	DefaultMaxPerClient     = 8
 	DefaultMaxPerNetwork    = 32
@@ -87,7 +87,7 @@ const (
 	WaitingSendBytes       = int64(384) << 10
 )
 
-// hot_path.body.max_waiting_size when the config does not set it: 1/WaitingShare
+// limits.body.max_waiting_size when the config does not set it: 1/WaitingShare
 // of the memory, between MinWaitingBytes and MaxWaitingBytes;
 // FallbackWaitingBytes when the memory is unknown.
 const (
@@ -97,7 +97,7 @@ const (
 	FallbackWaitingBytes = int64(256) << 20
 )
 
-// hot_path.requests.max_waiting when the config does not set it: a quarter of the
+// limits.requests.max_waiting when the config does not set it: a quarter of the
 // memory in units of WaitingOverheadBytes, between MinWaitingRequests and
 // MaxWaitingRequests; FallbackWaitingRequests when the memory is unknown. A
 // quarter, not half, since D60: the connections of D46 take the other quarter of
@@ -109,7 +109,7 @@ const (
 	FallbackWaitingRequests = 4096
 )
 
-// hot_path.connections.max_open when the config does not set it: a quarter of the
+// limits.connections.max_open when the config does not set it: a quarter of the
 // memory in units of ConnBytes, between MinConns and MaxConns; FallbackConns when
 // the memory is unknown (D46, a quarter since D60). ConnBytes is a unit, no bound: an HTTP/2 connection with
 // TLS costs about 50 KiB with the collector at its limit and about 80 KiB with room
@@ -552,45 +552,45 @@ func refused(code, scope string) Decision {
 	return Decision{Code: &code, Status: &status, Scope: &scope, Class: &class, FailClosed: &busy}
 }
 
-// CheckRequests is the semantic check of hot_path.requests: the limits nest. max 0:
+// CheckRequests is the semantic check of limits.requests: the limits nest. max 0:
 // derived. It returns "" or the problem.
 func CheckRequests(perClient, perNetwork, maxWaiting int) string {
 	switch {
 	case perClient > perNetwork:
-		return "hot_path.requests.max_waiting_per_client above max_waiting_per_network"
+		return "limits.requests.max_waiting_per_client above max_waiting_per_network"
 	case maxWaiting != 0 && perNetwork > maxWaiting:
-		return "hot_path.requests.max_waiting_per_network above max_waiting"
+		return "limits.requests.max_waiting_per_network above max_waiting"
 	}
 	return ""
 }
 
-// CheckConnections is the semantic check of hot_path.connections: the limits nest.
+// CheckConnections is the semantic check of limits.connections: the limits nest.
 // maxOpen 0: derived. It returns "" or the problem.
 func CheckConnections(perClient, perNetwork, maxOpen int) string {
 	switch {
 	case perClient > perNetwork:
-		return "hot_path.connections.max_per_client above max_per_network"
+		return "limits.connections.max_per_client above max_per_network"
 	case maxOpen != 0 && perNetwork > maxOpen:
-		return "hot_path.connections.max_per_network above max_open"
+		return "limits.connections.max_per_network above max_open"
 	}
 	return ""
 }
 
-// CheckConfig is the semantic check of hot_path.body: the limits nest, and one
+// CheckConfig is the semantic check of limits.body: the limits nest, and one
 // multipart body of the largest size fits max_in_flight_size. maxInFlight and
 // maxWaiting 0: derived. It returns "" or the problem.
 func CheckConfig(perClient, perNetwork, maxInFlight int, maxBytes, bodyLimit, waitClient, waitNetwork, maxWaiting int64) string {
 	switch {
 	case waitClient > waitNetwork:
-		return "hot_path.body.max_waiting_size_per_client above max_waiting_size_per_network"
+		return "limits.body.max_waiting_size_per_client above max_waiting_size_per_network"
 	case maxWaiting != 0 && waitNetwork > maxWaiting:
-		return "hot_path.body.max_waiting_size_per_network above max_waiting_size"
+		return "limits.body.max_waiting_size_per_network above max_waiting_size"
 	case perClient > perNetwork:
-		return "hot_path.body.max_per_client above max_per_network"
+		return "limits.body.max_per_client above max_per_network"
 	case maxInFlight != 0 && perNetwork > maxInFlight:
-		return "hot_path.body.max_per_network above max_in_flight"
+		return "limits.body.max_per_network above max_in_flight"
 	case maxBytes < bodyLimit*MultipartWeight:
-		return "hot_path.body.max_in_flight_size below twice request_body_limit"
+		return "limits.body.max_in_flight_size below twice request_body_limit"
 	}
 	return ""
 }

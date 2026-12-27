@@ -27,6 +27,8 @@
 // hard_limits says what no request may be over, with rules or without. waf reads a body
 // within them, and `schild logcheck` checks old access logs against them.
 //
+// The Caddy module is called schild.limits, because the limits are what an operator sets in it.
+//
 // In a Caddyfile the directive schild puts a site behind the checks:
 //
 //	shop.example {

@@ -15,7 +15,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
@@ -38,7 +38,7 @@ func (g *GroupNode) AgentCall(t *testing.T, method, path, body string) *httptest
 	r.Header.Set("Authorization", "Bearer "+tok)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	g.H.Module[*agentapitest.AgentAPIService]().Handler(apptest.AgentListen).ServeHTTP(w, r)
+	g.H.Module[*agent_apitest.AgentAPIService]().Handler(apptest.AgentListen).ServeHTTP(w, r)
 	return w
 }
 

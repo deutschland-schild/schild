@@ -24,7 +24,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/routes"
 	_ "github.com/deutschland-schild/schild/gateway/feature/accesslock/caddymodule" // the module schild.accesslock
-	_ "github.com/deutschland-schild/schild/gateway/feature/agentapi/caddymodule"   // the module schild.agentapi
+	_ "github.com/deutschland-schild/schild/gateway/feature/agent_api/caddymodule"  // the module schild.agent_api
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	_ "github.com/deutschland-schild/schild/gateway/feature/audit_log/caddymodule" // the module schild.audit_log
 	_ "github.com/deutschland-schild/schild/gateway/feature/behaviour/caddymodule" // the module schild.behaviour

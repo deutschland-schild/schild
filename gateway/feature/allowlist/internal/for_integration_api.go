@@ -11,7 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 )
 
 // PortalAllowlistEntry is an own IP of a website as the integration API shows it.
@@ -34,23 +34,23 @@ type portalAllowlist struct {
 	Max   int                    `json:"max"`
 }
 
-func (s *AllowlistService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return []integrationapi.Endpoint{
+func (s *AllowlistService) IntegrationEndpoints() []integration_api.Endpoint {
+	return []integration_api.Endpoint{
 		{Method: "GET", Path: "/allowlist", Operation: "listAllowlist", Capability: contract.CapAllowlistWrite, Handler: s.listForPortal},
 		{Method: "POST", Path: "/allowlist", Operation: "createAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.add", Handler: s.addForPortal},
 		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "removeAllowlistEntry", Capability: contract.CapAllowlistWrite, Change: "allowlist.remove", Handler: s.removeForPortal},
 	}
 }
 
-func (s *AllowlistService) listForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *AllowlistService) listForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	list := portalAllowlist{Items: []PortalAllowlistEntry{}, Max: contract.MaxAllowlistPerWebsite}
 	for _, entry := range s.EntriesOfWebsite(r.Context(), c.Website) {
 		list.Items = append(list.Items, portalEntryOf(entry))
 	}
-	integrationapi.WriteJSON(w, list)
+	integration_api.WriteJSON(w, list)
 }
 
-func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	var req struct {
 		IP      string `json:"ip"`
 		CIDR    string `json:"cidr"`
@@ -58,7 +58,7 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 		Label   string `json:"label"`
 		Expires string `json:"expires"`
 	}
-	if !integrationapi.ReadBody(w, r, &req) {
+	if !integration_api.ReadBody(w, r, &req) {
 		return
 	}
 	expires, err := allow.ParseExpiry(cmp.Or(strings.TrimSpace(req.Expires), "never"))
@@ -68,7 +68,7 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 		refusal = expiryRefused
 	}
 	if refusal != "" {
-		integrationapi.Problem(w, http.StatusBadRequest, "invalid", refusal)
+		integration_api.Problem(w, http.StatusBadRequest, "invalid", refusal)
 		return
 	}
 	if !c.CountChange() {
@@ -76,21 +76,21 @@ func (s *AllowlistService) addForPortal(w http.ResponseWriter, r *http.Request, 
 	}
 	added, err := s.AddToWebsite(r.Context(), entry)
 	if errors.Is(err, errWebsiteAllowlistFull) {
-		integrationapi.Problem(w, http.StatusConflict, contract.CodeAllowlistCap, "This website already holds the maximum of 50 own IPs.")
+		integration_api.Problem(w, http.StatusConflict, contract.CodeAllowlistCap, "This website already holds the maximum of 50 own IPs.")
 		return
 	}
 	if err != nil {
-		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not store own IP entry.")
+		integration_api.Problem(w, http.StatusInternalServerError, "internal", "Could not store own IP entry.")
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
-	integrationapi.WriteJSON(w, portalEntryOf(added))
+	integration_api.WriteJSON(w, portalEntryOf(added))
 }
 
-func (s *AllowlistService) removeForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (s *AllowlistService) removeForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 64 {
-		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
+		integration_api.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
 		return
 	}
 	if !c.CountChange() {
@@ -99,11 +99,11 @@ func (s *AllowlistService) removeForPortal(w http.ResponseWriter, r *http.Reques
 	removal, err := s.RemoveFromWebsite(r.Context(), c.Website, id)
 	switch {
 	case err != nil:
-		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove own IP entry.")
+		integration_api.Problem(w, http.StatusInternalServerError, "internal", "Could not remove own IP entry.")
 	case removal == contract.NotFound:
-		integrationapi.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
+		integration_api.Problem(w, http.StatusNotFound, "not_found", "No such own IP entry for this website.")
 	case removal == contract.NotOwn:
-		integrationapi.Problem(w, http.StatusConflict, contract.CodeNotOwn, "Only own IP entries set through this API can be removed here.")
+		integration_api.Problem(w, http.StatusConflict, contract.CodeNotOwn, "Only own IP entries set through this API can be removed here.")
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

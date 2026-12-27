@@ -11,7 +11,7 @@ info:
 
     ## Access
 
-    The API has its own listener (`integrationapi <listen>` in the Caddyfile, default 127.0.0.1:8790),
+    The API has its own listener (`integration_api <listen>` in the Caddyfile, default 127.0.0.1:8790),
     off until that block is there. It listens on loopback or on a private address; on a private address
     it needs `tls`. It is never reachable through the public web ports.
 

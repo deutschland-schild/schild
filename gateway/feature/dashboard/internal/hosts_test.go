@@ -16,25 +16,25 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 	"github.com/deutschland-schild/schild/contract/keys"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check/server_checktest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
 const canaryHost = "canary-7f3a9.example"
 
 // serverCheck is the server check of a gateway.
-func serverCheck(h *apptest.Harness) *serverchecktest.ServerCheckService {
-	return h.Module[*serverchecktest.ServerCheckService]()
+func serverCheck(h *apptest.Harness) *server_checktest.ServerCheckService {
+	return h.Module[*server_checktest.ServerCheckService]()
 }
 
 // serverCheckOn are module settings with the reports in dir, serverCheckWithAgents with
 // the agent listener too.
 func serverCheckOn(dir string) map[string]string {
-	return map[string]string{"servercheck": fmt.Sprintf(`{"report_dir": %q}`, dir)}
+	return map[string]string{"server_check": fmt.Sprintf(`{"report_dir": %q}`, dir)}
 }
 
 func serverCheckWithAgents(dir, listen string) map[string]string {
-	return map[string]string{"servercheck": fmt.Sprintf(`{"report_dir": %q, "agents": {"enabled": true, "listen": %q}}`, dir, listen)}
+	return map[string]string{"server_check": fmt.Sprintf(`{"report_dir": %q, "agents": {"enabled": true, "listen": %q}}`, dir, listen)}
 }
 
 // TestServerSection: the v0.3 dashboard operations against a running
@@ -43,9 +43,9 @@ func serverCheckWithAgents(dir, listen string) map[string]string {
 func TestServerSection(t *testing.T) {
 	reports := t.TempDir()
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + serverchecktest.AllowAgentsEnv + ", which release builds ignore (D77)")
+		t.Skip("app servers with schild-agent need the test switch " + server_checktest.AllowAgentsEnv + ", which release builds ignore (D77)")
 	}
-	t.Setenv(serverchecktest.AllowAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
+	t.Setenv(server_checktest.AllowAgentsEnv, "1") // agents are not part of the first version (ADR-0012)
 	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckWithAgents(reports, "0.0.0.0:8790")})
 	if !serverCheck(h).Available() {
 		t.Fatal("hosts not set up")
@@ -55,11 +55,11 @@ func TestServerSection(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 
 	// Local report written by `schild check` into the read-only directory.
-	serverchecktest.WriteLocalReport(t, reports, "debian12", now, nil)
+	server_checktest.WriteLocalReport(t, reports, "debian12", now, nil)
 	if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 		t.Fatal(err)
 	}
-	hp := decode[serverchecktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[server_checktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if len(hp.Items) != 1 || hp.Items[0].ID != "local" || hp.Items[0].Status != "findings" {
 		t.Fatalf("%+v", hp)
 	}
@@ -69,7 +69,7 @@ func TestServerSection(t *testing.T) {
 	expect(t, h, "POST", "/hosts/local/check", nil, 503, "Problem")
 
 	// Enrolment code: needs the password again.
-	en := decode[serverchecktest.CheckAgentEnrolment](t, expect(t, h, "POST", "/agents/enrolments", map[string]any{"label": "Datenbank"}, 201, "Enrolment"))
+	en := decode[server_checktest.CheckAgentEnrolment](t, expect(t, h, "POST", "/agents/enrolments", map[string]any{"label": "Datenbank"}, 201, "Enrolment"))
 
 	if en.GatewayName != "test-node" || !strings.Contains(en.Command, "--gateway-name test-node ") {
 		t.Fatalf("enrolment without the gateway name: %+v", en)
@@ -85,11 +85,11 @@ func TestServerSection(t *testing.T) {
 	srv.StartTLS()
 	defer srv.Close()
 	agDir := filepath.Join(t.TempDir(), "agent")
-	st, err := serverchecktest.Enrol(ctx, serverchecktest.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
+	st, err := server_checktest.Enrol(ctx, server_checktest.EnrolOptions{Dir: agDir, GatewayURL: srv.URL, GatewayName: en.GatewayName, Pin: en.GatewayPin, Code: en.Code, Hostname: canaryHost})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ap := decode[serverchecktest.CheckAgentPage](t, expect(t, h, "GET", "/agents?status=pending", nil, 200, "AgentPage"))
+	ap := decode[server_checktest.CheckAgentPage](t, expect(t, h, "GET", "/agents?status=pending", nil, 200, "AgentPage"))
 	if len(ap.Items) != 1 || ap.Items[0].Fingerprint != st.Fingerprint {
 		t.Fatalf("%+v", ap)
 	}
@@ -98,11 +98,11 @@ func TestServerSection(t *testing.T) {
 	if p.Code != "fingerprint_mismatch" {
 		t.Fatal(p.Code)
 	}
-	ag := decode[serverchecktest.CheckAgent](t, expect(t, h, "POST", "/agents/"+id+"/confirm", map[string]any{"fingerprint": st.Fingerprint}, 200, "Agent"))
+	ag := decode[server_checktest.CheckAgent](t, expect(t, h, "POST", "/agents/"+id+"/confirm", map[string]any{"fingerprint": st.Fingerprint}, 200, "Agent"))
 	if ag.Status != "enrolled" {
 		t.Fatal(ag.Status)
 	}
-	a := serverchecktest.AgentOf(t, agDir, "rocky9", now)
+	a := server_checktest.AgentOf(t, agDir, "rocky9", now)
 	rep, err := a.Check(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestServerSection(t *testing.T) {
 	if ack, err := a.Deliver(ctx, rep); err != nil || ack.Status != "accepted" {
 		t.Fatalf("%+v %v", ack, err)
 	}
-	hd := decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/"+id, nil, 200, "HostDetail"))
+	hd := decode[server_checktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/"+id, nil, 200, "HostDetail"))
 	if hd.Host.Hostname != canaryHost || hd.Report == nil {
 		t.Fatalf("%+v", hd.Host)
 	}
@@ -120,7 +120,7 @@ func TestServerSection(t *testing.T) {
 	}
 
 	// Revoke: password again.
-	ag = decode[serverchecktest.CheckAgent](t, expect(t, h, "POST", "/agents/"+id+"/revoke", map[string]any{"note": "VM weg"}, 200, "Agent"))
+	ag = decode[server_checktest.CheckAgent](t, expect(t, h, "POST", "/agents/"+id+"/revoke", map[string]any{"note": "VM weg"}, 200, "Agent"))
 	if ag.Status != "revoked" {
 		t.Fatal(ag.Status)
 	}
@@ -139,7 +139,7 @@ func TestServerSection(t *testing.T) {
 func TestServerSectionBeforeTheFirstReport(t *testing.T) {
 	h := apptest.New(t, apptest.Options{ModuleSettings: serverCheckOn(filepath.Join(t.TempDir(), "missing"))})
 	h.Login()
-	hp := decode[serverchecktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[server_checktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if len(hp.Items) != 1 || hp.Items[0].ID != "local" || hp.Items[0].LastReportAt != nil {
 		t.Fatalf("%+v", hp)
 	}
@@ -152,7 +152,7 @@ func TestServerSectionBeforeTheFirstReport(t *testing.T) {
 // TestServerSectionOff: a build without the module has no server check. There is no Server
 // card, and the operations of the section answer 404.
 func TestServerSectionOff(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Without: "schild.servercheck"})
+	h := apptest.New(t, apptest.Options{Without: "schild.server_check"})
 	h.Login()
 	ov := decode[dashboard.Overview](t, expect(t, h, "GET", "/overview", nil, 200, "Overview"))
 	if ov.Servers != nil {
@@ -175,13 +175,13 @@ func TestAcceptedFindings(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	write := func(at time.Time, change func(*hc.Report)) {
 		t.Helper()
-		serverchecktest.WriteLocalReport(t, reports, "debian12", at, change)
+		server_checktest.WriteLocalReport(t, reports, "debian12", at, change)
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
 	write(now.Add(-2*time.Hour), nil)
-	before := decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	before := decode[server_checktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	var rep hc.Report
 	if err := json.Unmarshal(before.Report, &rep); err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestAcceptedFindings(t *testing.T) {
 	expect(t, h, "POST", "/hosts/local/findings/reopen", body(map[string]any{"note": "x"}), 400, "Problem")
 	expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 404, "Problem")
 
-	d := decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(map[string]any{"note": "Firewall davor"}), 200, "HostDetail"))
+	d := decode[server_checktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(map[string]any{"note": "Firewall davor"}), 200, "HostDetail"))
 	if d.Host.Accepted != 1 || d.Host.Counts.Medium != before.Host.Counts.Medium-1 || d.History[0].Counts != d.Host.Counts {
 		t.Fatalf("after accept: %+v history %+v", d.Host, d.History[0])
 	}
@@ -229,7 +229,7 @@ func TestAcceptedFindings(t *testing.T) {
 	if !bytes.Equal(d.Report, before.Report) {
 		t.Fatal("accepting must not change the stored report")
 	}
-	hp := decode[serverchecktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
+	hp := decode[server_checktest.CheckedHostPage](t, expect(t, h, "GET", "/hosts", nil, 200, "HostPage"))
 	if hp.Items[0].Accepted != 1 || hp.Items[0].Counts != d.Host.Counts {
 		t.Fatalf("list: %+v", hp.Items[0])
 	}
@@ -240,7 +240,7 @@ func TestAcceptedFindings(t *testing.T) {
 
 	// The next report holds the same finding: still accepted.
 	write(now.Add(-time.Hour), nil)
-	d = decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	d = decode[server_checktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	if d.Host.Accepted != 1 || !d.Accepted[0].Active || len(d.History) != 2 {
 		t.Fatalf("next report: %+v %+v", d.Host, d.Accepted)
 	}
@@ -252,16 +252,16 @@ func TestAcceptedFindings(t *testing.T) {
 			}
 		}
 	})
-	d = decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
+	d = decode[server_checktest.CheckedHostDetail](t, expect(t, h, "GET", "/hosts/local", nil, 200, "HostDetail"))
 	if d.Host.Accepted != 0 || len(d.Accepted) != 1 || d.Accepted[0].Active || d.Host.Counts.High != before.Host.Counts.High+1 {
 		t.Fatalf("higher severity: %+v %+v", d.Host, d.Accepted)
 	}
 	// Accepting again takes the new severity; reopening removes it.
-	d = decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(nil), 200, "HostDetail"))
+	d = decode[server_checktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/accept", body(nil), 200, "HostDetail"))
 	if d.Host.Accepted != 1 || d.Accepted[0].Severity != "high" || d.Accepted[0].Note != nil {
 		t.Fatalf("accepted again: %+v", d.Accepted)
 	}
-	d = decode[serverchecktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 200, "HostDetail"))
+	d = decode[server_checktest.CheckedHostDetail](t, expect(t, h, "POST", "/hosts/local/findings/reopen", body(nil), 200, "HostDetail"))
 	if d.Host.Accepted != 0 || len(d.Accepted) != 0 || d.Host.Counts.High != before.Host.Counts.High+1 {
 		t.Fatalf("reopened: %+v %+v", d.Host, d.Accepted)
 	}

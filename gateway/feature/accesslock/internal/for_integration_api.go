@@ -9,7 +9,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/gateway/feature/accesslock/internal/access_page"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 )
 
 // accessSettings is the answer of getAccess and setAccess.
@@ -36,8 +36,8 @@ type maintenanceSettings struct {
 	Message string `json:"message"`
 }
 
-func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
-	return []integrationapi.Endpoint{
+func (a *AccessLockService) IntegrationEndpoints() []integration_api.Endpoint {
+	return []integration_api.Endpoint{
 		{Method: "GET", Path: "/access", Operation: "getAccess", Capability: contract.CapAccessWrite, Handler: a.getAccessForPortal},
 		{Method: "PUT", Path: "/access", Operation: "setAccess", Capability: contract.CapAccessWrite, Change: "access_lock.set", Handler: a.setAccessForPortal},
 		{Method: "DELETE", Path: "/access", Operation: "removeAccess", Capability: contract.CapAccessWrite, Change: "access_lock.remove", Handler: a.removeAccessForPortal},
@@ -45,11 +45,11 @@ func (a *AccessLockService) IntegrationEndpoints() []integrationapi.Endpoint {
 	}
 }
 
-func (a *AccessLockService) getAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
-	integrationapi.WriteJSON(w, accessSettingsOf(a.Lookup(c.Website), a.MaintenanceOf(c.Website)))
+func (a *AccessLockService) getAccessForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
+	integration_api.WriteJSON(w, accessSettingsOf(a.Lookup(c.Website), a.MaintenanceOf(c.Website)))
 }
 
-func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	var req struct {
 		Scope          string   `json:"scope"`
 		Paths          []string `json:"paths"`
@@ -61,17 +61,17 @@ func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Re
 		Message        string   `json:"message"`
 		Reason         string   `json:"reason"`
 	}
-	if !integrationapi.ReadBody(w, r, &req) {
+	if !integration_api.ReadBody(w, r, &req) {
 		return
 	}
-	if req.Reason != "" && !integrationapi.ReasonOK(req.Reason) {
-		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "reason must be 1 to 300 bytes without control characters.")
+	if req.Reason != "" && !integration_api.ReasonOK(req.Reason) {
+		integration_api.Problem(w, http.StatusBadRequest, "invalid", "reason must be 1 to 300 bytes without control characters.")
 		return
 	}
 	if !c.CountChange() {
 		return
 	}
-	ctx := integrationapi.WithReason(r.Context(), req.Reason)
+	ctx := integration_api.WithReason(r.Context(), req.Reason)
 	protection := access.Protection{
 		Website:     c.Website,
 		Scope:       req.Scope,
@@ -86,58 +86,58 @@ func (a *AccessLockService) setAccessForPortal(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		var fieldError *access.FieldError
 		if errors.As(err, &fieldError) {
-			integrationapi.Problem(w, http.StatusBadRequest, "invalid", fieldError.Error())
+			integration_api.Problem(w, http.StatusBadRequest, "invalid", fieldError.Error())
 			return
 		}
-		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not update access protection.")
+		integration_api.Problem(w, http.StatusInternalServerError, "internal", "Could not update access protection.")
 		return
 	}
-	integrationapi.WriteJSON(w, accessSettingsOf(stored, a.MaintenanceOf(c.Website)))
+	integration_api.WriteJSON(w, accessSettingsOf(stored, a.MaintenanceOf(c.Website)))
 }
 
-func (a *AccessLockService) removeAccessForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) removeAccessForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	if !c.CountChange() {
 		return
 	}
 	if _, err := a.RemoveAccess(r.Context(), c.Website, author.Integration, c.Actor); err != nil {
-		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not remove access protection.")
+		integration_api.Problem(w, http.StatusInternalServerError, "internal", "Could not remove access protection.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *AccessLockService) setMaintenanceForPortal(w http.ResponseWriter, r *http.Request, c integrationapi.Call) {
+func (a *AccessLockService) setMaintenanceForPortal(w http.ResponseWriter, r *http.Request, c integration_api.Call) {
 	var req struct {
 		Enabled bool   `json:"enabled"`
 		Message string `json:"message"`
 		Reason  string `json:"reason"`
 	}
-	if !integrationapi.ReadBody(w, r, &req) {
+	if !integration_api.ReadBody(w, r, &req) {
 		return
 	}
-	if req.Reason != "" && !integrationapi.ReasonOK(req.Reason) {
-		integrationapi.Problem(w, http.StatusBadRequest, "invalid", "reason must be 1 to 300 bytes without control characters.")
+	if req.Reason != "" && !integration_api.ReasonOK(req.Reason) {
+		integration_api.Problem(w, http.StatusBadRequest, "invalid", "reason must be 1 to 300 bytes without control characters.")
 		return
 	}
 	if !c.CountChange() {
 		return
 	}
-	ctx := integrationapi.WithReason(r.Context(), req.Reason)
+	ctx := integration_api.WithReason(r.Context(), req.Reason)
 	maintenance, err := a.SetMaintenance(ctx, c.Website, req.Enabled, req.Message, author.Integration, c.Actor)
 	if err != nil {
 		var fieldError *access.FieldError
 		if errors.As(err, &fieldError) {
-			integrationapi.Problem(w, http.StatusBadRequest, "invalid", fieldError.Error())
+			integration_api.Problem(w, http.StatusBadRequest, "invalid", fieldError.Error())
 			return
 		}
-		integrationapi.Problem(w, http.StatusInternalServerError, "internal", "Could not update maintenance mode.")
+		integration_api.Problem(w, http.StatusInternalServerError, "internal", "Could not update maintenance mode.")
 		return
 	}
 	if maintenance == nil {
-		integrationapi.WriteJSON(w, maintenanceSettings{Enabled: false})
+		integration_api.WriteJSON(w, maintenanceSettings{Enabled: false})
 		return
 	}
-	integrationapi.WriteJSON(w, maintenanceSettings{Enabled: true, Message: contractapi.Sanitize(maintenance.Message, 300)})
+	integration_api.WriteJSON(w, maintenanceSettings{Enabled: true, Message: contractapi.Sanitize(maintenance.Message, 300)})
 }
 
 func accessSettingsOf(stored *access_page.StoredAccessProtection, maintenance *StoredMaintenance) accessSettings {

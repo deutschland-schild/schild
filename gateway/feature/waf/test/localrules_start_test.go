@@ -40,7 +40,7 @@ func TestStartRefusesRulesThatTakeTheBodyAway(t *testing.T) {
 		settings.SetDefaults()
 		gw, err := core.NewGateway(context.Background(), core.Options{Settings: settings, NoListeners: true,
 			Modules: apptest.LoadModulesWith(t,
-				map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory), "schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory),
+				map[string]modules.SchildServiceFactory{"schild.limits": new(hot_path.HotPathServiceFactory), "schild.waf": new(caddymodule.WAFServiceFactory), "schild.behaviour": new(behaviour.BehaviourServiceFactory),
 					"schild.storage": new(storage.StorageServiceFactory)},
 				map[string]string{"waf": fmt.Sprintf(`{"eval_timeout": "5s", "crowdsec": {"auto_update": false}, "local": {"dir": %q}}`, rules)})})
 		if err == nil || !strings.Contains(err.Error(), "not allowed in operator rules") {

@@ -31,7 +31,7 @@ import (
 // the hot path and the storage it serves the website, and nothing inspects the requests.
 // Settings of a module that the build lacks are refused.
 func TestCoreWithWhatItNeedsAlone(t *testing.T) {
-	if ids := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(ids, []string{"schild.hot_path", "schild.storage"}) {
+	if ids := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(ids, []string{"schild.limits", "schild.storage"}) {
 		t.Fatalf("the build has %v, want the hot path and the storage alone", ids)
 	}
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app ok") }))

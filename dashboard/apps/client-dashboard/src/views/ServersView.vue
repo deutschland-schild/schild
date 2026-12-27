@@ -180,7 +180,7 @@ async function doRevoke() {
   }
   catch (err) {
     revokeTarget.value = null
-    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im Caddyfile unter schild, servercheck, agents. Setz dort revoked on.' : errorMessage(err) })
+    toast.error('Zurückziehen hat nicht geklappt', { description: problemOf(err)?.code === 'config_agent' ? 'Dieser Agent steht im Caddyfile unter schild, server_check, agents. Setz dort revoked on.' : errorMessage(err) })
   }
 }
 
@@ -347,7 +347,7 @@ const checkRunning = computed(() => !!checking.value || runCheck.isPending.value
                   {{ a.status === 'pending' ? 'Ablehnen' : 'Zurückziehen' }}
                 </Button>
                 <p v-else-if="a.status !== 'revoked'" class="max-w-56 text-xs text-muted-foreground">
-                  Steht in der Konfiguration (agents.keys beim Modul servercheck). Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
+                  Steht in der Konfiguration (agents.keys beim Modul server_check). Zurückziehen geht dort mit <span class="font-mono">revoked: true</span>.
                 </p>
               </div>
             </li>

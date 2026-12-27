@@ -17,7 +17,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/background_loops"
@@ -246,14 +246,14 @@ func callEvery(ctx context.Context, interval time.Duration, f func()) {
 }
 
 var (
-	_ modules.SchildService                       = (*AllowlistService)(nil)
-	_ modules.LoadsStoredState                    = (*AllowlistService)(nil)
-	_ modules.ConnectsToOthers                    = (*AllowlistService)(nil)
-	_ allowlist.EditsAllowlist                    = (*AllowlistService)(nil)
-	_ allowlist.CalledFromHotPath                 = (*AllowlistService)(nil)
-	_ dashboard.ProvidesDashboardEndpoints        = (*AllowlistService)(nil)
-	_ integrationapi.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
-	_ cluster.ProvidesSharedValues                = (*AllowlistService)(nil)
-	_ cluster.ProvidesSharedTables                = (*AllowlistService)(nil)
-	_ cluster.ForgetsErasedClients                = (*AllowlistService)(nil)
+	_ modules.SchildService                        = (*AllowlistService)(nil)
+	_ modules.LoadsStoredState                     = (*AllowlistService)(nil)
+	_ modules.ConnectsToOthers                     = (*AllowlistService)(nil)
+	_ allowlist.EditsAllowlist                     = (*AllowlistService)(nil)
+	_ allowlist.CalledFromHotPath                  = (*AllowlistService)(nil)
+	_ dashboard.ProvidesDashboardEndpoints         = (*AllowlistService)(nil)
+	_ integration_api.ProvidesIntegrationEndpoints = (*AllowlistService)(nil)
+	_ cluster.ProvidesSharedValues                 = (*AllowlistService)(nil)
+	_ cluster.ProvidesSharedTables                 = (*AllowlistService)(nil)
+	_ cluster.ForgetsErasedClients                 = (*AllowlistService)(nil)
 )

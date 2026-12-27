@@ -291,7 +291,7 @@ func TestReleaseIsOneStepWithTheBlocksItLifts(t *testing.T) {
 }
 
 // manyAgentCalls are the module settings for a test that calls the agent API often.
-var manyAgentCalls = map[string]string{"agentapi": `{"requests_per_minute_per_token": 600}`}
+var manyAgentCalls = map[string]string{"agent_api": `{"requests_per_minute_per_token": 600}`}
 
 // I3: an agent lifts a block on a node that does not run it. The group
 // holds the block, so the lift is noted and ends it where it runs.

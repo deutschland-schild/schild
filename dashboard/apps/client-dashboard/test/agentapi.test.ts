@@ -261,6 +261,6 @@ describe('Agent-API card on Einstellungen', () => {
   it('offers no switch when the configuration has the agent API off', () => {
     const view = agentApiView({ configEnabled: false, override: { enabled: true, updated_at: '2026-11-21T10:00:00Z', actor: 'admin' }, listen: '127.0.0.1:8789', portBusy: false, tokens: [] }, Date.now())
     expect(view).toMatchObject({ enabled: false, config_enabled: false, source: 'config', updated_at: null, listening: false })
-    expect(AGENT_API_COPY.lockedText).toContain('enabled: false beim Modul agentapi')
+    expect(AGENT_API_COPY.lockedText).toContain('enabled: false beim Modul agent_api')
   })
 })

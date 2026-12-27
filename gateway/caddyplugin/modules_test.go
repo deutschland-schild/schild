@@ -11,7 +11,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 )
@@ -28,7 +28,7 @@ func TestCoreRunsWithoutModules(t *testing.T) {
 		t.Fatal("no gateway runs")
 	}
 	for _, m := range g.RunningModules() {
-		if _, ok := m.(agentapi.ProvidesAgentEndpoints); ok {
+		if _, ok := m.(agent_api.ProvidesAgentEndpoints); ok {
 			t.Errorf("%T adds routes to the agent API, and this build has no such module", m)
 		}
 	}

@@ -11,8 +11,8 @@ const internalPath = ref<string | null>(null)
 const packageFor: Record<string, string> = {
   Gateway: 'core', Gate: 'feature/hot_path/internal/request_path', Proxy: 'feature/hot_path/caddymodule', Caddy: 'feature/hot_path/caddymodule',
   Browser: 'feature/humancheck', 'Rate limits': 'feature/behaviour', Access: 'feature/accesslock',
-  WAF: 'feature/waf', Dashboard: 'feature/dashboard', 'Agent API': 'feature/agentapi',
-  Crawler: 'feature/crawlers', 'Portal API': 'feature/integrationapi', Cluster: 'feature/cluster',
+  WAF: 'feature/waf', Dashboard: 'feature/dashboard', 'Agent API': 'feature/agent_api',
+  Crawler: 'feature/crawlers', 'Portal API': 'feature/integration_api', Cluster: 'feature/cluster',
 }
 const groupSummary: Record<string, string> = {
   Visitor: 'Who sends requests to your site?',

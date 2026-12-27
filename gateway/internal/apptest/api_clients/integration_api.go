@@ -15,7 +15,7 @@ import (
 	"time"
 
 	contract "github.com/deutschland-schild/schild/contract/integration"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api/integration_apitest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -66,8 +66,8 @@ func (p *Portal) Ok(op string, want int, method, path, token string, body any) s
 
 func (p *Portal) Session(key, website, actor string, caps ...string) string {
 	p.T.Helper()
-	b := p.Ok(integrationapitest.OperationOpenSession, 201, "POST", "/sessions", key, map[string]any{"website": website, "capabilities": caps, "actor": actor})
-	var s integrationapitest.PortalSession
+	b := p.Ok(integration_apitest.OperationOpenSession, 201, "POST", "/sessions", key, map[string]any{"website": website, "capabilities": caps, "actor": actor})
+	var s integration_apitest.PortalSession
 	if json.Unmarshal([]byte(b), &s) != nil || !strings.HasPrefix(s.Token, contract.SessionPrefix) {
 		p.T.Fatalf("openSession: %s", b)
 	}
@@ -79,9 +79,9 @@ func AddPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 	t.Helper()
 	secret := contract.NewKey()
 	now := time.Now()
-	k := integrationapitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-		Label: label, Websites: websites, Allow: allow, Created: integrationapitest.FormatPortalKeyTime(now), Expires: integrationapitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
-	err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(h.Gateway)).Update(context.Background(), func(list []integrationapitest.PortalKey) ([]integrationapitest.PortalKey, error) {
+	k := integration_apitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+		Label: label, Websites: websites, Allow: allow, Created: integration_apitest.FormatPortalKeyTime(now), Expires: integration_apitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
+	err := integration_apitest.NewPortalKeys(apptest.DatabaseOf(h.Gateway)).Update(context.Background(), func(list []integration_apitest.PortalKey) ([]integration_apitest.PortalKey, error) {
 		return append(list, k), nil
 	})
 	if err != nil {
@@ -92,5 +92,5 @@ func AddPortalKey(t *testing.T, h *apptest.Harness, label string, websites []str
 
 // IntegrationAPIOn are the module settings that open the integration API on addr.
 func IntegrationAPIOn(addr string) map[string]string {
-	return map[string]string{"integrationapi": fmt.Sprintf(`{"enabled": true, "listen": %q}`, addr)}
+	return map[string]string{"integration_api": fmt.Sprintf(`{"enabled": true, "listen": %q}`, addr)}
 }

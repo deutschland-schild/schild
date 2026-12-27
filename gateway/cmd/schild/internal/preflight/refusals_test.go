@@ -15,7 +15,7 @@ import (
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	preflight_contract "github.com/deutschland-schild/schild/gateway/feature/preflight"
-	_ "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule" // the module schild.servercheck
+	_ "github.com/deutschland-schild/schild/gateway/feature/server_check/caddymodule" // the module schild.server_check
 )
 
 // errFullDisk is what moduleWithFullDisk answers, nil outside of its test.
@@ -76,7 +76,7 @@ func TestAgentsAreRefusedBeforeTheStart(t *testing.T) {
 		`{"agents": {"enabled": true, "listen": "127.0.0.1:8790"}}`,
 		`{"agents": {"keys": [{"keyid": "a", "public_key": "ed25519:` + strings.Repeat("A", 43) + `="}]}}`,
 	} {
-		for way, err := range refusals(t, `{"servercheck": `+settings+`}`) {
+		for way, err := range refusals(t, `{"server_check": `+settings+`}`) {
 			if err == nil || !strings.Contains(err.Error(), "not part of this version") {
 				t.Errorf("%s with %s: %v", way, settings, err)
 			}

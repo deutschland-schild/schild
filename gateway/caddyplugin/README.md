@@ -15,7 +15,7 @@ xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/sta
 ```
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
-`caddyplugin` alone is the core. It needs the modules `schild.hot_path`, which is the way
+`caddyplugin` alone is the core. It needs the modules `schild.limits`, which is the way
 of a request, and `schild.storage`, which keeps `schild.db`, and refuses to start without
 them. With these two it passes requests on, but nothing inspects them. A build without one
 of the other modules does not have what
@@ -148,7 +148,7 @@ when it is not named. To switch one off, use its own setting.
 				mode detect
 			}
 		}
-		agentapi off
+		agent_api off
 	}
 }
 ```

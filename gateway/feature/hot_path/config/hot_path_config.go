@@ -1,5 +1,5 @@
 // Package config is what an operator can set for the way of a request: the JSON of the Caddy
-// module schild.hot_path, its defaults and its checks. It imports nothing of the feature.
+// module schild.limits, its defaults and its checks. It imports nothing of the feature.
 //
 // The API of this package is unstable: it can change in any release (RFC-0153).
 package config
@@ -19,7 +19,7 @@ import (
 // (ADR-0003), and the page a visitor gets when the gateway has too much to do. In Caddy's
 // JSON they are
 //
-//	apps.schild.modules.hot_path
+//	apps.schild.modules.limits
 //
 // The limits work from the start of the gateway to its end: the requests that run are
 // counted against them. The waiting page and the headers can change in a reload.
@@ -123,12 +123,12 @@ func (c *HotPathConfig) Check() error {
 		}
 		if n.size {
 			if err := size_settings.Check(n.value, n.min, n.max); err != nil {
-				return contract.Errf(contract.CodeConfig, "hot_path.%s: %v", n.key, err)
+				return contract.Errf(contract.CodeConfig, "limits.%s: %v", n.key, err)
 			}
 			continue
 		}
 		if n.value < n.min || n.value > n.max {
-			return contract.Errf(contract.CodeConfig, "hot_path.%s: %d is not between %d and %d", n.key, n.value, n.min, n.max)
+			return contract.Errf(contract.CodeConfig, "limits.%s: %d is not between %d and %d", n.key, n.value, n.min, n.max)
 		}
 	}
 	return c.checkNested()
@@ -155,8 +155,8 @@ func (c *HotPathConfig) checkNested() error {
 // SetDefaults: a default written out is no change.
 func (c *HotPathConfig) ChangedLimits(next *HotPathConfig) (keys []string) {
 	now, then := map[string]string{}, map[string]string{}
-	c.flatten("hot_path", now)
-	next.flatten("hot_path", then)
+	c.flatten("limits", now)
+	next.flatten("limits", then)
 	for _, key := range slices.Sorted(maps.Keys(now)) {
 		if now[key] != then[key] {
 			keys = append(keys, key)

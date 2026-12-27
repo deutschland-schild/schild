@@ -29,7 +29,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { integrationapi [<listen>|off] { … } }`; without the block it is off):** `allowed_hosts`, `tls <cert_file> <key_file>`, `requests_per_minute_per_key`, `max_concurrent_per_key`, `max_concurrent`, `sessions_per_minute_per_key`, `writes_per_hour_per_website`, `writes_per_hour`. A name without a suffix is for the whole gateway. A config whose listen address is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
+- **Config (Caddyfile, `schild { integration_api [<listen>|off] { … } }`; without the block it is off):** `allowed_hosts`, `tls <cert_file> <key_file>`, `requests_per_minute_per_key`, `max_concurrent_per_key`, `max_concurrent`, `sessions_per_minute_per_key`, `writes_per_hour_per_website`, `writes_per_hour`. A name without a suffix is for the whole gateway. A config whose listen address is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild portal add|list|revoke|website|prune|data-from`.
 - **API & Contract:** [`contracts/api/integration.openapi.yaml`](../../contracts/api/integration.openapi.yaml) (`GET /integration/v0/openapi.json`, `contract/integration/`).
 
@@ -47,7 +47,7 @@ Enables hosters and agencies to embed per-website traffic reports, blocked event
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/feature/integrationapi/`, `gateway/feature/integrationapi/internal/portal_api_keys/`, `gateway/feature/integrationapi/internal/command_portal.go`, `gateway/feature/integrationapi/caddymodule/` (Caddy module `schild.integrationapi`), `gateway/feature/integrationapi/internal/for_agent_api.go`, `gateway/feature/{accesslock,allowlist,blocked_addresses}/internal/for_integration_api.go` and `gateway/feature/behaviour/internal/for_integration_api.go` (the endpoints other modules bring; without the module an operation answers `404`)
+- **Implementation:** `gateway/feature/integration_api/`, `gateway/feature/integration_api/internal/portal_api_keys/`, `gateway/feature/integration_api/internal/command_portal.go`, `gateway/feature/integration_api/caddymodule/` (Caddy module `schild.integration_api`), `gateway/feature/integration_api/internal/for_agent_api.go`, `gateway/feature/{accesslock,allowlist,blocked_addresses}/internal/for_integration_api.go` and `gateway/feature/behaviour/internal/for_integration_api.go` (the endpoints other modules bring; without the module an operation answers `404`)
 - **Contracts:** `contract/integration/`, `contracts/api/integration.openapi.yaml`
 - **Tests:** `contract/integration/*_test.go`, `gateway/internal/core/` integration API isolation tests
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0009`](../adr/0009-single-tenant-gateway-portal-api.md)

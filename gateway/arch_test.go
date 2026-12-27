@@ -52,7 +52,7 @@ var (
 		"feature/metrics",
 		"feature/preflight",
 		"feature/released_clients",
-		"feature/servercheck",
+		"feature/server_check",
 		"feature/setup_wizard",
 		"feature/status_command",
 		"feature/storage",
@@ -92,16 +92,16 @@ var (
 	}
 	// managementPackages import of featurePackages the contract only.
 	managementPackages = []string{
-		"feature/agentapi",
+		"feature/agent_api",
 		"feature/dashboard",
-		"feature/integrationapi",
+		"feature/integration_api",
 	}
 	// contractPackages are what a feature lets the others know of it. The feature
 	// itself lies in internal below them. What only features need of each other lies
 	// here, not in contractsPackage (TestCoreHoldsOnlyItsOwnContracts).
 	contractPackages = []string{
 		"feature/accesslock",
-		"feature/agentapi",
+		"feature/agent_api",
 		"feature/allowlist",
 		"feature/audit_log",
 		"feature/audit_log/outbox",
@@ -118,14 +118,14 @@ var (
 		"feature/hot_path",
 		"feature/hot_path/hard_limits",
 		"feature/humancheck",
-		"feature/integrationapi",
+		"feature/integration_api",
 		"feature/jobs",
 		"feature/metrics",
 		"feature/monitoring",
 		"feature/monitoring/reqring",
 		"feature/preflight",
 		"feature/released_clients",
-		"feature/servercheck",
+		"feature/server_check",
 		"feature/storage",
 		"feature/storage/retention",
 		"feature/storage/store",
@@ -137,7 +137,7 @@ var (
 	// them out (RFC-0153, phase 4). TestModuleImports holds their rules.
 	modulePackages = []string{
 		"feature/accesslock",
-		"feature/agentapi",
+		"feature/agent_api",
 		"feature/allowlist",
 		"feature/audit_log",
 		"feature/behaviour",
@@ -153,12 +153,12 @@ var (
 		"feature/geo",
 		"feature/hot_path",
 		"feature/humancheck",
-		"feature/integrationapi",
+		"feature/integration_api",
 		"feature/jobs",
 		"feature/metrics",
 		"feature/monitoring",
 		"feature/released_clients",
-		"feature/servercheck",
+		"feature/server_check",
 		"feature/setup_wizard",
 		"feature/status_command",
 		"feature/storage",
@@ -369,7 +369,7 @@ func TestArchitectureImportBoundaries(t *testing.T) {
 // "importer -> imported". TEMPORARY: never add one without a line that says
 // when it goes.
 var moduleImportsForNow = map[string]string{
-	"cmd/schild-agent -> feature/servercheck/host_cli":      "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
+	"cmd/schild-agent -> feature/server_check/host_cli":     "never: schild-agent is a program of its own that no build of the gateway contains, and its main_test.go says what it may link",
 	"cmd/schild -> feature/setup_wizard/caddymodule":        "never: `schild init` sets up the service of the schild binary, a Caddy with the plugin has none",
 	"cmd/schild -> feature/status_command/caddymodule":      "never: the commands are those of the schild binary, a Caddy with the plugin has none",
 	"feature/waf/internal/registry -> feature/waf_crowdsec": "when the crowdsec rules are a module",
@@ -516,7 +516,7 @@ func TestClusterNamesNoFeature(t *testing.T) {
 }
 
 // TestMonitoringNamesNoServerCheck: the monitoring says in its own contract what it wants to
-// know of the server (monitoring.ProvidesOperatingSystemSource), and servercheck answers in
+// know of the server (monitoring.ProvidesOperatingSystemSource), and server_check answers in
 // internal/for_monitoring.go (RFC-0174, 3.11).
 func TestMonitoringNamesNoServerCheck(t *testing.T) {
 	walkNonTestGoFiles(t, "feature/monitoring", func(path, _ string, file *ast.File) {
@@ -525,8 +525,8 @@ func TestMonitoringNamesNoServerCheck(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "servercheck" {
-				t.Errorf("%s: imports %s; let servercheck bring it in feature/servercheck/internal/for_monitoring.go", path, target)
+			if featureOf(strings.TrimPrefix(target, modulePrefix)) == "server_check" {
+				t.Errorf("%s: imports %s; let server_check bring it in feature/server_check/internal/for_monitoring.go", path, target)
 			}
 		}
 	})

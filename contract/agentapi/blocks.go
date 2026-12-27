@@ -30,7 +30,7 @@ const (
 	// BlockBudgetWindowS is the rolling window of block_writes_per_hour.
 	BlockBudgetWindowS = 3600
 	// DefaultBlockWritesPerHour and DefaultMaxAgentBlocks are the defaults of
-	// block_writes_per_hour and max_agent_blocks of the module agentapi.
+	// block_writes_per_hour and max_agent_blocks of the module agent_api.
 	DefaultBlockWritesPerHour = 600
 	DefaultMaxAgentBlocks     = 2000
 	// MaxBlockBody bounds the JSON body of a block write.

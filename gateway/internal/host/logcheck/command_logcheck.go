@@ -25,7 +25,7 @@ func runLogcheck(args []string) error {
 			return Limits{}, err
 		}
 		l := DefaultLimits()
-		if m, ok := loaded["schild.hot_path"].(hot_path.LimitsBodies); ok {
+		if m, ok := loaded["schild.limits"].(hot_path.LimitsBodies); ok {
 			l.BodyBytes = m.BodyLimit()
 		}
 		if m, ok := loaded["schild.waf"].(waf.LimitsEvaluation); ok {

@@ -13,17 +13,17 @@ import (
 	"time"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 	"github.com/deutschland-schild/schild/gateway/internal/core"
 )
 
 // AgentAPIOf is the agent API of a gateway without a harness.
-func AgentAPIOf(t *testing.T, gw *core.Gateway) *agentapitest.AgentAPIService {
+func AgentAPIOf(t *testing.T, gw *core.Gateway) *agent_apitest.AgentAPIService {
 	t.Helper()
 	for _, m := range gw.RunningModules() {
-		if s, ok := m.(*agentapitest.AgentAPIService); ok {
+		if s, ok := m.(*agent_apitest.AgentAPIService); ok {
 			return s
 		}
 	}
@@ -61,5 +61,5 @@ func CallAgent(t *testing.T, addr, token, method, path, body string) (int, strin
 
 // AgentAPIOn are the module settings that open the agent API on addr.
 func AgentAPIOn(addr string) map[string]string {
-	return map[string]string{"agentapi": fmt.Sprintf(`{"listen": %q}`, addr)}
+	return map[string]string{"agent_api": fmt.Sprintf(`{"listen": %q}`, addr)}
 }

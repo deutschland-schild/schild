@@ -116,7 +116,7 @@ func TestNoModuleTakesTheProtectionOff(t *testing.T) {
 	if _, _, err := make(map[string]modules.SchildServiceFactory{"schild.a": changing{change: func(next map[string]any) error {
 		withoutSchild(next)
 		return nil
-	}}, "schild.hot_path": new(hot_path.HotPathServiceFactory)}, nil); err == nil || !strings.Contains(err.Error(), "without schild") {
+	}}, "schild.limits": new(hot_path.HotPathServiceFactory)}, nil); err == nil || !strings.Contains(err.Error(), "without schild") {
 		t.Errorf("a site without schild: %v", err)
 	}
 }

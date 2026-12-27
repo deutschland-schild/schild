@@ -1,4 +1,4 @@
-// Package caddymodule registers the hot path with Caddy, as schild.hot_path, and brings it
+// Package caddymodule registers the hot path with Caddy, as schild.limits, and brings it
 // into Caddy: the handler http.handlers.schild with its Caddyfile directive, and the
 // wrapper around the listeners of every server.
 package caddymodule
@@ -23,7 +23,7 @@ func init() {
 
 var hotPathStates = state_pool.New[*internal.HotPathState]()
 
-// HotPathServiceFactory is the Caddy module schild.hot_path. Caddy makes one for every
+// HotPathServiceFactory is the Caddy module schild.limits. Caddy makes one for every
 // config and fills in its settings, and Build makes the HotPathService that runs.
 type HotPathServiceFactory struct {
 	// The settings: Caddy fills the fields from the JSON of the module, by their
@@ -31,9 +31,9 @@ type HotPathServiceFactory struct {
 	config.HotPathConfig
 }
 
-// CaddyModule gives the module its name in the config, schild.hot_path.
+// CaddyModule gives the module its name in the config, schild.limits.
 func (*HotPathServiceFactory) CaddyModule() caddy.ModuleInfo {
-	return caddy.ModuleInfo{ID: "schild.hot_path", New: func() caddy.Module { return new(HotPathServiceFactory) }}
+	return caddy.ModuleInfo{ID: "schild.limits", New: func() caddy.Module { return new(HotPathServiceFactory) }}
 }
 
 func (m *HotPathServiceFactory) Provision(caddy.Context) error {

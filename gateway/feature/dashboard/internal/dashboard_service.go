@@ -11,7 +11,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
@@ -27,7 +27,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
@@ -80,8 +80,8 @@ type DashboardService struct {
 	hotPath          hot_path.HotPath
 	allowlist        allowlist.EditsAllowlist
 	releasedClients  released_clients.EditsReleasedClients
-	agentAPI         agentapi.AgentAPI
-	servers          servercheck.Servers
+	agentAPI         agent_api.AgentAPI
+	servers          server_check.Servers
 	group            cluster.Group
 	// endpoints are of the modules that add operations to the dashboard.
 	endpoints []dashboard.ProvidesDashboardEndpoints
@@ -161,8 +161,8 @@ func (s *DashboardService) Connect(builtModules modules.BuiltModules) error {
 	s.rules, errs[6] = builtModules.FindOrAbsent[behaviour.Rules](nil)
 	s.wafRules, errs[7] = builtModules.FindOrAbsent[waf.Rules](nil)
 	s.allowlist, errs[8] = builtModules.FindOrAbsent(allowlist.NoAllowlist)
-	s.agentAPI, errs[9] = builtModules.FindOrAbsent[agentapi.AgentAPI](nil)
-	s.servers, errs[10] = builtModules.FindOrAbsent(servercheck.NoServers)
+	s.agentAPI, errs[9] = builtModules.FindOrAbsent[agent_api.AgentAPI](nil)
+	s.servers, errs[10] = builtModules.FindOrAbsent(server_check.NoServers)
 	s.hotPath, errs[11] = builtModules.FindRequired[hot_path.HotPath]()
 	s.inspections, errs[12] = builtModules.FindOrAbsent(waf.NoInspections)
 	s.events, errs[13] = builtModules.FindOrAbsent(event_log.NoEventLog)

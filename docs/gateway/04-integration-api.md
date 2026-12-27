@@ -34,16 +34,16 @@ Dein Portal entscheidet, welche Person welche Website sehen darf. Das Gateway ke
 
 ## 1. API einschalten
 
-Die API ist ein Modul. Du schaltest sie im Caddyfile ein, im Block `integrationapi` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
+Die API ist ein Modul. Du schaltest sie im Caddyfile ein, im Block `integration_api` ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
 ```caddyfile
-integrationapi 127.0.0.1:8790
+integration_api 127.0.0.1:8790
 ```
 
 Die Änderung gilt nach einem Reload. Läuft dein Portal-Backend auf einem anderen Server, nimmst du eine private Adresse und ein Zertifikat:
 
 ```caddyfile
-integrationapi 10.0.0.5:8790 {
+integration_api 10.0.0.5:8790 {
 	allowed_hosts schild.intern.example
 	tls /etc/schild/integration.crt /etc/schild/integration.key
 }
@@ -278,7 +278,7 @@ Fehler kommen als Problem-Details nach RFC 9457. `code` ist der feste Grund, `de
 
 Eine ID einer anderen Website beantwortet das Gateway genau wie eine unbekannte ID: mit `404`.
 
-| Grenze | Wert | Schlüssel beim Modul `integrationapi` |
+| Grenze | Wert | Schlüssel beim Modul `integration_api` |
 | --- | --- | --- |
 | Aufrufe pro Schlüssel und pro Sitzung | 600 pro Minute, 8 gleichzeitig | `requests_per_minute_per_key`, `max_concurrent_per_key` |
 | Aufrufe aller Portale gleichzeitig | 32 | `max_concurrent` |

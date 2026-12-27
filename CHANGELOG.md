@@ -37,18 +37,19 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `ingress.storage` | Caddy's option `storage file_system DIR`, else `<data_dir>/caddy` |
   | `ingress.trusted_proxies`, `ingress.client_ip_headers` | the same names in Caddy's option `servers` |
   | `ingress.unprotected_sites` | `schild off` in the site block |
-  | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
+  | `ingress.expose_server_headers` | `limits.expose_server_headers` |
   | `websites.<id>.rules` | `schild { waf { … } }` in the site block |
-  | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, with a unit: `12.5MiB` |
-  | `waf.body`, `waf.requests`, `waf.connections` | the same keys in `hot_path`. In `body`, `max_in_flight_bytes` is `max_in_flight_size`, and `max_waiting_bytes…` is `max_waiting_size…` |
+  | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `limits.request_body_limit`, `limits.raw_body_limit`, with a unit: `12.5MiB` |
+  | `waf.body`, `waf.requests`, `waf.connections` | the same keys in `limits`. In `body`, `max_in_flight_bytes` is `max_in_flight_size`, and `max_waiting_bytes…` is `max_waiting_size…` |
   | `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, with a unit: `1s`, `100ms` |
   | `waf.max_concurrent_evals` | the same key |
-  | `waiting_page.enabled` | `hot_path.waiting_page` |
+  | `waiting_page.enabled` | `limits.waiting_page` |
   | `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` is `mode`, `crowdsec.interval_s` is `auto_update_interval`, `crowdsec.settling_s` is `settling` |
   | `listen.dashboard`, `listen.metrics` | `dashboard.listen`, `metrics.listen` |
   | `retention` | `storage`. `raw_ip_days`, `events_days` and `summaries_days` are `keep_raw_ips`, `keep_events` and `keep_summaries` (`14d`), `max_size_mb` is `max_size` (`100MiB`) |
   | `audit` | `audit_log`. `keep_days: 365` is `keep 365d`, `stream` is `output stdout` or `output file PATH` |
-  | `agent_api`, `integration_api`, `host_check` | `agentapi`, `integrationapi`, `servercheck` |
+  | `agent_api`, `integration_api` | the same names |
+  | `host_check` | `server_check` |
   | `allowlist` (a list) | `allowlist`, one block `entry ADDRESS` each |
   | `behaviour` | the same name, with one block for each scenario, limit and detector: see "Breaking: one block for each scenario, limit and detector" |
   | `bots` | the same name. `ranges_fetch` is `auto_update` |
@@ -81,7 +82,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   	}
   	schild {
   		node_name web-1
-  		agentapi off
+  		agent_api off
   		waf {
   			crs {
   				mode detect
@@ -148,6 +149,17 @@ schild {
 - **Breaking:** `audit_log.stream` is `audit_log.output`, with `stdout` or `file <path>` as in a log of Caddy.
 - **Breaking:** `geo.db_path` is `database_file`, and `geo.database` is `databases`.
 - **Breaking:** `bots.ranges_fetch` is `auto_update`, also in the overview of the bots in both APIs.
+
+### Breaking: four modules have new names
+
+| Before | Now |
+| --- | --- |
+| `agentapi` | `agent_api` |
+| `integrationapi` | `integration_api` |
+| `servercheck` | `server_check` |
+| `hot_path` | `limits` |
+
+- **Breaking:** the blocks in `schild { … }` and the IDs of the Caddy modules (`schild.agent_api`) have these names, and so has the list `modules` of the dashboard API. Programs that import the Go packages find them in `feature/agent_api`, `feature/integration_api` and `feature/server_check`. The package of the limits is still `feature/hot_path`, because it is the way of a request as well.
 
 ### Breaking: the WAF of one website is called `waf`
 
@@ -238,9 +250,9 @@ behaviour {
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
 - **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
-- **Breaking:** a build without a module does not have what the module does, and schild does not check for it. Only `schild.hot_path`, the way of a request, and `schild.storage`, which keeps `schild.db`, are required: without them schild does not start and names what is missing. Without `schild.waf` nothing inspects the requests, and without `schild.accesslock` a stored lock is not enforced. The build with `/standard` has all modules, and they all run. Settings for a module that is not in the build are refused, and the module is named.
+- **Breaking:** a build without a module does not have what the module does, and schild does not check for it. Only `schild.limits`, the way of a request, and `schild.storage`, which keeps `schild.db`, are required: without them schild does not start and names what is missing. Without `schild.waf` nothing inspects the requests, and without `schild.accesslock` a stored lock is not enforced. The build with `/standard` has all modules, and they all run. Settings for a module that is not in the build are refused, and the module is named.
 - **Breaking:** the settings stand in the global option `schild` of the Caddyfile. The option `config` of the directive is gone.
-- **Breaking:** behind a proxy, `servers` needs `trusted_proxies_strict` next to `trusted_proxies`. Without it schild counts the proxy as the client. The connections of a proxy count against the limits of one client too: raise `hot_path.connections` when that is too low.
+- **Breaking:** behind a proxy, `servers` needs `trusted_proxies_strict` next to `trusted_proxies`. Without it schild counts the proxy as the client. The connections of a proxy count against the limits of one client too: raise `limits.connections` when that is too low.
 - **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
 - **Breaking:** `caddy reload` takes changed settings over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.
 - **Breaking:** `caddy reload` is refused while an access lock or the maintenance mode is on. The plugin cannot tell whether the new Caddyfile still serves the website with it. End the lock first, then reload.
@@ -258,7 +270,7 @@ behaviour {
 - The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health`, the modules `cluster`, `monitoring` and `waf`, the limits of `hot_path`, `audit_log.output`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
+- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health`, the modules `cluster`, `monitoring` and `waf`, the limits of `limits`, `audit_log.output`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.

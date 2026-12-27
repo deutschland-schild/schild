@@ -26,7 +26,7 @@ func (h *Harness) setModuleSettings(o Options, geoDatabase string) {
 		h.ownSettings["metrics"] = fmt.Sprintf(`{"listen": %q}`, h.MetricsAddr)
 	}
 	if h.AgentAddr != "" {
-		h.ownSettings["agentapi"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
+		h.ownSettings["agent_api"] = fmt.Sprintf(`{"listen": %q}`, h.AgentAddr)
 	}
 }
 
@@ -39,7 +39,7 @@ func (h *Harness) AllModuleSettings() map[string]string {
 	h.setUnlessSet(all, "dashboard", "listen", h.DashAddr)
 	if h.IngressAddr == "" { // as `schild proxy` does
 		h.setUnlessSet(all, "bots", "robots_upstream", h.Backend.URL)
-		h.setUnlessSet(all, "hot_path", "expose_server_headers", true)
+		h.setUnlessSet(all, "limits", "expose_server_headers", true)
 	}
 	return all
 }

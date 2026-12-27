@@ -32,8 +32,8 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 		"allow_public_listen": settings(`"profile": "production"`, `"allow_public_listen": true, `+members, ""),
 		"data_dir":            settings(`"profile": "production", "data_dir": "/srv/schild"`, members, ""),
 		// Management and APIs may be on one node only.
-		"modules of one node": settings(`"profile": "production"`, members, `, "agentapi": {"enabled": false}, "integrationapi": {"enabled": true},
-			"dashboard": {"listen": "127.0.0.1:1"}, "export": {}, "audit_log": {"keep": "9d"}, "servercheck": {}, "metrics": {"listen": "127.0.0.1:2"}`),
+		"modules of one node": settings(`"profile": "production"`, members, `, "agent_api": {"enabled": false}, "integration_api": {"enabled": true},
+			"dashboard": {"listen": "127.0.0.1:1"}, "export": {}, "audit_log": {"keep": "9d"}, "server_check": {}, "metrics": {"listen": "127.0.0.1:2"}`),
 		"how a node reaches the application": settings(`"profile": "production"`, members, `, "bots": {"robots_upstream": "http://10.0.0.9"}`),
 	} {
 		if clusterimpl.GroupConfigVersion(same, "rules") != v {

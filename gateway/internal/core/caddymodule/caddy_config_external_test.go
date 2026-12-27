@@ -29,7 +29,7 @@ func init() {
 	}
 	caddymodule.PrepareIngress = func(o caddymodule.IngressOptions) (*caddymodule.Ingress, error) {
 		n, err := caddy_config.ConfigFor{Caddyfile: o.Caddyfile,
-			Loaded: map[string]modules.SchildServiceFactory{"schild.keeps_storage": keepsStorage{root: cmp.Or(o.Storage, o.DefaultStorage)}, "schild.hot_path": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
+			Loaded: map[string]modules.SchildServiceFactory{"schild.keeps_storage": keepsStorage{root: cmp.Or(o.Storage, o.DefaultStorage)}, "schild.limits": new(hot_path.HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 		if n.Ingress == nil {
 			return nil, err
 		}

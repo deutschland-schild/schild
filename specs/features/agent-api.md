@@ -30,7 +30,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 3. Interfaces & Configuration
 
-- **Config (Caddyfile, `schild { agentapi [<listen>|off] { … } }`):** `requests_per_minute_per_token`, `max_concurrent_per_token`, `keep_log`, `block_writes_per_hour_per_token`, `max_agent_blocks`. A config whose listen address is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
+- **Config (Caddyfile, `schild { agent_api [<listen>|off] { … } }`):** `requests_per_minute_per_token`, `max_concurrent_per_token`, `keep_log`, `block_writes_per_hour_per_token`, `max_agent_blocks`. A config whose listen address is the address of a website or of another listener of schild is refused, at a start and at a reload (`ADR-0007`).
 - **CLI:** `schild token add --scope SCOPE --expires 90d [--label TEXT]`, `schild token list`, `schild token revoke ID`, `schild token log [ID] [-n 50]`.
 - **API & Contract:** [`contracts/api/gateway-agent.openapi.yaml`](../../contracts/api/gateway-agent.openapi.yaml) (bundled at `contract/agentapi/openapi.json`).
 
@@ -49,7 +49,7 @@ Allows developer coding agents and host automation tools to work with the gatewa
 
 ## 6. Code & Verification Map
 
-- **Implementation:** the module `schild.agentapi`: `gateway/feature/agentapi/` (endpoints of other modules in `endpoint.go`, code in `internal/`, registration in `caddymodule/`), `gateway/feature/agentapi/internal/agent_status.go` (the config version it names: a hash of the settings of the gateway and its modules and of `rules.d`, as loaded; comments and the websites are not in it), `gateway/feature/agentapi/internal/command_token.go`, `gateway/feature/{crawlers,integrationapi}/internal/for_agent_api.go` (the endpoints for crawlers and portal keys)
+- **Implementation:** the module `schild.agent_api`: `gateway/feature/agent_api/` (endpoints of other modules in `endpoint.go`, code in `internal/`, registration in `caddymodule/`), `gateway/feature/agent_api/internal/agent_status.go` (the config version it names: a hash of the settings of the gateway and its modules and of `rules.d`, as loaded; comments and the websites are not in it), `gateway/feature/agent_api/internal/command_token.go`, `gateway/feature/{crawlers,integration_api}/internal/for_agent_api.go` (the endpoints for crawlers and portal keys)
 - **Contracts:** `contract/agentapi/`, `contracts/api/gateway-agent.openapi.yaml`
-- **Tests:** `gateway/feature/agentapi/internal/*_test.go`, `gateway/feature/agentapi/test/agentapi_module_test.go`, `gateway/feature/agentapi/test/agentswitch_test.go`, `contract/agentapi/*_test.go`
+- **Tests:** `gateway/feature/agent_api/internal/*_test.go`, `gateway/feature/agent_api/test/agent_api_module_test.go`, `gateway/feature/agent_api/test/agentswitch_test.go`, `contract/agentapi/*_test.go`
 - **Related ADRs:** [`ADR-0006`](../adr/0006-content-addressed-rule-exceptions.md), [`ADR-0007`](../adr/0007-separate-listeners-and-auth-models.md), [`ADR-0008`](../adr/0008-operator-boundary-data-minimization.md)

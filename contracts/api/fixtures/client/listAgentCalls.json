@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "log_days": 30,
+  "keep_log_days": 30,
   "tokens": [
     {
       "id": "tok_000000000001",

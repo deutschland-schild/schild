@@ -47,7 +47,7 @@ func TestPortOfAnotherProcess(t *testing.T) {
 	dashboardAt(t, s.dir, addr)
 	s.start(s.dir)
 	for i := range 3 {
-		settingsAt(t, s.dir, "hot_path", []string{`{"waiting_page": false}`, "{}"}[i%2])
+		settingsAt(t, s.dir, "limits", []string{`{"waiting_page": false}`, "{}"}[i%2])
 		if err := s.reload(); err != nil {
 			t.Fatalf("reload %d with the same addresses: %v", i+1, err)
 		}

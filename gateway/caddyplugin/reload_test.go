@@ -54,9 +54,9 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 		}
 	}
 
-	settingsAt(t, site.dir, "hot_path", `{"no_such_setting": 1}`)
+	settingsAt(t, site.dir, "limits", `{"no_such_setting": 1}`)
 	refused("an unknown setting")
-	settingsAt(t, site.dir, "hot_path", `{}`)
+	settingsAt(t, site.dir, "limits", `{}`)
 
 	busy, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -85,11 +85,11 @@ func TestFailedReloadKeepsPreviousSession(t *testing.T) {
 // back, and the last Cleanup stops the session.
 func TestFailedCheckReleasesPoolHold(t *testing.T) {
 	site := writeSite(t)
-	settingsAt(t, site.dir, "hot_path", `{"no_such_setting": 1}`)
+	settingsAt(t, site.dir, "limits", `{"no_such_setting": 1}`)
 	if _, err := provisionSite(t, site.dir); err == nil {
 		t.Fatal("load of a wrong setting succeeded")
 	}
-	settingsAt(t, site.dir, "hot_path", `{}`)
+	settingsAt(t, site.dir, "limits", `{}`)
 	states.Range(func(k, _ any) bool {
 		t.Errorf("the failed load holds the state of %v", k)
 		return true

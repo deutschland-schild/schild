@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/ingress"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	hot_path "github.com/deutschland-schild/schild/gateway/feature/hot_path/caddymodule"
-	servercheck "github.com/deutschland-schild/schild/gateway/feature/servercheck/caddymodule"
+	server_check "github.com/deutschland-schild/schild/gateway/feature/server_check/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_commands"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
@@ -40,7 +40,7 @@ func TestIngressValidate(t *testing.T) {
 	if !strings.Contains(out, "  REFUSE    "+want+"\n") || !strings.Contains(out, "result: REFUSE (Caddyfile)") {
 		t.Fatalf("missing %q in:\n%s", want, out)
 	}
-	loaded := map[string]modules.SchildServiceFactory{"schild.hot_path": new(hot_path.HotPathServiceFactory)}
+	loaded := map[string]modules.SchildServiceFactory{"schild.limits": new(hot_path.HotPathServiceFactory)}
 	if caddy_config.CheckCaddyfileBeforeStart(io.Discard, hidden, t.TempDir(), loaded) == nil {
 		t.Fatal("preflight accepted a rewrite before schild")
 	}
@@ -63,7 +63,7 @@ func TestDeployExample(t *testing.T) {
 	if _, err := caddy_config.LoadSettings(example); err != nil {
 		t.Fatal(err)
 	}
-	ing, err := caddy_config.CheckCaddyfile(example, t.TempDir(), map[string]modules.SchildServiceFactory{"schild.servercheck": new(servercheck.ServerCheckServiceFactory)})
+	ing, err := caddy_config.CheckCaddyfile(example, t.TempDir(), map[string]modules.SchildServiceFactory{"schild.server_check": new(server_check.ServerCheckServiceFactory)})
 	if err != nil {
 		t.Fatal(err)
 	}

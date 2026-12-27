@@ -99,7 +99,7 @@ var caddyfile = template.Must(template.New("Caddyfile").Parse(`# Written by schi
 		include schild
 	}
 	schild {
-		hot_path {
+		limits {
 			expose_server_headers on
 		}
 		bots {

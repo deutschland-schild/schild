@@ -95,7 +95,7 @@ var firstSync = struct{ first, last []string }{
 var retiredSettings = map[string]bool{"rule_exceptions_v2": true, "settings_overlay_v1": true}
 
 // acceptedID is the thing of the accepted findings of the server check
-// (servercheck.Service.SharedValues). It lies in a table of its module, never in
+// (server_check.Service.SharedValues). It lies in a table of its module, never in
 // the kv table.
 const acceptedID = "host_accepted"
 

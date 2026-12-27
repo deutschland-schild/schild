@@ -47,7 +47,7 @@ func LoadBuild(t *testing.T) *LoadedBuild {
 	address := testport.Free(t)
 	settings := map[string]string{}
 	for name, own := range map[string]string{
-		"agentapi":  fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
+		"agent_api": fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
 		"dashboard": fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
 		"metrics":   fmt.Sprintf(`{"listen": %q}`, testport.Free(t)),
 		"waf":       `{"crowdsec": {"auto_update": false}}`,

@@ -18,7 +18,7 @@ func checkedCaddyfile(caddyfile, dataDir string) (*caddy_config.Ingress, error) 
 }
 
 func configOf(hotPath *HotPathServiceFactory, caddyfile, dataDir string) (*caddy_config.Ingress, error) {
-	n, err := caddy_config.ConfigFor{Caddyfile: caddyfile, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": hotPath}}.CheckCaddyfile(nil, nil)
+	n, err := caddy_config.ConfigFor{Caddyfile: caddyfile, DataDir: dataDir, Loaded: map[string]modules.SchildServiceFactory{"schild.limits": hotPath}}.CheckCaddyfile(nil, nil)
 	return n.Ingress, err
 }
 
@@ -118,7 +118,7 @@ func TestNoBackendWithoutSchild(t *testing.T) {
 	dir := embedded_caddy.Dir(t)
 	check := func(text string, running []byte) (*caddy_config.CheckedCaddyfile, error) {
 		return caddy_config.ConfigFor{Caddyfile: embedded_caddy.WriteFile(t, dir, "Caddyfile", text), DataDir: dir, RunningJSON: running,
-			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
+			Loaded: map[string]modules.SchildServiceFactory{"schild.limits": new(HotPathServiceFactory)}}.CheckCaddyfile(nil, nil)
 	}
 	first, err := check("http://a.example.test {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", nil)
 	if err != nil {
@@ -185,7 +185,7 @@ func TestEveryServerStaysHardened(t *testing.T) {
 		}), routes},
 	} {
 		_, err := caddy_config.ConfigFor{Caddyfile: caddyfile, DataDir: dir,
-			Loaded: map[string]modules.SchildServiceFactory{"schild.hot_path": new(HotPathServiceFactory), "schild.later": changesLater{change: c.change}}}.CheckCaddyfile(nil, nil)
+			Loaded: map[string]modules.SchildServiceFactory{"schild.limits": new(HotPathServiceFactory), "schild.zlater": changesLater{change: c.change}}}.CheckCaddyfile(nil, nil)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)
 		}

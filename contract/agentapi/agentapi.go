@@ -71,7 +71,7 @@ var ScopeHelp = map[string]string{
 // ScopeList is Scopes for help and error texts: "agent:read, export:read, ...".
 func ScopeList() string { return strings.Join(Scopes, ", ") }
 
-// Settings of the module agentapi without a value.
+// Settings of the module agent_api without a value.
 const (
 	DefaultListen  = "127.0.0.1:8789"
 	DefaultLogDays = 30

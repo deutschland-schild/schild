@@ -25,7 +25,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
   - Argon2id (`m=19 MiB, t=2, p=1`), `schild_session` `HttpOnly; SameSite=Strict` cookie, `X-CSRF-Token` + `Origin` check on every mutation, 5 failed logins / 15 min per address, strict CSP (`default-src 'self'`, `frame-ancestors 'none'`).
   - Settings mutations persist in `schild.db` and take effect immediately without restart. Each module keeps its own (`retention_runtime_config_v1`, `behaviour_runtime_config_v1`, `waf_runtime_config_v1`). A value set in the Caddyfile is fixed and shown as such; a change of it answers 409 `config_limit`.
 - **Navigation IA (`dashboard/apps/client-dashboard`):** Website-first switcher (*Alle Websites*, per-website *Zugriffe / Ereignisse / Zugriffsschutz / KI-Crawler / Browser-Prüfung*, *Server*, *Cluster › Übersicht & Server-Checks*, *Regeln*, *Sperren*, *Eigene IPs*, *Einstellungen › Allgemein / Datenschutz / Protokoll*).
-- **Builds without a module:** the session names the modules of the build (`Session.modules`). A page or card whose module is missing (`accesslock`, `agentapi`, `allowlist`, `audit_log`, `behaviour`, `crawlers`, `events`, `humancheck`, `servercheck`, `waf`) stays in the menu and says that the module is missing and that stored settings have no effect. It offers no switches.
+- **Builds without a module:** the session names the modules of the build (`Session.modules`). A page or card whose module is missing (`accesslock`, `agent_api`, `allowlist`, `audit_log`, `behaviour`, `crawlers`, `events`, `humancheck`, `server_check`, `waf`) stays in the menu and says that the module is missing and that stored settings have no effect. It offers no switches.
 - **GDPR Art. 15/17 & incident export:** Search, export, and delete all visitor records by IP across events, incidents (unless `keep_incidents`), sessions, allowlist, request ring, and cluster peers (`ClassErasure`). Note: `audit.db` is intentionally untouched by visitor IP erasure. Incident export (`POST /api/v0/incidents/{incident}/export`) writes `schild.incident.exported.v1`.
 
 ## 3. Interfaces & Configuration
@@ -36,7 +36,7 @@ Gives operators a calm, zero-setup German web interface (`du`-form) compiled str
 
 ## 4. Invariants & Acceptance Criteria
 
-- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected when Caddy loads or validates the config; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. No website, `health`, `agentapi.listen` or `integrationapi.listen` has the address of the dashboard: the adapter checks against the default address, and the load, a reload and `caddy validate` check against the real one.
+- **AC-1:** Non-loopback dashboard binds without `dashboard.tls` are rejected when Caddy loads or validates the config; wildcard binds without TLS require `SCHILD_DASHBOARD_ANY_INTERFACE=1`. No website, `health`, `agent_api.listen` or `integration_api.listen` has the address of the dashboard: the adapter checks against the default address, and the load, a reload and `caddy validate` check against the real one.
 - **AC-2:** Every mutating `/api/v0` endpoint requires valid session + `X-CSRF-Token` + `Origin` check and is covered by `contracts/audit-actions.json`.
 - **AC-3:** Dashboard builds, typechecks, lints, unit tests, and Playwright mock E2E tests pass in CI (`cd dashboard && pnpm check && pnpm --filter @schild/client-dashboard test:e2e`).
 

@@ -24,13 +24,13 @@ import (
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	dashboard "github.com/deutschland-schild/schild/gateway/feature/dashboard/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
-	"github.com/deutschland-schild/schild/gateway/feature/servercheck/serverchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/server_check/server_checktest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/storagetest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -183,9 +183,9 @@ func (m *matrix) entries(t *testing.T, operation string, wants ...want) []auditt
 // setting that is set to what it is writes none. No secret is in the log.
 func TestAuditMatrixDashboard(t *testing.T) {
 	if keys.Release {
-		t.Skip("app servers with schild-agent need the test switch " + serverchecktest.AllowAgentsEnv + ", which release builds ignore")
+		t.Skip("app servers with schild-agent need the test switch " + server_checktest.AllowAgentsEnv + ", which release builds ignore")
 	}
-	t.Setenv(serverchecktest.AllowAgentsEnv, "1")
+	t.Setenv(server_checktest.AllowAgentsEnv, "1")
 	reports := t.TempDir()
 	settings := serverCheckWithAgents(reports, "0.0.0.0:8790")
 	settings["behaviour"] = `{"presets": ["wordpress"]}`
@@ -717,11 +717,11 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("acceptHostFinding", func(t *testing.T) {
-		serverchecktest.WriteLocalReport(t, reports, "debian12", time.Now().UTC().Add(-time.Hour), nil)
+		server_checktest.WriteLocalReport(t, reports, "debian12", time.Now().UTC().Add(-time.Hour), nil)
 		if err := serverCheck(h).ImportLocalReports(ctx); err != nil {
 			t.Fatal(err)
 		}
-		d := decode[serverchecktest.CheckedHostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
+		d := decode[server_checktest.CheckedHostDetail](t, m.call(t, "GET", "/hosts/local", nil, 200))
 		var rep hc.Report
 		if err := json.Unmarshal(d.Report, &rep); err != nil {
 			t.Fatal(err)
@@ -760,7 +760,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 
 	t.Run("createEnrolment", func(t *testing.T) {
 		label := m.marks.Listed("enrolment.label")
-		en := decode[serverchecktest.CheckAgentEnrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
+		en := decode[server_checktest.CheckAgentEnrolment](t, m.call(t, "POST", "/agents/enrolments", map[string]any{"label": label, "ttl_minutes": 30}, 201))
 		m.marks.SecretValue("the enrolment code", en.Code)
 		m.entries(t, "createEnrolment", want{Action: "host_agent.enrol", Fields: map[string]field{
 			"/label":       {Change: "added", After: label},
@@ -777,12 +777,12 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		srv.TLS = lsrv.TLSConfig
 		srv.StartTLS()
 		defer srv.Close()
-		st, err := serverchecktest.Enrol(ctx, serverchecktest.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
+		st, err := server_checktest.Enrol(ctx, server_checktest.EnrolOptions{Dir: filepath.Join(t.TempDir(), "agent"), GatewayURL: srv.URL, GatewayName: en.GatewayName,
 			Pin: en.GatewayPin, Code: en.Code, Hostname: "app-1.example"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		ap := decode[serverchecktest.CheckAgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
+		ap := decode[server_checktest.CheckAgentPage](t, m.call(t, "GET", "/agents?status=pending", nil, 200))
 		if len(ap.Items) != 1 {
 			t.Fatalf("pending agents: %+v", ap)
 		}
@@ -1243,7 +1243,7 @@ func agentCall(h *apptest.Harness, method, path, token, body string) *httptest.R
 		r.Header.Set("Content-Type", "application/json")
 	}
 	w := httptest.NewRecorder()
-	h.Module[*agentapitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
+	h.Module[*agent_apitest.AgentAPIService]().Handler(agentListen).ServeHTTP(w, r)
 	return w
 }
 

@@ -16,7 +16,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/firewall"
 	"github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/agentapi/agentapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/agent_api/agent_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log/audittest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard/dashboardtest"
@@ -63,7 +63,7 @@ func stopDuringCall(t *testing.T, api string) {
 	token := api_clients.AddAgentToken(t, h, contractapi.ScopeRulesWrite)
 	key, _ := api_clients.AddPortalKey(t, h, "portal-a", []string{"a.example"}, integration.CapTrafficRead)
 	held := &heldRepos{changed: make(chan struct{}), release: make(chan struct{})}
-	dash, agent := h.Module[*dashboardtest.DashboardService](), h.Module[*agentapitest.AgentAPIService]()
+	dash, agent := h.Module[*dashboardtest.DashboardService](), h.Module[*agent_apitest.AgentAPIService]()
 	held.RuleRepositories = dash.RuleRepositories
 	dash.RuleRepositories, agent.RuleRepositories = held, held
 	waiting := openWaitingCalls(t, h, browser.Http)
@@ -173,7 +173,7 @@ func openWaitingCalls(t *testing.T, h *apptest.Harness, client *http.Client) <-c
 		}()
 	}
 	h.WaitFor("the waiting calls", func() bool {
-		_, asked := h.Module[*agentapitest.AgentAPIService]().FirewallState()
+		_, asked := h.Module[*agent_apitest.AgentAPIService]().FirewallState()
 		return asked && len(opened) == cap(opened)
 	})
 	return ended

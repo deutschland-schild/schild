@@ -30,7 +30,7 @@ from lab import (Conn, Dash, Load, MESH_PORT, PASSWORD, SITE, api, get, now, pct
                  wait_until)
 from run import CLIENT_NET, R, first_login, fresh_group, members_ok, mesh_rules
 
-AGENT = {"agentapi": {"enabled": True, "listen": "127.0.0.1:8789"}}
+AGENT = {"agent_api": {"enabled": True, "listen": "127.0.0.1:8789"}}
 QUICK = bool(os.environ.get("SG27_QUICK"))   # a short form for trying a scenario out; never for results
 OLD = "schild-old"                 # the earlier build in the image (run.sh, OLD_REV)
 
@@ -67,7 +67,7 @@ def req(ip, method="GET", path="/", claim=None, bind=None, body=b"", headers=Non
 
 
 def agent(node, token, method, path, body=None):
-    """One call of the agent API on the node's loopback listener (agentapi.listen), as an agent on the
+    """One call of the agent API on the node's loopback listener (agent_api.listen), as an agent on the
     host makes it. Answers (status, decoded body)."""
     cmd = ("curl -s -m 10 -o /tmp/sg27-agent.out -w '%%{http_code}' -X %s -H 'Authorization: Bearer %s' "
            "-H 'Content-Type: application/json' %s http://127.0.0.1:8789/agent/v0%s; echo; cat /tmp/sg27-agent.out"

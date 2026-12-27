@@ -13,7 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	contract "github.com/deutschland-schild/schild/contract/integration"
 	"github.com/deutschland-schild/schild/contract/rules"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi/integrationapitest"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api/integration_apitest"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/retention"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
@@ -113,10 +113,12 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	nodes := []*group_of_gateways.GroupNode{a, b}
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
-	const key = integrationapitest.PortalKeysStoreKey
-	update := func(g *group_of_gateways.GroupNode, f func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey) {
+	const key = integration_apitest.PortalKeysStoreKey
+	update := func(g *group_of_gateways.GroupNode, f func(list []integration_apitest.PortalKey) []integration_apitest.PortalKey) {
 		t.Helper()
-		err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).Update(ctx, func(list []integrationapitest.PortalKey) ([]integrationapitest.PortalKey, error) { return f(list), nil })
+		err := integration_apitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).Update(ctx, func(list []integration_apitest.PortalKey) ([]integration_apitest.PortalKey, error) {
+			return f(list), nil
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,15 +127,15 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 		t.Helper()
 		secret := contract.NewKey()
 		now := time.Now()
-		k := integrationapitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
-			Label: label, AllWebsites: true, Allow: []string{}, Created: integrationapitest.FormatPortalKeyTime(now), Expires: integrationapitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
-		update(g, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey { return append(list, k) })
+		k := integration_apitest.PortalKey{ID: contract.KeyID(secret), Hash: contract.HashKey(secret), SignKey: base64.StdEncoding.EncodeToString(contract.NewSignKey()),
+			Label: label, AllWebsites: true, Allow: []string{}, Created: integration_apitest.FormatPortalKeyTime(now), Expires: integration_apitest.FormatPortalKeyTime(now.Add(24 * time.Hour))}
+		update(g, func(list []integration_apitest.PortalKey) []integration_apitest.PortalKey { return append(list, k) })
 		return k.ID
 	}
 	drop := func(g *group_of_gateways.GroupNode, id string) {
 		t.Helper()
-		update(g, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey {
-			out := []integrationapitest.PortalKey{}
+		update(g, func(list []integration_apitest.PortalKey) []integration_apitest.PortalKey {
+			out := []integration_apitest.PortalKey{}
 			for _, k := range list {
 				if k.ID != id {
 					out = append(out, k)
@@ -146,7 +148,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	holds := func(want ...string) func(g *group_of_gateways.GroupNode) bool {
 		sort.Strings(want)
 		return func(g *group_of_gateways.GroupNode) bool {
-			list, err := integrationapitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).List(ctx)
+			list, err := integration_apitest.NewPortalKeys(apptest.DatabaseOf(g.H.Gateway)).List(ctx)
 			if err != nil {
 				return false
 			}
@@ -163,7 +165,7 @@ func TestGroupSharesPortalKeysDownToTheLastOne(t *testing.T) {
 	onBoth(t, nodes, key, "the first portal key did not reach both gateways", holds(first+"=shop"))
 	x, y := add(a, "blog"), add(b, "wiki")
 	onBoth(t, nodes, key, "two portal keys added at the same moment are not both on both gateways", holds(first+"=shop", x+"=blog", y+"=wiki"))
-	update(b, func(list []integrationapitest.PortalKey) []integrationapitest.PortalKey {
+	update(b, func(list []integration_apitest.PortalKey) []integration_apitest.PortalKey {
 		for i := range list {
 			if list[i].ID == first {
 				list[i].Label = "shop of the customer"

@@ -7,7 +7,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses"
-	"github.com/deutschland-schild/schild/gateway/feature/integrationapi"
+	"github.com/deutschland-schild/schild/gateway/feature/integration_api"
 )
 
 // BlockedAddressesState holds the blocks in force (FEAT-04 §7, ADR-0009). It outlives a
@@ -47,7 +47,7 @@ func (l *BlockedAddressesState) PutInForce(blocks []BlockedAddress) {
 		if b.Website == "" {
 			continue
 		}
-		p, err := integrationapi.ParseWebsitePrefix(b.IP, b.CIDR)
+		p, err := integration_api.ParseWebsitePrefix(b.IP, b.CIDR)
 		if err != nil {
 			continue
 		}
