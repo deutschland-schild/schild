@@ -1,6 +1,6 @@
 {
   "contract": "rule-effect",
-  "description": "rules:write sets the state of a repository.",
+  "description": "rules:write sets the mode of a repository.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

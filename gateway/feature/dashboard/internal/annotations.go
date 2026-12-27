@@ -137,7 +137,7 @@ func (s *DashboardService) configAnnotations(ctx context.Context, from, to time.
 	return items
 }
 
-// ruleRepositoryAnnotations are changes of the state of a rule repository
+// ruleRepositoryAnnotations are changes of the mode of a rule repository
 // (gateway-wide, ADR-0004).
 func (s *DashboardService) ruleRepositoryAnnotations(ctx context.Context, from, to time.Time) []websites.Annotation {
 	var items []websites.Annotation
@@ -154,7 +154,7 @@ func (s *DashboardService) ruleRepositoryAnnotations(ctx context.Context, from, 
 		}
 		d := body.Data
 		items = append(items, websites.Annotation{T: timeText(e.Time), Kind: websites.AnnRuleRepository, Ref: e.ID, Repository: d.Repository,
-			StateFrom: d.From, StateTo: d.To, Actor: d.Actor, TokenLabel: d.TokenLabel})
+			EnforcementModeFrom: d.From, EnforcementModeTo: d.To, Actor: d.Actor, TokenLabel: d.TokenLabel})
 	}
 	return items
 }

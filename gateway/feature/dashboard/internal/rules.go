@@ -45,7 +45,7 @@ func ruleProblem(w http.ResponseWriter, err error) {
 	case errors.As(err, &se):
 		problem(w, http.StatusConflict, "sync_refused", "Die Regeln wurden nicht geladen, die laufenden bleiben: "+se.Err.Error(), nil)
 	case errors.Is(err, ruleset.ErrInvalid):
-		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/state", Detail: "off, detect oder block"})
+		invalid(w, "Gib entweder einen Modus an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/mode", Detail: "off, detect oder block"})
 	case errors.Is(err, ruleset.ErrBusy):
 		problem(w, http.StatusServiceUnavailable, "busy", "Gerade laufen andere Regeländerungen. Versuch es gleich noch einmal.", nil)
 	default:
@@ -84,12 +84,12 @@ func (s *DashboardService) updateRuleRepository(w http.ResponseWriter, r *http.R
 	if !decode(w, r, &p) || s.reposOff(w) {
 		return
 	}
-	state, reset, ok := p.Check()
+	mode, reset, ok := p.Check()
 	if !ok {
-		invalid(w, "Gib entweder einen Zustand an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/state", Detail: "off, detect oder block"})
+		invalid(w, "Gib entweder einen Modus an oder setz ihn zurück.", dashboard.FieldError{Pointer: "/mode", Detail: "off, detect oder block"})
 		return
 	}
-	v, err := s.RuleRepositories.SetState(r.Context(), repositoryOf(r), state, reset, s.ruleChangeActor())
+	v, err := s.RuleRepositories.SetEnforcementMode(r.Context(), repositoryOf(r), mode, reset, s.ruleChangeActor())
 	if err != nil {
 		ruleProblem(w, err)
 		return

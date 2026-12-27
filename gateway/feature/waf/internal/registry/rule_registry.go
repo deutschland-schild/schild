@@ -29,7 +29,7 @@ import (
 )
 
 // RuleRegistry holds the repositories, answers what a rule does now and is the
-// one write path of states, syncs, resets and decisions, for the dashboard
+// one write path of modes, syncs, resets and decisions, for the dashboard
 // and the agent API alike.
 type RuleRegistry struct {
 	// dependencies
@@ -67,9 +67,9 @@ type RuleRegistryOptions struct {
 	// of that window.
 	Hits       func(now time.Time) (map[string]int64, int64)
 	CRSVersion string
-	// OwnStates are the states that websites of the config that runs set of their own, by the
+	// OwnEnforcementModes are the modes that websites of the config that runs set of their own, by the
 	// id of the website (FEAT-02, FEAT-04).
-	OwnStates func() map[string]rules.WebsiteEnforcementModes
+	OwnEnforcementModes func() map[string]rules.WebsiteEnforcementModes
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here, Check and Cost when they are nil.
 	Hub waf_crowdsec.Options
@@ -131,7 +131,7 @@ func setHubChecks(o *waf_crowdsec.Options) {
 // Called before the first change.
 func (r *RuleRegistry) UseMetrics(m *metrics.Metrics) {
 	r.metrics = m
-	m.BaselineProtection.Set(baselineProtection(r.State(rules.RepoCRS)))
+	m.BaselineProtection.Set(baselineProtection(r.EnforcementMode(rules.RepoCRS)))
 }
 
 // Hub is the source of the repository crowdsec.
@@ -153,9 +153,9 @@ func (r *RuleRegistry) repository(id rules.Repository) Repository {
 // set; Start builds. A start never fails because of crowdsec.
 func (r *RuleRegistry) Prepare(ctx context.Context) {
 	r.options.Composer.changeFirstConfig(func(cfg *engine.Config) {
-		r.crs.Apply(cfg, r.State(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
+		r.crs.Apply(cfg, r.EnforcementMode(rules.RepoCRS), r.removeIDs(rules.RepoCRS, nil))
 		set := r.local.current()
-		r.local.Apply(cfg, r.State(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
+		r.local.Apply(cfg, r.EnforcementMode(rules.RepoLocal), r.removeIDs(rules.RepoLocal, r.local.idsOf(set)))
 	})
 	r.crowdsec.source.Prepare(ctx)
 }
@@ -289,7 +289,7 @@ func (r *RuleRegistry) facts(repository rules.Repository, e RepositoryRule) rule
 // repository's: their disabled rules are not in the WAF. For crowdsec id is
 // the base id. An atomic read and a pure function, nothing else.
 //
-// website is the website of the request, "" without one: the state of the
+// website is the website of the request, "" without one: the mode of the
 // repository is the one the website sets in the Caddyfile, else the one of the
 // gateway (FEAT-02, FEAT-04, contracts/website-scope.md sections 3 and 4).
 func (r *RuleRegistry) Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule {
@@ -304,7 +304,7 @@ func (r *RuleRegistry) Effect(website string, repository rules.Repository, id in
 	default:
 		return rules.Rule{Status: rules.StatusActive, Effect: rules.EffectDetect}
 	}
-	in.Mode, in.State, in.Now = mode, r.options.OwnStates()[website].InForce(repository, r.State(repository)), now.Unix()
+	in.Mode, in.EnforcementMode, in.Now = mode, r.options.OwnEnforcementModes()[website].InForce(repository, r.EnforcementMode(repository)), now.Unix()
 	return rules.Compute(in)
 }
 
@@ -312,7 +312,7 @@ func (r *RuleRegistry) Effect(website string, repository rules.Repository, id in
 
 func (r *RuleRegistry) rule(repository rules.Repository, e RepositoryRule, mode string, now time.Time, hits map[string]int64, total int64) ruleset.Rule {
 	in := r.facts(repository, e)
-	in.Mode, in.State, in.Now = mode, r.State(repository), now.Unix()
+	in.Mode, in.EnforcementMode, in.Now = mode, r.EnforcementMode(repository), now.Unix()
 	c := rules.Compute(in)
 	return ruleset.Rule{Repository: repository, ID: e.ID, Name: e.Name, Msg: e.Msg, Version: e.Version, Origin: in.Origin, Status: c.Status, Effect: c.Effect,
 		LimitedBy: c.LimitedBy, DisabledBy: c.DisabledBy, Hits24h: hits[e.ID], MatchShare24h: matchShare(hits[e.ID], total), ParanoiaLevel: e.Paranoia,
@@ -338,35 +338,35 @@ func (r *RuleRegistry) hits(now time.Time) (map[string]int64, int64) {
 func (r *RuleRegistry) view(repo Repository, mode string, now time.Time) ruleset.RepositoryView {
 	id := repo.ID()
 	st, v := r.repositoryHeader(id, mode)
-	v.Websites = r.websiteStates(id, mode)
+	v.Websites = r.websiteEnforcementModes(id, mode)
 	repo.Describe(&v, st)
 	for _, x := range repo.Rules() {
 		in := r.facts(id, x)
-		in.Mode, in.State, in.Now = mode, st, now.Unix()
+		in.Mode, in.EnforcementMode, in.Now = mode, st, now.Unix()
 		v.Counts.Rules++
 		countStatus(&v.Counts, rules.Compute(in).Status)
 	}
 	return v
 }
 
-// repositoryHeader is the state and the effective state of a repository, the
+// repositoryHeader is the mode and the effective mode of a repository, the
 // part of the view that comes before the repository describes itself.
 func (r *RuleRegistry) repositoryHeader(id rules.Repository, mode string) (rules.EnforcementMode, ruleset.RepositoryView) {
-	base, overlay := r.settings.inForce().states(id)
+	base, overlay := r.settings.inForce().modes(id)
 	owner := r.settings.owners(context.Background())[id.String()]
-	st, src := rules.EffectiveState(id, base, overlay, owner.By)
+	st, src := rules.EffectiveEnforcementMode(id, base, overlay, owner.By)
 	sw := rules.ApplySwitch(id, base, overlay, owner.By, rules.EnforcementMode{}, owner.By, false)
 	cs := base
 	if cs.IsZero() {
 		cs = rules.DefaultEnforcementMode(id)
 	}
-	v := ruleset.RepositoryView{ID: id, State: st, ConfigState: cs, StateSource: src, Differs: sw.Differs}
+	v := ruleset.RepositoryView{ID: id, Mode: st, ConfigMode: cs, ModeSource: src, Differs: sw.Differs}
 	if !overlay.IsZero() && owner.At != "" {
 		at := owner.At
-		v.StateSetAt = &at
+		v.ModeSetAt = &at
 	}
 	if src == author.Agent {
-		v.StateSetBy = &ruleset.TokenRef{TokenID: owner.TokenID, Label: owner.Label}
+		v.ModeSetBy = &ruleset.TokenRef{TokenID: owner.TokenID, Label: owner.Label}
 	}
 	e := rules.EffectOfRepository(st, mode)
 	v.Effect, v.LimitedBy = e.Effect, e.LimitedBy
@@ -383,18 +383,18 @@ func countStatus(c *ruleset.Counts, status rules.Status) {
 	}
 }
 
-// websiteStates lists the websites that set a state of their own for a
+// websiteEnforcementModes lists the websites that set a mode of their own for a
 // repository in their site block, in the order of their ids, with what the
 // repository does there: off while the gateway has it off.
-func (r *RuleRegistry) websiteStates(repository rules.Repository, mode string) []ruleset.WebsiteState {
-	websites := r.options.OwnStates()
-	var out []ruleset.WebsiteState
+func (r *RuleRegistry) websiteEnforcementModes(repository rules.Repository, mode string) []ruleset.WebsiteEnforcementMode {
+	websites := r.options.OwnEnforcementModes()
+	var out []ruleset.WebsiteEnforcementMode
 	for _, id := range slices.Sorted(maps.Keys(websites)) {
-		own := websites[id].State(repository)
+		own := websites[id].EnforcementMode(repository)
 		if own.IsZero() {
 			continue
 		}
-		out = append(out, ruleset.WebsiteState{Website: id, State: own, Effect: rules.EffectOfRepository(websites[id].InForce(repository, r.State(repository)), mode).Effect})
+		out = append(out, ruleset.WebsiteEnforcementMode{Website: id, Mode: own, Effect: rules.EffectOfRepository(websites[id].InForce(repository, r.EnforcementMode(repository)), mode).Effect})
 	}
 	return out
 }

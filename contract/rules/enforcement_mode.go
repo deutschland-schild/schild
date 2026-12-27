@@ -2,10 +2,9 @@ package rules
 
 import "fmt"
 
-// EnforcementMode says how a rule repository enforces its rules. The Caddyfile calls it mode,
-// the APIs, the database and the cluster call it state. Nobody can make another one than those
-// below: text from outside goes through ParseEnforcementMode, also in JSON. The zero value is
-// no mode: nobody chose one.
+// EnforcementMode says how a rule repository enforces its rules. Nobody can make another
+// one than those below: text from outside goes through ParseEnforcementMode, also in JSON. The
+// zero value is no mode: nobody chose one.
 type EnforcementMode struct{ name string }
 
 // The three modes of a repository.

@@ -28,7 +28,7 @@ Organizes observability, access protection, crawler policies, browser verificati
   4. **Website manual blocks** (`website_blocks_v1`, scoped to this website only, never reaches host nftables)
   5. **Automatic blocks, scenarios, and rate limits** (`gateway/feature/behaviour`)
 - **Currently supported per-website settings:**
-  - Caddyfile: `rules { crs detect }` in the `schild { … }` of the site block sets the state of `crs`, `crowdsec` or `local` for that website (overrides the gateway state; cannot turn on a globally `off` repository). Two site blocks of one website that name different states are refused.
+  - Caddyfile: `rules { crs detect }` in the `schild { … }` of the site block sets the mode of `crs`, `crowdsec` or `local` for that website (overrides the gateway mode; cannot turn on a globally `off` repository). Two site blocks of one website that name different modes are refused.
   - Runtime / APIs: access lock & maintenance, crawler policy, browser verification (`human-check`), rule exceptions, website own IPs, website manual blocks (the last two via Integration API).
 - **Declarative cluster routes (`ClassRoutes`, `/api/v0/routes`):**
   - Dashboard API creates/updates/deletes routes (`upstream` ≤256 B, encoded route ≤32 KiB) replicated as signed `routes` cluster records and dynamically appended to the running Caddy configuration without restart. On host collision between two nodes, the earlier HLC record wins deterministically.

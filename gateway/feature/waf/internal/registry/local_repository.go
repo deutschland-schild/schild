@@ -104,9 +104,9 @@ func (l *localRepository) Describe(v *ruleset.RepositoryView, _ rules.Enforcemen
 	v.Local = info
 }
 
-func (l *localRepository) Apply(cfg *engine.Config, state rules.EnforcementMode, disabled []int) {
+func (l *localRepository) Apply(cfg *engine.Config, mode rules.EnforcementMode, disabled []int) {
 	cfg.LocalRules, cfg.LocalRemove = "", nil
-	if state == rules.EnforcementOff {
+	if mode == rules.EnforcementOff {
 		return
 	}
 	cfg.LocalRules, cfg.LocalRemove = l.current().text, disabled
@@ -162,8 +162,8 @@ func (l *localRepository) sync() (ruleset.SyncResult, error) {
 		return ruleset.SyncResult{Rules: len(set.rules), Unchanged: true}, nil
 	}
 	reg := l.registry
-	state := reg.State(rules.RepoLocal)
-	if state != rules.EnforcementOff {
+	mode := reg.EnforcementMode(rules.RepoLocal)
+	if mode != rules.EnforcementOff {
 		disabled := reg.removeIDs(rules.RepoLocal, l.idsOf(set))
 		if _, err := reg.options.Composer.rebuild(func(cfg *engine.Config) { cfg.LocalRules, cfg.LocalRemove = set.text, disabled }); err != nil {
 			code := ruleset.CodeCompileFailed

@@ -51,7 +51,7 @@ sync crowdsec   checks the CrowdSec Hub for new rules now.
 reset crowdsec  goes back to the crowdsec rules of the image: drops the stored
                 set and, while schild runs, runs the image's rules at once
                 (recorded as schild.rule.repository_updated.v1, outcome reset).
-                The state of the repository stays; updates go on afterwards.
+                The mode of the repository stays; updates go on afterwards.
                 While schild is stopped it drops the stored set directly.
 
 Every command but reset while stopped goes through the gateway's local control

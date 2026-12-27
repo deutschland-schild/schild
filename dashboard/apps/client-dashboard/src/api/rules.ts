@@ -4,7 +4,7 @@
  */
 import type { MaybeRefOrGetter } from 'vue'
 import type { components, paths } from './generated/schema'
-import type { RuleDetail, RulePage, RuleRepository, RuleRepositoryId, RuleRepositoryState } from './types'
+import type { RuleDetail, RulePage, RuleRepository, RuleRepositoryId, RuleRepositoryMode } from './types'
 import { unwrap } from '@schild/app-kit'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue } from 'vue'
@@ -124,7 +124,7 @@ function setRepository(qc: QC, repo: RuleRepository) {
   qc.setQueryData<{ items: RuleRepository[] }>(ruleKeys.repositories, old => old && { items: old.items.map(r => r.id === repo.id ? repo : r) })
 }
 
-/** A repository changed (state, sync, reset): its rules, the counts of the others and Grundschutz follow. */
+/** A repository changed (mode, sync, reset): its rules, the counts of the others and Grundschutz follow. */
 function afterRepository(qc: QC, repo: RuleRepository) {
   setRepository(qc, repo)
   void qc.invalidateQueries({ queryKey: ruleKeys.repositories })
@@ -137,7 +137,7 @@ function afterRepository(qc: QC, repo: RuleRepository) {
 export function useUpdateRuleRepository() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, body }: { id: RuleRepositoryId, body: { state: RuleRepositoryState } | { reset_state: true } }) =>
+    mutationFn: ({ id, body }: { id: RuleRepositoryId, body: { mode: RuleRepositoryMode } | { reset_mode: true } }) =>
       unwrap(api.PATCH('/rule-repositories/{repository}', { params: { header: csrf(), path: { repository: id } }, body })),
     onSuccess: repo => afterRepository(qc, repo),
   })

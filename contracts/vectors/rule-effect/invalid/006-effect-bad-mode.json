@@ -4,13 +4,13 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"mode\":\"strict\",\"now\":1000000,\"op\":\"effect\",\"origin\":\"release\",\"state\":\"block\"}",
+  "input_raw": "{\"enforcement_mode\":\"block\",\"mode\":\"strict\",\"now\":1000000,\"op\":\"effect\",\"origin\":\"release\"}",
   "input_decoded": {
+    "enforcement_mode": "block",
     "mode": "strict",
     "now": 1000000,
     "op": "effect",
-    "origin": "release",
-    "state": "block"
+    "origin": "release"
   },
   "expect": {
     "valid": false,

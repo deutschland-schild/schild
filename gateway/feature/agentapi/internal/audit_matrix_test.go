@@ -321,15 +321,15 @@ func TestAuditMatrixAgent(t *testing.T) {
 	})
 
 	t.Run("updateAgentRuleRepository", func(t *testing.T) {
-		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"state":"block"}`, 200)
+		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"mode":"block"}`, 200)
 		m.entries(t, "updateAgentRuleRepository", rulerTok, ruler, want{Action: "rule_repository.set", Subject: "crowdsec", Fields: map[string]field{
-			"/state": {Change: "changed", Before: "detect", After: "block"},
+			"/mode": {Change: "changed", Before: "detect", After: "block"},
 		}})
-		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"state":"block"}`, 200)
-		m.log.None(t, "updateAgentRuleRepository with the state that is set")
-		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"reset_state":true}`, 200)
+		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"mode":"block"}`, 200)
+		m.log.None(t, "updateAgentRuleRepository with the mode that is set")
+		m.call(t, "PATCH", "/agent/v0/rule-repositories/crowdsec", rulerTok, `{"reset_mode":true}`, 200)
 		m.entries(t, "updateAgentRuleRepository", rulerTok, ruler, want{Action: "rule_repository.set", Subject: "crowdsec", Fields: map[string]field{
-			"/state": {Change: "changed", Before: "block", After: "detect"},
+			"/mode": {Change: "changed", Before: "block", After: "detect"},
 		}})
 	})
 

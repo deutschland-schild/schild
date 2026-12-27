@@ -114,8 +114,8 @@ func TestNodesWithDifferentModulesComeToRest(t *testing.T) {
 		key     string
 	}{
 		{"schild.waf", func(t *testing.T, a *group_of_gateways.GroupNode) {
-			setKey(t, a, apptest.RulesKey, `{"crs":{"state":"detect"}}`)
-		}, contract.ClassSettings, apptest.RulesKey, `["crs","state"]`},
+			setKey(t, a, apptest.RulesKey, `{"crs":{"mode":"detect"}}`)
+		}, contract.ClassSettings, apptest.RulesKey, `["crs","mode"]`},
 		{"schild.dashboard", func(t *testing.T, a *group_of_gateways.GroupNode) { addUser(t, a, "anna") },
 			contract.ClassLogins, "users", `["anna"]`},
 		// A map that was empty before: the record of the empty map stays next to the policy in it.
@@ -423,11 +423,11 @@ func TestWithoutWAFRequestsAreRefusedWhileTheClusterHasRules(t *testing.T) {
 		}
 	}
 	answers("no rules", http.StatusOK)
-	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"detect"}}`)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"mode":"detect"}}`)
 	answers("rules on", http.StatusServiceUnavailable)
-	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"off"}}`)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"mode":"off"}}`)
 	answers("rules off again", http.StatusOK)
-	setKey(t, a, apptest.RulesKey, `{"crs":{"state":"block"}}`)
+	setKey(t, a, apptest.RulesKey, `{"crs":{"mode":"block"}}`)
 	answers("rules on again", http.StatusServiceUnavailable)
 
 	if err := a.H.Stop(); err != nil {

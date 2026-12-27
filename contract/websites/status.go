@@ -85,12 +85,12 @@ type StatusInput struct {
 	Monitoring bool     `json:"monitoring"`
 	Traffic    *Traffic `json:"traffic,omitempty"`
 	SiteHints  []Hint   `json:"site_hints,omitempty"`
-	// CRSState (D110, MVP-34) is the state the website sets itself for the
+	// CRSMode (D110, MVP-34) is the mode the website sets itself for the
 	// CRS, when it is in force: "" without one and while the gateway has
 	// the CRS off. With it, Baseline of the servers is what holds for this
 	// website: the CRS state of the gateway does not count in it.
-	CRSState string   `json:"crs_state,omitempty"`
-	Servers  []Server `json:"servers"`
+	CRSMode string   `json:"crs_mode,omitempty"`
+	Servers []Server `json:"servers"`
 }
 
 // Reason is one reason of a status.
@@ -164,7 +164,7 @@ func Status(in StatusInput) StatusResult {
 			hard = append(hard, Reason{Code: ReasonErrors5xx})
 		}
 	}
-	switch in.CRSState {
+	switch in.CRSMode {
 	case "off":
 		soft = append(soft, Reason{Code: ReasonCRSOff})
 	case "detect":
@@ -229,7 +229,7 @@ func RunStatusVector(raw []byte) (StatusResult, error) {
 			UpstreamErrors: n("upstream_errors"), UpstreamTimeouts: n("upstream_timeouts"), Status5xx: n("status_5xx")}
 	}
 	in.SiteHints = hints(v["site_hints"])
-	in.CRSState, _ = v["crs_state"].(string)
+	in.CRSMode, _ = v["crs_mode"].(string)
 	seen := map[string]bool{}
 	for _, x := range arr(v["servers"]) {
 		m := x.(map[string]any)

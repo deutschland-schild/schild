@@ -4,14 +4,14 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"clear\":true,\"locked\":[\"rules.crs.state\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
+  "input_raw": "{\"clear\":true,\"locked\":[\"rules.crs.mode\"],\"op\":\"set\",\"path\":\"rules.crs.mode\"}",
   "input_decoded": {
     "clear": true,
     "locked": [
-      "rules.crs.state"
+      "rules.crs.mode"
     ],
     "op": "set",
-    "path": "rules.crs.state"
+    "path": "rules.crs.mode"
   },
   "expect": {
     "valid": true,

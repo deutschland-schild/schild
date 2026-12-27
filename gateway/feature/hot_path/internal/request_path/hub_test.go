@@ -58,7 +58,7 @@ type fakeRules struct {
 func (f *fakeRules) Effect(_ string, repository rules.Repository, _ int, mode string, now time.Time) rules.Rule {
 	in, ok := f.in[repository]
 	if !ok {
-		in = rules.Input{State: rules.EnforcementBlock, Origin: rules.OriginRelease}
+		in = rules.Input{EnforcementMode: rules.EnforcementBlock, Origin: rules.OriginRelease}
 	}
 	in.Mode, in.Now = mode, now.Unix()
 	return rules.Compute(in)
@@ -85,7 +85,7 @@ func hubEnv(t *testing.T, mode string, h rules.Input) (*tenv, *fakeRules) {
 }
 
 func hubHit(state rules.EnforcementMode) rules.Input {
-	return rules.Input{State: state, Origin: rules.OriginRelease}
+	return rules.Input{EnforcementMode: state, Origin: rules.OriginRelease}
 }
 
 // The core promise of the default: detect never blocks, in any mode, with any
@@ -134,10 +134,10 @@ func TestHubEffectTable(t *testing.T) {
 		reason  string
 	}{
 		{name: "block in autoblock", mode: decide.ModeAutoblock, hit: hubHit(rules.EnforcementBlock), status: 403, outcome: decide.Blocked},
-		{name: "a settled update blocks", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.EnforcementBlock, Origin: rules.OriginUpdate}, status: 403, outcome: decide.Blocked},
+		{name: "a settled update blocks", mode: decide.ModeAutoblock, hit: rules.Input{EnforcementMode: rules.EnforcementBlock, Origin: rules.OriginUpdate}, status: 403, outcome: decide.Blocked},
 		{name: "block in observe", mode: decide.ModeObserve, hit: hubHit(rules.EnforcementBlock), status: 200, outcome: decide.WouldBlock, reason: decide.ReasonGatewayObserve},
-		{name: "settling", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.EnforcementBlock, Origin: rules.OriginUpdate, SettlingUntil: time.Now().Unix() + 86400}, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonSettling},
-		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{State: rules.EnforcementBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: author.Dashboard}, status: 200, outcome: decide.Passed},
+		{name: "settling", mode: decide.ModeAutoblock, hit: rules.Input{EnforcementMode: rules.EnforcementBlock, Origin: rules.OriginUpdate, SettlingUntil: time.Now().Unix() + 86400}, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonSettling},
+		{name: "disabled", mode: decide.ModeAutoblock, hit: rules.Input{EnforcementMode: rules.EnforcementBlock, Origin: rules.OriginRelease, Disabled: true, DisabledBy: author.Dashboard}, status: 200, outcome: decide.Passed},
 		{name: "state off", mode: decide.ModeAutoblock, hit: hubHit(rules.EnforcementOff), status: 200, outcome: decide.Passed},
 		{name: "excepted", mode: decide.ModeAutoblock, hit: hubHit(rules.EnforcementBlock), except: true, status: 200, outcome: decide.Logged},
 		{name: "allowlist no_block", mode: decide.ModeAutoblock, hit: hubHit(rules.EnforcementBlock), allow: allow.NoBlock, status: 200, outcome: decide.WouldBlock, reason: decide.ReasonAllowlist},
@@ -282,7 +282,7 @@ func TestCRSDetectNeverBlocks(t *testing.T) {
 	for _, mode := range []string{decide.ModeObserve, decide.ModeAutoblock} {
 		t.Run(mode, func(t *testing.T) {
 			e, f := hubEnv(t, mode, hubHit(rules.EnforcementDetect))
-			f.in[rules.RepoCRS] = rules.Input{State: rules.EnforcementDetect, Origin: rules.OriginRelease}
+			f.in[rules.RepoCRS] = rules.Input{EnforcementMode: rules.EnforcementDetect, Origin: rules.OriginRelease}
 			if c := e.sendFrom("203.0.113.5", "GET", xss, "", "", nil); c != 200 {
 				t.Fatalf("crs in detect answered %d", c)
 			}

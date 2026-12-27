@@ -38,8 +38,8 @@ func (c *crowdsecRepository) Rules() []RepositoryRule {
 	return out
 }
 
-func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, state rules.EnforcementMode) {
-	sum := c.source.Summary(state)
+func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, mode rules.EnforcementMode) {
+	sum := c.source.Summary(mode)
 	v.Name, v.Origin, v.Licence = "CrowdSec Hub", "remote", "MIT"
 	v.Counts.Skipped, v.LastChangeAt = sum.Skipped, sum.LastChangeAt
 	info := sum.Info

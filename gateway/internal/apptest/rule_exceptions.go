@@ -24,7 +24,7 @@ import (
 const (
 	OverlayKey          = "settings_overlay_v1"
 	RulesKey            = waf.RuntimeConfigKey
-	RuleStateByKey      = waftest.RuleOwnersStoreKey
+	RuleModeByKey       = waftest.RuleOwnersStoreKey
 	RuleExceptionsKey   = waftest.RuleExceptionsStoreKey
 	WebsiteAllowlistKey = allowlisttest.WebsiteAllowlistKey
 	WebsiteBlocksKey    = blocked_addressestest.BlockedAddressesStoreKey

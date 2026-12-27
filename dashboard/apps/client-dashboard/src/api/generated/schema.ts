@@ -473,7 +473,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The rule repositories of this gateway (crs, crowdsec, local), each with its state, what it does in the gateway mode, counts of its rules and its own status object. */
+        /** The rule repositories of this gateway (crs, crowdsec, local), each with its mode, what it does in the gateway mode, counts of its rules and its own status object. */
         get: operations["listRuleRepositories"];
         put?: never;
         post?: never;
@@ -548,7 +548,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Set the state of one repository (off, detect, block) or drop the value set here (reset_state). Session and CSRF header, no password on any transition. Written to the settings overlay, which wins over the configuration until reset_state; takes effect without a restart (off against the others rebuilds the WAF). Recorded as schild.rule.repository_switched.v1 and the annotation rule_repository_changed. */
+        /** Set the mode of one repository (off, detect, block) or drop the value set here (reset_mode). Session and CSRF header, no password on any transition. Written to the settings overlay, which wins over the configuration until reset_mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as schild.rule.repository_switched.v1 and the annotation rule_repository_changed. */
         patch: operations["updateRuleRepository"];
         trace?: never;
     };
@@ -595,7 +595,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** crowdsec: back to the image snapshot. Drops the stored set, runs the snapshot without a restart and records schild.rule.repository_updated.v1 with outcome reset; the state does not change, updates go on afterwards. crs and local: 409 not_supported. Session and CSRF header, no password. */
+        /** crowdsec: back to the image snapshot. Drops the stored set, runs the snapshot without a restart and records schild.rule.repository_updated.v1 with outcome reset; the mode does not change, updates go on afterwards. crs and local: 409 not_supported. Session and CSRF header, no password. */
         post: operations["resetRuleRepository"];
         delete?: never;
         options?: never;
@@ -1591,7 +1591,7 @@ export interface components {
          * @description off: no rules, nothing fetched. detect: rules match and are logged, never block. block: matching requests are blocked (in the test profile RuleEffect would_block).
          * @enum {string}
          */
-        RuleRepositoryState: "off" | "detect" | "block";
+        RuleRepositoryMode: "off" | "detect" | "block";
         /**
          * @description What a rule or repository does right now: off, detect (logged), would_block (logged, the test profile holds it back), block.
          * @enum {string}
@@ -1623,24 +1623,24 @@ export interface components {
             id: components["schemas"]["RuleRepositoryId"];
             /** @description Display name: OWASP CRS, CrowdSec Hub, Eigene Regeln. */
             name: string;
-            state: components["schemas"]["RuleRepositoryState"];
+            mode: components["schemas"]["RuleRepositoryMode"];
             /** @description The value of the configuration (or its default: crs and local block, crowdsec detect). */
-            config_state: components["schemas"]["RuleRepositoryState"];
+            config_mode: components["schemas"]["RuleRepositoryMode"];
             /**
-             * @description config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token.
+             * @description config: the Caddyfile sets the mode, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; mode_set_by names an agent's token.
              * @enum {string}
              */
-            state_source: "default" | "config" | "dashboard" | "agent";
-            /** @description When the overlay value was set; only with state_source dashboard or agent. */
-            state_set_at?: components["schemas"]["Timestamp"];
-            /** @description Only with state_source agent. */
-            state_set_by?: components["schemas"]["RuleTokenRef"];
-            /** @description The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state. */
+            mode_source: "default" | "config" | "dashboard" | "agent";
+            /** @description When the overlay value was set; only with mode_source dashboard or agent. */
+            mode_set_at?: components["schemas"]["Timestamp"];
+            /** @description Only with mode_source agent. */
+            mode_set_by?: components["schemas"]["RuleTokenRef"];
+            /** @description The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_mode. */
             differs: boolean;
-            /** @description The state after the test profile. */
+            /** @description The mode after the test profile. */
             effect: components["schemas"]["RuleEffect"];
             /**
-             * @description Only when the test profile holds state block back.
+             * @description Only when the test profile holds mode block back.
              * @enum {string}
              */
             limited_by?: "gateway_observe";
@@ -1661,18 +1661,18 @@ export interface components {
             last_change_at?: components["schemas"]["NullableTimestamp"];
             /** @description crs: Apache-2.0. crowdsec: MIT, the NOTICE ships with the rules. Absent for local. */
             licence?: string;
-            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in the Caddyfile (`rules` in the site block), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one. */
+            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a mode of their own for this repository in the Caddyfile (`rules` in the site block), by website id. mode, config_mode and effect above are those of the gateway and hold on every other website. Absent when no website has one. */
             websites?: components["schemas"]["RuleRepositoryWebsite"][];
             crs?: components["schemas"]["RuleRepositoryCRS"];
             crowdsec?: components["schemas"]["RuleRepositoryCrowdsec"];
             local?: components["schemas"]["RuleRepositoryLocal"];
         } & (unknown | unknown | unknown);
-        /** @description The state one website sets for a rule repository (D110). */
+        /** @description The mode one website sets for a rule repository (D110). */
         RuleRepositoryWebsite: {
             website: components["schemas"]["WebsiteId"];
             /** @description The value of the Caddyfile for this website. */
-            state: components["schemas"]["RuleRepositoryState"];
-            /** @description What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets. */
+            mode: components["schemas"]["RuleRepositoryMode"];
+            /** @description What the repository does on this website: the mode after the test profile, and off while the gateway has the repository off, whatever the website sets. */
             effect: components["schemas"]["RuleEffect"];
         };
         RuleRepositoryCRS: {
@@ -1697,7 +1697,7 @@ export interface components {
              */
             update_state: "off" | "current" | "unreachable" | "refused" | "updates_off" | "pinned" | "pin_pending";
             auto_update: boolean;
-            interval_s?: number;
+            auto_update_interval_s?: number;
             pin?: string;
             settling_s: number;
             /**
@@ -1799,14 +1799,14 @@ export interface components {
             /** @description How many exceptions a gateway keeps at most. */
             max: number;
         };
-        /** @description Exactly one of state and reset_state. */
+        /** @description Exactly one of mode and reset_mode. */
         RuleRepositoryPatch: {
-            state?: components["schemas"]["RuleRepositoryState"];
+            mode?: components["schemas"]["RuleRepositoryMode"];
             /**
              * @description Drop the value set in the dashboard or by an agent: the default counts again.
              * @constant
              */
-            reset_state?: true;
+            reset_mode?: true;
         } & (unknown | unknown);
         /** @description The values of the crs repository the dashboard sets (D101). A field left out falls back to the configuration or the built-in default; an empty object removes what the dashboard set. */
         RuleRepositorySettingsPatch: {
@@ -3984,10 +3984,12 @@ export interface components {
             config_sha256?: string;
             /** @description Kind rule_repository_changed. */
             repository?: components["schemas"]["RuleRepositoryId"];
-            state_from?: components["schemas"]["RuleRepositoryState"];
-            state_to?: components["schemas"]["RuleRepositoryState"];
+            /** @description Kind rule_repository_changed. */
+            enforcement_mode_from?: components["schemas"]["RuleRepositoryMode"];
+            /** @description Kind rule_repository_changed. */
+            enforcement_mode_to?: components["schemas"]["RuleRepositoryMode"];
             /**
-             * @description Who changed the state of the repository.
+             * @description Who changed the mode of the repository.
              * @enum {string}
              */
             actor?: "dashboard" | "agent";
@@ -4371,7 +4373,7 @@ export interface components {
          */
         repository: "crs" | "crowdsec" | "local";
         /** @enum {string} */
-        ruleState: "off" | "detect" | "block";
+        enforcementMode: "off" | "detect" | "block";
         /** @description A rule of a repository: the SecRule id as a string (crowdsec: the base id, the hub name in name). */
         ruleRef: string;
         blockUntil: string;
@@ -4780,18 +4782,18 @@ export interface components {
             /** @description Text of the agent, sanitised. */
             reason?: string;
         };
-        /** @description v0.6 (D73): the state of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective state. Local only. */
+        /** @description v0.6 (D73): the mode of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective mode. Local only. */
         repositorySwitched: {
             repository: components["schemas"]["repository"];
-            from: components["schemas"]["ruleState"];
-            to: components["schemas"]["ruleState"];
+            from: components["schemas"]["enforcementMode"];
+            to: components["schemas"]["enforcementMode"];
             /** @enum {string} */
             actor: "dashboard" | "agent";
             /**
-             * @description state_source after the change; config or default after reset_state.
+             * @description mode_source after the change; config or default after reset_mode.
              * @enum {string}
              */
-            state_source: "default" | "config" | "dashboard" | "agent";
+            mode_source: "default" | "config" | "dashboard" | "agent";
             /** @description The overlay value was dropped. */
             reset?: boolean;
             token_id?: string;
@@ -4884,21 +4886,21 @@ export interface components {
                  */
                 repository: "crs" | "crowdsec" | "local";
                 /** @enum {string} */
-                ruleState: "off" | "detect" | "block";
+                enforcementMode: "off" | "detect" | "block";
                 /** @description Who changed it. With agent the token and its label are named, otherwise never. */
                 ruleActor: Record<string, never>;
-                /** @description v0.6 (D73): the state of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective state. Local only. */
+                /** @description v0.6 (D73): the mode of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective mode. Local only. */
                 repositorySwitched: {
                     repository: components["schemas"]["repository"];
-                    from: components["schemas"]["ruleState"];
-                    to: components["schemas"]["ruleState"];
+                    from: components["schemas"]["enforcementMode"];
+                    to: components["schemas"]["enforcementMode"];
                     /** @enum {string} */
                     actor: "dashboard" | "agent";
                     /**
-                     * @description state_source after the change; config or default after reset_state.
+                     * @description mode_source after the change; config or default after reset_mode.
                      * @enum {string}
                      */
-                    state_source: "default" | "config" | "dashboard" | "agent";
+                    mode_source: "default" | "config" | "dashboard" | "agent";
                     /** @description The overlay value was dropped. */
                     reset?: boolean;
                     token_id?: string;

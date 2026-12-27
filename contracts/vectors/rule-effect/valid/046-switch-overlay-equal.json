@@ -14,7 +14,7 @@
   "expect": {
     "valid": true,
     "result": {
-      "state": "block",
+      "enforcement_mode": "block",
       "source": "config",
       "changed": false,
       "rebuild": false,

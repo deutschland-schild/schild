@@ -12,9 +12,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddy_config"
 )
 
-// contracts/website-scope.md section 3: the states in the site blocks are those of the
+// contracts/website-scope.md section 3: the modes in the site blocks are those of the
 // website, whatever schild handler of it names them.
-func TestOwnStatesOfWebsites(t *testing.T) {
+func TestOwnEnforcementModesOfWebsites(t *testing.T) {
 	const proxy = "\treverse_proxy 127.0.0.1:9\n"
 	set := func(line string) string { return "\tschild {\n\t\trules {\n\t\t\t" + line + "\n\t\t}\n\t}\n" }
 	named := func(name, line string) string { return strings.Replace(set(line), "{\n", "{\n\t\tname "+name+"\n", 1) }
@@ -51,9 +51,9 @@ func TestOwnStatesOfWebsites(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			of := ownStatesOfWebsites{running: func() *modules.WebsitesOfConfig { return n.Websites }}
+			of := ownModesOfWebsites{running: func() *modules.WebsitesOfConfig { return n.Websites }}
 			if got := of.OfRunningWebsites(); !maps.Equal(got, c.want) {
-				t.Errorf("states %v, want %v", got, c.want)
+				t.Errorf("modes %v, want %v", got, c.want)
 			}
 		})
 	}

@@ -17,9 +17,9 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 )
 
-// RuleOwnersKey is the row of schild.db with who set the state of each rule repository
+// RuleOwnersKey is the row of schild.db with who set the mode of each rule repository
 // (ADR-0004).
-const RuleOwnersKey = "rules_state_by_v1"
+const RuleOwnersKey = "rules_mode_by_v1"
 
 // ruleSettings are the settings of the rule repositories: those of the config, with what
 // people changed since, which it stores.
@@ -103,7 +103,7 @@ func storedRuntimeConfig(ctx context.Context, rows storedRows) (stored json.RawM
 	return overlay.Rules, len(overlay.Rules) > 0, nil
 }
 
-const droppedMsg = "settings of the rules saved in the dashboard (states, CRS) cannot be used and are NOT applied: the config counts. " +
+const droppedMsg = "settings of the rules saved in the dashboard (modes, CRS) cannot be used and are NOT applied: the config counts. " +
 	"Check the rules in the dashboard and set them again"
 
 // CheckStoredSettings says why the changes in schild.db would not be applied.
@@ -139,13 +139,13 @@ func (s *ruleSettings) inForce() *settingsInForce {
 	return now
 }
 
-// states returns the state of a repository in the config and the one people chose, each
+// modes returns the mode of a repository in the config and the one people chose, each
 // none without one.
-func (s *settingsInForce) states(repository rules.Repository) (base, changed rules.EnforcementMode) {
-	return s.base.EnforcementMode(repository), s.changes.State(repository)
+func (s *settingsInForce) modes(repository rules.Repository) (base, changed rules.EnforcementMode) {
+	return s.base.EnforcementMode(repository), s.changes.EnforcementMode(repository)
 }
 
-// owners are who set the state of each repository.
+// owners are who set the mode of each repository.
 func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 	o := map[string]ruleset.Owner{}
 	if raw, err := s.store.Get(ctx, RuleOwnersKey); err == nil {
@@ -154,12 +154,12 @@ func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 	return o
 }
 
-// setState stores the state owner chose, or takes the one people chose back with reset.
-func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository, state rules.EnforcementMode, reset bool, owner ruleset.Owner) error {
+// setEnforcementMode stores the mode owner chose, or takes the one people chose back with reset.
+func (s *ruleSettings) setEnforcementMode(ctx context.Context, repository rules.Repository, mode rules.EnforcementMode, reset bool, owner ruleset.Owner) error {
 	if reset {
-		state = rules.EnforcementMode{}
+		mode = rules.EnforcementMode{}
 	}
-	return s.change(ctx, repository, func(c *config.WAFRuntimeConfig) { c.SetState(repository, state) }, func(ctx context.Context) error {
+	return s.change(ctx, repository, func(c *config.WAFRuntimeConfig) { c.SetEnforcementMode(repository, mode) }, func(ctx context.Context) error {
 		owners := s.owners(ctx)
 		if delete(owners, repository.String()); !reset {
 			owners[repository.String()] = owner
@@ -244,10 +244,10 @@ func (r *RuleRegistry) TakeShared(ctx context.Context, old, shared []byte) (diff
 	return r.SettingsText() != before, nil
 }
 
-// auditState is what rule_repository.set records of a repository: its state and, for the
+// auditState is what rule_repository.set records of a repository: its mode and, for the
 // CRS, paranoia level and threshold, as they are in force.
 func auditState(c config.WAFConfig, repository rules.Repository) map[string]any {
-	m := map[string]any{"state": c.EnforcementMode(repository).String()}
+	m := map[string]any{"mode": c.EnforcementMode(repository).String()}
 	if repository == rules.RepoCRS {
 		m["paranoia_level"], m["inbound_anomaly_threshold"] = c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold
 	}
@@ -294,8 +294,8 @@ func flatSettings(c config.WAFConfig) map[string]string {
 	return flat
 }
 
-// State is the state in force of a repository: the config counts before what people chose.
-func (r *RuleRegistry) State(repository rules.Repository) rules.EnforcementMode {
+// EnforcementMode is the mode in force of a repository: the config counts before what people chose.
+func (r *RuleRegistry) EnforcementMode(repository rules.Repository) rules.EnforcementMode {
 	return r.settings.inForce().EnforcementMode(repository)
 }
 
@@ -315,5 +315,5 @@ func (r *RuleRegistry) SettingsDropped() bool { return r.settings.dropped.Load()
 // crowdsecSettings are those of the source of the crowdsec rules.
 func (r *RuleRegistry) crowdsecSettings() waf.CrowdsecSettings {
 	c := r.settings.inForce().Crowdsec
-	return waf.CrowdsecSettings{State: c.Mode, AutoUpdate: *c.AutoUpdate, IntervalS: c.AutoUpdateIntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
+	return waf.CrowdsecSettings{Mode: c.Mode, AutoUpdate: *c.AutoUpdate, AutoUpdateIntervalS: c.AutoUpdateIntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
 }

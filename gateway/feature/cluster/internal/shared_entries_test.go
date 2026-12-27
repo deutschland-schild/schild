@@ -48,13 +48,13 @@ func TestEntryCodecs(t *testing.T) {
 
 	// The settings overlay: one entry per leaf.
 	oc := objectCodec{depth: 8}
-	ov := []byte(`{"retention":{"events_days":30,"summaries_days":100},"rules":{"crs":{"state":"detect"}}}`)
+	ov := []byte(`{"retention":{"events_days":30,"summaries_days":100},"rules":{"crs":{"mode":"detect"}}}`)
 	es, _ = oc.split(ov)
-	if len(es) != 3 || string(es[`["retention","events_days"]`]) != "30" || string(es[`["rules","crs","state"]`]) != `"detect"` {
+	if len(es) != 3 || string(es[`["retention","events_days"]`]) != "30" || string(es[`["rules","crs","mode"]`]) != `"detect"` {
 		t.Fatalf("overlay split: %v", es)
 	}
 	out, _ = oc.join(ov, map[string][]byte{`["retention","events_days"]`: []byte("11"), `["behaviour","scenarios","path_probing","mode"]`: []byte(`"block"`)},
-		[]string{`["rules","crs","state"]`})
+		[]string{`["rules","crs","mode"]`})
 	sameJSON(t, out, `{"retention":{"events_days":11,"summaries_days":100},"behaviour":{"scenarios":{"path_probing":{"mode":"block"}}}}`)
 	if es, _ := oc.split(nil); len(es) != 0 {
 		t.Errorf("no value has entries: %v", es)
@@ -142,8 +142,8 @@ func TestEmptyObjectEntryKeepsTheEntriesInside(t *testing.T) {
 
 	// The settings overlay is cut the same way, deeper.
 	oc := objectCodec{depth: 8}
-	out, _ = oc.join([]byte(`{"rules":{"crs":{"state":"detect"}}}`), map[string][]byte{`["rules"]`: []byte(`{}`), `["rules","crs"]`: []byte(`{}`)}, nil)
-	sameJSON(t, out, `{"rules":{"crs":{"state":"detect"}}}`)
+	out, _ = oc.join([]byte(`{"rules":{"crs":{"mode":"detect"}}}`), map[string][]byte{`["rules"]`: []byte(`{}`), `["rules","crs"]`: []byte(`{}`)}, nil)
+	sameJSON(t, out, `{"rules":{"crs":{"mode":"detect"}}}`)
 }
 
 // Split then join of nothing is the same set of entries, for every codec.
@@ -236,7 +236,7 @@ func TestRemovalOfTheLastEntryLeavesTheEmptyObject(t *testing.T) {
 	if got := sc.parents(`["entries","shop"]`); !reflect.DeepEqual(got, []string{`["entries"]`}) {
 		t.Errorf("parents of an entry of a map: %v", got)
 	}
-	if got := (objectCodec{depth: 8}).parents(`["rules","crs","state"]`); !reflect.DeepEqual(got, []string{`["rules"]`, `["rules","crs"]`}) {
+	if got := (objectCodec{depth: 8}).parents(`["rules","crs","mode"]`); !reflect.DeepEqual(got, []string{`["rules"]`, `["rules","crs"]`}) {
 		t.Errorf("parents of a setting: %v", got)
 	}
 	if got := sc.parents(`["prefix"]`); len(got) != 0 {
@@ -302,10 +302,10 @@ func TestObjectCodecEdges(t *testing.T) {
 	}
 	// The last field of nested objects is removed: every object it leaves
 	// empty goes with it, and the value is the empty object.
-	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect"}}}`, nil, `["rules","crs","state"]`)), `{}`)
-	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect"}},"x":1}`, nil, `["rules","crs","state"]`)), `{"x":1}`)
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"mode":"detect"}}}`, nil, `["rules","crs","mode"]`)), `{}`)
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"mode":"detect"}},"x":1}`, nil, `["rules","crs","mode"]`)), `{"x":1}`)
 	// Only the objects it leaves empty.
-	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"state":"detect","level":2}}}`, nil, `["rules","crs","state"]`)), `{"rules":{"crs":{"level":2}}}`)
+	sameJSON(t, []byte(join(oc, `{"rules":{"crs":{"mode":"detect","level":2}}}`, nil, `["rules","crs","mode"]`)), `{"rules":{"crs":{"level":2}}}`)
 	// A removal of what is not there changes nothing.
 	sameJSON(t, []byte(join(oc, `{"a":1}`, nil, `["b"]`, `["a","b"]`, `["c","d","e"]`, `no key`)), `{"a":1}`)
 	sameJSON(t, []byte(join(oc, ``, nil, `["a"]`)), `{}`)

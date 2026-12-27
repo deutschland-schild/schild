@@ -237,10 +237,12 @@ func TestGroupSharesSettingsAllowlistAndLogins(t *testing.T) {
 	b.H.WaitFor("web-2 took the scenario mode of web-1", func() bool { return apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") == mode })
 
 	// The CRS set to detect on web-2 detects on web-1.
-	if _, err := b.H.Module[*waftest.WAFService]().SetState(ctx, rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+	if _, err := b.H.Module[*waftest.WAFService]().SetEnforcementMode(ctx, rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
-	a.H.WaitFor("web-1 took the CRS state of web-2", func() bool { return a.H.Module[*waftest.WAFService]().State(rules.RepoCRS) == rules.EnforcementDetect })
+	a.H.WaitFor("web-1 took the CRS mode of web-2", func() bool {
+		return a.H.Module[*waftest.WAFService]().EnforcementMode(rules.RepoCRS) == rules.EnforcementDetect
+	})
 	// And the change of web-1 before stands on both: the later value holds
 	// the earlier one.
 	if apptest.BehaviourOf(a.H.Gateway).Engine.Mode("path_probing") != mode || apptest.BehaviourOf(b.H.Gateway).Engine.Mode("path_probing") != mode {

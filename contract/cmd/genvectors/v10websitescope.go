@@ -32,9 +32,9 @@ func genWebsiteScope(g *gen) {
 
 	// Section 2: the scope of a key.
 	scope := func(path string) M { return M{"op": "scope", "path": path} }
-	ok("scope-rule-state", "The state of a rule repository is a setting of a website.", scope("rules.crs.state"))
-	ok("scope-crowdsec-state", "Also of the CrowdSec rules.", scope("rules.crowdsec.state"))
-	ok("scope-local-state", "Also of the local rules.", scope("rules.local.state"))
+	ok("scope-rule-mode", "The mode of a rule repository is a setting of a website.", scope("rules.crs.mode"))
+	ok("scope-crowdsec-mode", "Also of the CrowdSec rules.", scope("rules.crowdsec.mode"))
+	ok("scope-local-mode", "Also of the local rules.", scope("rules.local.mode"))
 	ok("scope-threshold", "The blocking threshold of the CRS.", scope("rules.crs.inbound_anomaly_threshold"))
 	ok("scope-rules-off", "Single rules off: a list that adds to the list of the gateway.", scope("rules.crs.disabled_rules"))
 	ok("scope-crowdsec-rules-off", "The same for CrowdSec rules.", scope("rules.crowdsec.disabled_rules"))
@@ -60,8 +60,8 @@ func genWebsiteScope(g *gen) {
 	g.retire(c, true) // scope-cluster (its settings lie in the JSON of Caddy, RFC-0153)
 	ok("scope-node-name", "A key at the top.", scope("node_name"))
 	ok("scope-waiting-page", "The waiting page.", scope("hot_path.waiting_page"))
-	bad("scope-unknown", "A setting that does not exist.", scope("rules.crs.mode"))
-	bad("scope-below-a-value", "Nothing is below a value.", scope("rules.crs.state.block"))
+	bad("scope-unknown", "A setting that does not exist.", scope("rules.crs.state"))
+	bad("scope-below-a-value", "Nothing is below a value.", scope("rules.crs.mode.block"))
 	bad("scope-into-a-list", "The keys of an item of a list have no path.", scope("behaviour.rate_limits.route"))
 	bad("scope-path-form", "A path is keys joined by one dot.", scope("rules..crs"))
 	bad("scope-without-path", "The path is required.", M{"op": "scope"})
@@ -74,16 +74,16 @@ func genWebsiteScope(g *gen) {
 		}
 		return m
 	}
-	const state = "rules.crs.state"
-	ok("value-website-runtime", "The value set for the website at runtime comes first.", value(state, "website_runtime", "off", "website_file", "detect", "gateway_runtime", "block", "gateway_file", "block", "default", "block"))
-	ok("value-website-file", "Then the value of the website in the file.", value(state, "website_file", "detect", "gateway_runtime", "block", "gateway_file", "off", "default", "block"))
-	ok("value-gateway-runtime", "A website without a value inherits: the gateway value set at runtime.", value(state, "gateway_runtime", "detect", "gateway_file", "off", "default", "block"))
-	ok("value-gateway-file", "Then the gateway value of the file.", value(state, "gateway_file", "off", "default", "block"))
-	ok("value-default", "Then the default.", value(state, "default", "block"))
+	const mode = "rules.crs.mode"
+	ok("value-website-runtime", "The value set for the website at runtime comes first.", value(mode, "website_runtime", "off", "website_file", "detect", "gateway_runtime", "block", "gateway_file", "block", "default", "block"))
+	ok("value-website-file", "Then the value of the website in the file.", value(mode, "website_file", "detect", "gateway_runtime", "block", "gateway_file", "off", "default", "block"))
+	ok("value-gateway-runtime", "A website without a value inherits: the gateway value set at runtime.", value(mode, "gateway_runtime", "detect", "gateway_file", "off", "default", "block"))
+	ok("value-gateway-file", "Then the gateway value of the file.", value(mode, "gateway_file", "off", "default", "block"))
+	ok("value-default", "Then the default.", value(mode, "default", "block"))
 	ok("value-none", "A key without a value.", value("rules.crs.inbound_anomaly_threshold"))
-	ok("value-locked", "A locked path: the value set at runtime does not hold, the gateway value does.", value(state, "locked", true, "website_runtime", "off", "gateway_file", "block", "default", "block"))
-	ok("value-locked-file", "A lock does not touch the value of the website in the file.", value(state, "locked", true, "website_runtime", "off", "website_file", "detect", "default", "block"))
-	ok("value-locked-nothing-set", "A locked path without a website value.", value(state, "locked", true, "default", "block"))
+	ok("value-locked", "A locked path: the value set at runtime does not hold, the gateway value does.", value(mode, "locked", true, "website_runtime", "off", "gateway_file", "block", "default", "block"))
+	ok("value-locked-file", "A lock does not touch the value of the website in the file.", value(mode, "locked", true, "website_runtime", "off", "website_file", "detect", "default", "block"))
+	ok("value-locked-nothing-set", "A locked path without a website value.", value(mode, "locked", true, "default", "block"))
 	ok("value-number", "A number.", value("rules.crs.inbound_anomaly_threshold", "website_runtime", 10, "default", 5))
 	g.retire(c, true) // value-list (behaviour is not in the settings of this contract)
 	g.retire(c, true) // value-map-key (behaviour is not in the settings of this contract)
@@ -95,11 +95,11 @@ func genWebsiteScope(g *gen) {
 	bad("value-gateway-scope", "A key of the gateway has no website value.", value("rules.crs.paranoia_level", "website_runtime", 2, "default", 1))
 	g.retire(c, false) // value-section (behaviour is not in the settings of this contract)
 	bad("value-items", "Rate limits are items that name their website, not a value of a website.", value("behaviour.rate_limits", "website_file", L{}))
-	bad("value-unknown", "A setting that does not exist.", value("rules.crs.mode", "default", "block"))
-	bad("value-null", "null is not a value.", value(state, "website_runtime", nil, "default", "block"))
+	bad("value-unknown", "A setting that does not exist.", value("rules.crs.state", "default", "block"))
+	bad("value-null", "null is not a value.", value(mode, "website_runtime", nil, "default", "block"))
 	bad("value-union-not-list", "A list of rules is a list.", value("rules.crs.disabled_rules", "website_runtime", "942100"))
 	bad("value-union-not-texts", "Of texts.", value("rules.crs.disabled_rules", "gateway_file", L{942100}))
-	bad("value-unknown-layer", "No further layer.", value(state, "portal", "off"))
+	bad("value-unknown-layer", "No further layer.", value(mode, "portal", "off"))
 
 	// Section 3: a call at runtime.
 	set := func(path string, clear bool, locked ...any) M {
@@ -109,22 +109,22 @@ func genWebsiteScope(g *gen) {
 		}
 		return m
 	}
-	ok("set", "A website value is set.", set(state, false))
+	ok("set", "A website value is set.", set(mode, false))
 	ok("set-union", "A rule off for a website.", set("rules.crs.disabled_rules", false))
 	g.retire(c, true) // set-map-key (behaviour is not in the settings of this contract)
-	ok("set-locked", "A locked path takes no value at runtime.", set(state, false, state))
-	ok("set-locked-above", "A lock on a section holds for every key below it.", set(state, false, "rules.crs"))
-	ok("set-locked-other", "A lock on another key.", set(state, false, "rules.crs.inbound_anomaly_threshold", "rules.local"))
-	ok("set-locked-prefix", "A lock on a key whose name only begins the same.", set(state, false, "rules.crs.sta"))
-	ok("set-clear-locked", "Taking a value away is not refused by a lock.", set(state, true, state))
-	ok("set-clear", "Back to the value of the gateway.", set(state, true))
+	ok("set-locked", "A locked path takes no value at runtime.", set(mode, false, mode))
+	ok("set-locked-above", "A lock on a section holds for every key below it.", set(mode, false, "rules.crs"))
+	ok("set-locked-other", "A lock on another key.", set(mode, false, "rules.crs.inbound_anomaly_threshold", "rules.local"))
+	ok("set-locked-prefix", "A lock on a key whose name only begins the same.", set(mode, false, "rules.crs.mod"))
+	ok("set-clear-locked", "Taking a value away is not refused by a lock.", set(mode, true, mode))
+	ok("set-clear", "Back to the value of the gateway.", set(mode, true))
 	ok("set-gateway-scope", "A key of the gateway is no setting of a website.", set("rules.crs.paranoia_level", false))
 	ok("set-section", "A section is not set as a whole.", set("rules.crs", false))
 	ok("set-items", "Rate limits are set as entries, not as a value.", set("behaviour.rate_limits", false))
 	ok("set-unknown", "A setting that does not exist.", set("rules.crs.mode", false))
 	ok("set-unknown-before-lock", "The key is checked before the lock.", set("rules.crs.mode", false, "rules"))
-	bad("set-without-locked", "The locked paths are required, also when empty.", M{"op": "set", "path": state})
-	bad("set-locked-form", "A locked path is a path.", set(state, false, "Rules.CRS"))
+	bad("set-without-locked", "The locked paths are required, also when empty.", M{"op": "set", "path": mode})
+	bad("set-locked-form", "A locked path is a path.", set(mode, false, "Rules.CRS"))
 
 	// Sections 5 and 6: which list decides.
 	decide := func(website bool, operator string, on ...string) M {
@@ -158,8 +158,8 @@ func genWebsiteScope(g *gen) {
 	short := decide(true, "none")
 	delete(short, "gateway_block")
 	bad("decide-missing", "Every list is named.", short)
-	bad("op-unknown", "An op outside the four.", M{"op": "inherit", "path": state})
-	bad("op-mixed", "Fields of another op.", M{"op": "scope", "path": state, "locked": L{}})
+	bad("op-unknown", "An op outside the four.", M{"op": "inherit", "path": mode})
+	bad("op-mixed", "Fields of another op.", M{"op": "scope", "path": mode, "locked": L{}})
 }
 
 // genWebsiteScopeSettings: the block with the values of single websites (D110, MVP-34,
@@ -176,11 +176,11 @@ func genWebsiteScopeSettings(g *gen) {
 		}
 		g.addResult(c, name, true, "", desc, ctx, mustJSON(m), m, res)
 	}
-	scope("set-below-websites", "A website value is named by its path in the settings of the gateway, never by a path below websites.", M{"op": "set", "path": "websites.shop.rules.crs.state", "locked": []any{}})
+	scope("set-below-websites", "A website value is named by its path in the settings of the gateway, never by a path below websites.", M{"op": "set", "path": "websites.shop.rules.crs.mode", "locked": []any{}})
 	scope("scope-data-dir", "The data directory.", M{"op": "scope", "path": "data_dir"})
-	if _, err := websites.RunScopeVector(mustJSON(M{"op": "scope", "path": "websites.shop.rules.crs.state"})); contract.CodeOf(err) != contract.CodeSchema {
+	if _, err := websites.RunScopeVector(mustJSON(M{"op": "scope", "path": "websites.shop.rules.crs.mode"})); contract.CodeOf(err) != contract.CodeSchema {
 		panic(fmt.Sprintf("scope-below-websites: %v", err))
 	}
 	g.add(c, "scope-below-websites", false, contract.CodeSchema, "A key below websites has no scope of its own: its scope is the one of its path in the settings of the gateway.", ctx,
-		mustJSON(M{"op": "scope", "path": "websites.shop.rules.crs.state"}), M{"op": "scope", "path": "websites.shop.rules.crs.state"})
+		mustJSON(M{"op": "scope", "path": "websites.shop.rules.crs.mode"}), M{"op": "scope", "path": "websites.shop.rules.crs.mode"})
 }

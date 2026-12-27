@@ -16,7 +16,7 @@
   "expect": {
     "valid": true,
     "result": {
-      "state": "off",
+      "enforcement_mode": "off",
       "source": "agent",
       "changed": false,
       "rebuild": false,

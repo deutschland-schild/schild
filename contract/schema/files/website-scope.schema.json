@@ -74,7 +74,7 @@
     }
   ],
   "$defs": {
-    "path": { "description": "Names of a setting joined by a dot, e.g. rules.crs.state.", "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64}){0,7}$" },
+    "path": { "description": "Names of a setting joined by a dot, e.g. rules.crs.mode.", "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[a-z0-9_-]{1,64}(\\.[a-z0-9_-]{1,64}){0,7}$" },
     "set": { "description": "Any value but null.", "not": { "type": "null" } }
   }
 }

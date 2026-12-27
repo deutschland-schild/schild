@@ -46,7 +46,7 @@ func storedUnder(t *testing.T, st *store.Store, key string) string {
 // An update must not fall back to the config file: it could delete events the operator
 // wanted to keep, or keep addresses longer than they allowed.
 func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
-	const overlay = `{"retention":{"raw_ip_days":3,"summaries_days":200},"rules":{"crs":{"state":"off"}}}`
+	const overlay = `{"retention":{"raw_ip_days":3,"summaries_days":200},"rules":{"crs":{"mode":"off"}}}`
 	for name, c := range map[string]struct {
 		stored     map[string]string
 		want       retention.RetentionInForce
@@ -58,7 +58,7 @@ func TestLoadTakesOverWhatAnOlderVersionStored(t *testing.T) {
 			retention.RetentionInForce{RawIPDays: 3, EventsDays: 14, MaxSizeMB: 100, SummariesDays: 200}, `{"raw_ip_days":3,"summaries_days":200}`, false},
 		"a later start": {map[string]string{retention.SharedOverlayKey: overlay, retention.StoreKey: `{"events_days":30}`},
 			retention.RetentionInForce{RawIPDays: 14, EventsDays: 30, MaxSizeMB: 100, SummariesDays: 90}, `{"events_days":30}`, false},
-		"no part of the retention": {map[string]string{retention.SharedOverlayKey: `{"rules":{"crs":{"state":"off"}}}`}, defaults, "", false},
+		"no part of the retention": {map[string]string{retention.SharedOverlayKey: `{"rules":{"crs":{"mode":"off"}}}`}, defaults, "", false},
 		"an old value not valid":   {map[string]string{retention.SharedOverlayKey: `{"retention":{"raw_ip_days":999}}`}, defaults, "", true},
 		"a value not valid":        {map[string]string{retention.StoreKey: `{"raw_ip_days":999}`}, defaults, `{"raw_ip_days":999}`, true},
 	} {

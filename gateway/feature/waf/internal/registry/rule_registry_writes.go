@@ -17,29 +17,29 @@ import (
 // ---------------------------------------------------------------- writes
 
 // emitSwitched logs the switch and writes schild.rule.repository_switched.v1
-// when the state changed.
+// when the mode changed.
 func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.EnforcementMode, sw rules.Switch, a ruleset.Actor, reset bool, now time.Time) {
 	if !sw.Changed {
 		return
 	}
-	r.log().Info("rule repository state changed", "repository", id, "from", before, "to", sw.State, "actor", a.Kind, "token", a.TokenID)
-	ev := events.RepositorySwitched{Repository: id.String(), From: before.String(), To: sw.State.String(), Actor: a.Kind, StateSource: sw.Source, Reset: reset}
+	r.log().Info("rule repository mode changed", "repository", id, "from", before, "to", sw.EnforcementMode, "actor", a.Kind, "token", a.TokenID)
+	ev := events.RepositorySwitched{Repository: id.String(), From: before.String(), To: sw.EnforcementMode.String(), Actor: a.Kind, ModeSource: sw.Source, Reset: reset}
 	if a.Kind == author.Agent {
 		ev.TokenID, ev.TokenLabel = a.TokenID, a.Label
 	}
 	if r.options.Events != nil {
-		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, event_log.Index{Summary: id.String() + " rules " + before.String() + " to " + sw.State.String()})
+		r.options.Events.Emit(events.RuleRepositorySwitched, now, ev, event_log.Index{Summary: id.String() + " rules " + before.String() + " to " + sw.EnforcementMode.String()})
 	}
 }
 
-// applyState makes the new state effective: crowdsec changes its set through
-// the hub source, crs and local build the WAF again when the state needs it.
-// A rebuild that fails leaves the state standing and the running rules until
+// applyEnforcementMode makes the new mode effective: crowdsec changes its set through
+// the hub source, crs and local build the WAF again when the mode needs it.
+// A rebuild that fails leaves the mode standing and the running rules until
 // the next change.
-func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, state rules.EnforcementMode, rebuild bool) {
+func (r *RuleRegistry) applyEnforcementMode(ctx context.Context, id rules.Repository, mode rules.EnforcementMode, rebuild bool) {
 	if id == rules.RepoCrowdsec {
-		if err := r.crowdsec.source.SetState(ctx, rebuild); err != nil {
-			r.log().Error("crowdsec state: WAF not rebuilt", "state", state, "err", err)
+		if err := r.crowdsec.source.ApplyEnforcementMode(ctx, rebuild); err != nil {
+			r.log().Error("crowdsec mode: WAF not rebuilt", "mode", mode, "err", err)
 		}
 		return
 	}
@@ -47,28 +47,28 @@ func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, stat
 		return
 	}
 	if err := r.rebuild(id); err != nil {
-		r.log().Error("rule repository state: WAF not rebuilt", "repository", id, "state", state, "err", err)
+		r.log().Error("rule repository mode: WAF not rebuilt", "repository", id, "mode", mode, "err", err)
 	}
 }
 
-// SetState sets the state of a repository, unless the config does (ruleset.ErrSetInConfig), or drops the value set in the
+// SetEnforcementMode sets the mode of a repository, unless the config does (ruleset.ErrSetInConfig), or drops the value set in the
 // dashboard or through the agent API with reset. No password on any
 // transition. off against the others rebuilds the WAF; detect against block
 // changes only the decision.
-func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state rules.EnforcementMode, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
+func (r *RuleRegistry) SetEnforcementMode(ctx context.Context, id rules.Repository, mode rules.EnforcementMode, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
 	x := r.repository(id)
 	if x == nil {
 		return ruleset.RepositoryView{}, ruleset.ErrNotFound
 	}
-	if !reset && state.IsZero() {
+	if !reset && mode.IsZero() {
 		return ruleset.RepositoryView{}, ruleset.ErrInvalid
 	}
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
-	base, overlay := r.settings.inForce().states(id)
+	base, overlay := r.settings.inForce().modes(id)
 	owner := r.settings.owners(ctx)[id.String()]
-	before, _ := rules.EffectiveState(id, base, overlay, owner.By)
-	sw := rules.ApplySwitch(id, base, overlay, owner.By, state, a.Kind, reset)
+	before, _ := rules.EffectiveEnforcementMode(id, base, overlay, owner.By)
+	sw := rules.ApplySwitch(id, base, overlay, owner.By, mode, a.Kind, reset)
 	if sw.Refused {
 		return ruleset.RepositoryView{}, ruleset.ErrSetInConfig
 	}
@@ -77,20 +77,20 @@ func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state 
 	if !reset {
 		o = ruleset.Owner{By: a.Kind, At: msg.FormatTime(now), TokenID: a.TokenID, Label: a.Label}
 	}
-	if err := r.settings.setState(ctx, id, state, reset, o); err != nil {
+	if err := r.settings.setEnforcementMode(ctx, id, mode, reset, o); err != nil {
 		return ruleset.RepositoryView{}, err
 	}
 	if id == rules.RepoCRS && r.metrics != nil {
-		r.metrics.BaselineProtection.Set(baselineProtection(r.State(id)))
+		r.metrics.BaselineProtection.Set(baselineProtection(r.EnforcementMode(id)))
 	}
 	r.emitSwitched(id, before, sw, a, reset, now)
-	r.applyState(ctx, id, sw.State, sw.Rebuild)
+	r.applyEnforcementMode(ctx, id, sw.EnforcementMode, sw.Rebuild)
 	return r.view(x, r.options.Mode(), r.now()), nil
 }
 
 // baselineProtection is the metric that says whether the CRS runs.
-func baselineProtection(crsState rules.EnforcementMode) float64 {
-	if crsState == rules.EnforcementOff {
+func baselineProtection(crsMode rules.EnforcementMode) float64 {
+	if crsMode == rules.EnforcementOff {
 		return 0
 	}
 	return 1
@@ -101,7 +101,7 @@ func baselineProtection(crsState rules.EnforcementMode) float64 {
 // zero falls back to the built-in default. A value of the config cannot be changed
 // (ruleset.ErrSetInConfig). A change builds the
 // WAF again next to the running one; a build that fails leaves the running
-// rules until the next change, as for a state.
+// rules until the next change, as for a mode.
 func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, s ruleset.CRSSettings) (ruleset.RepositoryView, error) {
 	x := r.repository(id)
 	if x == nil {
@@ -123,7 +123,7 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, 
 	if before != after {
 		r.log().Info("CRS settings changed in the dashboard", "paranoia_level", after.ParanoiaLevel, "inbound_anomaly_threshold", after.InboundAnomalyThreshold,
 			"paranoia_level_before", before.ParanoiaLevel, "inbound_anomaly_threshold_before", before.InboundAnomalyThreshold)
-		if r.State(id) != rules.EnforcementOff {
+		if r.EnforcementMode(id) != rules.EnforcementOff {
 			if err := r.rebuild(id); err != nil {
 				r.log().Error("CRS settings: WAF not rebuilt", "err", err)
 			}
@@ -133,7 +133,7 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, 
 }
 
 // Reload takes what another node of the group changed (ADR-0010): the
-// disabled rules from the store and the states and CRS settings of the
+// disabled rules from the store and the modes and CRS settings of the
 // configuration, and builds the rules again. A build that fails leaves the
 // running rules.
 func (r *RuleRegistry) Reload(ctx context.Context) error {
@@ -150,7 +150,7 @@ func (r *RuleRegistry) Reload(ctx context.Context) error {
 			first = err
 		}
 	}
-	if err := r.crowdsec.source.SetState(ctx, true); err != nil && first == nil {
+	if err := r.crowdsec.source.ApplyEnforcementMode(ctx, true); err != nil && first == nil {
 		first = err
 	}
 	return first
@@ -170,18 +170,18 @@ func (r *RuleRegistry) replaceDecisions(ds []ruleDecision) {
 	}
 }
 
-// rebuild builds crs or local again with their state and disabled rules.
+// rebuild builds crs or local again with their mode and disabled rules.
 func (r *RuleRegistry) rebuild(id rules.Repository) error {
-	state := r.State(id)
+	mode := r.EnforcementMode(id)
 	var change func(*engine.Config)
 	switch id {
 	case rules.RepoCRS:
 		disabled := r.removeIDs(id, nil)
-		change = func(cfg *engine.Config) { r.crs.Apply(cfg, state, disabled) }
+		change = func(cfg *engine.Config) { r.crs.Apply(cfg, mode, disabled) }
 	case rules.RepoLocal:
 		set := r.local.current()
 		disabled := r.removeIDs(id, r.local.idsOf(set))
-		change = func(cfg *engine.Config) { r.local.Apply(cfg, state, disabled) }
+		change = func(cfg *engine.Config) { r.local.Apply(cfg, mode, disabled) }
 	default:
 		return nil
 	}

@@ -173,13 +173,13 @@ What the dashboard and the agent API set, who passes and who may sign in. Each t
 
 | Class | Thing | One entry is |
 | --- | --- | --- |
-| `settings` | `waf_runtime_config_v1` | one setting of the rule repositories the dashboard or the agent API changed: the key is its path, e.g. `["crs","state"]` |
+| `settings` | `waf_runtime_config_v1` | one setting of the rule repositories the dashboard or the agent API changed: the key is its path, e.g. `["crs","mode"]` |
 | `settings` | `retention_runtime_config_v1` | one number of days the dashboard changed of the retention, e.g. `["events_days"]` |
 | `settings` | `behaviour_rate_limits_v1` | one rate limit made in the dashboard, by its id |
 | `settings` | `behaviour_runtime_config_v1` | one field people changed in the settings of the module `schild.behaviour`: the key is its path, e.g. `["scenarios","path_probing","mode"]` |
 | `settings` | `rule_exceptions_v3` | one rule of one rule exception (D115): the key is the JSON list of the id of the exception and the rule, e.g. `["<64 hex digits>","942100"]` |
 | `settings` | `website_allowlist_v1`, `website_blocks_v1` | one own IP entry of one website (an address, a range or a host name), one block of one website set through the integration API, by its id. The key is the id as a JSON list of one text, `["<id>"]`: these two are named things, so the key has no letter for the shape in front, unlike the `l["id"]` of a key that is not named (last row of `settings`) |
-| `settings` | `rules_state_by_v1` | who set the state of one rule repository |
+| `settings` | `rules_mode_by_v1` | who set the mode of one rule repository |
 | `settings` | `crawler_policies_v1`, `access_protections_v1`, `human_check_v1` | the policy of one website, and every other field of the state (the keys behind the cookies of visitors among them) |
 | `settings` | `agent_pseudonym_key_v1` | the key of client pseudonyms, one piece, key `""` |
 | `settings` | `host_accepted` | one accepted finding of the server check of one gateway of the group (MVP-38, D111). The key is `["<node id>\|<finding id>\|<subject>"]`, a JSON list of one text and without a letter for the shape in front; `<node id>` is the cluster node id of the gateway the finding is of. Scope: the findings of gateways only, of the node itself and of the other members. The findings accepted for the machine of an agent stay on the gateway the agent is enrolled at. The value does not lie in the key-value store: a gateway reads it from the table `host_accepted` of `schild.db` and writes it back there, with `local` for its own node id |

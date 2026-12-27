@@ -41,8 +41,8 @@ func TestGatewayWithoutWAF(t *testing.T) {
 			t.Errorf("GET %s: %d %s", path, code, b)
 		}
 	}
-	if code, b := h.API("PATCH", "/rule-repositories/crs", map[string]any{"state": "block"}); code != http.StatusNotFound {
-		t.Errorf("a rule state: %d %s", code, b)
+	if code, b := h.API("PATCH", "/rule-repositories/crs", map[string]any{"mode": "block"}); code != http.StatusNotFound {
+		t.Errorf("a rule mode: %d %s", code, b)
 	}
 	if code, b := h.API("GET", "/overview", nil); code != http.StatusOK {
 		t.Errorf("overview: %d %s", code, b)
@@ -96,8 +96,8 @@ func TestReloadOfWAFSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
-	if err != nil || crs.State != rules.EnforcementBlock || crs.StateSource != author.Config {
-		t.Errorf("%+v %v, want the state of the new config", crs, err)
+	if err != nil || crs.Mode != rules.EnforcementBlock || crs.ModeSource != author.Config {
+		t.Errorf("%+v %v, want the mode of the new config", crs, err)
 	}
 }
 
@@ -106,15 +106,15 @@ func TestReloadOfWAFSettings(t *testing.T) {
 func TestInvalidStoredRules(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
-	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.RulesKey, []byte(`{"crs":{"state":"perhaps"}}`)); err != nil {
+	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.RulesKey, []byte(`{"crs":{"mode":"perhaps"}}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.Stop(); err != nil {
 		t.Fatal(err)
 	}
 	again := apptest.New(t, apptest.Options{Dir: h.Dir})
-	if s := again.Module[*internal.WAFService]().State(rules.RepoCRS); s != rules.EnforcementBlock || !apptest.SettingsDropped(again.Gateway) {
-		t.Errorf("state %q, dropped %v", s, apptest.SettingsDropped(again.Gateway))
+	if s := again.Module[*internal.WAFService]().EnforcementMode(rules.RepoCRS); s != rules.EnforcementBlock || !apptest.SettingsDropped(again.Gateway) {
+		t.Errorf("mode %q, dropped %v", s, apptest.SettingsDropped(again.Gateway))
 	}
 	notes := func() []string {
 		return preflight.DroppedSettings(t.Context(), apptest.DatabaseOf(again.Gateway), caddymodule.Modules(), h.CaddyfilePath())
@@ -122,7 +122,7 @@ func TestInvalidStoredRules(t *testing.T) {
 	if n := notes(); len(n) != 1 || !strings.Contains(n[0], "NOT applied") || !strings.Contains(n[0], `"perhaps"`) {
 		t.Errorf("notes of schild status: %q", n)
 	}
-	if _, err := again.Module[*internal.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+	if _, err := again.Module[*internal.WAFService]().SetEnforcementMode(t.Context(), rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if n := notes(); apptest.SettingsDropped(again.Gateway) || len(n) != 0 {
@@ -134,7 +134,7 @@ func TestInvalidStoredRules(t *testing.T) {
 // stored it in the settings overlay. It is taken over once.
 func TestRulesOfTheOverlay(t *testing.T) {
 	apptest.Parallel(t)
-	const overlay = `{"rules":{"crs":{"state":"detect","paranoia_level":2}},"retention":{"events_days":9}}`
+	const overlay = `{"rules":{"crs":{"mode":"detect","paranoia_level":2}},"retention":{"events_days":9}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)
@@ -146,8 +146,8 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
 		w := h.Module[*internal.WAFService]()
-		if s := w.State(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Module[storage.Storage]().Retention().EventsDays != 9 {
-			t.Fatalf("state %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Module[storage.Storage]().Retention())
+		if s := w.EnforcementMode(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Module[storage.Storage]().Retention().EventsDays != 9 {
+			t.Fatalf("mode %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Module[storage.Storage]().Retention())
 		}
 		if old, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.OverlayKey); err != nil || string(old) != overlay {
 			t.Fatalf("the overlay is another one: %s %v", old, err)
@@ -158,11 +158,11 @@ func TestRulesOfTheOverlay(t *testing.T) {
 	if w.CRSSettings().ParanoiaLevel != 2 {
 		t.Errorf("%+v", w.CRSSettings())
 	}
-	if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.RulesKey); err != nil || !apptest.SameJSON(string(raw), `{"crs":{"state":"detect","paranoia_level":2}}`) {
+	if raw, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.RulesKey); err != nil || !apptest.SameJSON(string(raw), `{"crs":{"mode":"detect","paranoia_level":2}}`) {
 		t.Errorf("stored: %s %v", raw, err)
 	}
 	// Taken back, it does not come again from the overlay.
-	if _, err := w.SetState(t.Context(), rules.RepoCRS, rules.EnforcementMode{}, true, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+	if _, err := w.SetEnforcementMode(t.Context(), rules.RepoCRS, rules.EnforcementMode{}, true, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.SetCRSSettings(t.Context(), rules.RepoCRS, ruleset.CRSSettings{}); err != nil {

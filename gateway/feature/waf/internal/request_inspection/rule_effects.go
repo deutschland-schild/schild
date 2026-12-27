@@ -32,7 +32,7 @@ func (s *Inspector) applyRules(a *waf.Analysis, facts hot_path.RequestFacts) (hi
 		}
 		return x
 	}
-	// The website of the request: a repository has the state the website
+	// The website of the request: a repository has the mode the website
 	// sets, else the one of the gateway (FEAT-02, FEAT-04).
 	effect := func(repository rules.Repository, id int) rules.Rule {
 		return s.rules.Effect(facts.Website, repository, id, facts.Mode, facts.Start)

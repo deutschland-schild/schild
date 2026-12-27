@@ -91,7 +91,7 @@ func (*WAFService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures
 
 func (s *WAFService) Start() {
 	s.started = true
-	s.UseConfig(s.settings) // whether a state is written out is all that can differ
+	s.UseConfig(s.settings) // whether a mode is written out is all that can differ
 	s.addRunningConfig()
 }
 

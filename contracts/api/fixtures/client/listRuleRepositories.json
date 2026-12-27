@@ -3,9 +3,9 @@
     {
       "id": "crs",
       "name": "OWASP CRS",
-      "state": "block",
-      "config_state": "block",
-      "state_source": "default",
+      "mode": "block",
+      "config_mode": "block",
+      "mode_source": "default",
       "differs": false,
       "effect": "block",
       "origin": "built_in",
@@ -30,11 +30,11 @@
     {
       "id": "crowdsec",
       "name": "CrowdSec Hub",
-      "state": "block",
-      "config_state": "detect",
-      "state_source": "agent",
-      "state_set_at": "2026-11-06T09:12:00Z",
-      "state_set_by": {
+      "mode": "block",
+      "config_mode": "detect",
+      "mode_source": "agent",
+      "mode_set_at": "2026-11-06T09:12:00Z",
+      "mode_set_by": {
         "token_id": "tok_000000000001",
         "label": "coding-agent"
       },
@@ -52,7 +52,7 @@
       "crowdsec": {
         "update_state": "current",
         "auto_update": true,
-        "interval_s": 3600,
+        "auto_update_interval_s": 3600,
         "settling_s": 86400,
         "set_source": "stored",
         "skipped": [
@@ -81,9 +81,9 @@
     {
       "id": "local",
       "name": "Eigene Regeln",
-      "state": "block",
-      "config_state": "block",
-      "state_source": "default",
+      "mode": "block",
+      "config_mode": "block",
+      "mode_source": "default",
       "differs": false,
       "effect": "block",
       "origin": "operator",

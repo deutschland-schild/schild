@@ -13,12 +13,12 @@ import (
 // Everything below one of them has scope website too.
 var websiteKeys = []string{
 	"rules.crowdsec.disabled_rules",
-	"rules.crowdsec.state",
+	"rules.crowdsec.mode",
 	"rules.crs.disabled_rules",
 	"rules.crs.inbound_anomaly_threshold",
-	"rules.crs.state",
+	"rules.crs.mode",
 	"rules.local.disabled_rules",
-	"rules.local.state",
+	"rules.local.mode",
 }
 
 func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {
@@ -71,7 +71,7 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 func TestTheKindsOfWebsiteKeys(t *testing.T) {
 	for path, want := range map[string]string{
 		"rules.crs.disabled_rules": KindUnion,
-		"rules.crs.state":          KindValue,
+		"rules.crs.mode":           KindValue,
 	} {
 		s, ok := SettingOf(path)
 		if !ok || s.Kind != want || s.Scope != ScopeWebsite {

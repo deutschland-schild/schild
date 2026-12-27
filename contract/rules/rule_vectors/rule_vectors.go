@@ -49,7 +49,7 @@ func RunVector(raw []byte) (any, error) {
 		return nil, err
 	}
 	str := func(k string) string { s, _ := v[k].(string); return s }
-	state := func(k string) rules.EnforcementMode { s, _ := rules.ParseEnforcementMode(str(k)); return s } // the schema knows the states
+	enforcementMode := func(k string) rules.EnforcementMode { s, _ := rules.ParseEnforcementMode(str(k)); return s } // the schema knows the modes
 	level := func(k string) allow.Level { l, _ := allow.ParseLevel(str(k)); return l }
 	flag := func(k string) bool { b, _ := v[k].(bool); return b }
 	num := func(k string) int64 {
@@ -63,7 +63,7 @@ func RunVector(raw []byte) (any, error) {
 	by := func(k string) author.Kind { kind, _ := author.ParseKind(str(k)); return kind } // the schema knows them
 	in := func() rules.Input {
 		origin, _ := rules.ParseOrigin(str("origin")) // the schema knows them
-		return rules.Input{Mode: str("mode"), State: state("state"), Origin: origin, Disabled: flag("disabled"), DisabledBy: by("disabled_by"),
+		return rules.Input{Mode: str("mode"), EnforcementMode: enforcementMode("enforcement_mode"), Origin: origin, Disabled: flag("disabled"), DisabledBy: by("disabled_by"),
 			SettlingUntil: num("settling_until"), Now: num("now")}
 	}
 	switch str("op") {
@@ -72,13 +72,13 @@ func RunVector(raw []byte) (any, error) {
 	case "request":
 		return rules.Apply(rules.Compute(in()), rules.Request{SiteMode: str("site_mode"), Allow: level("allow"), Excepted: flag("excepted")}), nil
 	case "repository":
-		return rules.EffectOfRepository(state("state"), str("mode")), nil
+		return rules.EffectOfRepository(enforcementMode("enforcement_mode"), str("mode")), nil
 	case "switch":
 		repository, err := rules.ParseRepository(str("repository"))
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "repository: %v", err)
 		}
-		return rules.ApplySwitch(repository, state("config"), state("overlay"), by("overlay_by"), state("requested"), by("actor"), flag("reset")), nil
+		return rules.ApplySwitch(repository, enforcementMode("config"), enforcementMode("overlay"), by("overlay_by"), enforcementMode("requested"), by("actor"), flag("reset")), nil
 	case "agent_write":
 		return CheckAgentWrite(str("scope"), str("operation")), nil
 	}

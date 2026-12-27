@@ -101,7 +101,7 @@ func newRegistry(t *testing.T, base wafconfig.WAFConfig) *renv {
 	}
 	image, _ := json.Marshal(set)
 	c := NewComposer(&engine.Engine{}, engine.Config{}, quiet)
-	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog(st), Composer: c, Config: base, Mode: func() string { return e.mode }, OwnStates: func() map[string]rules.WebsiteEnforcementModes { return nil }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
+	e.reg, err = NewRuleRegistry(context.Background(), RuleRegistryOptions{Store: st, Audit: audit_log.NoAuditLog(st), Composer: c, Config: base, Mode: func() string { return e.mode }, OwnEnforcementModes: func() map[string]rules.WebsiteEnforcementModes { return nil }, Log: quiet, Now: func() time.Time { return *e.now.Load() },
 		Hub: waf_crowdsec.Options{Image: image, Client: srv.Client(),
 			Cost: func(context.Context, []waf.HubRule, []waf.HubRule) (crowdsec.CostSample, error) {
 				return crowdsec.CostSample{BaselineNS: 1, ReferenceNS: 2, CandidateNS: 2, Rounds: 1}, nil
@@ -230,7 +230,7 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	}
 
 	// Repository crs in detect: same WAF, no block; off: not built.
-	if _, err := e.reg.SetState(ctx, rules.RepoCRS, rules.EnforcementDetect, false, dashboardActor); err != nil {
+	if _, err := e.reg.SetEnforcementMode(ctx, rules.RepoCRS, rules.EnforcementDetect, false, dashboardActor); err != nil {
 		t.Fatal(err)
 	}
 	if r := e.reg.Effect("", rules.RepoCRS, 941100, rules.ModeAutoblock, time.Now()); r.Effect != rules.EffectDetect || r.LimitedBy != rules.LimitRepositoryDetect {
@@ -239,10 +239,10 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if !engine().Config.CRS {
 		t.Fatal("detect unloaded the CRS")
 	}
-	if _, err := e.reg.SetState(ctx, rules.RepoCRS, rules.EnforcementOff, false, dashboardActor); err != nil || engine().Config.CRS {
+	if _, err := e.reg.SetEnforcementMode(ctx, rules.RepoCRS, rules.EnforcementOff, false, dashboardActor); err != nil || engine().Config.CRS {
 		t.Fatalf("crs off: %v", err)
 	}
-	if v, _ := e.reg.Repository(rules.RepoCRS); v.State != rules.EnforcementOff || v.StateSource != author.Dashboard || v.Effect != rules.EffectOff {
+	if v, _ := e.reg.Repository(rules.RepoCRS); v.Mode != rules.EnforcementOff || v.ModeSource != author.Dashboard || v.Effect != rules.EffectOff {
 		t.Fatalf("%+v", v)
 	}
 }

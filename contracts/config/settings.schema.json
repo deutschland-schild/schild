@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/config/settings.schema.json",
   "title": "Settings of the gateway with their scope v0",
-  "description": "D110 (draft, website-scope.md section 2): which setting holds for the gateway and which one a website may have a value of its own for. x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. The paths are the ones website-scope.md uses: rules is the module waf with the states (mode in the Caddyfile) and lists of its rule repositories. This file validates nothing: the settings are in the global option schild of the Caddyfile (specs/features/ingress-and-proxy.md), and each module checks its own.",
+  "description": "D110 (draft, website-scope.md section 2): which setting holds for the gateway and which one a website may have a value of its own for. x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. The paths are the ones website-scope.md uses: rules is the module waf with the modes and lists of its rule repositories. This file validates nothing: the settings are in the global option schild of the Caddyfile (specs/features/ingress-and-proxy.md), and each module checks its own.",
   "type": "object",
   "x-scope": "gateway",
   "properties": {
@@ -14,7 +14,7 @@
       "properties": {
         "crs": {
           "properties": {
-            "state": {"x-scope": "website"},
+            "mode": {"x-scope": "website"},
             "paranoia_level": {},
             "inbound_anomaly_threshold": {"x-scope": "website"},
             "livewire_exception": {},
@@ -23,7 +23,7 @@
         },
         "crowdsec": {
           "properties": {
-            "state": {"x-scope": "website"},
+            "mode": {"x-scope": "website"},
             "auto_update": {},
             "auto_update_interval_s": {},
             "pin": {},
@@ -33,7 +33,7 @@
         },
         "local": {
           "properties": {
-            "state": {"x-scope": "website"},
+            "mode": {"x-scope": "website"},
             "dir": {},
             "disabled_rules": {"x-scope": "website", "items": {"type": "string"}}
           }

@@ -526,13 +526,13 @@ func TestAuditMatrixDashboard(t *testing.T) {
 	})
 
 	t.Run("updateRuleRepository", func(t *testing.T) {
-		body := map[string]any{"state": "block"}
+		body := map[string]any{"mode": "block"}
 		m.call(t, "PATCH", "/rule-repositories/crowdsec", body, 200)
 		m.entries(t, "updateRuleRepository", want{Action: "rule_repository.set", Subject: "crowdsec", Fields: map[string]field{
-			"/state": {Change: "changed", Before: "detect", After: "block"},
+			"/mode": {Change: "changed", Before: "detect", After: "block"},
 		}})
 		m.call(t, "PATCH", "/rule-repositories/crowdsec", body, 200)
-		m.log.None(t, "updateRuleRepository with the state that is set")
+		m.log.None(t, "updateRuleRepository with the mode that is set")
 	})
 
 	t.Run("updateRuleRepositorySettings", func(t *testing.T) {
@@ -541,7 +541,7 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		m.entries(t, "updateRuleRepositorySettings", want{Action: "rule_repository.set", Subject: "crs", Fields: map[string]field{
 			"/paranoia_level":            {Change: "changed", Before: 1, After: 2},
 			"/inbound_anomaly_threshold": {Change: "changed", Before: 5, After: 7},
-		}, Absent: []string{"/state"}})
+		}, Absent: []string{"/mode"}})
 		m.call(t, "PATCH", "/rule-repositories/crs/settings", body, 200)
 		m.log.None(t, "updateRuleRepositorySettings with the values that are set")
 	})

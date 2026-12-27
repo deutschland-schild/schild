@@ -556,11 +556,11 @@ def s14(lab):
        and [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["thresholds"]["count"] == 44)
     # --- rule sources, single rules, exceptions
     xss = "/lab-x?q=%3Cscript%3Ealert(1)%3C/script%3E"
-    op("14.10", "updateRuleRepository (crs to detect)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"state": "detect"}),
-       lambda d, i: J(d, "/rule-repositories/crs").get("state") == "detect",
+    op("14.10", "updateRuleRepository (crs to detect)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"mode": "detect"}),
+       lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "detect",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
-    op("14.11", "updateRuleRepository (reset_state: back to the config)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_state": True}),
-       lambda d, i: J(d, "/rule-repositories/crs").get("state") == "block",
+    op("14.11", "updateRuleRepository (reset_mode: back to the config)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_mode": True}),
+       lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "block",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
     op("14.12", "updateRuleRepositorySettings (crs paranoia_level 2, inbound_anomaly_threshold 7)",
        lambda a: a.call("PATCH", "/rule-repositories/crs/settings", {"paranoia_level": 2, "inbound_anomaly_threshold": 7}),
@@ -683,12 +683,12 @@ def s14(lab):
     op("14.52", "privacyDelete (an address with events on every node)", lambda a: a.erase(CLIENT_NET + "203"),
        lambda d, i: held(d, CLIENT_NET + "203") == 0, effect=lambda i: {"events_held_before": before, "nodes": i.get("nodes")})
     # --- the hub rules: switch and reset
-    op("14.60", "updateRuleRepository (crowdsec, off in the config, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"state": "detect"}),
-       lambda d, i: J(d, "/rule-repositories/crowdsec").get("state") == "detect")
+    op("14.60", "updateRuleRepository (crowdsec, off in the config, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"mode": "detect"}),
+       lambda d, i: J(d, "/rule-repositories/crowdsec").get("mode") == "detect")
 
     def hub(d):
         c = J(d, "/rule-repositories/crowdsec")
-        return {"state": c.get("state"), "set_source": (c.get("crowdsec") or {}).get("set_source"),
+        return {"mode": c.get("mode"), "set_source": (c.get("crowdsec") or {}).get("set_source"),
                 "reset_at": (c.get("crowdsec") or {}).get("reset_at"), "last_reset_at": (c.get("crowdsec") or {}).get("last_reset_at"),
                 "keys": sorted((c.get("crowdsec") or {}).keys())}
     marks = [n.count("reset") for n in N]
@@ -699,8 +699,8 @@ def s14(lab):
                              "log": [n.grep("reset", 1)[-200:] for n in N]})
     op("14.62", "syncRuleRepository (crowdsec; the lab has no route to the hub)", lambda a: a.call("POST", "/rule-repositories/crowdsec/sync"),
        lambda d, i: True)
-    op("14.63", "updateRuleRepository (crowdsec reset_state)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"reset_state": True}),
-       lambda d, i: J(d, "/rule-repositories/crowdsec").get("state") == "off")
+    op("14.63", "updateRuleRepository (crowdsec reset_mode)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"reset_mode": True}),
+       lambda d, i: J(d, "/rule-repositories/crowdsec").get("mode") == "off")
     # --- what the documents name as per node
     hc = op("14.70", "runLocalCheck (the server check of this machine)", lambda a: a.call("POST", "/hosts/local/check", timeout=60),
             lambda d, i: len(J(d, "/hosts").get("items", [])) > 0, per_node="each server checks itself (guide, 'Was nicht geteilt wird')", timeout=6,
@@ -731,10 +731,10 @@ def s14(lab):
     # --- the agent API
     def a_op(cid, name, scope, method, path, body, seen, effect=None, per_node=None):
         return op(cid, name + " (agent API)", lambda a: agent(a.node, T[scope], method, path, body), seen, effect=effect, per_node=per_node)
-    a_op("14.90", "updateAgentRuleRepository (crs to detect)", "rules:write", "PATCH", "/rule-repositories/crs", {"state": "detect"},
-         lambda d, i: J(d, "/rule-repositories/crs").get("state") == "detect")
-    a_op("14.91", "updateAgentRuleRepository (crs reset_state)", "rules:write", "PATCH", "/rule-repositories/crs", {"reset_state": True},
-         lambda d, i: J(d, "/rule-repositories/crs").get("state") == "block")
+    a_op("14.90", "updateAgentRuleRepository (crs to detect)", "rules:write", "PATCH", "/rule-repositories/crs", {"mode": "detect"},
+         lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "detect")
+    a_op("14.91", "updateAgentRuleRepository (crs reset_mode)", "rules:write", "PATCH", "/rule-repositories/crs", {"reset_mode": True},
+         lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "block")
     a_op("14.92", "updateAgentRule (crs 942100 disabled)", "rules:write", "PATCH", "/rules/crs/942100", {"disabled": True, "note": "lab 14"},
          lambda d, i: J(d, "/rules/crs/942100").get("status") == "disabled" or J(d, "/rules/crs/942100").get("disabled") is True)
     a_op("14.93", "resetAgentRuleRepository (crowdsec)", "rules:write", "POST", "/rule-repositories/crowdsec/reset", None,

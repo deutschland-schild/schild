@@ -154,7 +154,7 @@ type env struct {
 }
 
 type setup struct {
-	state    rules.EnforcementMode
+	mode     rules.EnforcementMode
 	auto     bool
 	pin      string
 	image    []byte
@@ -182,10 +182,10 @@ func newEnv(t *testing.T, o setup) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.state.IsZero() {
-		o.state = rules.EnforcementDetect
+	if o.mode.IsZero() {
+		o.mode = rules.EnforcementDetect
 	}
-	e.cfg.Store(&waf.CrowdsecSettings{State: o.state, AutoUpdate: o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
+	e.cfg.Store(&waf.CrowdsecSettings{Mode: o.mode, AutoUpdate: o.auto, AutoUpdateIntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	e.now.Store(&now)
 	e.engine = &engine.Engine{}
@@ -260,12 +260,12 @@ type stat struct {
 	RulesLoaded, RulesSkipped, RulesDisabled, RulesSettling int
 }
 
-func statusOf(src *waf_crowdsec.Source, state rules.EnforcementMode, now time.Time) stat {
-	sum := src.Summary(state)
+func statusOf(src *waf_crowdsec.Source, mode rules.EnforcementMode, now time.Time) stat {
+	sum := src.Summary(mode)
 	st := stat{Info: sum.Info, RulesLoaded: sum.Loaded, RulesSkipped: sum.Skipped}
 	for _, r := range src.Rules() {
 		in := r.Input
-		in.Mode, in.State, in.Now = rules.ModeAutoblock, state, now.Unix()
+		in.Mode, in.EnforcementMode, in.Now = rules.ModeAutoblock, mode, now.Unix()
 		switch rules.Compute(in).Status {
 		case rules.StatusDisabled:
 			st.RulesDisabled++
@@ -280,7 +280,7 @@ func statusOf(src *waf_crowdsec.Source, state rules.EnforcementMode, now time.Ti
 func (e *env) settings() waf.CrowdsecSettings { return *e.cfg.Load() }
 
 func (e *env) status2() stat {
-	return statusOf(e.src, e.cfg.Load().State, *e.now.Load())
+	return statusOf(e.src, e.cfg.Load().Mode, *e.now.Load())
 }
 
 func (e *env) events(t *testing.T) []events.RepositoryUpdated {
@@ -601,14 +601,14 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 	if o.noImage {
 		image = []byte{}
 	}
-	state := o.state
-	if state.IsZero() {
-		state = rules.EnforcementDetect
+	mode := o.mode
+	if mode.IsZero() {
+		mode = rules.EnforcementDetect
 	}
 
 	synctest.Test(t, func(t *testing.T) {
 		e := &env{t: t, st: st, path: path}
-		e.cfg.Store(&waf.CrowdsecSettings{State: state, AutoUpdate: o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
+		e.cfg.Store(&waf.CrowdsecSettings{Mode: mode, AutoUpdate: o.auto, AutoUpdateIntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
 		now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 		e.now.Store(&now)
 		e.engine = &engine.Engine{}
@@ -723,7 +723,7 @@ func TestHostileUpdateNeverStopsRequests(t *testing.T) {
 
 func TestSwitch(t *testing.T) {
 	ctx := context.Background()
-	e := newEnv(t, setup{state: rules.EnforcementOff, auto: true})
+	e := newEnv(t, setup{mode: rules.EnforcementOff, auto: true})
 	e.serve(index("one", "two", "three", "four"))
 	if st := e.status2(); st.UpdateState != "off" || st.RulesLoaded != 0 || loadedCount(e) != 0 {
 		t.Fatalf("off: %+v", st)
@@ -734,10 +734,10 @@ func TestSwitch(t *testing.T) {
 	}
 	set := func(s rules.EnforcementMode) {
 		c := *e.cfg.Load()
-		before := c.State
-		c.State = s
+		before := c.Mode
+		c.Mode = s
 		e.cfg.Store(&c)
-		if err := e.src.SetState(ctx, (before == rules.EnforcementOff) != (s == rules.EnforcementOff)); err != nil {
+		if err := e.src.ApplyEnforcementMode(ctx, (before == rules.EnforcementOff) != (s == rules.EnforcementOff)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -763,7 +763,7 @@ func TestSwitch(t *testing.T) {
 // act at once, a rule the hub brought later waits settling_s from changed_at
 // in mode autoblock, and an approval of its version ends that at once.
 func TestSettlingCountsFromChangedAt(t *testing.T) {
-	e := newEnv(t, setup{state: rules.EnforcementBlock, auto: true})
+	e := newEnv(t, setup{mode: rules.EnforcementBlock, auto: true})
 	if st := e.status2(); st.RulesSettling != 0 {
 		t.Fatalf("%+v", st)
 	}
@@ -945,11 +945,11 @@ func TestPinWinsOverTheNewerSet(t *testing.T) {
 
 func TestSwitchChangesCoalesce(t *testing.T) {
 	ctx := context.Background()
-	e := newEnv(t, setup{state: rules.EnforcementOff, auto: false})
+	e := newEnv(t, setup{mode: rules.EnforcementOff, auto: false})
 	e.b.delay = 20 * time.Millisecond
 	set := func(s rules.EnforcementMode) {
 		c := *e.cfg.Load()
-		c.State = s
+		c.Mode = s
 		e.cfg.Store(&c)
 	}
 	var wg sync.WaitGroup
@@ -958,14 +958,14 @@ func TestSwitchChangesCoalesce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := e.src.SetState(ctx, true); err != nil {
+			if err := e.src.ApplyEnforcementMode(ctx, true); err != nil {
 				t.Error(err)
 			}
 		}()
 	}
 	wg.Wait()
 	if loadedCount(e) != 4 || e.status2().RulesLoaded != 4 {
-		t.Fatalf("the last state lost: %d", loadedCount(e))
+		t.Fatalf("the last mode lost: %d", loadedCount(e))
 	}
 	if n := e.b.prepared.Load(); n != 1 {
 		t.Fatalf("%d builds for one result", n)

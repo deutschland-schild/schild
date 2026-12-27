@@ -54,8 +54,8 @@ type WAFState struct {
 	// hits and times are counted since the start.
 	hits  *ruleHits
 	times *inspectionTimes
-	// ownStates follow the config that runs.
-	ownStates *ownStatesOfWebsites
+	// ownModes follow the config that runs.
+	ownModes *ownModesOfWebsites
 	// nil until load
 	*registry.RuleRegistry
 	*rule_exceptions.RuleExceptions
@@ -73,7 +73,7 @@ type WAFState struct {
 
 // NewWAFState has no rules until load.
 func NewWAFState(c modules.SchildCore) *WAFState {
-	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), ownStates: &ownStatesOfWebsites{running: c.Websites}, core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
+	s := &WAFState{Engine: &engine.Engine{}, hits: newRuleHits(), times: new(inspectionTimes), ownModes: &ownModesOfWebsites{running: c.Websites}, core: c, hubExchange: NewHubExchange(c.Log), hubUpdates: background_loops.BackgroundLoops{Log: c.Log}}
 	s.inspector = request_inspection.NewInspector(s)
 	s.rulesOfGroup = newRulesOfGroup(s.buildStoredRules, c.Log)
 	return s
@@ -95,7 +95,7 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored s
 	s.Composer.UseMetrics(s.metrics)
 	start := time.Now()
 	s.RuleRegistry, err = registry.NewRuleRegistry(ctx, registry.RuleRegistryOptions{Store: database, Composer: s.Composer, Config: settings, Audit: auditLog, SettingsChanged: stored.RecordSettings, Events: eventLog, Log: c.Log,
-		Mode: func() string { return c.GatewayMode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OwnStates: s.ownStates.OfRunningWebsites})
+		Mode: func() string { return c.GatewayMode }, Hits: s.hitsAndRequests(hotPath), CRSVersion: buildinfo.CRSVersion, OwnEnforcementModes: s.ownModes.OfRunningWebsites})
 	if err != nil {
 		return err
 	}
@@ -103,8 +103,8 @@ func (s *WAFState) load(ctx context.Context, settings config.WAFConfig, stored s
 	if err := s.RuleRegistry.Start(); err != nil {
 		return fmt.Errorf("build WAF: %w", err)
 	}
-	c.Log.Info("WAF ready", "crs", s.State(rules.RepoCRS), "crs_version", buildinfo.CRSVersion, "crowdsec", s.State(rules.RepoCrowdsec),
-		"local", s.State(rules.RepoLocal), "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
+	c.Log.Info("WAF ready", "crs", s.EnforcementMode(rules.RepoCRS), "crs_version", buildinfo.CRSVersion, "crowdsec", s.EnforcementMode(rules.RepoCrowdsec),
+		"local", s.EnforcementMode(rules.RepoLocal), "local_rules", s.LocalRules(), "build", time.Since(start).Round(time.Millisecond))
 	s.RuleRegistry.UseMetrics(s.metrics)
 	s.hubExchange.Use(s.RuleRegistry.Hub(), database)
 	s.RuleRegistry.Hub().AroundCheck(func(ctx context.Context, check func()) {
@@ -156,9 +156,9 @@ func (s *WAFState) Instance() waf.Instance {
 	return nil // and no interface around a nil pointer
 }
 
-// OwnStates are the states that the website sets itself in its site block.
-func (s *WAFState) OwnStates(website string) rules.WebsiteEnforcementModes {
-	return s.ownStates.OfRunningWebsites()[website]
+// OwnEnforcementModes are the modes that the website sets itself in its site block.
+func (s *WAFState) OwnEnforcementModes(website string) rules.WebsiteEnforcementModes {
+	return s.ownModes.OfRunningWebsites()[website]
 }
 
 // Released says whether the operator released client from source.

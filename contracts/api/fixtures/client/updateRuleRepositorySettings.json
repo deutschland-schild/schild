@@ -1,9 +1,9 @@
 {
   "id": "crs",
   "name": "OWASP CRS",
-  "state": "block",
-  "config_state": "block",
-  "state_source": "default",
+  "mode": "block",
+  "config_mode": "block",
+  "mode_source": "default",
   "differs": false,
   "effect": "block",
   "origin": "built_in",

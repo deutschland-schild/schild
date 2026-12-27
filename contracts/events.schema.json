@@ -578,7 +578,7 @@
       ]
     },
     "repository": { "description": "v0.6 (D73): a rule repository.", "type": "string", "enum": ["crs", "crowdsec", "local"] },
-    "ruleState": { "type": "string", "enum": ["off", "detect", "block"] },
+    "enforcementMode": { "type": "string", "enum": ["off", "detect", "block"] },
     "ruleActor": {
       "description": "Who changed it. With agent the token and its label are named, otherwise never.",
       "type": "object",
@@ -587,17 +587,17 @@
       "else": { "properties": { "token_id": false, "token_label": false } }
     },
     "repositorySwitched": {
-      "description": "v0.6 (D73): the state of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective state. Local only.",
+      "description": "v0.6 (D73): the mode of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective mode. Local only.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "from", "to", "actor", "state_source"],
+      "required": ["repository", "from", "to", "actor", "mode_source"],
       "allOf": [{ "$ref": "#/$defs/ruleActor" }],
       "properties": {
         "repository": { "$ref": "#/$defs/repository" },
-        "from": { "$ref": "#/$defs/ruleState" },
-        "to": { "$ref": "#/$defs/ruleState" },
+        "from": { "$ref": "#/$defs/enforcementMode" },
+        "to": { "$ref": "#/$defs/enforcementMode" },
         "actor": { "type": "string", "enum": ["dashboard", "agent"] },
-        "state_source": { "description": "state_source after the change; config or default after reset_state.", "type": "string", "enum": ["default", "config", "dashboard", "agent"] },
+        "mode_source": { "description": "mode_source after the change; config or default after reset_mode.", "type": "string", "enum": ["default", "config", "dashboard", "agent"] },
         "reset": { "description": "The overlay value was dropped.", "type": "boolean" },
         "token_id": { "type": "string", "pattern": "^tok_[0-9a-f]{12}$" },
         "token_label": { "type": "string", "maxLength": 64 }

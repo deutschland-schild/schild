@@ -12,11 +12,11 @@ import (
 )
 
 // WAFRuntimeConfig is what people changed in the dashboard or over the agent API while the
-// gateway runs. What is nil or no state is not set. A value of WAFConfig is fixed, and a
+// gateway runs. What is nil or no mode is not set. A value of WAFConfig is fixed, and a
 // change of it here has no effect (WAFConfig.With). It is stored in schild.db
 // (waf_runtime_config_v1) and shared with the group:
 //
-//	{"crs": {"state": "detect", "paranoia_level": 2}, "local": {"state": "off"}}
+//	{"crs": {"mode": "detect", "paranoia_level": 2}, "local": {"mode": "off"}}
 type WAFRuntimeConfig struct {
 	CRS      CRSRuntimeConfig        `json:"crs,omitzero"`
 	Crowdsec RepositoryRuntimeConfig `json:"crowdsec,omitzero"`
@@ -32,7 +32,7 @@ type CRSRuntimeConfig struct {
 
 // RepositoryRuntimeConfig are the changes every repository can have.
 type RepositoryRuntimeConfig struct {
-	State rules.EnforcementMode `json:"state,omitzero"`
+	Mode rules.EnforcementMode `json:"mode,omitzero"`
 }
 
 // ParseWAFRuntimeConfig reads the stored JSON, nil for no change, and checks it. It refuses
@@ -69,37 +69,37 @@ func (c WAFRuntimeConfig) Check() error {
 	return checkNumbers(numbers...)
 }
 
-// State returns the changed state of a repository, none when nobody changed it.
-func (c WAFRuntimeConfig) State(repository rules.Repository) rules.EnforcementMode {
+// EnforcementMode returns the changed mode of a repository, none when nobody changed it.
+func (c WAFRuntimeConfig) EnforcementMode(repository rules.Repository) rules.EnforcementMode {
 	switch repository {
 	case rules.RepoCRS:
-		return c.CRS.State
+		return c.CRS.Mode
 	case rules.RepoCrowdsec:
-		return c.Crowdsec.State
+		return c.Crowdsec.Mode
 	case rules.RepoLocal:
-		return c.Local.State
+		return c.Local.Mode
 	}
 	return rules.EnforcementMode{}
 }
 
-// SetState changes the state of a repository. No state takes the change back.
-func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.EnforcementMode) {
+// SetEnforcementMode changes the mode of a repository. No mode takes the change back.
+func (c *WAFRuntimeConfig) SetEnforcementMode(repository rules.Repository, mode rules.EnforcementMode) {
 	switch repository {
 	case rules.RepoCRS:
-		c.CRS.State = state
+		c.CRS.Mode = mode
 	case rules.RepoCrowdsec:
-		c.Crowdsec.State = state
+		c.Crowdsec.Mode = mode
 	case rules.RepoLocal:
-		c.Local.State = state
+		c.Local.Mode = mode
 	}
 }
 
 // With returns the settings in force: c, with what people changed where c says nothing, and
 // the defaults for the rest.
 func (c WAFConfig) With(changes WAFRuntimeConfig) WAFConfig {
-	c.CRS.Mode = cmp.Or(c.CRS.Mode, changes.CRS.State, rules.DefaultEnforcementMode(rules.RepoCRS))
-	c.Crowdsec.Mode = cmp.Or(c.Crowdsec.Mode, changes.Crowdsec.State, rules.DefaultEnforcementMode(rules.RepoCrowdsec))
-	c.Local.Mode = cmp.Or(c.Local.Mode, changes.Local.State, rules.DefaultEnforcementMode(rules.RepoLocal))
+	c.CRS.Mode = cmp.Or(c.CRS.Mode, changes.CRS.Mode, rules.DefaultEnforcementMode(rules.RepoCRS))
+	c.Crowdsec.Mode = cmp.Or(c.Crowdsec.Mode, changes.Crowdsec.Mode, rules.DefaultEnforcementMode(rules.RepoCrowdsec))
+	c.Local.Mode = cmp.Or(c.Local.Mode, changes.Local.Mode, rules.DefaultEnforcementMode(rules.RepoLocal))
 	c.CRS.ParanoiaLevel = cmp.Or(c.CRS.ParanoiaLevel, valueOrZero(changes.CRS.ParanoiaLevel), config.DefaultParanoiaLevel)
 	c.CRS.InboundAnomalyThreshold = cmp.Or(c.CRS.InboundAnomalyThreshold, valueOrZero(changes.CRS.InboundAnomalyThreshold), config.DefaultInboundAnomalyThreshold)
 	return c

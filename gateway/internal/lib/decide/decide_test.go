@@ -13,7 +13,7 @@ import (
 // hit is what the gate hands in for one repository or rule: the action of
 // contract/rules for mode, state and origin, after allowlist and exceptions.
 func hit(src decisions.Source, mode string, state rules.EnforcementMode, origin rules.Origin, level allow.Level, excepted bool) []Hit {
-	r := rules.Compute(rules.Input{Mode: mode, State: state, Origin: origin, Now: 1})
+	r := rules.Compute(rules.Input{Mode: mode, EnforcementMode: state, Origin: origin, Now: 1})
 	a := rules.Apply(r, rules.Request{Allow: level, Excepted: excepted})
 	if a.Action == rules.VerdictNone {
 		return nil

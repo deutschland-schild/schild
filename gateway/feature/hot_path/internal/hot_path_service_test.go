@@ -160,8 +160,8 @@ func TestWithoutRulesInTheBuild(t *testing.T) {
 	}{
 		"alone":               {nil, true},
 		"nobody set anything": {modules.BuiltModules{clusterWithRules{}}, true},
-		"rules off":           {modules.BuiltModules{clusterWithRules{value: `{"crs":{"state":"off"}}`}}, true},
-		"rules on":            {modules.BuiltModules{clusterWithRules{value: `{"crs":{"state":"detect"}}`}}, false},
+		"rules off":           {modules.BuiltModules{clusterWithRules{value: `{"crs":{"mode":"off"}}`}}, true},
+		"rules on":            {modules.BuiltModules{clusterWithRules{value: `{"crs":{"mode":"detect"}}`}}, false},
 		"not known":           {modules.BuiltModules{clusterWithRules{err: errors.New("disk")}}, false},
 	} {
 		t.Run(name, func(t *testing.T) {

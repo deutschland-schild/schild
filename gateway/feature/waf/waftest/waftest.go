@@ -25,7 +25,7 @@ func NewHubExchange(log *slog.Logger) *internal.HubExchange {
 
 // The rows of schild.db of the module.
 const (
-	// RuleOwnersStoreKey has who set the state of each rule repository.
+	// RuleOwnersStoreKey has who set the mode of each rule repository.
 	RuleOwnersStoreKey = registry.RuleOwnersKey
 	// RuleExceptionsStoreKey has the grants of the rule exceptions.
 	RuleExceptionsStoreKey = rule_exceptions.RuleExceptionsKey

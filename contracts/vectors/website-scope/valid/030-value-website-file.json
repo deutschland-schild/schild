@@ -4,13 +4,13 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"off\",\"gateway_runtime\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_file\":\"detect\"}",
+  "input_raw": "{\"default\":\"block\",\"gateway_file\":\"off\",\"gateway_runtime\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.mode\",\"website_file\":\"detect\"}",
   "input_decoded": {
     "default": "block",
     "gateway_file": "off",
     "gateway_runtime": "block",
     "op": "value",
-    "path": "rules.crs.state",
+    "path": "rules.crs.mode",
     "website_file": "detect"
   },
   "expect": {

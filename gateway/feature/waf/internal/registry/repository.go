@@ -9,7 +9,7 @@ import (
 )
 
 // RepositoryRule is one rule of a repository with the facts of contract/rules that do
-// not depend on mode and state.
+// not depend on the modes of gateway and repository.
 type RepositoryRule struct {
 	ID       string
 	Name     string
@@ -33,11 +33,11 @@ type Repository interface {
 	Rules() []RepositoryRule
 	// Describe fills the repository's own object of the API (crs, crowdsec or
 	// local), its name, origin, licence, last change and skipped count.
-	Describe(v *ruleset.RepositoryView, state rules.EnforcementMode)
+	Describe(v *ruleset.RepositoryView, mode rules.EnforcementMode)
 	// Apply puts the repository's rules into a WAF configuration for its
-	// state, without the rules in disabled. Rules that arrive at run time
+	// mode, without the rules in disabled. Rules that arrive at run time
 	// (crowdsec) go through the composer on their own and leave cfg alone.
-	Apply(cfg *engine.Config, state rules.EnforcementMode, disabled []int)
+	Apply(cfg *engine.Config, mode rules.EnforcementMode, disabled []int)
 	// Sync loads what the repository's source has now; Reset goes back to
 	// what the image shipped. ruleset.ErrNotSupported where it means nothing.
 	Sync(ctx context.Context) (ruleset.SyncResult, error)

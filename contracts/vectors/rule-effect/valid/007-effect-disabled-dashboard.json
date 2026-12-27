@@ -4,15 +4,15 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"disabled\":true,\"disabled_by\":\"dashboard\",\"mode\":\"autoblock\",\"now\":1000000,\"op\":\"effect\",\"origin\":\"release\",\"state\":\"block\"}",
+  "input_raw": "{\"disabled\":true,\"disabled_by\":\"dashboard\",\"enforcement_mode\":\"block\",\"mode\":\"autoblock\",\"now\":1000000,\"op\":\"effect\",\"origin\":\"release\"}",
   "input_decoded": {
     "disabled": true,
     "disabled_by": "dashboard",
+    "enforcement_mode": "block",
     "mode": "autoblock",
     "now": 1000000,
     "op": "effect",
-    "origin": "release",
-    "state": "block"
+    "origin": "release"
   },
   "expect": {
     "valid": true,

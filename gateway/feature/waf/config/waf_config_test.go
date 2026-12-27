@@ -49,7 +49,7 @@ func TestConfigWinsOverChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes, err := ParseWAFRuntimeConfig([]byte(`{"crs": {"state": "off", "paranoia_level": 3, "inbound_anomaly_threshold": 9}, "local": {"state": "detect"}}`))
+	changes, err := ParseWAFRuntimeConfig([]byte(`{"crs": {"mode": "off", "paranoia_level": 3, "inbound_anomaly_threshold": 9}, "local": {"mode": "detect"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

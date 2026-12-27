@@ -4,13 +4,13 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[\"rules.crs\"],\"op\":\"set\",\"path\":\"rules.crs.state\"}",
+  "input_raw": "{\"locked\":[\"rules.crs\"],\"op\":\"set\",\"path\":\"rules.crs.mode\"}",
   "input_decoded": {
     "locked": [
       "rules.crs"
     ],
     "op": "set",
-    "path": "rules.crs.state"
+    "path": "rules.crs.mode"
   },
   "expect": {
     "valid": true,

@@ -72,7 +72,7 @@ func (s *DashboardService) reasons(now time.Time) []string {
 	if !s.hotPath.Ready() {
 		out = append(out, "waf_down")
 	}
-	switch state, _ := waf.CRSInForce(s.wafRules); state {
+	switch mode, _ := waf.CRSInForce(s.wafRules); mode {
 	case rules.EnforcementOff:
 		out = append(out, "crs_off")
 	case rules.EnforcementDetect:

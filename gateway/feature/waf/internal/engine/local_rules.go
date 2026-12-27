@@ -100,7 +100,7 @@ func checkEngineSettings(text string) error {
 			continue
 		}
 		if m := engineDirectiveRe.FindString(l); m != "" {
-			return fmt.Errorf("%s is not allowed in operator rules: schild sets the rule engine and the request body limits itself (the state of the rules and the limits of hot_path)", m)
+			return fmt.Errorf("%s is not allowed in operator rules: schild sets the rule engine and the request body limits itself (the mode of the rules and the limits of hot_path)", m)
 		}
 		if includeRe.MatchString(l) {
 			return fmt.Errorf("Include is not allowed in operator rules: schild checks every rule it loads, and a file outside the rules directory would go unchecked. Put the file into the rules directory instead")

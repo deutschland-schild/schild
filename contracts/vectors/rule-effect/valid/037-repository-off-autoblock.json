@@ -4,11 +4,11 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"mode\":\"autoblock\",\"op\":\"repository\",\"state\":\"off\"}",
+  "input_raw": "{\"enforcement_mode\":\"off\",\"mode\":\"autoblock\",\"op\":\"repository\"}",
   "input_decoded": {
+    "enforcement_mode": "off",
     "mode": "autoblock",
-    "op": "repository",
-    "state": "off"
+    "op": "repository"
   },
   "expect": {
     "valid": true,

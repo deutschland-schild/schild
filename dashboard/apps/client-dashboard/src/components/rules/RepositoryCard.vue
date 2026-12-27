@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { SegmentOption } from '@schild/ui'
-import type { RuleRepository, RuleRepositoryState } from '@/api/types'
+import type { RuleRepository, RuleRepositoryMode } from '@/api/types'
 import { Button, Card, CardContent, formatDuration, formatNumber, MetaLine, RelativeTime, SegmentedControl, toast } from '@schild/ui'
 import { Info, RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { ruleError, useResetRuleRepository, useSyncRuleRepository, useUpdateRuleRepository } from '@/api/rules'
 import { changeText, setText, skipText, updateText } from '@/lib/crowdsec'
-import { countFacts, CRS_SINGLE_HIT, crsSettingsChanged, effectText, LOCAL_RULES, ownerText, REPOSITORIES, REPOSITORY_STATES, stateExplain, switchedText, websiteStateLines } from '@/lib/rules'
+import { countFacts, CRS_SINGLE_HIT, crsSettingsChanged, effectText, LOCAL_RULES, ownerText, REPOSITORIES, REPOSITORY_MODES, modeExplain, switchedText, websiteModeLines } from '@/lib/rules'
 import CrsSettingsDialog from './CrsSettingsDialog.vue'
 
 /**
@@ -22,11 +22,11 @@ const reset = useResetRuleRepository()
 
 // The switch of the own rules moves the files of rules.d, not the exceptions on the same page.
 const name = computed(() => props.repo.id === 'local' ? LOCAL_RULES : REPOSITORIES[props.repo.id].name)
-const options: SegmentOption<RuleRepositoryState>[] = (['off', 'detect', 'block'] as const).map(value => ({ value, label: REPOSITORY_STATES[value].label }))
+const options: SegmentOption<RuleRepositoryMode>[] = (['off', 'detect', 'block'] as const).map(value => ({ value, label: REPOSITORY_MODES[value].label }))
 const effect = computed(() => effectText(props.repo))
 const owner = computed(() => ownerText(props.repo))
 const counts = computed(() => countFacts(props.repo))
-const websites = computed(() => websiteStateLines(props.repo))
+const websites = computed(() => websiteModeLines(props.repo))
 const cs = computed(() => props.repo.crowdsec)
 const crs = computed(() => props.repo.crs)
 const crsChanged = computed(() => crs.value ? crsSettingsChanged(crs.value) : { level: false, threshold: false })
@@ -37,26 +37,26 @@ const local = computed(() => props.repo.local)
 /** CRS off or only detecting is what the Grundschutz reasons crs_off and crs_detect are about. */
 const crsHint = computed(() => {
   if (props.repo.id !== 'crs') return null
-  if (props.repo.state === 'off') return 'Solange OWASP CRS aus ist, ist der Grundschutz aus. Anfragen kommen ungeprüft durch.'
-  if (props.repo.state === 'detect') return 'Solange OWASP CRS nur erkennt, ist der Grundschutz eingeschränkt. Bekannte Angriffsmuster kommen durch und stehen nur als „Erkannt“ in den Ereignissen.'
+  if (props.repo.mode === 'off') return 'Solange OWASP CRS aus ist, ist der Grundschutz aus. Anfragen kommen ungeprüft durch.'
+  if (props.repo.mode === 'detect') return 'Solange OWASP CRS nur erkennt, ist der Grundschutz eingeschränkt. Bekannte Angriffsmuster kommen durch und stehen nur als „Erkannt“ in den Ereignissen.'
   return null
 })
 
 /** A threshold above one critical hit while the CRS blocks: single hits pass. */
 const crsThresholdHint = computed(() => {
   const th = crs.value?.inbound_anomaly_threshold ?? 0
-  if (props.repo.state !== 'block' || th <= CRS_SINGLE_HIT) return null
+  if (props.repo.mode !== 'block' || th <= CRS_SINGLE_HIT) return null
   return `Mit einer Schwelle von ${th} Punkten kommt eine Anfrage mit einem einzelnen kritischen Treffer durch. Ein kritischer Treffer zählt 5 Punkte.`
 })
 
-async function setState(state: RuleRepositoryState) {
-  const before = props.repo.state
-  if (state === before) return
+async function setMode(mode: RuleRepositoryMode) {
+  const before = props.repo.mode
+  if (mode === before) return
   try {
-    const r = await update.mutateAsync({ id: props.repo.id, body: { state } })
-    toast.success(`${name.value}: ${REPOSITORY_STATES[r.state].label}`, {
+    const r = await update.mutateAsync({ id: props.repo.id, body: { mode } })
+    toast.success(`${name.value}: ${REPOSITORY_MODES[r.mode].label}`, {
       description: switchedText(r),
-      action: { label: 'Rückgängig', onClick: () => void update.mutateAsync({ id: r.id, body: { state: before } }).catch(err => toast.error('Zurücknehmen hat nicht geklappt', { description: ruleError(err) })) },
+      action: { label: 'Rückgängig', onClick: () => void update.mutateAsync({ id: r.id, body: { mode: before } }).catch(err => toast.error('Zurücknehmen hat nicht geklappt', { description: ruleError(err) })) },
     })
   }
   catch (err) {
@@ -66,8 +66,8 @@ async function setState(state: RuleRepositoryState) {
 
 async function restoreConfig() {
   try {
-    const r = await update.mutateAsync({ id: props.repo.id, body: { reset_state: true } })
-    toast.success(`${name.value}: wieder wie in der Konfiguration`, { description: `Der Schalter steht auf „${REPOSITORY_STATES[r.state].label}“.` })
+    const r = await update.mutateAsync({ id: props.repo.id, body: { reset_mode: true } })
+    toast.success(`${name.value}: wieder wie in der Konfiguration`, { description: `Der Schalter steht auf „${REPOSITORY_MODES[r.mode].label}“.` })
   }
   catch (err) {
     toast.error('Das hat nicht geklappt', { description: ruleError(err) })
@@ -101,16 +101,16 @@ async function doReset() {
     <CardContent class="space-y-4 text-sm">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <SegmentedControl
-          :model-value="repo.state"
+          :model-value="repo.mode"
           :options="options"
           :label="`Schalter für ${name}`"
-          :disabled="update.isPending.value || repo.state_source === 'config'"
+          :disabled="update.isPending.value || repo.mode_source === 'config'"
           size="md"
           data-testid="repository-switch"
-          @update:model-value="setState"
+          @update:model-value="setMode"
         />
         <p class="min-w-0 flex-1 basis-56 text-muted-foreground" data-testid="repository-explain">
-          {{ stateExplain(repo) }}
+          {{ modeExplain(repo) }}
         </p>
       </div>
 
@@ -137,7 +137,7 @@ async function doReset() {
       </div>
 
       <div v-if="owner || repo.differs" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="repository-owner">
-        <span>{{ owner }}<template v-if="repo.differs"> In der Konfiguration steht „{{ REPOSITORY_STATES[repo.config_state].label }}“.</template></span>
+        <span>{{ owner }}<template v-if="repo.differs"> In der Konfiguration steht „{{ REPOSITORY_MODES[repo.config_mode].label }}“.</template></span>
         <Button v-if="repo.differs" size="xs" variant="outline" :disabled="update.isPending.value" data-testid="repository-restore" @click="restoreConfig">
           Wert aus der Konfiguration wiederherstellen
         </Button>
@@ -197,13 +197,13 @@ async function doReset() {
           :items="[
             setText(cs),
             changeText(cs) ? `letztes Update: ${changeText(cs)}` : null,
-            cs.auto_update && cs.interval_s ? every(cs.interval_s) : null,
+            cs.auto_update && cs.auto_update_interval_s ? every(cs.auto_update_interval_s) : null,
             cs.settling_s ? `Wartezeit für neue Regeln ${formatDuration(cs.settling_s)}` : null,
             cs.pin ? { text: `fester Stand ${cs.pin.slice(0, 12)}`, mono: true } : null,
           ]"
           data-testid="crowdsec-facts"
         />
-        <div v-if="repo.state !== 'off'" class="flex flex-wrap items-center gap-2">
+        <div v-if="repo.mode !== 'off'" class="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" :disabled="sync.isPending.value" data-testid="repository-sync" @click="doSync">
             <RefreshCw aria-hidden="true" :class="sync.isPending.value ? 'animate-spin' : ''" />
             Jetzt prüfen

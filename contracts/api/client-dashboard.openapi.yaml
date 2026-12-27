@@ -784,7 +784,7 @@ paths:
       tags: [rules]
       operationId: listRuleRepositories
       summary: >-
-        The rule repositories of this gateway (crs, crowdsec, local), each with its state, what it does in the gateway
+        The rule repositories of this gateway (crs, crowdsec, local), each with its mode, what it does in the gateway
         mode, counts of its rules and its own status object.
       responses:
         default: { $ref: "#/components/responses/Problem" }
@@ -899,9 +899,9 @@ paths:
       tags: [rules]
       operationId: updateRuleRepository
       summary: >-
-        Set the state of one repository (off, detect, block) or drop the value set here (reset_state). Session and CSRF
+        Set the mode of one repository (off, detect, block) or drop the value set here (reset_mode). Session and CSRF
         header, no password on any transition. Written to the settings overlay, which wins over the configuration until
-        reset_state; takes effect without a restart (off against the others rebuilds the WAF). Recorded as
+        reset_mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as
         schild.rule.repository_switched.v1 and the annotation rule_repository_changed.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
@@ -967,7 +967,7 @@ paths:
       operationId: resetRuleRepository
       summary: >-
         crowdsec: back to the image snapshot. Drops the stored set, runs the snapshot without a restart and records
-        schild.rule.repository_updated.v1 with outcome reset; the state does not change, updates go on afterwards. crs
+        schild.rule.repository_updated.v1 with outcome reset; the mode does not change, updates go on afterwards. crs
         and local: 409 not_supported. Session and CSRF header, no password.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/CSRF" }]
       responses:
@@ -2400,7 +2400,7 @@ components:
       description: "crs: OWASP CRS, built into the binary. crowdsec: CrowdSec Hub virtual patches (image snapshot plus updates). local: the operator's files in rules.d."
       type: string
       enum: [crs, crowdsec, local]
-    RuleRepositoryState:
+    RuleRepositoryMode:
       description: "off: no rules, nothing fetched. detect: rules match and are logged, never block. block: matching requests are blocked (in the test profile RuleEffect would_block)."
       type: string
       enum: [off, detect, block]
@@ -2442,7 +2442,7 @@ components:
         update_state says so calmly.
       type: object
       additionalProperties: false
-      required: [id, name, state, config_state, state_source, differs, effect, origin, counts]
+      required: [id, name, mode, config_mode, mode_source, differs, effect, origin, counts]
       oneOf:
         - { required: [crs] }
         - { required: [crowdsec] }
@@ -2450,14 +2450,14 @@ components:
       properties:
         id: { $ref: "#/components/schemas/RuleRepositoryId" }
         name: { type: string, maxLength: 64, description: "Display name: OWASP CRS, CrowdSec Hub, Eigene Regeln." }
-        state: { $ref: "#/components/schemas/RuleRepositoryState" }
-        config_state: { $ref: "#/components/schemas/RuleRepositoryState", description: "The value of the configuration (or its default: crs and local block, crowdsec detect)." }
-        state_source: { type: string, enum: [default, config, dashboard, agent], description: "config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token." }
-        state_set_at: { $ref: "#/components/schemas/Timestamp", description: "When the overlay value was set; only with state_source dashboard or agent." }
-        state_set_by: { $ref: "#/components/schemas/RuleTokenRef", description: "Only with state_source agent." }
-        differs: { type: boolean, description: "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state." }
-        effect: { $ref: "#/components/schemas/RuleEffect", description: "The state after the test profile." }
-        limited_by: { type: string, enum: [gateway_observe], description: "Only when the test profile holds state block back." }
+        mode: { $ref: "#/components/schemas/RuleRepositoryMode" }
+        config_mode: { $ref: "#/components/schemas/RuleRepositoryMode", description: "The value of the configuration (or its default: crs and local block, crowdsec detect)." }
+        mode_source: { type: string, enum: [default, config, dashboard, agent], description: "config: the Caddyfile sets the mode, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; mode_set_by names an agent's token." }
+        mode_set_at: { $ref: "#/components/schemas/Timestamp", description: "When the overlay value was set; only with mode_source dashboard or agent." }
+        mode_set_by: { $ref: "#/components/schemas/RuleTokenRef", description: "Only with mode_source agent." }
+        differs: { type: boolean, description: "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_mode." }
+        effect: { $ref: "#/components/schemas/RuleEffect", description: "The mode after the test profile." }
+        limited_by: { type: string, enum: [gateway_observe], description: "Only when the test profile holds mode block back." }
         origin: { type: string, enum: [built_in, remote, operator], description: "built_in: rules in the binary. remote: an image snapshot plus rules fetched while the gateway runs. operator: the operator's files." }
         counts:
           type: object
@@ -2472,8 +2472,8 @@ components:
         licence: { type: string, maxLength: 32, description: "crs: Apache-2.0. crowdsec: MIT, the NOTICE ships with the rules. Absent for local." }
         websites:
           description: >-
-            D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository
-            in the Caddyfile (`rules` in the site block), by website id. state, config_state and effect
+            D110 (MVP-34, website-scope.md section 3): the websites that have a mode of their own for this repository
+            in the Caddyfile (`rules` in the site block), by website id. mode, config_mode and effect
             above are those of the gateway and hold on every other website. Absent when no website has one.
           type: array
           maxItems: 1024
@@ -2482,14 +2482,14 @@ components:
         crowdsec: { $ref: "#/components/schemas/RuleRepositoryCrowdsec" }
         local: { $ref: "#/components/schemas/RuleRepositoryLocal" }
     RuleRepositoryWebsite:
-      description: "The state one website sets for a rule repository (D110)."
+      description: "The mode one website sets for a rule repository (D110)."
       type: object
       additionalProperties: false
-      required: [website, state, effect]
+      required: [website, mode, effect]
       properties:
         website: { $ref: "#/components/schemas/WebsiteId" }
-        state: { $ref: "#/components/schemas/RuleRepositoryState", description: "The value of the Caddyfile for this website." }
-        effect: { $ref: "#/components/schemas/RuleEffect", description: "What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets." }
+        mode: { $ref: "#/components/schemas/RuleRepositoryMode", description: "The value of the Caddyfile for this website." }
+        effect: { $ref: "#/components/schemas/RuleEffect", description: "What the repository does on this website: the mode after the test profile, and off while the gateway has the repository off, whatever the website sets." }
     RuleRepositoryCRS:
       type: object
       additionalProperties: false
@@ -2520,7 +2520,7 @@ components:
             the running set stays. updates_off: auto_update false. pinned: the set of the pin runs. pin_pending: a pin is
             set and its set is not running yet.
         auto_update: { type: boolean }
-        interval_s: { type: integer, minimum: 300 }
+        auto_update_interval_s: { type: integer, minimum: 300 }
         pin: { type: string, pattern: "^[0-9a-f]{40}$" }
         settling_s: { type: integer, minimum: 0 }
         set_source: { type: string, enum: [stored, image, none], description: "stored: the last good set; image: the snapshot shipped in the image; none: no rules run." }
@@ -2650,13 +2650,13 @@ components:
     RuleRepositoryPatch:
       type: object
       additionalProperties: false
-      description: "Exactly one of state and reset_state."
+      description: "Exactly one of mode and reset_mode."
       oneOf:
-        - { required: [state] }
-        - { required: [reset_state] }
+        - { required: [mode] }
+        - { required: [reset_mode] }
       properties:
-        state: { $ref: "#/components/schemas/RuleRepositoryState" }
-        reset_state: { const: true, description: "Drop the value set in the dashboard or by an agent: the default counts again." }
+        mode: { $ref: "#/components/schemas/RuleRepositoryMode" }
+        reset_mode: { const: true, description: "Drop the value set in the dashboard or by an agent: the default counts again." }
     RuleRepositorySettingsPatch:
       type: object
       additionalProperties: false
@@ -5367,9 +5367,9 @@ components:
         mode_to: { $ref: "#/components/schemas/Mode" }
         config_sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
         repository: { $ref: "#/components/schemas/RuleRepositoryId", description: "Kind rule_repository_changed." }
-        state_from: { $ref: "#/components/schemas/RuleRepositoryState" }
-        state_to: { $ref: "#/components/schemas/RuleRepositoryState" }
-        actor: { type: string, enum: [dashboard, agent], description: "Who changed the state of the repository." }
+        enforcement_mode_from: { $ref: "#/components/schemas/RuleRepositoryMode", description: "Kind rule_repository_changed." }
+        enforcement_mode_to: { $ref: "#/components/schemas/RuleRepositoryMode", description: "Kind rule_repository_changed." }
+        actor: { type: string, enum: [dashboard, agent], description: "Who changed the mode of the repository." }
         token_label: { type: string, maxLength: 64, description: "With actor agent: the name of the token. UI: \"Über Agent <label>\". Also on agent_block_set and agent_block_lifted (always with a label); ref is the incident number, or the event id of a would_block record." }
         effect: { type: string, enum: [block, would_block], description: "Only on agent_block_set. would_block: the gateway observes, nothing was blocked." }
     AnnotationList:

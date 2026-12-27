@@ -14,7 +14,7 @@
   "expect": {
     "valid": true,
     "result": {
-      "state": "off",
+      "enforcement_mode": "off",
       "source": "dashboard",
       "changed": true,
       "rebuild": true,

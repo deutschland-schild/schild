@@ -1,7 +1,7 @@
 /**
  * Mock of the rule repositories (D73, contracts v0.6): OWASP CRS, CrowdSec Hub and the operator's own rules
  * with status and effect computed like contract/rules (vectors rule-effect) from the test profile, the
- * repository state, the origin and the settling time (D89: no approvals). Mock mode and tests only.
+ * repository mode, the origin and the settling time (D89: no approvals). Mock mode and tests only.
  *
  * Examples in every scenario: rules disabled in the configuration, in the dashboard and through an agent, and
  * updates that settle. Scenario standalone: no hub, only the rules of the image.
@@ -21,7 +21,7 @@ import type {
   RuleOrigin,
   RuleRepository,
   RuleRepositoryId,
-  RuleRepositoryState,
+  RuleRepositoryMode,
   RuleStatus,
 } from '@/api/types'
 import { http, HttpResponse } from 'msw'
@@ -57,16 +57,16 @@ export interface MockRule {
 
 export interface MockRepository {
   id: RuleRepositoryId
-  state: RuleRepositoryState
-  config_state: RuleRepositoryState
-  /** default or config: what reset_state goes back to. */
+  mode: RuleRepositoryMode
+  config_mode: RuleRepositoryMode
+  /** default or config: what reset_mode goes back to. */
   config_source: 'default' | 'config'
-  state_source: RuleRepository['state_source']
-  state_set_at?: number
-  state_set_by?: Token
+  mode_source: RuleRepository['mode_source']
+  mode_set_at?: number
+  mode_set_by?: Token
   last_change_at: number | null
-  /** D110: states that websites set in the Caddyfile; the view adds what they do. */
-  websites?: { website: string, state: RuleRepositoryState }[]
+  /** D110: modes that websites set in the Caddyfile; the view adds what they do. */
+  websites?: { website: string, mode: RuleRepositoryMode }[]
   crs?: NonNullable<RuleRepository['crs']>
   crowdsec?: NonNullable<RuleRepository['crowdsec']>
   local?: Omit<NonNullable<RuleRepository['local']>, 'files'>
@@ -84,19 +84,19 @@ export interface RulesMock {
 // ------------------------------------------------------------------ status and effect (contract/rules)
 
 /** One rule at one moment, as contract/rules computes it (vectors rule-effect, op effect). */
-export function ruleEffect(r: Pick<MockRule, 'origin' | 'disabled' | 'settlingUntil' | 'version'>, mode: Mode, state: RuleRepositoryState, now: number): { status: RuleStatus, effect: RuleEffect, limited_by?: RuleLimitedBy, disabled_by?: By } {
+export function ruleEffect(r: Pick<MockRule, 'origin' | 'disabled' | 'settlingUntil' | 'version'>, mode: Mode, enforcementMode: RuleRepositoryMode, now: number): { status: RuleStatus, effect: RuleEffect, limited_by?: RuleLimitedBy, disabled_by?: By } {
   if (r.disabled) return { status: 'disabled', effect: 'off', disabled_by: r.disabled.by }
   const status: RuleStatus = r.origin === 'update' && mode !== 'observe' && r.settlingUntil && now < r.settlingUntil ? 'settling' : 'active'
-  if (state === 'off') return { status, effect: 'off' }
-  if (state === 'detect') return { status, effect: 'detect', limited_by: 'repository_detect' }
+  if (enforcementMode === 'off') return { status, effect: 'off' }
+  if (enforcementMode === 'detect') return { status, effect: 'detect', limited_by: 'repository_detect' }
   if (status === 'settling') return { status, effect: 'detect', limited_by: 'settling' }
   if (mode === 'observe') return { status, effect: 'would_block', limited_by: 'gateway_observe' }
   return { status, effect: 'block' }
 }
 
 /** What a repository does (op repository); the test profile holds Sperren back. */
-export function repositoryEffect(state: RuleRepositoryState, mode: Mode): { effect: RuleEffect, limited_by?: 'gateway_observe' } {
-  if (state !== 'block') return { effect: state }
+export function repositoryEffect(enforcementMode: RuleRepositoryMode, mode: Mode): { effect: RuleEffect, limited_by?: 'gateway_observe' } {
+  if (enforcementMode !== 'block') return { effect: enforcementMode }
   return mode === 'observe' ? { effect: 'would_block', limited_by: 'gateway_observe' } : { effect: 'block' }
 }
 
@@ -104,7 +104,7 @@ export function repositoryEffect(state: RuleRepositoryState, mode: Mode): { effe
 
 function ruleView(st: MockState, r: MockRule): Rule {
   const repo = st.ruleRepos.repositories[r.repository]
-  const e = ruleEffect(r, gatewayMode(st.settings), repo.state, st.now())
+  const e = ruleEffect(r, gatewayMode(st.settings), repo.mode, st.now())
   const settling = r.crowdsec && r.origin === 'update' && r.settlingUntil && e.status === 'settling'
   return {
     repository: r.repository,
@@ -151,17 +151,17 @@ export function repositoryView(st: MockState, id: RuleRepositoryId): RuleReposit
   const repo = st.ruleRepos.repositories[id]
   const rules = st.ruleRepos.rules.filter(r => r.repository === id).map(r => ruleView(st, r))
   const count = (s: RuleStatus) => rules.filter(r => r.status === s).length
-  const overlay = repo.state_source === 'dashboard' || repo.state_source === 'agent'
+  const overlay = repo.mode_source === 'dashboard' || repo.mode_source === 'agent'
   const out: RuleRepository = {
     id,
     name: NAMES[id],
-    state: repo.state,
-    config_state: repo.config_state,
-    state_source: repo.state_source,
-    ...(overlay && repo.state_set_at ? { state_set_at: isoS(repo.state_set_at) } : {}),
-    ...(repo.state_source === 'agent' && repo.state_set_by ? { state_set_by: repo.state_set_by } : {}),
-    differs: overlay && repo.state !== repo.config_state,
-    ...repositoryEffect(repo.state, gatewayMode(st.settings)),
+    mode: repo.mode,
+    config_mode: repo.config_mode,
+    mode_source: repo.mode_source,
+    ...(overlay && repo.mode_set_at ? { mode_set_at: isoS(repo.mode_set_at) } : {}),
+    ...(repo.mode_source === 'agent' && repo.mode_set_by ? { mode_set_by: repo.mode_set_by } : {}),
+    differs: overlay && repo.mode !== repo.config_mode,
+    ...repositoryEffect(repo.mode, gatewayMode(st.settings)),
     origin: id === 'crs' ? 'built_in' : id === 'crowdsec' ? 'remote' : 'operator',
     counts: { rules: rules.length, disabled: count('disabled'), settling: count('settling'), skipped: repo.crowdsec?.skipped.length ?? 0 },
     last_change_at: repo.last_change_at === null ? null : isoS(repo.last_change_at),
@@ -169,10 +169,10 @@ export function repositoryView(st: MockState, id: RuleRepositoryId): RuleReposit
   }
   // D110: what a website sets, and what the repository does there: off while the gateway has it off.
   if (repo.websites?.length) {
-    out.websites = repo.websites.map(w => ({ ...w, effect: repositoryEffect(repo.state === 'off' ? 'off' : w.state, gatewayMode(st.settings)).effect }))
+    out.websites = repo.websites.map(w => ({ ...w, effect: repositoryEffect(repo.mode === 'off' ? 'off' : w.mode, gatewayMode(st.settings)).effect }))
   }
   if (repo.crs) out.crs = repo.crs
-  if (repo.crowdsec) out.crowdsec = { ...repo.crowdsec, update_state: repo.state === 'off' ? 'off' : repo.crowdsec.update_state, set_source: repo.state === 'off' ? 'none' : repo.crowdsec.set_source }
+  if (repo.crowdsec) out.crowdsec = { ...repo.crowdsec, update_state: repo.mode === 'off' ? 'off' : repo.crowdsec.update_state, set_source: repo.mode === 'off' ? 'none' : repo.crowdsec.set_source }
   if (repo.local) {
     const files = new Map<string, number>()
     for (const r of st.ruleRepos.rules) if (r.repository === 'local' && r.file) files.set(r.file, (files.get(r.file) ?? 0) + 1)
@@ -302,36 +302,36 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
     repositories: {
       crs: {
         id: 'crs',
-        state: 'block',
-        config_state: 'block',
+        mode: 'block',
+        config_mode: 'block',
         config_source: 'default',
-        state_source: 'default',
+        mode_source: 'default',
         last_change_at: null,
         crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: CRS_VERSION },
       },
       crowdsec: standalone
         ? {
             id: 'crowdsec',
-            state: 'detect',
-            config_state: 'detect',
+            mode: 'detect',
+            config_mode: 'detect',
             config_source: 'default',
-            state_source: 'default',
+            mode_source: 'default',
             last_change_at: null,
-            crowdsec: { update_state: 'unreachable', auto_update: true, interval_s: 3600, settling_s: 86400, set_source: 'image', skipped: [], last_check_at: isoS(t0 - 10 * 60_000), snapshot_at: isoS(t0 - 5 * D), snapshot_age_days: 5, hub_commit: '4b1f0c9e2d7a6b5c8e3f1a0d9c8b7a6f5e4d3c2b' },
+            crowdsec: { update_state: 'unreachable', auto_update: true, auto_update_interval_s: 3600, settling_s: 86400, set_source: 'image', skipped: [], last_check_at: isoS(t0 - 10 * 60_000), snapshot_at: isoS(t0 - 5 * D), snapshot_age_days: 5, hub_commit: '4b1f0c9e2d7a6b5c8e3f1a0d9c8b7a6f5e4d3c2b' },
           }
         : {
             id: 'crowdsec',
-            state: 'block',
-            config_state: 'detect',
+            mode: 'block',
+            config_mode: 'detect',
             config_source: 'default',
-            state_source: 'agent',
-            state_set_at: t0 - 26 * H,
-            state_set_by: { token_id: 'tok_000000000001', label: 'coding-agent' },
+            mode_source: 'agent',
+            mode_set_at: t0 - 26 * H,
+            mode_set_by: { token_id: 'tok_000000000001', label: 'coding-agent' },
             last_change_at: t0 - 4 * H,
             crowdsec: {
               update_state: 'current',
               auto_update: true,
-              interval_s: 3600,
+              auto_update_interval_s: 3600,
               settling_s: 86400,
               set_source: 'stored',
               skipped: [
@@ -347,10 +347,10 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
           },
       local: {
         id: 'local',
-        state: 'block',
-        config_state: 'block',
+        mode: 'block',
+        config_mode: 'block',
         config_source: 'default',
-        state_source: 'default',
+        mode_source: 'default',
         last_change_at: t0 - 20 * H,
         local: { dir: '/etc/schild/rules.d', last_reload_at: isoS(t0 - 20 * H) },
       },
@@ -362,7 +362,7 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
 // ------------------------------------------------------------------ handlers
 
 const ORDER: Record<RuleRepositoryId, number> = { crs: 0, crowdsec: 1, local: 2 }
-const STATES: RuleRepositoryState[] = ['off', 'detect', 'block']
+const MODES: RuleRepositoryMode[] = ['off', 'detect', 'block']
 
 /**
  * The id of a rule exception as the contract derives it (D115, RuleExceptionId): SHA-256 over website, path,
@@ -474,20 +474,20 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       const repo = repoOf(params.repository)
       return repo ? json(repositoryView(t.state(), repo.id)) : notFound()
     })),
-    // D73: session and CSRF, no password; the overlay wins over the configuration until reset_state.
+    // D73: session and CSRF, no password; the overlay wins over the configuration until reset_mode.
     http.patch(`${base}/rule-repositories/:repository`, guard('write', async ({ params, request }) => {
       const repo = repoOf(params.repository)
       if (!repo) return notFound()
       const body = await read(request)
-      const both = 'state' in body && 'reset_state' in body
-      if (both || (!('state' in body) && body.reset_state !== true)) return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/state', detail: 'exactly one of state and reset_state' }])
+      const both = 'mode' in body && 'reset_mode' in body
+      if (both || (!('mode' in body) && body.reset_mode !== true)) return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/mode', detail: 'exactly one of mode and reset_mode' }])
       const now = t.now()
-      if (body.reset_state === true) {
-        Object.assign(repo, { state: repo.config_state, state_source: repo.config_source, state_set_at: undefined, state_set_by: undefined })
+      if (body.reset_mode === true) {
+        Object.assign(repo, { mode: repo.config_mode, mode_source: repo.config_source, mode_set_at: undefined, mode_set_by: undefined })
       }
       else {
-        if (!STATES.includes(body.state as RuleRepositoryState)) return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/state', detail: 'off, detect or block' }])
-        Object.assign(repo, { state: body.state, state_source: 'dashboard', state_set_at: now, state_set_by: undefined })
+        if (!MODES.includes(body.mode as RuleRepositoryMode)) return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/mode', detail: 'off, detect or block' }])
+        Object.assign(repo, { mode: body.mode, mode_source: 'dashboard', mode_set_at: now, mode_set_by: undefined })
       }
       return json(repositoryView(t.state(), repo.id))
     })),
@@ -530,7 +530,7 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       if (!repo) return notFound()
       if (repo.id !== 'crowdsec') return notSupported()
       const st = t.state()
-      // Back to the image snapshot: the rules fetched since are gone, the state stays.
+      // Back to the image snapshot: the rules fetched since are gone, the mode stays.
       st.ruleRepos.rules = st.ruleRepos.rules.filter(r => r.repository !== 'crowdsec' || r.origin !== 'update')
       Object.assign(repo.crowdsec!, { set_source: 'image', update_state: st.scenario === 'standalone' ? 'unreachable' : 'current' })
       delete repo.crowdsec!.last_change

@@ -7,14 +7,14 @@ import "testing"
 func TestSwitchedOn(t *testing.T) {
 	t.Parallel()
 	for stored, want := range map[string]bool{
-		"":                               false,
-		`{}`:                             false,
-		`{"crs":{"state":"off"}}`:        false,
-		`{"crs":{"paranoia_level":2}}`:   false,
-		`{"crs":{"state":"detect"}}`:     true,
-		`{"crowdsec":{"state":"block"}}`: true,
-		`[]`:                             true,
-		`{"crs":{"state":"new state"}}`:  true,
+		"":                              false,
+		`{}`:                            false,
+		`{"crs":{"mode":"off"}}`:        false,
+		`{"crs":{"paranoia_level":2}}`:  false,
+		`{"crs":{"mode":"detect"}}`:     true,
+		`{"crowdsec":{"mode":"block"}}`: true,
+		`[]`:                            true,
+		`{"crs":{"mode":"new mode"}}`:   true,
 	} {
 		if on := SwitchedOn([]byte(stored)); (len(on) > 0) != want {
 			t.Errorf("%s switches on %v", stored, on)

@@ -21,7 +21,7 @@ var (
 	// ErrConfigLimit: the rule is disabled in the config and only the config
 	// can enable it.
 	ErrConfigLimit = errors.New("ruleset: disabled in the config")
-	// ErrInvalid: a state outside off, detect and block.
+	// ErrInvalid: a mode outside off, detect and block.
 	ErrInvalid = errors.New("ruleset: invalid value")
 	// ErrBusy: the other repositories kept changing the WAF while a build ran.
 	ErrBusy = errors.New("ruleset: other rule changes kept running, try again")
@@ -58,7 +58,7 @@ type Actor struct {
 	Label   string
 }
 
-// Owner is who set the overlay value of a repository's state.
+// Owner is who set the overlay value of a repository's mode.
 type Owner struct {
 	By      author.Kind `json:"by"`
 	At      string      `json:"at"`
@@ -84,11 +84,11 @@ type Counts struct {
 type RepositoryView struct {
 	ID           rules.Repository      `json:"id"`
 	Name         string                `json:"name"`
-	State        rules.EnforcementMode `json:"state"`
-	ConfigState  rules.EnforcementMode `json:"config_state"`
-	StateSource  author.Kind           `json:"state_source"`
-	StateSetAt   *string               `json:"state_set_at,omitempty"`
-	StateSetBy   *TokenRef             `json:"state_set_by,omitempty"`
+	Mode         rules.EnforcementMode `json:"mode"`
+	ConfigMode   rules.EnforcementMode `json:"config_mode"`
+	ModeSource   author.Kind           `json:"mode_source"`
+	ModeSetAt    *string               `json:"mode_set_at,omitempty"`
+	ModeSetBy    *TokenRef             `json:"mode_set_by,omitempty"`
 	Differs      bool                  `json:"differs"`
 	Effect       rules.Effect          `json:"effect"`
 	LimitedBy    rules.Limit           `json:"limited_by,omitzero"`
@@ -96,18 +96,18 @@ type RepositoryView struct {
 	Counts       Counts                `json:"counts"`
 	LastChangeAt *string               `json:"last_change_at,omitempty"`
 	Licence      string                `json:"licence,omitempty"`
-	// Websites that set a state of their own in the Caddyfile (FEAT-02, FEAT-04).
-	Websites []WebsiteState `json:"websites,omitempty"`
-	CRS      *CRSInfo       `json:"crs,omitempty"`
-	Crowdsec *CrowdsecInfo  `json:"crowdsec,omitempty"`
-	Local    *LocalInfo     `json:"local,omitempty"`
+	// Websites that set a mode of their own in the Caddyfile (FEAT-02, FEAT-04).
+	Websites []WebsiteEnforcementMode `json:"websites,omitempty"`
+	CRS      *CRSInfo                 `json:"crs,omitempty"`
+	Crowdsec *CrowdsecInfo            `json:"crowdsec,omitempty"`
+	Local    *LocalInfo               `json:"local,omitempty"`
 }
 
-// WebsiteState is the state one website sets for a repository
+// WebsiteEnforcementMode is the mode one website sets for a repository
 // (RuleRepositoryWebsite), and what the repository does there.
-type WebsiteState struct {
+type WebsiteEnforcementMode struct {
 	Website string                `json:"website"`
-	State   rules.EnforcementMode `json:"state"`
+	Mode    rules.EnforcementMode `json:"mode"`
 	Effect  rules.Effect          `json:"effect"`
 }
 
@@ -186,21 +186,21 @@ type LocalFile struct {
 	Rules int    `json:"rules"`
 }
 
-// RepositoryPatch is the body of updateRuleRepository: exactly one of state
-// and reset_state.
+// RepositoryPatch is the body of updateRuleRepository: exactly one of mode
+// and reset_mode.
 type RepositoryPatch struct {
-	State      *string `json:"state,omitempty"`
-	ResetState *bool   `json:"reset_state,omitempty"`
+	Mode      *string `json:"mode,omitempty"`
+	ResetMode *bool   `json:"reset_mode,omitempty"`
 }
 
-// Check returns the requested state or the reset; ok is false for a body the
+// Check returns the requested mode or the reset; ok is false for a body the
 // contract does not allow.
-func (p RepositoryPatch) Check() (state rules.EnforcementMode, reset, ok bool) {
+func (p RepositoryPatch) Check() (mode rules.EnforcementMode, reset, ok bool) {
 	switch {
-	case p.State != nil && p.ResetState == nil:
-		state, err := rules.ParseEnforcementMode(*p.State)
-		return state, false, err == nil
-	case p.State == nil && p.ResetState != nil && *p.ResetState:
+	case p.Mode != nil && p.ResetMode == nil:
+		mode, err := rules.ParseEnforcementMode(*p.Mode)
+		return mode, false, err == nil
+	case p.Mode == nil && p.ResetMode != nil && *p.ResetMode:
 		return rules.EnforcementMode{}, true, true
 	}
 	return rules.EnforcementMode{}, false, false

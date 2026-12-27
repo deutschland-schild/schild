@@ -42,11 +42,11 @@ func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.EnforcementM
 }
 
 // Apply sets the CRS of the WAF: off leaves it out, detect and block build
-// the same rules, the gate decides by the state. Disabled rules leave with
+// the same rules, the gate decides by the mode. Disabled rules leave with
 // SecRuleRemoveById after the CRS include.
-func (c *crsRepository) Apply(cfg *engine.Config, state rules.EnforcementMode, disabled []int) {
+func (c *crsRepository) Apply(cfg *engine.Config, mode rules.EnforcementMode, disabled []int) {
 	crs := c.registry.settings.inForce().CRS
-	cfg.CRS = state != rules.EnforcementOff
+	cfg.CRS = mode != rules.EnforcementOff
 	cfg.ParanoiaLevel, cfg.AnomalyThreshold, cfg.Livewire = crs.ParanoiaLevel, crs.InboundAnomalyThreshold, *crs.LivewireException
 	cfg.CRSRemove = disabled
 }

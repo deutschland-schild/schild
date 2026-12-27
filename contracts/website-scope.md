@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in [config/settings.schema.json](config/settings.schema.json), vector set `website-scope`, and `contract/websites`; (2) the state of a rule repository in the site block of the website (`schild { rules { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in [config/settings.schema.json](config/settings.schema.json), vector set `website-scope`, and `contract/websites`; (2) the mode of a rule repository in the site block of the website (`schild { rules { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -24,7 +24,7 @@ The settings of the rule repositories are those of the module `waf`, in its bloc
 | Scope `website` | Key |
 | --- | --- |
 | Detect only | `detect_only` (new, section 4) |
-| State of a rule repository | `rules.crs.state`, `rules.crowdsec.state`, `rules.local.state` |
+| Mode of a rule repository | `rules.crs.mode`, `rules.crowdsec.mode`, `rules.local.mode` |
 | Single rules off | `rules.crs.disabled_rules`, `rules.crowdsec.disabled_rules`, `rules.local.disabled_rules` |
 | Blocking threshold of the CRS | `rules.crs.inbound_anomaly_threshold` |
 | Scenarios | `behaviour.scenarios.*` (mode and thresholds of the five scenarios) |
@@ -42,7 +42,7 @@ What is per website today stays as it is and gets no second form: access protect
 
 ## 3. Website settings
 
-- **In the file.** The site block of the website in the Caddyfile holds its values, inside `schild { ... }`: `rules { crs detect }` sets `rules.crs.state`. The value holds for the whole website, on all of its hosts and in all of its site blocks. A `schild` of the website that names no value agrees with the others; two that name different ones are refused, and so are values in a site block without a host and a name, and in a named route.
+- **In the file.** The site block of the website in the Caddyfile holds its values, inside `schild { ... }`: `rules { crs detect }` sets `rules.crs.mode`. The value holds for the whole website, on all of its hosts and in all of its site blocks. A `schild` of the website that names no value agrees with the others; two that name different ones are refused, and so are values in a site block without a host and a name, and in a named route.
 - **At runtime.** What the dashboard or an API sets is an entry of the thing `website_settings_v1` in the key-value store (class `settings` of the group). The key of an entry is the website id and the path.
 - **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call. For a union the lists of all five add up.
 - **What is set.** A call sets one key of kind value or union. A key of the gateway or a whole section is refused with 422 and the code `not_website_setting`, a key that does not exist with 422 and `unknown_setting`.
@@ -52,7 +52,7 @@ What is per website today stays as it is and gets no second form: access protect
 ## 4. Detect only and the rules of a website
 
 - **`detect_only: true`** on a website: rule repositories, scenarios and rate limits detect on it and stop nothing. It reads like `detect` for every repository, scenario and limit of that website, whatever their own values are. It never weakens: the body limits, the refusal of a body that cannot be parsed, the evaluation time, the slots, access protection, maintenance, manual blocks and blocks of scope `gateway`.
-- **State of a repository.** The gateway applies the state after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`. With `off` the rules of the repository do nothing on the website: no block, no event, no count. A repository the gateway has `off` is off on every website, whatever the website sets: the one WAF instance does not load its rules.
+- **Mode of a repository.** The gateway applies the mode after the evaluation (`applyRules`), so one evaluation serves every website. Per website: `off`, `detect`, `block`. With `off` the rules of the repository do nothing on the website: no block, no event, no count. A repository the gateway has `off` is off on every website, whatever the website sets: the one WAF instance does not load its rules.
 - **Blocking threshold.** The gateway compares the anomaly score of the evaluation with the threshold of the website. Assumption of this draft, to be confirmed by the builder: the score is at hand after the evaluation for every request, as it is for the request list.
 - **A single rule off for a website** is rendered like a rule exception without a path on the hosts of the website (section 9). The rule is not evaluated there, so it adds nothing to the score. It counts in the cap of the website's exceptions.
 - **A website may weaken the gateway value** (block to detect, a rule off) when the operator sets it: in the file, in the dashboard, with the CLI. A session of the integration API (MVP-35) may when its portal key allows that mechanism at the level `write`; at the level `stricter` it may only make a value stricter than the gateway value. The operator sets mechanism and level per portal key. These rights are the default of the key; one website may have rights of its own, set with the command on the host or through the agent API (scope `portal:write`). A path in `websites_locked` is refused for every key.
@@ -155,12 +155,12 @@ Nothing of this is in a published contract before the build serves it (as for th
 
 Served since 2026-11-29:
 
-- `http.handlers.schild` in Caddy's JSON has `rules`, with the state of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteStates`.
-- A request with no website has the state of the gateway. A website that says `schild off` in all its site blocks counts as none for the warning.
+- `http.handlers.schild` in Caddy's JSON has `rules`, with the mode of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteEnforcementModes`.
+- A request with no website has the mode of the gateway. A website that says `schild off` in all its site blocks counts as none for the warning.
 - A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
-- The rule test of the agent API answers with the state of the website it names.
-- Client dashboard API and agent API: `RuleRepository.websites` lists the websites with a state of their own (`RuleRepositoryWebsite`: `website`, `state`, `effect`).
-- Status of a website (`website-status`): the input `crs_state` is the state the website sets itself for the CRS, when it is in force. `off` gives the reason `crs_off`, `detect` gives `crs_detect`, both with the status attention. For such a website the baseline protection of its servers leaves the CRS state of the gateway out. `runs_on` stays what the server is.
+- The rule test of the agent API answers with the mode of the website it names.
+- Client dashboard API and agent API: `RuleRepository.websites` lists the websites with a mode of their own (`RuleRepositoryWebsite`: `website`, `mode`, `effect`).
+- Status of a website (`website-status`): the input `crs_mode` is the mode the website sets itself for the CRS, when it is in force. `off` gives the reason `crs_off`, `detect` gives `crs_detect`, both with the status attention. For such a website the baseline protection of its servers leaves the CRS mode of the gateway out. `runs_on` stays what the server is.
 - Not yet: the rule lists show the effect of a rule for the gateway. `Overview.baseline` and the metric of the baseline protection are those of the gateway.
 
 In the contract since 2026-11-29, served by nothing:

@@ -129,7 +129,7 @@ func TestIndexOfAMemberIsCheckedLikeADownload(t *testing.T) {
 	}
 
 	// Nodes that must not update take nothing.
-	for name, s := range map[string]setup{"updates off": {auto: false}, "rules off": {auto: true, state: rules.EnforcementOff}, "another pin": {auto: true, pin: strings.Repeat("b", 40)}} {
+	for name, s := range map[string]setup{"updates off": {auto: false}, "rules off": {auto: true, mode: rules.EnforcementOff}, "another pin": {auto: true, pin: strings.Repeat("b", 40)}} {
 		d := newEnv(t, s)
 		if d.src.WantsIndex(info) {
 			t.Errorf("%s: the node wants the index of a member", name)

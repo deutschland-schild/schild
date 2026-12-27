@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/crowdsec-hub.schema.json",
   "title": "CrowdSec Hub conversion and update input (v0.5, D39; v0.6, D73)",
-  "description": "Input of the crowdsec-hub vectors: one decision of the CrowdSec Hub source (contract/crowdsec, rules in crowdsec-hub.md). Four ops: convert one hub rule, check one downloaded index, which set loads at start, the verdict on a measured set cost. The effect of a rule, the state switch and the scope checks are rule-effect vectors (D73).",
+  "description": "Input of the crowdsec-hub vectors: one decision of the CrowdSec Hub source (contract/crowdsec, rules in crowdsec-hub.md). Four ops: convert one hub rule, check one downloaded index, which set loads at start, the verdict on a measured set cost. The effect of a rule, the mode switch and the scope checks are rule-effect vectors (D73).",
   "oneOf": [
     { "$ref": "#/$defs/convert" },
     { "$ref": "#/$defs/update" },
@@ -10,7 +10,7 @@
     { "$ref": "#/$defs/setCost" }
   ],
   "$defs": {
-    "state": { "description": "The one switch of the source. off: no rules, no fetch. detect (the default, also in automatic blocking mode): rules run, nothing blocks. block: rules block in gateway mode autoblock, a new or changed rule stays in detect for the settling period.", "type": "string", "enum": ["off", "detect", "block"] },
+    "mode": { "description": "The one switch of the source. off: no rules, no fetch. detect (the default, also in automatic blocking mode): rules run, nothing blocks. block: rules block in gateway mode autoblock, a new or changed rule stays in detect for the settling period.", "type": "string", "enum": ["off", "detect", "block"] },
     "commit": { "description": "A hub git commit.", "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "time": { "$ref": "common.schema.json#/$defs/timestamp" },
@@ -92,11 +92,11 @@
     "select": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "state", "stored", "image", "now"],
+      "required": ["op", "mode", "stored", "image", "now"],
       "properties": {
         "op": { "const": "select" },
         "now": { "$ref": "#/$defs/time" },
-        "state": { "$ref": "#/$defs/state" },
+        "mode": { "$ref": "#/$defs/mode" },
         "pin": { "$ref": "#/$defs/commit" },
         "stored": { "$ref": "#/$defs/candidate" },
         "image": { "$ref": "#/$defs/candidate" }

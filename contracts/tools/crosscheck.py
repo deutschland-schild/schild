@@ -2379,8 +2379,8 @@ def website_status(v):
             hard.append(ws_reason("upstream_unreachable"))
         if ws_at_least(t["status_5xx"], t["requests"], 200):
             hard.append(ws_reason("errors_5xx"))
-    if v.get("crs_state") in ("off", "detect"):  # D110: the website's own state of the CRS
-        soft.append(ws_reason("crs_" + v["crs_state"]))
+    if v.get("crs_mode") in ("off", "detect"):  # D110: the website's own mode of the CRS
+        soft.append(ws_reason("crs_" + v["crs_mode"]))
     for h in v.get("site_hints", []):
         soft.append(ws_reason("site_hint", hint=h["code"], obj=h.get("object")))
     for s in servers:
@@ -4000,10 +4000,10 @@ def hub_date(c, now):
 
 
 def hub_select(d):
-    state, pin = d["state"], d.get("pin", "")
+    mode, pin = d["mode"], d.get("pin", "")
     st, im = d["stored"], d["image"]
     ok = lambda c: c.get("present") is True and c.get("valid") is True
-    if state == "off":
+    if mode == "off":
         return {"set": "none", "pin_pending": False}
     if pin and ok(st) and st.get("commit", "") == pin:
         return {"set": "stored", "pin_pending": False}
@@ -4036,7 +4036,7 @@ AGENT_WRITES = {
 
 def rule_status(d):
     """Status and effect of one rule (rules.Compute), written from D73 and D89 alone."""
-    mode, state, now = d["mode"], d["state"], d["now"]
+    mode, enforcement_mode, now = d["mode"], d["enforcement_mode"], d["now"]
     out = {}
     if d.get("disabled"):
         out["status"], out["disabled_by"] = "disabled", d.get("disabled_by") or "dashboard"
@@ -4045,9 +4045,9 @@ def rule_status(d):
     else:
         out["status"] = "active"
     st = out["status"]
-    if st == "disabled" or state == "off":
+    if st == "disabled" or enforcement_mode == "off":
         out["effect"] = "off"
-    elif state == "detect":
+    elif enforcement_mode == "detect":
         out["effect"], out["limited_by"] = "detect", "repository_detect"
     elif st == "settling":
         out["effect"], out["limited_by"] = "detect", "settling"
@@ -4084,9 +4084,9 @@ def rule_request(d):
 
 
 def rule_repository(d):
-    state, mode = d["state"], d["mode"]
-    if state != "block":
-        return {"effect": state}
+    enforcement_mode, mode = d["enforcement_mode"], d["mode"]
+    if enforcement_mode != "block":
+        return {"effect": enforcement_mode}
     if mode == "observe":
         return {"effect": "would_block", "limited_by": "gateway_observe"}
     return {"effect": "block"}
@@ -4111,7 +4111,7 @@ def rule_switch(d):
         overlay, by = d["requested"], d.get("actor", "")
     after, src = rule_effective(repo, config, overlay, by)
     default = "detect" if repo == "crowdsec" else "block"
-    return {"state": after, "source": src, "changed": before != after,
+    return {"enforcement_mode": after, "source": src, "changed": before != after,
             "rebuild": (before == "off") != (after == "off"),
             "differs": overlay != "" and after != (config or default),
             "refused": refused}
@@ -4174,7 +4174,7 @@ CL_VERSION = 1
 CL_MAX_DATA = 256 << 10
 CL_MAX_ID = 512
 CL_THINGS = {
-    "settings": {"retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_state_by_v1", "crawler_policies_v1",
+    "settings": {"retention_runtime_config_v1", "behaviour_rate_limits_v1", "behaviour_runtime_config_v1", "waf_runtime_config_v1", "rules_mode_by_v1", "crawler_policies_v1",
                  "access_protections_v1", "human_check_v1", "rule_exceptions_v3", "agent_pseudonym_key_v1",
                  "website_allowlist_v1", "website_blocks_v1", "host_accepted"},
     "access": {"allowlist", "ip_exceptions", "rule_decisions"},

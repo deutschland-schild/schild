@@ -101,10 +101,14 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 
 ### Breaking: one word for a mode
 
-A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`.
+A mode that only detects is called `detect` everywhere: in the Caddyfile, the APIs, the events and `schild.db`. Before, scenarios, limits and detectors called it `observe`. What a rule repository is set to is called `mode` everywhere, no longer `state`.
 
 - **Breaking:** the modes of the scenarios, rate limits and preset limits are `off`, `detect` and `block`, those of the detectors `off`, `detect` and `respond`. A Caddyfile and an API call with `observe` are refused.
 - **Breaking:** the events of scenarios, rate limits and detectors have `detect` in `mode`, `action` and `would_action`. The reason `scenario_observe` is `scenario_detect`, and `observe_followed_by_2xx` is `detect_followed_by_2xx`.
+- **Breaking:** the rule repositories in both APIs have `mode`, `config_mode`, `mode_source`, `mode_set_at` and `mode_set_by` in place of `state`, `config_state`, `state_source`, `state_set_at` and `state_set_by`. A change sends `mode` or `reset_mode`. A call with `state` or `reset_state` is refused.
+- **Breaking:** `interval_s` of the CrowdSec Hub is `auto_update_interval_s` in both APIs, the name it has in the Caddyfile.
+- **Breaking:** the event of a switched repository has `mode_source`, the status of a website `crs_mode`, and the annotation of a switched repository `enforcement_mode_from` and `enforcement_mode_to`. The audit log names the field `mode`.
+- **Breaking:** changes of the rule repositories made in the dashboard or by an agent before the update are not applied, the paranoia level and the threshold of the CRS included: `schild.db` holds them with `state`. The Caddyfile and the defaults count until they are set again. Update all gateways of a cluster: a gateway of an earlier release and one of this release refuse each other's settings where the words differ.
 - **Breaking:** nothing translates what `schild.db` holds. Changes of scenarios, preset limits and detectors made in the dashboard with `observe` among them are not applied, and neither are the rate limits of the dashboard when one of them has `observe`. The Caddyfile and the defaults count then. The log and the dashboard say so: set them again in the dashboard.
 
 ### Breaking: websites added over `/api/v0/routes`

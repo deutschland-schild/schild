@@ -132,7 +132,7 @@ func (s *AgentAPIService) testRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The test answers for the website it names: a repository has the
-	// state that website sets (FEAT-02, FEAT-04).
+	// mode that website sets (FEAT-02, FEAT-04).
 	var effect func(rules.Repository, int) rules.Rule
 	if s.probe.effect != nil {
 		effect = func(repository rules.Repository, id int) rules.Rule {
@@ -280,7 +280,7 @@ func matchRepository(m waf.Match) (rules.Repository, int) {
 	return rules.RepoCRS, m.ID
 }
 
-// blocksOnWebsite reports whether a rule would block with its repository's state and
+// blocksOnWebsite reports whether a rule would block with its repository's mode and
 // status (or would block, in observe).
 func blocksOnWebsite(effect func(rules.Repository, int) rules.Rule, repository rules.Repository, id int) bool {
 	if effect == nil {

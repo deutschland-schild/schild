@@ -86,11 +86,11 @@ func RunVector(raw []byte) (any, error) {
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "now: %v", err)
 		}
-		state, err := rules.ParseEnforcementMode(str(v, "state"))
+		mode, err := rules.ParseEnforcementMode(str(v, "mode"))
 		if err != nil {
-			return nil, contract.Errf(contract.CodeSchema, "state: %v", err)
+			return nil, contract.Errf(contract.CodeSchema, "mode: %v", err)
 		}
-		return SelectSet(state, str(v, "pin"), cand("stored"), cand("image"), now), nil
+		return SelectSet(mode, str(v, "pin"), cand("stored"), cand("image"), now), nil
 	}
 	return nil, contract.Errf(contract.CodeSchema, "unknown op %v", v["op"])
 }

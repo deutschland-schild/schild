@@ -24,7 +24,7 @@ import (
 
 // The settings of the rules the dashboard changes (waf_runtime_config_v1), those of
 // the gateway (settings_overlay_v1), and who set the state of a rule repository
-// (rules_state_by_v1): a setting set, changed on the other gateway, and set back to what the file says, so
+// (rules_mode_by_v1): a setting set, changed on the other gateway, and set back to what the file says, so
 // the last entry of both values is gone; then a setting on each gateway at
 // the same moment, the first ones after that.
 func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
@@ -34,16 +34,16 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	group_of_gateways.InService(t, nodes...)
 	ctx := context.Background()
 	const key = apptest.RulesKey
-	base := a.H.Module[*waftest.WAFService]().State(rules.RepoCRS)
+	base := a.H.Module[*waftest.WAFService]().EnforcementMode(rules.RepoCRS)
 	state := func(g *group_of_gateways.GroupNode, s rules.EnforcementMode, reset bool) {
 		t.Helper()
-		if _, err := g.H.Module[*waftest.WAFService]().SetState(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+		if _, err := g.H.Module[*waftest.WAFService]().SetEnforcementMode(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	runs := func(want rules.EnforcementMode) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
-			return g.H.Module[*waftest.WAFService]().State(rules.RepoCRS) == want
+			return g.H.Module[*waftest.WAFService]().EnforcementMode(rules.RepoCRS) == want
 		}
 	}
 	first, second := rules.EnforcementDetect, rules.EnforcementOff
@@ -53,7 +53,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 
 	state(a, first, false)
 	onBoth(t, nodes, key, "the first setting did not reach both gateways", runs(first))
-	sameStored(t, nodes, apptest.RuleStateByKey, "after the first setting")
+	sameStored(t, nodes, apptest.RuleModeByKey, "after the first setting")
 	state(b, second, false)
 	onBoth(t, nodes, key, "the change of a setting did not reach both gateways", runs(second))
 	sameStored(t, nodes, key, "after a change")
@@ -63,7 +63,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	state(a, rules.EnforcementMode{}, true)
 	onBoth(t, nodes, key, "a setting set back to the file did not reach both gateways", runs(base))
 	sameStored(t, nodes, key, "after the last setting was set back")
-	sameStored(t, nodes, apptest.RuleStateByKey, "after the last setting was set back")
+	sameStored(t, nodes, apptest.RuleModeByKey, "after the last setting was set back")
 	staysOnBoth(t, nodes, key, "the last setting was set back", runs(base))
 	for _, g := range nodes {
 		if v := kvOf(g, key); !apptest.SameJSON(v, `{}`) {
@@ -91,13 +91,13 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		t.Error("the setting that was set back is set again")
 	}
 	for repository, g := range map[rules.Repository]*group_of_gateways.GroupNode{rules.RepoCrowdsec: a, rules.RepoLocal: b} {
-		if _, err := g.H.Module[*waftest.WAFService]().SetState(ctx, repository, rules.EnforcementOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+		if _, err := g.H.Module[*waftest.WAFService]().SetEnforcementMode(ctx, repository, rules.EnforcementOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	onBoth(t, nodes, key, "two states changed at the same moment are not both on both gateways", func(g *group_of_gateways.GroupNode) bool {
 		w := g.H.Module[*waftest.WAFService]()
-		return w.State(rules.RepoCrowdsec) == rules.EnforcementOff && w.State(rules.RepoLocal) == rules.EnforcementOff
+		return w.EnforcementMode(rules.RepoCrowdsec) == rules.EnforcementOff && w.EnforcementMode(rules.RepoLocal) == rules.EnforcementOff
 	})
 	sameStored(t, nodes, key, "at the end")
 }

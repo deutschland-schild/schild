@@ -1,9 +1,9 @@
 {
   "id": "crs",
   "name": "OWASP CRS",
-  "state": "detect",
-  "config_state": "block",
-  "state_source": "dashboard",
+  "mode": "detect",
+  "config_mode": "block",
+  "mode_source": "dashboard",
   "differs": true,
   "effect": "detect",
   "origin": "built_in",
@@ -24,5 +24,5 @@
     "livewire_exception": true,
     "version": "4.20.0"
   },
-  "state_set_at": "2026-11-06T10:00:00Z"
+  "mode_set_at": "2026-11-06T10:00:00Z"
 }

@@ -247,10 +247,10 @@ export function websiteSummary(st: MockState, s: MockSite, now: number): Website
   const m = st.monitoring
   const server = serverHealth(m, now, baselineOf(st))
   const status = statusOf(m, now, s, server)
-  // D110: a website that sets the state of the CRS itself says so in its status, as contract/websites
+  // D110: a website that sets the mode of the CRS itself says so in its status, as contract/websites
   // does: attention, before its hints; not while the gateway has the CRS off.
   const crs = st.ruleRepos.repositories.crs
-  const own = crs.state === 'off' ? undefined : crs.websites?.find(w => w.website === s.id)?.state
+  const own = crs.mode === 'off' ? undefined : crs.websites?.find(w => w.website === s.id)?.mode
   if (own && own !== 'block' && m.enabled) {
     const at = status.reasons.findIndex(r => r.code === 'site_hint' || r.code === 'server_hint')
     status.reasons.splice(at < 0 ? status.reasons.length : at, 0, { code: own === 'off' ? 'crs_off' : 'crs_detect' })
@@ -287,7 +287,7 @@ function annotations(st: MockState, site: string, from: number, to: number): Ann
     out.push({ t: isoS(r - 180_000), until: isoS(r), kind: 'monitoring_gap', duration_s: 180 })
     out.push({ t: isoS(r), kind: 'restart' })
   }
-  if (m.scenario !== 'empty') out.push({ t: isoS(m.anchor - 3 * 3600_000), kind: 'rule_repository_changed', repository: 'crowdsec', state_from: 'detect', state_to: 'block', actor: 'agent', token_label: 'coding-agent' })
+  if (m.scenario !== 'empty') out.push({ t: isoS(m.anchor - 3 * 3600_000), kind: 'rule_repository_changed', repository: 'crowdsec', enforcement_mode_from: 'detect', enforcement_mode_to: 'block', actor: 'agent', token_label: 'coding-agent' })
   return out.filter(a => Date.parse(a.t) >= from && Date.parse(a.t) < to).sort((a, b) => Date.parse(a.t) - Date.parse(b.t))
 }
 

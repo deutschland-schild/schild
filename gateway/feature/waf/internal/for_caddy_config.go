@@ -16,17 +16,17 @@ func CheckCaddyConfig(of modules.CaddyConfigFor) error {
 	if of.Websites == nil {
 		return nil // the core refuses the config
 	}
-	_, err := ownStatesIn(of.Websites.SchildBlocks)
+	_, err := ownModesIn(of.Websites.SchildBlocks)
 	return err
 }
 
-// ownStatesIn are the states for the rule repositories that stand in `schild { rules
+// ownModesIn are the modes for the rule repositories that stand in `schild { rules
 // { ... } }`, by the id of the website.
 //
 // The `schild` of a website, those of handle_errors and of its other site blocks too, are
-// asked for the same states: one that names none agrees with the others, and two that name
+// asked for the same modes: one that names none agrees with the others, and two that name
 // different ones are refused.
-func ownStatesIn(schildBlocks map[string][]json.RawMessage) (map[string]rules.WebsiteEnforcementModes, error) {
+func ownModesIn(schildBlocks map[string][]json.RawMessage) (map[string]rules.WebsiteEnforcementModes, error) {
 	of := map[string]rules.WebsiteEnforcementModes{}
 	for website, blocks := range schildBlocks {
 		for _, block := range blocks {

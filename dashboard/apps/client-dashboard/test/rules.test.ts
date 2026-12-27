@@ -1,9 +1,9 @@
-import type { Mode, RuleOrigin, RuleRepository, RuleRepositoryState } from '../src/api/types'
+import type { Mode, RuleOrigin, RuleRepository, RuleRepositoryMode } from '../src/api/types'
 import type { CrowdsecRepository } from '../src/lib/crowdsec'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { HUB_LABEL, hubBaseId, hubRuleText, isHubId, skipText, updateText } from '../src/lib/crowdsec'
 import { buildNav } from '../src/lib/nav'
-import { decisionText, effectText, exceptionField, exceptionTarget, exceptionTargetOf, ownerText, parseExceptionRules, parseExceptionTarget, REPOSITORIES, REPOSITORY_STATES, RULE_STATUS, ruleFileName, stateExplain, websiteStateLines } from '../src/lib/rules'
+import { decisionText, effectText, exceptionField, exceptionTarget, exceptionTargetOf, ownerText, parseExceptionRules, parseExceptionTarget, REPOSITORIES, REPOSITORY_MODES, RULE_STATUS, ruleFileName, modeExplain, websiteModeLines } from '../src/lib/rules'
 import { annotationLabel, annotationLink } from '../src/lib/websites'
 import { exceptionId, repositoryEffect, ruleEffect } from '../src/mock/rules'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, settle, type, waitFor } from './helpers'
@@ -39,9 +39,9 @@ describe('rule copy', () => {
     const all = [
       HUB_LABEL,
       ...Object.values(REPOSITORIES).flatMap(r => [r.name, r.lead]),
-      ...Object.values(REPOSITORY_STATES).map(s => s.explain),
+      ...Object.values(REPOSITORY_MODES).map(s => s.explain),
       ...Object.values(RULE_STATUS).map(s => s.explain),
-      effectText({ id: 'crs', state: 'block', effect: 'would_block', limited_by: 'gateway_observe' }),
+      effectText({ id: 'crs', mode: 'block', effect: 'would_block', limited_by: 'gateway_observe' }),
       updateText(crowdsec),
       skipText('raw_seclang'),
     ].join(' ')
@@ -65,22 +65,22 @@ describe('rule copy', () => {
   })
 
   it('names who set a switch and who decided on a rule', () => {
-    expect(ownerText({ state_source: 'agent', state_set_by: { token_id: 'tok_000000000000', label: 'coding-agent' } })).toContain('Agent „coding-agent“')
-    expect(ownerText({ state_source: 'config' })).toBe('Steht im Caddyfile und lässt sich nur dort ändern.')
-    expect(ownerText({ state_source: 'default' })).toBeNull()
+    expect(ownerText({ mode_source: 'agent', mode_set_by: { token_id: 'tok_000000000000', label: 'coding-agent' } })).toContain('Agent „coding-agent“')
+    expect(ownerText({ mode_source: 'config' })).toBe('Steht im Caddyfile und lässt sich nur dort ändern.')
+    expect(ownerText({ mode_source: 'default' })).toBeNull()
     expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet in der Konfiguration')
   })
 
   it('says how the test profile holds Sperren back and how updates settle', () => {
-    expect(effectText({ id: 'crowdsec', state: 'block', effect: 'would_block', limited_by: 'gateway_observe' })).toContain('Im Testprofil sperrt Schild nichts')
-    expect(effectText({ id: 'crowdsec', state: 'block', effect: 'block', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toContain('24 Stunden lang nur')
-    expect(effectText({ id: 'crowdsec', state: 'detect', effect: 'detect', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toBeNull()
-    expect(effectText({ id: 'crs', state: 'block', effect: 'block' })).toBeNull()
-    expect(stateExplain({ id: 'crs', state: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
+    expect(effectText({ id: 'crowdsec', mode: 'block', effect: 'would_block', limited_by: 'gateway_observe' })).toContain('Im Testprofil sperrt Schild nichts')
+    expect(effectText({ id: 'crowdsec', mode: 'block', effect: 'block', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toContain('24 Stunden lang nur')
+    expect(effectText({ id: 'crowdsec', mode: 'detect', effect: 'detect', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toBeNull()
+    expect(effectText({ id: 'crs', mode: 'block', effect: 'block' })).toBeNull()
+    expect(modeExplain({ id: 'crs', mode: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
   })
 
   it('labels and links the annotation of a switch', () => {
-    const a = { t: '2026-10-30T08:00:00Z', kind: 'rule_repository_changed', repository: 'crowdsec', state_to: 'block', actor: 'agent', token_label: 'coding-agent' } as const
+    const a = { t: '2026-10-30T08:00:00Z', kind: 'rule_repository_changed', repository: 'crowdsec', enforcement_mode_to: 'block', actor: 'agent', token_label: 'coding-agent' } as const
     expect(annotationLabel(a)).toBe('CrowdSec Hub: Sperren, über Agent coding-agent')
     expect(annotationLabel({ ...a, actor: 'dashboard', token_label: undefined })).toBe('CrowdSec Hub: Sperren')
     expect(annotationLink(a)).toBe('/settings/rules/crowdsec')
@@ -91,7 +91,7 @@ describe('rule copy', () => {
 describe('the mock computes status and effect like contract/rules', () => {
   const files = import.meta.glob<{ default: { input_decoded: Record<string, never>, expect: { result: unknown } } }>('../../../../contracts/vectors/rule-effect/valid/*.json', { eager: true })
   const vectors = Object.entries(files).map(([path, m]) => ({ f: path.split('/').pop()!, v: m.default }))
-  interface In { op: string, mode: Mode, state: RuleRepositoryState, origin: RuleOrigin, now: number, disabled?: boolean, disabled_by?: 'config' | 'dashboard' | 'agent', settling_until?: number }
+  interface In { op: string, mode: Mode, enforcement_mode: RuleRepositoryMode, origin: RuleOrigin, now: number, disabled?: boolean, disabled_by?: 'config' | 'dashboard' | 'agent', settling_until?: number }
   for (const { f, v } of vectors.filter(x => x.v.input_decoded.op === 'effect')) {
     it(f, () => {
       const i = v.input_decoded as unknown as In
@@ -100,12 +100,12 @@ describe('the mock computes status and effect like contract/rules', () => {
         version: '1',
         disabled: i.disabled ? { by: i.disabled_by ?? 'dashboard' } : undefined,
         settlingUntil: i.settling_until ? i.settling_until * 1000 : undefined,
-      }, i.mode, i.state, i.now * 1000)
+      }, i.mode, i.enforcement_mode, i.now * 1000)
       expect(got).toEqual(v.expect.result)
     })
   }
   for (const { f, v } of vectors.filter(x => x.v.input_decoded.op === 'repository')) {
-    it(f, () => expect(repositoryEffect(v.input_decoded.state, v.input_decoded.mode)).toEqual(v.expect.result))
+    it(f, () => expect(repositoryEffect(v.input_decoded.enforcement_mode, v.input_decoded.mode)).toEqual(v.expect.result))
   }
 })
 
@@ -347,12 +347,12 @@ describe('the switch of a repository', () => {
     expect(byTestId('repository-owner')!.textContent).toContain('Agent „coding-agent“')
     expect(byTestId('repository-owner')!.textContent).toContain('In der Konfiguration steht „Erkennen“')
     await click(segment('Aus'))
-    await waitFor(() => repos().crowdsec.state === 'off')
-    expect(repos().crowdsec.state_source).toBe('dashboard')
+    await waitFor(() => repos().crowdsec.mode === 'off')
+    expect(repos().crowdsec.mode_source).toBe('dashboard')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     await waitFor(() => !!byTestId('repository-restore'))
     await click(byTestId('repository-restore'))
-    await waitFor(() => repos().crowdsec.state === 'detect' && repos().crowdsec.state_source === 'default')
+    await waitFor(() => repos().crowdsec.mode === 'detect' && repos().crowdsec.mode_source === 'default')
     await waitFor(() => !byTestId('repository-restore'))
     wrapper.unmount()
   })
@@ -405,7 +405,7 @@ describe('the switch of a repository', () => {
   })
 
   it('names the websites that have a state of their own, and says when it does nothing', async () => {
-    repos().crs.websites = [{ website: 'intern.example', state: 'off' }, { website: 'shop.example', state: 'detect' }]
+    repos().crs.websites = [{ website: 'intern.example', mode: 'off' }, { website: 'shop.example', mode: 'detect' }]
     const { wrapper } = await mountApp('/settings/rules/crs')
     await waitFor(() => !!byTestId('repository-websites'))
     const text = () => byTestId('repository-websites')!.textContent ?? ''
@@ -423,8 +423,8 @@ describe('the switch of a repository', () => {
     const { wrapper } = await mountApp('/settings/rules/crs')
     await waitFor(() => !!byTestId('repository-crs'))
     expect(byTestId('repository-websites')).toBeNull()
-    expect(websiteStateLines({ state: 'block' })).toEqual([])
-    expect(websiteStateLines({ state: 'block', websites: [{ website: 'a.example', state: 'block', effect: 'would_block' }] }))
+    expect(websiteModeLines({ mode: 'block' })).toEqual([])
+    expect(websiteModeLines({ mode: 'block', websites: [{ website: 'a.example', mode: 'block', effect: 'would_block' }] }))
       .toEqual([{ website: 'a.example', text: '„Sperren“, im Testprofil wird nichts gesperrt' }])
     wrapper.unmount()
   })
@@ -477,7 +477,7 @@ describe('the switch of a repository', () => {
     await waitFor(() => !!byTestId('crowdsec-update'))
     expect(byTestId('crowdsec-update')!.textContent).toContain('laufen weiter')
     await click(segment('Sperren'))
-    await waitFor(() => repos().crowdsec.state === 'block')
+    await waitFor(() => repos().crowdsec.mode === 'block')
     wrapper.unmount()
   })
 })

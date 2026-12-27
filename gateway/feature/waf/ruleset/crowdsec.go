@@ -40,20 +40,20 @@ type CrowdsecRule struct {
 
 // CrowdsecInfo is the crowdsec object of a RuleRepository in both APIs.
 type CrowdsecInfo struct {
-	UpdateState     string                 `json:"update_state"`
-	AutoUpdate      bool                   `json:"auto_update"`
-	IntervalS       int                    `json:"interval_s,omitempty"`
-	Pin             string                 `json:"pin,omitempty"`
-	SettlingS       int                    `json:"settling_s"`
-	SetSource       string                 `json:"set_source"`
-	Skipped         []crowdsec.SkippedRule `json:"skipped"`
-	IndexSHA256     string                 `json:"index_sha256,omitempty"`
-	HubCommit       string                 `json:"hub_commit,omitempty"`
-	LastCheckAt     *string                `json:"last_check_at,omitempty"`
-	LastChange      *Change                `json:"last_change,omitempty"`
-	LastRefusal     *Refusal               `json:"last_refusal,omitempty"`
-	SnapshotAt      *string                `json:"snapshot_at,omitempty"`
-	SnapshotAgeDays *int                   `json:"snapshot_age_days,omitempty"`
+	UpdateState         string                 `json:"update_state"`
+	AutoUpdate          bool                   `json:"auto_update"`
+	AutoUpdateIntervalS int                    `json:"auto_update_interval_s,omitempty"`
+	Pin                 string                 `json:"pin,omitempty"`
+	SettlingS           int                    `json:"settling_s"`
+	SetSource           string                 `json:"set_source"`
+	Skipped             []crowdsec.SkippedRule `json:"skipped"`
+	IndexSHA256         string                 `json:"index_sha256,omitempty"`
+	HubCommit           string                 `json:"hub_commit,omitempty"`
+	LastCheckAt         *string                `json:"last_check_at,omitempty"`
+	LastChange          *Change                `json:"last_change,omitempty"`
+	LastRefusal         *Refusal               `json:"last_refusal,omitempty"`
+	SnapshotAt          *string                `json:"snapshot_at,omitempty"`
+	SnapshotAgeDays     *int                   `json:"snapshot_age_days,omitempty"`
 }
 
 // IndexInfo names the index a node runs from a download.

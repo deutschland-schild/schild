@@ -59,12 +59,12 @@ func (s *AgentAPIService) updateRepository(w http.ResponseWriter, r *http.Reques
 	if !readWriteBody(w, r, &p) {
 		return
 	}
-	state, reset, ok := p.Check()
+	mode, reset, ok := p.Check()
 	if !ok {
-		writeProblem(w, http.StatusBadRequest, "invalid", `The body must be {"state": "off|detect|block"} or {"reset_state": true}.`)
+		writeProblem(w, http.StatusBadRequest, "invalid", `The body must be {"mode": "off|detect|block"} or {"reset_mode": true}.`)
 		return
 	}
-	v, err := s.RuleRepositories.SetState(r.Context(), repositoryOf(r), state, reset, a)
+	v, err := s.RuleRepositories.SetEnforcementMode(r.Context(), repositoryOf(r), mode, reset, a)
 	if err != nil {
 		writeRuleProblem(w, err)
 		return
@@ -106,7 +106,7 @@ func (s *AgentAPIService) changeRuleFiles(w http.ResponseWriter, r *http.Request
 	if changed {
 		after, _ := s.RuleRepositories.Repository(id)
 		e := entryOf(r, action)
-		e.Subject, e.Before, e.After = id.String(), ruleSetState(before), ruleSetState(after)
+		e.Subject, e.Before, e.After = id.String(), ruleSetOf(before), ruleSetOf(after)
 		if !s.auditWritten(w, s.auditLog.Write(r.Context(), e)) {
 			return
 		}
@@ -114,7 +114,7 @@ func (s *AgentAPIService) changeRuleFiles(w http.ResponseWriter, r *http.Request
 	s.getRepository(w, r)
 }
 
-func ruleSetState(v ruleset.RepositoryView) map[string]any {
+func ruleSetOf(v ruleset.RepositoryView) map[string]any {
 	m := map[string]any{"rules_loaded": v.Counts.Rules}
 	if v.Crowdsec != nil {
 		m["set"] = v.Crowdsec.SetSource
@@ -245,7 +245,7 @@ func writeRuleProblem(w http.ResponseWriter, err error) {
 	case errors.As(err, &se):
 		writeProblem(w, http.StatusConflict, "sync_refused", "The rules did not load, the running rules stay: "+se.Code+": "+se.Err.Error())
 	case errors.Is(err, ruleset.ErrInvalid):
-		writeProblem(w, http.StatusBadRequest, "invalid", "The state is off, detect or block.")
+		writeProblem(w, http.StatusBadRequest, "invalid", "The mode is off, detect or block.")
 	case errors.Is(err, ruleset.ErrBusy):
 		w.Header().Set("Retry-After", "2")
 		writeProblem(w, http.StatusServiceUnavailable, "busy", "Other rule changes kept running; try again.")

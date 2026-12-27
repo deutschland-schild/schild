@@ -12,7 +12,7 @@
   "expect": {
     "valid": true,
     "result": {
-      "state": "block",
+      "enforcement_mode": "block",
       "source": "default",
       "changed": false,
       "rebuild": false,

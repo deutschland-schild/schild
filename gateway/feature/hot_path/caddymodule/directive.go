@@ -92,8 +92,8 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 	return m, nil
 }
 
-// unmarshalRules reads the block `rules`: a line per rule repository, with its state.
-func unmarshalRules(d *caddyfile.Dispenser, states *rules.WebsiteEnforcementModes) error {
+// unmarshalRules reads the block `rules`: a line per rule repository, with its mode.
+func unmarshalRules(d *caddyfile.Dispenser, modes *rules.WebsiteEnforcementModes) error {
 	if d.NextArg() {
 		return d.ArgErr()
 	}
@@ -102,23 +102,23 @@ func unmarshalRules(d *caddyfile.Dispenser, states *rules.WebsiteEnforcementMode
 		if err != nil {
 			return d.Errf("rules: %q is no rule repository, there are crs, crowdsec and local", d.Val())
 		}
-		if !states.State(repository).IsZero() {
+		if !modes.EnforcementMode(repository).IsZero() {
 			return d.Errf("rules: %s is there twice", repository)
 		}
 		if !d.NextArg() {
 			return d.ArgErr()
 		}
-		state, err := rules.ParseEnforcementMode(d.Val())
+		mode, err := rules.ParseEnforcementMode(d.Val())
 		if err != nil {
 			return d.Errf("rules: %s is off, detect or block, not %q", repository, d.Val())
 		}
 		if d.NextArg() {
 			return d.ArgErr()
 		}
-		states.Set(repository, state)
+		modes.Set(repository, mode)
 	}
-	if states.IsZero() {
-		return d.Err("rules is empty: name crs, crowdsec or local with a state")
+	if modes.IsZero() {
+		return d.Err("rules is empty: name crs, crowdsec or local with a mode")
 	}
 	return nil
 }

@@ -62,7 +62,7 @@ func (s *Source) Run(ctx context.Context) {
 			default:
 			}
 		}
-		t.Reset(jitter(s.cfg().IntervalS))
+		t.Reset(jitter(s.cfg().AutoUpdateIntervalS))
 	}
 }
 
@@ -155,7 +155,7 @@ func (s *Source) Check(ctx context.Context) {
 		}
 	}()
 	cfg := s.cfg()
-	if cfg.State == rules.EnforcementOff {
+	if cfg.Mode == rules.EnforcementOff {
 		return
 	}
 	cur := s.running()
@@ -185,7 +185,7 @@ func (s *Source) Check(ctx context.Context) {
 		s.checked(ctx, now)
 		return
 	}
-	if s.cfg().State == rules.EnforcementOff {
+	if s.cfg().Mode == rules.EnforcementOff {
 		return
 	}
 	s.apply(ctx, raw, newTag, cfg.Pin, now)

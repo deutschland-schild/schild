@@ -1,4 +1,4 @@
-import { REPOSITORIES, REPOSITORY_STATES, rulesPath } from './rules'
+import { REPOSITORIES, REPOSITORY_MODES, rulesPath } from './rules'
 import type { StatusTone } from '@schild/ui'
 import type { BreakdownDimension, HealthHintCode } from '@/api/monitoring'
 import type { Annotation, RuleCategory, ServerHealth, WebsiteStatus, WebsiteStatusReason, WebsiteSummary } from '@/api/websites'
@@ -139,7 +139,7 @@ export const HINT_SHORT: Record<HealthHintCode, string> = {
 }
 
 /**
- * The websites whose own state of the OWASP CRS lowers their baseline protection (D110), one line per
+ * The websites whose own mode of the OWASP CRS lowers their baseline protection (D110), one line per
  * state, for the protection line of the gateway: that line says what the gateway does, and a website
  * that has the CRS off for itself must not hide behind "Aktiv".
  */
@@ -283,7 +283,7 @@ export function annotationLabel(a: Annotation): string {
     case 'agent_block_lifted': return `Sperre aufgehoben, über Agent ${a.token_label ?? ''}`.trimEnd()
     case 'rule_repository_changed': {
       const name = a.repository ? REPOSITORIES[a.repository].name : 'Regeln'
-      const to = a.state_to ? REPOSITORY_STATES[a.state_to].label : ''
+      const to = a.enforcement_mode_to ? REPOSITORY_MODES[a.enforcement_mode_to].label : ''
       return `${name}${to ? `: ${to}` : ' geändert'}${a.actor === 'agent' ? `, über Agent ${a.token_label ?? ''}`.trimEnd() : ''}`
     }
   }

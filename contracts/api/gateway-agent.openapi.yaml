@@ -272,7 +272,7 @@ paths:
       tags: [rules]
       operationId: listAgentRuleRepositories
       summary: "List rule repositories"
-      description: "The three rule repositories with their state off, detect or block: crs (OWASP Core Rule Set), crowdsec (CrowdSec Hub virtual patches) and local (the operator's own rules)."
+      description: "The three rule repositories with their mode off, detect or block: crs (OWASP Core Rule Set), crowdsec (CrowdSec Hub virtual patches) and local (the operator's own rules)."
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200":
@@ -285,7 +285,7 @@ paths:
       tags: [rules]
       operationId: getAgentRuleRepository
       summary: "Get a rule repository"
-      description: "One repository with its state and details: paranoia level and threshold for crs, update state and last check for crowdsec, files for local."
+      description: "One repository with its mode and details: paranoia level and threshold for crs, update state and last check for crowdsec, files for local."
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }]
       responses:
         default: { $ref: "#/components/responses/Problem" }
@@ -300,7 +300,7 @@ paths:
       operationId: updateAgentRuleRepository
       summary: "Switch a rule repository"
       description: |-
-        Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the default. A state set in the Caddyfile can only be changed there: 409 `config_limit`. In force at once. Scope rules:write.
+        Set `mode` to off, detect (matches are logged, nothing blocks) or block. `reset_mode` goes back to the default. A mode set in the Caddyfile can only be changed there: 409 `config_limit`. In force at once. Scope rules:write.
 
         Errors: 503 `busy` (other rule changes are running, retry).
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }]

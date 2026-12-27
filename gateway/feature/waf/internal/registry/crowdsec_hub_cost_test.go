@@ -271,14 +271,14 @@ func TestShrinkDoesNotBlockTheWayBack(t *testing.T) {
 	})
 	t.Run("off and on", func(t *testing.T) {
 		e := newEnv(t, setup{auto: true, path: bigSetDB(t, 40), cost: noCost})
-		e.setState(t, rules.EnforcementOff)
+		e.setEnforcementMode(t, rules.EnforcementOff)
 		if st := e.status2(); st.SetSource != crowdsec.SetNone || st.RulesLoaded != 0 {
 			t.Fatalf("off: %+v", st)
 		}
 		if _, err := e.st.Get(context.Background(), crowdsec.StoreKey); err != nil {
 			t.Fatalf("off dropped the stored set: %v", err)
 		}
-		e.setState(t, rules.EnforcementDetect)
+		e.setEnforcementMode(t, rules.EnforcementDetect)
 		if st := e.status2(); st.SetSource != crowdsec.SetStored || st.RulesLoaded != 40 {
 			t.Fatalf("on: %+v", st)
 		}
@@ -311,14 +311,14 @@ func TestShrinkDoesNotBlockTheWayBack(t *testing.T) {
 	})
 }
 
-// (setState stands in for App.SwitchHub: the configuration changed, then the
+// (setEnforcementMode stands in for App.SwitchHub: the configuration changed, then the
 // rebuild.)
-func (e *env) setState(t *testing.T, state rules.EnforcementMode) {
+func (e *env) setEnforcementMode(t *testing.T, mode rules.EnforcementMode) {
 	t.Helper()
 	c := *e.cfg.Load()
-	c.State = state
+	c.Mode = mode
 	e.cfg.Store(&c)
-	if err := e.src.SetState(context.Background(), true); err != nil {
+	if err := e.src.ApplyEnforcementMode(context.Background(), true); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -364,8 +364,8 @@ func TestResetGoesBackToTheImage(t *testing.T) {
 }
 
 // Off keeps nothing running; a reset in off drops the stored set only.
-func TestResetInStateOff(t *testing.T) {
-	e := newEnv(t, setup{auto: false, state: rules.EnforcementOff, path: bigSetDB(t, 40)})
+func TestResetInModeOff(t *testing.T) {
+	e := newEnv(t, setup{auto: false, mode: rules.EnforcementOff, path: bigSetDB(t, 40)})
 	if err := e.src.Reset(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +375,7 @@ func TestResetInStateOff(t *testing.T) {
 	if _, err := e.st.Get(context.Background(), crowdsec.StoreKey); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("stored set still there: %v", err)
 	}
-	e.setState(t, rules.EnforcementDetect)
+	e.setEnforcementMode(t, rules.EnforcementDetect)
 	if st := e.status2(); st.SetSource != crowdsec.SetImage {
 		t.Fatalf("%+v", st)
 	}

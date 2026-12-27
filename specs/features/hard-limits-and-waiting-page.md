@@ -15,7 +15,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 2. Behavior & Rules
 
-- **Always-on request shape limits (reject regardless of repository states).** They belong to the module `schild.hot_path` and hold in a build without `schild.waf` too:
+- **Always-on request shape limits (reject regardless of repository modes).** They belong to the module `schild.hot_path` and hold in a build without `schild.waf` too:
   - Body > `hot_path.request_body_limit_bytes` (default `12.5 MiB`) or raw non-text/non-multipart body > `hot_path.raw_body_limit_bytes` (`128 KiB`) → `413`.
   - Compressed request body (`Content-Encoding` != identity) → `415`.
   - >1,000 arguments, JSON depth >64, broken JSON, >32 KiB query, >100 header values, >64 KiB headers, >150 cookies → `400`.

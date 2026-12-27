@@ -13,8 +13,7 @@
   "expect": {
     "valid": true,
     "result": {
-      "status": 422,
-      "code": "unknown_setting"
+      "status": 200
     }
   }
 }

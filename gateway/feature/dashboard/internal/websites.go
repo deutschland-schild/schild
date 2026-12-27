@@ -148,7 +148,7 @@ func (s *DashboardService) serverState(now time.Time) (websites.Server, websites
 
 // baselineOf is the baseline protection of the reasons of the overview: off
 // without the WAF, degraded with any other reason, else active. withoutCRS
-// leaves the state of the CRS of the gateway out: for a website that sets
+// leaves the mode of the CRS of the gateway out: for a website that sets
 // its own (FEAT-02, FEAT-04).
 func baselineOf(codes []string, withoutCRS bool) string {
 	gs := "active"
@@ -164,15 +164,15 @@ func baselineOf(codes []string, withoutCRS bool) string {
 	return gs
 }
 
-// ownCRSState is the state a website sets itself for the CRS in the Caddyfile,
+// ownCRSMode is the mode a website sets itself for the CRS in the Caddyfile,
 // when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): none
 // without one, and none while the gateway has the CRS off, which no website brings
 // back.
-func (s *DashboardService) ownCRSState(website string) rules.EnforcementMode {
-	if state, _ := waf.CRSInForce(s.wafRules); state == rules.EnforcementOff {
+func (s *DashboardService) ownCRSMode(website string) rules.EnforcementMode {
+	if mode, _ := waf.CRSInForce(s.wafRules); mode == rules.EnforcementOff {
 		return rules.EnforcementMode{}
 	}
-	return s.wafRules.OwnStates(website).CRS
+	return s.wafRules.OwnEnforcementModes(website).CRS
 }
 
 func (s *DashboardService) summary(source string, w websites.Website, srv websites.Server, health websites.ServerHealth, now time.Time, group map[string]*monitoring.TrafficNow) websites.Summary {
@@ -186,11 +186,11 @@ func (s *DashboardService) summary(source string, w websites.Website, srv websit
 		out.Hosts = out.Hosts[:websites.MaxHostsListed]
 	}
 	in := websites.StatusInput{Protection: w.Protection, Tracked: tracked, Monitoring: s.monitor != nil, Servers: []websites.Server{srv}}
-	// A website with a state of the CRS of its own: its status says that
-	// state, and the state of the gateway does not count for it. runs_on
+	// A website with a mode of the CRS of its own: its status says that
+	// mode, and the mode of the gateway does not count for it. runs_on
 	// stays what the server is.
-	if own := s.ownCRSState(w.ID); !own.IsZero() {
-		in.CRSState = own.String()
+	if own := s.ownCRSMode(w.ID); !own.IsZero() {
+		in.CRSMode = own.String()
 		in.Servers[0].Baseline = baselineOf(s.reasons(now), true)
 	}
 	if s.monitor != nil && tracked {

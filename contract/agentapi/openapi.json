@@ -5167,8 +5167,8 @@
      }
     ],
     "properties": {
-     "config_state": {
-      "$ref": "#/components/schemas/RuleRepositoryState",
+     "config_mode": {
+      "$ref": "#/components/schemas/RuleRepositoryMode",
       "description": "The value of the configuration (or its default: crs and local block, crowdsec detect)."
      },
      "counts": {
@@ -5208,12 +5208,12 @@
       "$ref": "#/components/schemas/RuleRepositoryCRS"
      },
      "differs": {
-      "description": "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_state.",
+      "description": "The value set in the dashboard or by an agent is another one than the default; the UI says so and offers reset_mode.",
       "type": "boolean"
      },
      "effect": {
       "$ref": "#/components/schemas/RuleEffect",
-      "description": "The state after the test profile."
+      "description": "The mode after the test profile."
      },
      "id": {
       "$ref": "#/components/schemas/RuleRepositoryId"
@@ -5228,7 +5228,7 @@
       "type": "string"
      },
      "limited_by": {
-      "description": "Only when the test profile holds state block back.",
+      "description": "Only when the test profile holds mode block back.",
       "enum": [
        "gateway_observe"
       ],
@@ -5236,6 +5236,27 @@
      },
      "local": {
       "$ref": "#/components/schemas/RuleRepositoryLocal"
+     },
+     "mode": {
+      "$ref": "#/components/schemas/RuleRepositoryMode"
+     },
+     "mode_set_at": {
+      "$ref": "#/components/schemas/Timestamp",
+      "description": "When the overlay value was set; only with mode_source dashboard or agent."
+     },
+     "mode_set_by": {
+      "$ref": "#/components/schemas/RuleTokenRef",
+      "description": "Only with mode_source agent."
+     },
+     "mode_source": {
+      "description": "config: the Caddyfile sets the mode, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; mode_set_by names an agent's token.",
+      "enum": [
+       "default",
+       "config",
+       "dashboard",
+       "agent"
+      ],
+      "type": "string"
      },
      "name": {
       "description": "Display name: OWASP CRS, CrowdSec Hub, Eigene Regeln.",
@@ -5251,29 +5272,8 @@
       ],
       "type": "string"
      },
-     "state": {
-      "$ref": "#/components/schemas/RuleRepositoryState"
-     },
-     "state_set_at": {
-      "$ref": "#/components/schemas/Timestamp",
-      "description": "When the overlay value was set; only with state_source dashboard or agent."
-     },
-     "state_set_by": {
-      "$ref": "#/components/schemas/RuleTokenRef",
-      "description": "Only with state_source agent."
-     },
-     "state_source": {
-      "description": "config: the Caddyfile sets the state, and another one answers 409 `config_limit`. dashboard or agent: set there, and the Caddyfile says nothing; state_set_by names an agent's token.",
-      "enum": [
-       "default",
-       "config",
-       "dashboard",
-       "agent"
-      ],
-      "type": "string"
-     },
      "websites": {
-      "description": "D110 (MVP-34, website-scope.md section 3): the websites that have a state of their own for this repository in the Caddyfile (`rules` in the site block), by website id. state, config_state and effect above are those of the gateway and hold on every other website. Absent when no website has one.",
+      "description": "D110 (MVP-34, website-scope.md section 3): the websites that have a mode of their own for this repository in the Caddyfile (`rules` in the site block), by website id. mode, config_mode and effect above are those of the gateway and hold on every other website. Absent when no website has one.",
       "items": {
        "$ref": "#/components/schemas/RuleRepositoryWebsite"
       },
@@ -5284,9 +5284,9 @@
     "required": [
      "id",
      "name",
-     "state",
-     "config_state",
-     "state_source",
+     "mode",
+     "config_mode",
+     "mode_source",
      "differs",
      "effect",
      "origin",
@@ -5359,6 +5359,10 @@
      "auto_update": {
       "type": "boolean"
      },
+     "auto_update_interval_s": {
+      "minimum": 300,
+      "type": "integer"
+     },
      "hub_commit": {
       "description": "Only for a pinned set or the image snapshot; the master index names no commit.",
       "pattern": "^[0-9a-f]{40}$",
@@ -5368,10 +5372,6 @@
       "description": "Identity of the running set.",
       "pattern": "^[0-9a-f]{64}$",
       "type": "string"
-     },
-     "interval_s": {
-      "minimum": 300,
-      "type": "integer"
      },
      "last_change": {
       "additionalProperties": false,
@@ -5560,33 +5560,7 @@
     ],
     "type": "object"
    },
-   "RuleRepositoryPatch": {
-    "additionalProperties": false,
-    "description": "Exactly one of state and reset_state.",
-    "oneOf": [
-     {
-      "required": [
-       "state"
-      ]
-     },
-     {
-      "required": [
-       "reset_state"
-      ]
-     }
-    ],
-    "properties": {
-     "reset_state": {
-      "const": true,
-      "description": "Drop the value set in the dashboard or by an agent: the default counts again."
-     },
-     "state": {
-      "$ref": "#/components/schemas/RuleRepositoryState"
-     }
-    },
-    "type": "object"
-   },
-   "RuleRepositoryState": {
+   "RuleRepositoryMode": {
     "description": "off: no rules, nothing fetched. detect: rules match and are logged, never block. block: matching requests are blocked (in the test profile RuleEffect would_block).",
     "enum": [
      "off",
@@ -5595,16 +5569,42 @@
     ],
     "type": "string"
    },
+   "RuleRepositoryPatch": {
+    "additionalProperties": false,
+    "description": "Exactly one of mode and reset_mode.",
+    "oneOf": [
+     {
+      "required": [
+       "mode"
+      ]
+     },
+     {
+      "required": [
+       "reset_mode"
+      ]
+     }
+    ],
+    "properties": {
+     "mode": {
+      "$ref": "#/components/schemas/RuleRepositoryMode"
+     },
+     "reset_mode": {
+      "const": true,
+      "description": "Drop the value set in the dashboard or by an agent: the default counts again."
+     }
+    },
+    "type": "object"
+   },
    "RuleRepositoryWebsite": {
     "additionalProperties": false,
-    "description": "The state one website sets for a rule repository (D110).",
+    "description": "The mode one website sets for a rule repository (D110).",
     "properties": {
      "effect": {
       "$ref": "#/components/schemas/RuleEffect",
-      "description": "What the repository does on this website: the state after the test profile, and off while the gateway has the repository off, whatever the website sets."
+      "description": "What the repository does on this website: the mode after the test profile, and off while the gateway has the repository off, whatever the website sets."
      },
-     "state": {
-      "$ref": "#/components/schemas/RuleRepositoryState",
+     "mode": {
+      "$ref": "#/components/schemas/RuleRepositoryMode",
       "description": "The value of the Caddyfile for this website."
      },
      "website": {
@@ -5613,7 +5613,7 @@
     },
     "required": [
      "website",
-     "state",
+     "mode",
      "effect"
     ],
     "type": "object"
@@ -8784,7 +8784,7 @@
   },
   "/rule-repositories": {
    "get": {
-    "description": "The three rule repositories with their state off, detect or block: crs (OWASP Core Rule Set), crowdsec (CrowdSec Hub virtual patches) and local (the operator's own rules).",
+    "description": "The three rule repositories with their mode off, detect or block: crs (OWASP Core Rule Set), crowdsec (CrowdSec Hub virtual patches) and local (the operator's own rules).",
     "operationId": "listAgentRuleRepositories",
     "responses": {
      "200": {
@@ -8809,7 +8809,7 @@
   },
   "/rule-repositories/{repository}": {
    "get": {
-    "description": "One repository with its state and details: paranoia level and threshold for crs, update state and last check for crowdsec, files for local.",
+    "description": "One repository with its mode and details: paranoia level and threshold for crs, update state and last check for crowdsec, files for local.",
     "operationId": "getAgentRuleRepository",
     "parameters": [
      {
@@ -8840,7 +8840,7 @@
     ]
    },
    "patch": {
-    "description": "Set `state` to off, detect (matches are logged, nothing blocks) or block. `reset_state` goes back to the default. A state set in the Caddyfile can only be changed there: 409 `config_limit`. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
+    "description": "Set `mode` to off, detect (matches are logged, nothing blocks) or block. `reset_mode` goes back to the default. A mode set in the Caddyfile can only be changed there: 409 `config_limit`. In force at once. Scope rules:write.\n\nErrors: 503 `busy` (other rule changes are running, retry).",
     "operationId": "updateAgentRuleRepository",
     "parameters": [
      {

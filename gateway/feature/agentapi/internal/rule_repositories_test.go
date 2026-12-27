@@ -110,7 +110,7 @@ func TestAgentRepositoriesRead(t *testing.T) {
 func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 	a := hubAgent(t)
 	writes := []struct{ method, path, body, op string }{
-		{"PATCH", "/agent/v0/rule-repositories/crowdsec", `{"state":"off"}`, contractapi.OpUpdateRuleRepository},
+		{"PATCH", "/agent/v0/rule-repositories/crowdsec", `{"mode":"off"}`, contractapi.OpUpdateRuleRepository},
 		{"POST", "/agent/v0/rule-repositories/local/sync", ``, contractapi.OpSyncRuleRepository},
 		{"POST", "/agent/v0/rule-repositories/crowdsec/reset", ``, contractapi.OpResetRuleRepository},
 		{"PATCH", "/agent/v0/rules/crs/942100", `{"disabled":true}`, contractapi.OpUpdateRule},
@@ -133,7 +133,7 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 			t.Fatalf("%s: call log %+v", scope, c)
 		}
 	}
-	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.EnforcementDetect {
+	if st := a.h.Module[*waftest.WAFService]().EnforcementMode(rules.RepoCrowdsec); st != rules.EnforcementDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
 	if d, _ := a.h.Module[*waftest.WAFService]().Rule(rules.RepoCRS, "942100"); d.Status != rules.StatusActive {
@@ -145,15 +145,15 @@ func TestAgentRepositoryWrite(t *testing.T) {
 	a := hubAgent(t)
 	tok := a.token(contractapi.ScopeRulesWrite, "Local agent")
 	id := contractapi.TokenID(tok)
-	w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"state":"block"}`)
+	w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"mode":"block"}`)
 	if w.Code != 200 {
 		t.Fatalf("%d: %s", w.Code, w.Body)
 	}
 	validate(t, "client-dashboard.openapi.yaml", "RuleRepository", w.Body.Bytes())
 	var v ruleset.RepositoryView
 	_ = json.Unmarshal(w.Body.Bytes(), &v)
-	if v.State != rules.EnforcementBlock || v.StateSource != author.Agent || v.StateSetBy == nil || v.StateSetBy.TokenID != id ||
-		v.StateSetBy.Label != "Local agent" || v.StateSetAt == nil || !v.Differs || v.Effect != rules.EffectBlock {
+	if v.Mode != rules.EnforcementBlock || v.ModeSource != author.Agent || v.ModeSetBy == nil || v.ModeSetBy.TokenID != id ||
+		v.ModeSetBy.Label != "Local agent" || v.ModeSetAt == nil || !v.Differs || v.Effect != rules.EffectBlock {
 		t.Fatalf("%+v", v)
 	}
 	a.h.Flush()
@@ -169,7 +169,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	// The same value again: no history, but the call is logged.
-	if w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"state":"block"}`); w.Code != 200 {
+	if w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"mode":"block"}`); w.Code != 200 {
 		t.Fatalf("%d", w.Code)
 	}
 	a.h.Flush()
@@ -180,7 +180,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 		t.Fatalf("call log %+v", c)
 	}
 	// Back to the configuration; a token of this scope reads as agent:read does.
-	if w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"reset_state":true}`); !strings.Contains(w.Body.String(), `"state_source":"default"`) {
+	if w := a.do("PATCH", "/agent/v0/rule-repositories/crowdsec", tok, "application/json", `{"reset_mode":true}`); !strings.Contains(w.Body.String(), `"mode_source":"default"`) {
 		t.Fatal(w.Body.String())
 	}
 	if w := a.do("GET", "/agent/v0/status", tok, "", ""); w.Code != 200 {
@@ -191,7 +191,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 	if r := a.h.Visit("GET", xss, "198.51.100.40", "", ""); r.StatusCode != 403 {
 		t.Fatalf("crs block: %d", r.StatusCode)
 	}
-	if w := a.do("PATCH", "/agent/v0/rule-repositories/crs", tok, "application/json", `{"state":"detect"}`); w.Code != 200 {
+	if w := a.do("PATCH", "/agent/v0/rule-repositories/crs", tok, "application/json", `{"mode":"detect"}`); w.Code != 200 {
 		t.Fatalf("%d: %s", w.Code, w.Body)
 	}
 	if r := a.h.Visit("GET", xss, "198.51.100.41", "", ""); r.StatusCode != 200 {
@@ -307,38 +307,38 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 	a := hubAgent(t)
 	tok := a.token(contractapi.ScopeRulesWrite, "Local agent")
 	const path = "/agent/v0/rule-repositories/crowdsec"
-	big := `{"state":"off","x":"` + strings.Repeat("a", 2000) + `"}`
+	big := `{"mode":"off","x":"` + strings.Repeat("a", 2000) + `"}`
 	for _, c := range []struct {
 		name, ctype, body string
 		code              int
 	}{
-		{"no content type", "", `{"state":"off"}`, 400},
+		{"no content type", "", `{"mode":"off"}`, 400},
 		{"form", "application/x-www-form-urlencoded", `state=off`, 400},
 		{"too large", "application/json", big, 400},
 		{"not json", "application/json", `off`, 400},
-		{"unknown state", "application/json", `{"state":"sometimes"}`, 400},
-		{"both", "application/json", `{"state":"off","reset_state":true}`, 400},
+		{"unknown mode", "application/json", `{"mode":"sometimes"}`, 400},
+		{"both", "application/json", `{"mode":"off","reset_mode":true}`, 400},
 		{"neither", "application/json", `{}`, 400},
-		{"false reset", "application/json", `{"reset_state":false}`, 400},
-		{"unknown field", "application/json", `{"state":"off","mode":"observe"}`, 400},
-		{"password is gone", "application/json", `{"state":"off","confirm":{"password":"x"}}`, 400},
+		{"false reset", "application/json", `{"reset_mode":false}`, 400},
+		{"unknown field", "application/json", `{"mode":"off","state":"detect"}`, 400},
+		{"password is gone", "application/json", `{"mode":"off","confirm":{"password":"x"}}`, 400},
 	} {
 		if w := a.do("PATCH", path, tok, c.ctype, c.body); w.Code != c.code {
 			t.Errorf("%s: %d: %s", c.name, w.Code, w.Body)
 		}
 	}
 	// Browsers and other hosts stay out, also for the write.
-	if w := a.do("PATCH", path, tok, "application/json", `{"state":"off"}`, "Origin", "https://evil.example"); w.Code != 403 {
+	if w := a.do("PATCH", path, tok, "application/json", `{"mode":"off"}`, "Origin", "https://evil.example"); w.Code != 403 {
 		t.Fatalf("origin: %d", w.Code)
 	}
 	// Nothing else writes, whatever the token.
 	for _, c := range [][2]string{{"PATCH", "/agent/v0/status"}, {"POST", path}, {"DELETE", path}, {"PUT", path}, {"PATCH", "/agent/v0/rules/1"},
 		{"PATCH", "/agent/v0/crowdsec-hub"}, {"POST", "/agent/v0/rules/crs/942100/suspend"}} {
-		if w := a.do(c[0], c[1], tok, "application/json", `{"state":"off"}`); w.Code != 403 {
+		if w := a.do(c[0], c[1], tok, "application/json", `{"mode":"off"}`); w.Code != 403 {
 			t.Errorf("%s %s: %d", c[0], c[1], w.Code)
 		}
 	}
-	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.EnforcementDetect {
+	if st := a.h.Module[*waftest.WAFService]().EnforcementMode(rules.RepoCrowdsec); st != rules.EnforcementDetect {
 		t.Fatalf("changed: %s", st)
 	}
 }

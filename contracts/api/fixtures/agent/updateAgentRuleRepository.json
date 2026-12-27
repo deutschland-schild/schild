@@ -1,11 +1,11 @@
 {
   "id": "crowdsec",
   "name": "CrowdSec Hub",
-  "state": "detect",
-  "config_state": "detect",
-  "state_source": "agent",
-  "state_set_at": "2026-11-06T09:12:00Z",
-  "state_set_by": {
+  "mode": "detect",
+  "config_mode": "detect",
+  "mode_source": "agent",
+  "mode_set_at": "2026-11-06T09:12:00Z",
+  "mode_set_by": {
     "token_id": "tok_000000000001",
     "label": "coding-agent"
   },
@@ -23,7 +23,7 @@
   "crowdsec": {
     "update_state": "current",
     "auto_update": true,
-    "interval_s": 3600,
+    "auto_update_interval_s": 3600,
     "settling_s": 86400,
     "set_source": "stored",
     "skipped": [

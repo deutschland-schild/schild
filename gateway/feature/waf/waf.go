@@ -21,11 +21,11 @@ type WAF interface {
 // Rules is the module that inspects requests, as the app needs it.
 type Rules interface {
 	WAF
-	// State is the state in force of a repository: off, detect or block.
-	State(repository rules.Repository) rules.EnforcementMode
-	// OwnStates are the states that the website sets itself in its site block. Where it sets
+	// EnforcementMode is the mode in force of a repository: off, detect or block.
+	EnforcementMode(repository rules.Repository) rules.EnforcementMode
+	// OwnEnforcementModes are the modes that the website sets itself in its site block. Where it sets
 	// none, that of the gateway is in force.
-	OwnStates(website string) rules.WebsiteEnforcementModes
+	OwnEnforcementModes(website string) rules.WebsiteEnforcementModes
 	// CRSSettings are the values in force of the OWASP CRS.
 	CRSSettings() ruleset.CRSSettings
 	// SettingsText names all settings in force: it is another text when one of them is

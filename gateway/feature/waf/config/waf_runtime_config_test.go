@@ -11,9 +11,9 @@ import (
 // What an older version stored is read, and written the same again.
 func TestStoredFormat(t *testing.T) {
 	for _, stored := range []string{
-		`{"crs":{"state":"detect","paranoia_level":2,"inbound_anomaly_threshold":7},"crowdsec":{"state":"block"},"local":{"state":"off"}}`,
+		`{"crs":{"mode":"detect","paranoia_level":2,"inbound_anomaly_threshold":7},"crowdsec":{"mode":"block"},"local":{"mode":"off"}}`,
 		`{"crs":{"paranoia_level":2}}`,
-		`{"local":{"state":"off"}}`,
+		`{"local":{"mode":"off"}}`,
 	} {
 		c, err := ParseWAFRuntimeConfig(json.RawMessage(stored))
 		if err != nil {
@@ -33,14 +33,14 @@ func TestStoredFormat(t *testing.T) {
 
 func TestRefusedChanges(t *testing.T) {
 	for _, stored := range []string{
-		`{"crs":{"state":"on"}}`,
-		`{"crowdsec":{"state":""}}`,
+		`{"crs":{"mode":"on"}}`,
+		`{"crowdsec":{"mode":""}}`,
 		`{"crs":{"paranoia_level":0}}`,
 		`{"crs":{"paranoia_level":5}}`,
 		`{"crs":{"inbound_anomaly_threshold":101}}`,
 		`{"local":{"dir":"/srv"}}`, // only the config says that
-		`{"other":{"state":"off"}}`,
-		`{"crs":{"state":1}}`,
+		`{"other":{"mode":"off"}}`,
+		`{"crs":{"mode":1}}`,
 		`{} {}`,
 		`[]`,
 		`{`,
@@ -58,7 +58,7 @@ func TestWith(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := config
-	changes, err := ParseWAFRuntimeConfig(json.RawMessage(`{"crs": {"inbound_anomaly_threshold": 9}, "local": {"state": "off"}}`))
+	changes, err := ParseWAFRuntimeConfig(json.RawMessage(`{"crs": {"inbound_anomaly_threshold": 9}, "local": {"mode": "off"}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

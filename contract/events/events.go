@@ -145,14 +145,14 @@ type CrowdsecRuleRef struct {
 // the change history of the state of a repository. The event keeps the token
 // name after the token is revoked.
 type RepositorySwitched struct {
-	Repository  string      `json:"repository"`
-	From        string      `json:"from"`
-	To          string      `json:"to"`
-	Actor       author.Kind `json:"actor"` // dashboard | agent
-	StateSource author.Kind `json:"state_source"`
-	Reset       bool        `json:"reset,omitempty"`
-	TokenID     string      `json:"token_id,omitempty"`
-	TokenLabel  string      `json:"token_label,omitempty"`
+	Repository string      `json:"repository"`
+	From       string      `json:"from"`
+	To         string      `json:"to"`
+	Actor      author.Kind `json:"actor"` // dashboard | agent
+	ModeSource author.Kind `json:"mode_source"`
+	Reset      bool        `json:"reset,omitempty"`
+	TokenID    string      `json:"token_id,omitempty"`
+	TokenLabel string      `json:"token_label,omitempty"`
 }
 
 // AgentBlockSet is the data of schild.block.set.v1 (D42): an agent set a block,

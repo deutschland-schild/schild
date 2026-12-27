@@ -98,8 +98,8 @@ type Rule struct {
 	BaseID int
 	Msg    string
 	View   RuleView
-	// Facts of contract/rules: origin, the decisions and settling. Mode and
-	// state are the caller's.
+	// Facts of contract/rules: origin, the decisions and settling. The modes
+	// of gateway and repository are the caller's.
 	Input rules.Input
 	// SecLang of every group, for the detail.
 	SecLang []string
@@ -148,7 +148,7 @@ type persisted struct {
 }
 
 // view is the immutable state the request path reads: the facts of every
-// loaded rule (contract/rules, without mode and state).
+// loaded rule (contract/rules, without the modes of gateway and repository).
 type view struct {
 	rules map[int]rules.Input
 }
@@ -235,7 +235,7 @@ func (s *Source) Prepare(ctx context.Context) {
 	s.setCurrent(l)
 	if l != nil {
 		s.o.Builder.SetHub(wafRules(l.rules))
-		s.o.Log.Info("crowdsec rules", "state", s.cfg().State, "set", l.source, "loaded", len(l.rules), "skipped", len(l.skipped))
+		s.o.Log.Info("crowdsec rules", "mode", s.cfg().Mode, "set", l.source, "loaded", len(l.rules), "skipped", len(l.skipped))
 	}
 }
 
@@ -282,7 +282,7 @@ func configDisabled(cfg waf.CrowdsecSettings) map[string]bool {
 }
 
 // Lookup returns the facts of a matched rule on the request path: origin,
-// decisions and settling (contract/rules without mode and state). A rule that
+// decisions and settling (contract/rules without the modes of gateway and repository). A rule that
 // left the set while its request was running counts as an update that waits,
 // so it never blocks.
 func (s *Source) Lookup(baseID int) rules.Input {
@@ -369,20 +369,20 @@ func (s *Source) Rule(baseID int) (Rule, bool) {
 // rebuild.
 func (s *Source) Refresh() { s.publish() }
 
-// SetState applies a switch that already went into the configuration (App).
-// The state counts at once for the next request; off against detect or block
+// ApplyEnforcementMode applies a switch that already went into the configuration (App).
+// The mode counts at once for the next request; off against detect or block
 // also builds a new instance in the background and swaps it. Requests in
 // flight keep theirs, detect against block needs no build. Changes in a row
-// coalesce: whoever gets the lock looks at the state of now, so one build runs
-// at a time and the last state wins.
-func (s *Source) SetState(ctx context.Context, rebuild bool) error {
+// coalesce: whoever gets the lock looks at the mode of now, so one build runs
+// at a time and the last mode wins.
+func (s *Source) ApplyEnforcementMode(ctx context.Context, rebuild bool) error {
 	s.publish()
 	if !rebuild {
 		return nil
 	}
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
-	if s.cfg().State == rules.EnforcementOff {
+	if s.cfg().Mode == rules.EnforcementOff {
 		return s.disable()
 	}
 	if s.running() != nil {
@@ -403,7 +403,7 @@ func (s *Source) SetState(ctx context.Context, rebuild bool) error {
 	return nil
 }
 
-// disable drops the running set for the off state (opMu held).
+// disable drops the running set for the off mode (opMu held).
 func (s *Source) disable() error {
 	if s.running() == nil && s.o.Builder.HubLoaded() == 0 {
 		return nil
@@ -416,7 +416,7 @@ func (s *Source) disable() error {
 }
 
 // Reset goes back to the image snapshot (FEAT-02): it drops the stored set and
-// runs the snapshot, without a restart. The state of the switch stays. In state
+// runs the snapshot, without a restart. The mode of the switch stays. In mode
 // off only the stored set goes: nothing runs that could be replaced. Without a
 // snapshot nothing changes. The operator's way back when a stored set is the
 // problem, with or without automatic updates. They go on afterwards, so a
@@ -432,7 +432,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 	if l == nil {
 		return ruleset.ErrNoSnapshot
 	}
-	off := s.cfg().State == rules.EnforcementOff
+	off := s.cfg().Mode == rules.EnforcementOff
 	if !off {
 		if code := s.swap(wafRules(l.rules)); code != "" {
 			return errors.New(code)
@@ -453,7 +453,7 @@ func (s *Source) reset(ctx context.Context, tell bool) error {
 	}
 	s.saveStatus(ctx)
 	s.emit(now, ev, nil, nil, nil)
-	s.o.Log.Info("crowdsec rules reset to the image snapshot", "state", s.cfg().State, "loaded", ev.RulesLoaded)
+	s.o.Log.Info("crowdsec rules reset to the image snapshot", "mode", s.cfg().Mode, "loaded", ev.RulesLoaded)
 	select {
 	case s.wake <- struct{}{}:
 	default:

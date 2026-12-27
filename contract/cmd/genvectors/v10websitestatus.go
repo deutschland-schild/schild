@@ -10,7 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/websites"
 )
 
-// genWebsiteStatusCRS: the status of a website that sets the state of the
+// genWebsiteStatusCRS: the status of a website that sets the mode of the
 // CRS for itself (D110, MVP-34). Appended last, so every earlier vector
 // keeps its number.
 func genWebsiteStatusCRS(g *gen) {
@@ -25,7 +25,7 @@ func genWebsiteStatusCRS(g *gen) {
 		m := M{"protection": "protected", "tracked": true, "monitoring": true, "traffic": traffic,
 			"servers": []any{M{"node": "web-1", "state": "ok", "baseline_protection": baseline, "hints": hints}}}
 		if crs != "" {
-			m["crs_state"] = crs
+			m["crs_mode"] = crs
 		}
 		return m
 	}
@@ -62,7 +62,7 @@ func genWebsiteStatusCRS(g *gen) {
 	}())
 	bad := in("observe", "active")
 	if _, err := websites.RunStatusVector(mustJSON(bad)); contract.CodeOf(err) != contract.CodeSchema {
-		panic(fmt.Sprintf("crs-state-unknown: %v", err))
+		panic(fmt.Sprintf("crs-mode-unknown: %v", err))
 	}
-	g.add(c, "crs-state-unknown", false, contract.CodeSchema, "D110: off, detect or block.", ctx, mustJSON(bad), bad)
+	g.add(c, "crs-mode-unknown", false, contract.CodeSchema, "D110: off, detect or block.", ctx, mustJSON(bad), bad)
 }

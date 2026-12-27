@@ -1,7 +1,7 @@
 // Package crowdsec is the contract of the crowdsec rule repository of the
 // gateway (D39, D73, contracts/crowdsec-hub.md): the conversion of public
 // CrowdSec Hub rules from YAML to SecLang, the update of a rule set and which
-// set loads at start. The effect of a rule and the state of the repository are
+// set loads at start. The effect of a rule and the mode of the repository are
 // contract/rules, as for every repository. Everything here is a pure function
 // of its input: no network, no clock, no CrowdSec code.
 // contracts/tools/crosscheck.py implements the same rules independently; the

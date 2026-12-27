@@ -40,7 +40,7 @@ func (s *WAFService) SharedValues() []cluster.SharedValue {
 		}}}
 }
 
-// takeSettingsOfGroup stores the settings of the group in place of old. States and settings of
+// takeSettingsOfGroup stores the settings of the group in place of old. Modes and settings of
 // the CRS need the rules built again.
 func (s *WAFService) takeSettingsOfGroup(ctx context.Context, old, shared []byte) error {
 	differs, err := s.TakeShared(ctx, old, shared)
