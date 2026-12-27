@@ -12,13 +12,13 @@ import (
 // website-scope.md section 2: the settings a website may hold.
 // Everything below one of them has scope website too.
 var websiteKeys = []string{
-	"rules.crowdsec.disabled_rules",
-	"rules.crowdsec.mode",
-	"rules.crs.disabled_rules",
-	"rules.crs.inbound_anomaly_threshold",
-	"rules.crs.mode",
-	"rules.local.disabled_rules",
-	"rules.local.mode",
+	"waf.crowdsec.disabled_rules",
+	"waf.crowdsec.mode",
+	"waf.crs.disabled_rules",
+	"waf.crs.inbound_anomaly_threshold",
+	"waf.crs.mode",
+	"waf.local.disabled_rules",
+	"waf.local.mode",
 }
 
 func TestEveryKeyOfTheConfigurationHasAScope(t *testing.T) {
@@ -53,12 +53,12 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 	}
 	props := doc["properties"].(map[string]any)
 	delete(doc, "x-scope")
-	doc["properties"] = map[string]any{"data_dir": props["data_dir"], "rules": props["rules"]}
+	doc["properties"] = map[string]any{"data_dir": props["data_dir"], "waf": props["waf"]}
 	props = doc["properties"].(map[string]any)
 	props["new_section"] = map[string]any{"type": "object", "properties": map[string]any{"key": map[string]any{"type": "string"}}}
 	var without []string
 	for _, s := range settingsIn(doc) {
-		if s.Scope == "" && !strings.HasPrefix(s.Path, "rules") {
+		if s.Scope == "" && !strings.HasPrefix(s.Path, "waf") {
 			without = append(without, s.Path)
 		}
 	}
@@ -70,8 +70,8 @@ func TestAKeyWithoutAScopeIsFound(t *testing.T) {
 
 func TestTheKindsOfWebsiteKeys(t *testing.T) {
 	for path, want := range map[string]string{
-		"rules.crs.disabled_rules": KindUnion,
-		"rules.crs.mode":           KindValue,
+		"waf.crs.disabled_rules": KindUnion,
+		"waf.crs.mode":           KindValue,
 	} {
 		s, ok := SettingOf(path)
 		if !ok || s.Kind != want || s.Scope != ScopeWebsite {

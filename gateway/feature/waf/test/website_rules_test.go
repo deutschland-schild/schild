@@ -192,12 +192,12 @@ func TestReloadChangesTheRulesOfAWebsite(t *testing.T) {
 	}
 }
 
-// withRules is caddyfile with `rules` in the schild of site blocks: the first host of a
+// withRules is caddyfile with `waf` in the schild of site blocks: the first host of a
 // block and its line, in turns.
 func withRules(caddyfile string, hostAndLine ...string) string {
 	for i := 0; i < len(hostAndLine); i += 2 {
 		start := strings.Index(caddyfile, "http://"+hostAndLine[i])
-		caddyfile = caddyfile[:start] + strings.Replace(caddyfile[start:], "\tschild\n", "\tschild {\n\t\trules {\n\t\t\t"+hostAndLine[i+1]+"\n\t\t}\n\t}\n", 1)
+		caddyfile = caddyfile[:start] + strings.Replace(caddyfile[start:], "\tschild\n", "\tschild {\n\t\twaf {\n\t\t\t"+hostAndLine[i+1]+"\n\t\t}\n\t}\n", 1)
 	}
 	return caddyfile
 }

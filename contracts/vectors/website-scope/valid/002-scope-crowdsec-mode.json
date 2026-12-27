@@ -4,10 +4,10 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"op\":\"scope\",\"path\":\"rules.crowdsec.mode\"}",
+  "input_raw": "{\"op\":\"scope\",\"path\":\"waf.crowdsec.mode\"}",
   "input_decoded": {
     "op": "scope",
-    "path": "rules.crowdsec.mode"
+    "path": "waf.crowdsec.mode"
   },
   "expect": {
     "valid": true,

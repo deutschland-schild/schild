@@ -1661,7 +1661,7 @@ export interface components {
             last_change_at?: components["schemas"]["NullableTimestamp"];
             /** @description crs: Apache-2.0. crowdsec: MIT, the NOTICE ships with the rules. Absent for local. */
             licence?: string;
-            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a mode of their own for this repository in the Caddyfile (`rules` in the site block), by website id. mode, config_mode and effect above are those of the gateway and hold on every other website. Absent when no website has one. */
+            /** @description D110 (MVP-34, website-scope.md section 3): the websites that have a mode of their own for this repository in the Caddyfile (`waf` in the site block), by website id. mode, config_mode and effect above are those of the gateway and hold on every other website. Absent when no website has one. */
             websites?: components["schemas"]["RuleRepositoryWebsite"][];
             crs?: components["schemas"]["RuleRepositoryCRS"];
             crowdsec?: components["schemas"]["RuleRepositoryCrowdsec"];

@@ -118,7 +118,7 @@ shop.example.com {
   its pages, and reading its `robots.txt`, need one. A host that a site of another website
   answers too, on another port for example, does not count, because the exception would hold
   there as well. A site block without a host has none. `default` never lists hosts.
-- `rules` in a site block is refused. The rules of the global option hold for all websites.
+- `waf` in a site block is refused. The `waf` of the global option holds for all websites.
 - With `--adapter schild` Schild reads the sites itself, and none of these limits apply.
 
 Proxies in front of Caddy are Caddy's own options, `trusted_proxies` and

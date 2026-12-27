@@ -31,7 +31,7 @@ func init() {
 //	schild
 //	schild {
 //	    name intranet
-//	    rules {
+//	    waf {
 //	        crs detect
 //	    }
 //	}
@@ -42,8 +42,8 @@ func init() {
 // `name` is the name of the website, whatever the hosts of the site block are.
 // Without it the website has the name of the first host.
 //
-// `rules` sets the state of a rule repository (crs, crowdsec, local) for this website: off,
-// detect or block. A repository that is left out has the state of the gateway.
+// `waf` sets the mode of a rule repository (crs, crowdsec, local) for this website: off,
+// detect or block. A repository that is left out has the mode of the gateway.
 //
 // The settings of schild itself stand in the global option schild.
 //
@@ -63,12 +63,12 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 			if err := websites.CheckName(h.Website); err != nil {
 				return d.WrapErr(err)
 			}
-		case "rules":
-			if err := unmarshalRules(d, &h.Rules); err != nil {
+		case "waf":
+			if err := unmarshalWAF(d, &h.WAF); err != nil {
 				return err
 			}
 		default:
-			return d.Errf("unrecognized schild option %q: a site block has `name <website>` and `rules { ... }`. All other settings stand in the global option schild", d.Val())
+			return d.Errf("unrecognized schild option %q: a site block has `name <website>` and `waf { ... }`. All other settings stand in the global option schild", d.Val())
 		}
 	}
 	return nil
@@ -86,31 +86,31 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 	if m.Website != "" && h.IsNamedRoute() {
 		return nil, h.Err("`schild { name ... }` names the website of a site block: several of them can use this named route. Write it in the site block")
 	}
-	if !m.Rules.IsZero() && h.IsNamedRoute() {
-		return nil, h.Err("`schild { rules ... }` is for the website of a site block: several of them can use this named route. Write it in the site block")
+	if !m.WAF.IsZero() && h.IsNamedRoute() {
+		return nil, h.Err("`schild { waf ... }` is for the website of a site block: several of them can use this named route. Write it in the site block")
 	}
 	return m, nil
 }
 
-// unmarshalRules reads the block `rules`: a line per rule repository, with its mode.
-func unmarshalRules(d *caddyfile.Dispenser, modes *rules.WebsiteEnforcementModes) error {
+// unmarshalWAF reads the block `waf`: a line per rule repository, with its mode.
+func unmarshalWAF(d *caddyfile.Dispenser, modes *rules.WebsiteEnforcementModes) error {
 	if d.NextArg() {
 		return d.ArgErr()
 	}
 	for nesting := d.Nesting(); d.NextBlock(nesting); {
 		repository, err := rules.ParseRepository(d.Val())
 		if err != nil {
-			return d.Errf("rules: %q is no rule repository, there are crs, crowdsec and local", d.Val())
+			return d.Errf("waf: %q is no rule repository, there are crs, crowdsec and local", d.Val())
 		}
 		if !modes.EnforcementMode(repository).IsZero() {
-			return d.Errf("rules: %s is there twice", repository)
+			return d.Errf("waf: %s is there twice", repository)
 		}
 		if !d.NextArg() {
 			return d.ArgErr()
 		}
 		mode, err := rules.ParseEnforcementMode(d.Val())
 		if err != nil {
-			return d.Errf("rules: %s is off, detect or block, not %q", repository, d.Val())
+			return d.Errf("waf: %s is off, detect or block, not %q", repository, d.Val())
 		}
 		if d.NextArg() {
 			return d.ArgErr()
@@ -118,7 +118,7 @@ func unmarshalRules(d *caddyfile.Dispenser, modes *rules.WebsiteEnforcementModes
 		modes.Set(repository, mode)
 	}
 	if modes.IsZero() {
-		return d.Err("rules is empty: name crs, crowdsec or local with a mode")
+		return d.Err("waf is empty: name crs, crowdsec or local with a mode")
 	}
 	return nil
 }

@@ -56,10 +56,10 @@ type Handler struct {
 	// everything without one is the website "default".
 	Website string `json:"website,omitempty"`
 
-	// Rules are the states of the rule repositories on this website, from `rules` of the
+	// WAF are the modes of the rule repositories on this website, from `waf` of the
 	// directive. The module schild.waf reads them for the whole website
 	// (WebsitesOfConfig.SchildBlocks): a handler that names none is no exception.
-	Rules rules.WebsiteEnforcementModes `json:"rules,omitzero"`
+	WAF rules.WebsiteEnforcementModes `json:"waf,omitzero"`
 
 	gateway *gateway_of_config.Gateway
 	// countsFor is the website of the site block, when Website is empty and the gateway found
@@ -94,8 +94,8 @@ func (h *Handler) Provision(ctx caddy.Context) (err error) {
 			return fmt.Errorf("schild: %w", err)
 		}
 	}
-	if !h.Rules.IsZero() && h.gateway.OwnSites {
-		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin set the rules in the global option, they hold for all websites")
+	if !h.WAF.IsZero() && h.gateway.OwnSites {
+		return errors.New("schild: `waf` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin set waf in the global option, it holds for all websites")
 	}
 	return nil
 }

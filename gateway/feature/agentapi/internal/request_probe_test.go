@@ -138,7 +138,7 @@ func TestAgentRequestTestRefusals(t *testing.T) {
 func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
-	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"rules":{"crs":"detect"}}`)}}
+	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"waf":{"crs":"detect"}}`)}}
 	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	if res := testSample(t, a, read); res.WouldBlock || res.Anomaly == 0 {
@@ -154,7 +154,7 @@ func TestAgentTestUsesTheRuleStateOfItsWebsite(t *testing.T) {
 func TestAgentTestDropsMatchesOfAnOffRepository(t *testing.T) {
 	a := blockAgent(t, "autoblock")
 	shop := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy, SiteHosts: []string{"shop.example"}})
-	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"rules":{"crs":"off"}}`)}}
+	shop.SchildBlocks = map[string][]json.RawMessage{"shop.example": {json.RawMessage(`{"waf":{"crs":"off"}}`)}}
 	a.h.Gateway.UseWebsites(shop)
 	read := a.token(contractapi.ScopeAgentRead, "")
 	res := testSample(t, a, read)

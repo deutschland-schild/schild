@@ -122,7 +122,7 @@ func settingIn(doc map[string]any, path string) (Setting, bool) {
 }
 
 // SettingOf returns the scope and kind of a setting, named by its
-// keys joined with a dot (rules.crs.mode). ok is false for a setting that does not exist.
+// keys joined with a dot (waf.crs.mode). ok is false for a setting that does not exist.
 func SettingOf(path string) (Setting, bool) {
 	doc, err := settingsSchema()
 	if err != nil {

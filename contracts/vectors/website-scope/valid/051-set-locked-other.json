@@ -4,14 +4,14 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"locked\":[\"rules.crs.inbound_anomaly_threshold\",\"rules.local\"],\"op\":\"set\",\"path\":\"rules.crs.mode\"}",
+  "input_raw": "{\"locked\":[\"waf.crs.inbound_anomaly_threshold\",\"waf.local\"],\"op\":\"set\",\"path\":\"waf.crs.mode\"}",
   "input_decoded": {
     "locked": [
-      "rules.crs.inbound_anomaly_threshold",
-      "rules.local"
+      "waf.crs.inbound_anomaly_threshold",
+      "waf.local"
     ],
     "op": "set",
-    "path": "rules.crs.mode"
+    "path": "waf.crs.mode"
   },
   "expect": {
     "valid": true,

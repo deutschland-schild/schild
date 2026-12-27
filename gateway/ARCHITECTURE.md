@@ -195,7 +195,7 @@ asks lies in the folder of that feature, also when the hot path asks it.
   because no service exists while a config is checked. The rules themselves lie in
   `internal/for_caddy_config.go` of each feature: `hot_path` keeps every backend behind `schild`,
   `cluster` shares the certificates, `accesslock` keeps the routes of a locked website, and `waf`
-  refuses two different `rules` of one website. `servercheck` warns about log files that Caddy
+  refuses two different `waf` of one website. `servercheck` warns about log files that Caddy
   does not rotate, and `certificates` refuses `acme_server` and warns about a DNS token. A Caddy
   built with the plugin can run sites that schild does not know. For such a config a factory is
   only asked whether it may be loaded now (`modules.ChecksUnknownSites`).

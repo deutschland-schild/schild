@@ -514,7 +514,7 @@ So gehst du vor:
 | `ingress.trusted_proxies`, `ingress.client_ip_headers` | Optionen von Caddy in `servers { … }` ([Echte Adresse](#echte-adresse-der-besucherinnen)) |
 | `ingress.unprotected_sites` | `schild off` im Block der Website |
 | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
-| `websites.<name>.rules` | `rules` im [Block der Website](#ein-repository-für-eine-einzelne-website-einstellen) |
+| `websites.<name>.rules` | `waf` im [Block der Website](#ein-repository-für-eine-einzelne-website-einstellen) |
 | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, mit Einheit: `12.5MiB` |
 | `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path`. In `body` heißt `max_in_flight_bytes` jetzt `max_in_flight_size`, `max_waiting_bytes…` heißt `max_waiting_size…` |
 | `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, mit Einheit: `1s`, `100ms` |
@@ -803,7 +803,7 @@ Wenn mehrere Websites über ein Gateway laufen, kannst du den Modus eines Regel-
 ```caddyfile
 shop.example, www.shop.example {
 	schild {
-		rules {
+		waf {
 			crs detect        # off, detect oder block
 			crowdsec off
 		}
@@ -813,7 +813,7 @@ shop.example, www.shop.example {
 ```
 
 - Die Einstellung gilt für alle Hosts der Website. Hat eine Website mehrere Blöcke, reicht sie in einem davon. Stehen in zwei Blöcken verschiedene Werte, lehnt Schild das Caddyfile ab.
-- Websites ohne `rules` übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
+- Websites ohne `waf` übernehmen den Zustand des Gateways. Alle übrigen Websites bleiben unverändert.
 - Steht ein Repository für das gesamte Gateway auf `off`, bleibt es auf jeder Website aus, weil Schild dessen Regeln dann gar nicht lädt.
 - Ein eigener Wert im Caddyfile hat Vorrang, auch wenn du das Repository für das Gateway im Dashboard umstellst. Eine Website mit `block` sperrt also weiter, selbst wenn das Gateway nur erkennt.
 - Eine Änderung gilt nach `schild reload`.

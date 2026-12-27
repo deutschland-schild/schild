@@ -38,7 +38,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   | `ingress.trusted_proxies`, `ingress.client_ip_headers` | the same names in Caddy's option `servers` |
   | `ingress.unprotected_sites` | `schild off` in the site block |
   | `ingress.expose_server_headers` | `hot_path.expose_server_headers` |
-  | `websites.<id>.rules` | `schild { rules { … } }` in the site block |
+  | `websites.<id>.rules` | `schild { waf { … } }` in the site block |
   | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes` | `hot_path.request_body_limit`, `hot_path.raw_body_limit`, with a unit: `12.5MiB` |
   | `waf.body`, `waf.requests`, `waf.connections` | the same keys in `hot_path`. In `body`, `max_in_flight_bytes` is `max_in_flight_size`, and `max_waiting_bytes…` is `max_waiting_size…` |
   | `waf.eval_timeout_ms`, `waf.queue_wait_ms` | `waf.eval_timeout`, `waf.queue_wait`, with a unit: `1s`, `100ms` |
@@ -148,6 +148,21 @@ schild {
 - **Breaking:** `audit_log.stream` is `audit_log.output`, with `stdout` or `file <path>` as in a log of Caddy.
 - **Breaking:** `geo.db_path` is `database_file`, and `geo.database` is `databases`.
 - **Breaking:** `bots.ranges_fetch` is `auto_update`, also in the overview of the bots in both APIs.
+
+### Breaking: the WAF of one website is called `waf`
+
+```caddyfile
+shop.example {
+	schild {
+		waf {
+			crs detect
+		}
+	}
+	reverse_proxy app:3000
+}
+```
+
+- **Breaking:** in the `schild` of a site block `rules` is now `waf`, like the block of the global option. The JSON of the handler has the same name.
 
 ### Breaking: a cluster takes the name and the times from the gateway and from Caddy
 

@@ -16,7 +16,7 @@ import (
 // website, whatever schild handler of it names them.
 func TestOwnEnforcementModesOfWebsites(t *testing.T) {
 	const proxy = "\treverse_proxy 127.0.0.1:9\n"
-	set := func(line string) string { return "\tschild {\n\t\trules {\n\t\t\t" + line + "\n\t\t}\n\t}\n" }
+	set := func(line string) string { return "\tschild {\n\t\twaf {\n\t\t\t" + line + "\n\t\t}\n\t}\n" }
 	named := func(name, line string) string { return strings.Replace(set(line), "{\n", "{\n\t\tname "+name+"\n", 1) }
 	detect := rules.WebsiteEnforcementModes{CRS: rules.EnforcementDetect}
 	for _, c := range []struct {

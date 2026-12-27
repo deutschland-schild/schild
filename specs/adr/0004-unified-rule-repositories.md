@@ -20,7 +20,7 @@ Early prototypes had a global gateway `mode` (`observe` | `review` | `autoblock`
 2. **One three-state switch per repository:** `off` (unloaded, no fetch), `detect` (matches recorded as `would_block` with reason `source_detect`, never blocks), or `block` (enforces). Defaults: `crs: block`, `local: block`, `crowdsec: detect`.
 3. **No global protection mode and no approval queue:** there is no setting `mode`; only the profile `test` dry-runs everything. Newly downloaded CrowdSec Hub updates automatically run in `settling` (detect-only) for `settling` (default 24 h) before enforcing when the repository is on `block`.
 4. **Atomic zero-downtime swaps:** Switching `off` ↔ `detect`/`block` or reloading rules compiles a new Coraza instance in the background (~60 ms) and swaps an `atomic.Pointer` (`Engine.Swap`), leaving in-flight requests undisturbed. Switching `detect` ↔ `block` requires no rebuild.
-5. **Per-website state overrides:** `schild { rules { <repo> <state> } }` in the site block overrides the gateway state per website (cannot enable a repository that is globally `off`).
+5. **Per-website state overrides:** `schild { waf { <repo> <state> } }` in the site block overrides the gateway state per website (cannot enable a repository that is globally `off`).
 6. **Operator rule safety floor:** Local rules cannot disable the WAF engine or body inspection (`SecRuleEngine`, `SecRequestBodyAccess`, `SecRequestBodyLimit*`, `ctl:ruleEngine`, `ctl:requestBodyAccess`, `ctl:requestBodyLimit`, `Include` are refused).
 
 ## Consequences

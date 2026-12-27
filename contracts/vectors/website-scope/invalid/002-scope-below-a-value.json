@@ -4,10 +4,10 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"op\":\"scope\",\"path\":\"rules.crs.mode.block\"}",
+  "input_raw": "{\"op\":\"scope\",\"path\":\"waf.crs.mode.block\"}",
   "input_decoded": {
     "op": "scope",
-    "path": "rules.crs.mode.block"
+    "path": "waf.crs.mode.block"
   },
   "expect": {
     "valid": false,

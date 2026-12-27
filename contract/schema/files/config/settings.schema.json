@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/config/settings.schema.json",
   "title": "Settings of the gateway with their scope v0",
-  "description": "D110 (draft, website-scope.md section 2): which setting holds for the gateway and which one a website may have a value of its own for. x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. The paths are the ones website-scope.md uses: rules is the module waf with the modes and lists of its rule repositories. This file validates nothing: the settings are in the global option schild of the Caddyfile (specs/features/ingress-and-proxy.md), and each module checks its own.",
+  "description": "D110 (draft, website-scope.md section 2): which setting holds for the gateway and which one a website may have a value of its own for. x-scope names the scope of a property, gateway or website; a property without one has the scope of the nearest property above it that has one. The paths are the ones website-scope.md uses: This file validates nothing: the settings are in the global option schild of the Caddyfile (specs/features/ingress-and-proxy.md), and each module checks its own.",
   "type": "object",
   "x-scope": "gateway",
   "properties": {
@@ -10,8 +10,11 @@
     "profile": {},
     "data_dir": {},
     "health": {},
-    "rules": {
+    "waf": {
       "properties": {
+        "eval_timeout": {},
+        "max_concurrent_evals": {},
+        "queue_wait": {},
         "crs": {
           "properties": {
             "mode": {"x-scope": "website"},
@@ -72,13 +75,6 @@
           }
         },
         "raw_body_limit": {}
-      }
-    },
-    "waf": {
-      "properties": {
-        "eval_timeout": {},
-        "max_concurrent_evals": {},
-        "queue_wait": {}
       }
     }
   }

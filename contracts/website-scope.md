@@ -1,6 +1,6 @@
 # Website scope (D110, MVP-34)
 
-Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in [config/settings.schema.json](config/settings.schema.json), vector set `website-scope`, and `contract/websites`; (2) the mode of a rule repository in the site block of the website (`schild { rules { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
+Which settings hold for one website, which hold for the gateway, and how the two meet in one request. **Partially built.** The maintainer decided the nine points of section 15 on 2026-11-28; the numbers marked "not measured" stand until a measurement. Built and served by the gateway: (1) `x-scope` in [config/settings.schema.json](config/settings.schema.json), vector set `website-scope`, and `contract/websites`; (2) the mode of a rule repository in the site block of the website (`schild { waf { crs detect } }`); (3) website-scoped own IPs (`website_allowlist_v1`) and website-scoped manual blocks (`website_blocks_v1`), replicated across cluster nodes as v1 `settings` records and exposed via the integration API. General per-website settings, `behaviour.block_scope`, and v2 cluster records are not built yet. Feature spec: [FEAT-04](../specs/features/websites-and-scope.md).
 
 **A setting, entry or block of one website never changes a decision on another website.** A gateway on which no website has a setting of its own decides as it does today.
 
@@ -24,9 +24,9 @@ The settings of the rule repositories are those of the module `waf`, in its bloc
 | Scope `website` | Key |
 | --- | --- |
 | Detect only | `detect_only` (new, section 4) |
-| Mode of a rule repository | `rules.crs.mode`, `rules.crowdsec.mode`, `rules.local.mode` |
-| Single rules off | `rules.crs.disabled_rules`, `rules.crowdsec.disabled_rules`, `rules.local.disabled_rules` |
-| Blocking threshold of the CRS | `rules.crs.inbound_anomaly_threshold` |
+| Mode of a rule repository | `waf.crs.mode`, `waf.crowdsec.mode`, `waf.local.mode` |
+| Single rules off | `waf.crs.disabled_rules`, `waf.crowdsec.disabled_rules`, `waf.local.disabled_rules` |
+| Blocking threshold of the CRS | `waf.crs.inbound_anomaly_threshold` |
 | Scenarios | `behaviour.scenarios.*` (mode and thresholds of the five scenarios) |
 | Presets | `behaviour.presets`, `behaviour.preset_limits_mode`, `behaviour.preset_limit_modes` |
 | Rate limits | an item of `behaviour.rate_limits` with `website` (section 10) |
@@ -34,7 +34,7 @@ The settings of the rule repositories are those of the module `waf`, in its bloc
 | Block page | `block_page.contact_url` (new) |
 
 The keys of `behaviour` are not in the list of the contract: they are the settings of the module `behaviour`, under the same names. How a website sets them is open until this part is built.
-Everything else has scope `gateway`. That includes: listeners, TLS, `rules.crs.paranoia_level`, `rules.crs.livewire_exception`, the updates of `rules.crowdsec`, `rules.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `storage.*`, `audit_log.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
+Everything else has scope `gateway`. That includes: listeners, TLS, `waf.crs.paranoia_level`, `waf.crs.livewire_exception`, the updates of `waf.crowdsec`, `waf.local.dir`, `behaviour.distributed`, `behaviour.block_scope`, `behaviour.escalate_websites` and `behaviour.client_websites` (section 7), `waf.*`, `storage.*`, `audit_log.*`, `geo.*`, `cluster.*`, `monitoring.*`, `dashboard.*`, `bots.*`, `waiting_page.*`.
 
 What is per website today stays as it is and gets no second form: access protection, maintenance, browser verification, crawler policy, rule exceptions.
 
@@ -42,7 +42,7 @@ What is per website today stays as it is and gets no second form: access protect
 
 ## 3. Website settings
 
-- **In the file.** The site block of the website in the Caddyfile holds its values, inside `schild { ... }`: `rules { crs detect }` sets `rules.crs.mode`. The value holds for the whole website, on all of its hosts and in all of its site blocks. A `schild` of the website that names no value agrees with the others; two that name different ones are refused, and so are values in a site block without a host and a name, and in a named route.
+- **In the file.** The site block of the website in the Caddyfile holds its values, inside `schild { ... }`: `waf { crs detect }` sets `waf.crs.mode`. The value holds for the whole website, on all of its hosts and in all of its site blocks. A `schild` of the website that names no value agrees with the others; two that name different ones are refused, and so are values in a site block without a host and a name, and in a named route.
 - **At runtime.** What the dashboard or an API sets is an entry of the thing `website_settings_v1` in the key-value store (class `settings` of the group). The key of an entry is the website id and the path.
 - **Which value holds**, first match: the website value set at runtime, the website value of the file, the gateway value set at runtime, the gateway value of the file, the default. A website without a value inherits. Taking the website value away ("wie Gateway") is one call. For a union the lists of all five add up.
 - **What is set.** A call sets one key of kind value or union. A key of the gateway or a whole section is refused with 422 and the code `not_website_setting`, a key that does not exist with 422 and `unknown_setting`.
@@ -155,7 +155,7 @@ Nothing of this is in a published contract before the build serves it (as for th
 
 Served since 2026-11-29:
 
-- `http.handlers.schild` in Caddy's JSON has `rules`, with the mode of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteEnforcementModes`.
+- `http.handlers.schild` in Caddy's JSON has `waf`, with the mode of each rule repository the website sets (`crs`, `crowdsec`, `local`). Go `rules.WebsiteEnforcementModes`.
 - A request with no website has the mode of the gateway. A website that says `schild off` in all its site blocks counts as none for the warning.
 - A website with a repository `off` reads a request as a gateway that has not loaded its rules: no match, no points, no score, and the top message of an incident comes from the matches that stay.
 - The rule test of the agent API answers with the mode of the website it names.
