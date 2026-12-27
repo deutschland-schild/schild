@@ -10,6 +10,7 @@ require (
 	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
 	github.com/corazawaf/coraza/v3 v3.8.1
 	github.com/deutschland-schild/schild/contract v0.0.0-20261204180113-5df82e322f01
+	github.com/dustin/go-humanize v1.1.0
 	github.com/google/nftables v0.3.0
 	github.com/libdns/libdns v1.1.1
 	github.com/maxmind/mmdbwriter v1.2.0
@@ -67,7 +68,6 @@ require (
 	github.com/dlclark/regexp2/v2 v2.12.0 // indirect
 	github.com/dunglas/go-urlpattern v1.0.1 // indirect
 	github.com/dunglas/httpsfv v1.1.2 // indirect
-	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
 	github.com/go-chi/chi/v5 v5.5.0 // indirect

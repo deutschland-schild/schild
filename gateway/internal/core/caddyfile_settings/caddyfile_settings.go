@@ -25,17 +25,23 @@
 //	headers {                      a map: the names are free
 //	    X-Tenant shop
 //	}
-//	entries {                      a list of structs: one block for each; the name alone is
-//	                               the empty list
-//	    ip 192.0.2.1
+//	entry 192.0.2.1 {              a list of structs: one block for each
+//	    label office
 //	}
 //
-// A setting that people can change in the dashboard has the tag `caddyfile:"dashboard"`. Its value
-// can be the word dashboard, which says that it is chosen there:
+// The tag caddyfile says more about a field. Its words are separated by commas:
 //
-//	mode dashboard
+//   - argument: the value stands behind the name of the block, as in Caddy's `admin
+//     localhost:2019`, and not inside it. Several such fields come in their order, and a list
+//     takes all that is left: `tls cert.pem key.pem`.
+//   - switch: the block switches the thing on, and `off` behind its name off, as in Caddy's
+//     `admin off`. The field is a bool and has no line of its own.
+//   - size: the number is a size in bytes, written as in Caddy: 10MB or 64MiB.
+//   - dashboard: people can change the setting in the dashboard. Its value can be the word
+//     dashboard, which says that it is chosen there: `mode dashboard`. It is the same as
+//     leaving the line out: the setting is not in the result.
 //
-// It is the same as leaving the line out: the setting is not in the result.
+// A length of time has the type caddy.Duration and is written as in Caddy: 10s, 1h30m or 7d.
 //
 // An unknown name, a value of the wrong type and a setting that is there twice are errors with
 // the file and the line. Defaults and the check of the values stay with the struct.
@@ -44,23 +50,35 @@ package caddyfile_settings
 import (
 	"encoding"
 	"encoding/json"
+	"iter"
+	"maps"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
+	"github.com/dustin/go-humanize"
 )
 
 // chosenInDashboard is the value of a setting that the Caddyfile leaves to the dashboard.
 const chosenInDashboard = "dashboard"
+
+// switchedOff stands behind the name of a block that has a switch.
+const switchedOff = "off"
 
 // setting is what a block may have under one name.
 type setting struct {
 	typ reflect.Type
 	// dashboard says that people can change it in the dashboard.
 	dashboard bool
+	// argument and onOff are for what stands behind the name of the block.
+	argument, onOff bool
+	size            bool
 }
+
+func (s setting) inBlock() bool { return !s.argument && !s.onOff }
 
 // Read reads the block behind the word d stands on. settings is the struct type the result is
 // for. Without a block the result is empty.
@@ -80,15 +98,17 @@ func ReadLine(d *caddyfile.Dispenser, settings reflect.Type, before any) (value 
 	if before != nil && !isList(field.typ) {
 		return nil, true, d.Errf("%s is there twice", key)
 	}
-	value, err = readValue(d, key, field.typ, before)
+	value, err = readValue(d, key, field, before)
 	return value, true, err
 }
 
-// NamesOf are the names of the settings in the struct type, sorted.
+// NamesOf are the names of the settings that a block for the struct type can have, sorted.
 func NamesOf(settings reflect.Type) []string {
 	names := []string{}
-	for name := range fieldsOf(settings) {
-		names = append(names, name)
+	for name, field := range fieldsOf(settings) {
+		if field.inBlock() {
+			names = append(names, name)
+		}
 	}
 	slices.Sort(names)
 	return names
@@ -96,15 +116,77 @@ func NamesOf(settings reflect.Type) []string {
 
 func readStruct(d *caddyfile.Dispenser, name string, t reflect.Type) (map[string]any, error) {
 	known := fieldsOf(t)
-	return readBlock(d, func(key string) (setting, error) {
-		if field, ok := known[key]; ok {
+	behindName, off, err := readArguments(d, t)
+	if err != nil || off {
+		return behindName, err
+	}
+	out, err := readBlock(d, func(key string) (setting, error) {
+		field, ok := known[key]
+		names := NamesOf(t)
+		switch {
+		case ok && field.inBlock():
 			return field, nil
-		}
-		if len(known) == 0 {
+		case ok && field.argument:
+			return setting{}, d.Errf("%s stands behind the name: %s <%s>", key, name, key)
+		case ok:
+			return setting{}, d.Errf("%s has no setting %q: the block switches it on, and `%s off` off", name, key, name)
+		case len(names) == 0:
 			return setting{}, d.Errf("%s has no settings", name)
 		}
-		return setting{}, d.Errf("%s has no setting %q, it has: %s", name, key, strings.Join(NamesOf(t), ", "))
+		return setting{}, d.Errf("%s has no setting %q, it has: %s", name, key, strings.Join(names, ", "))
 	})
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(out, behindName)
+	return out, nil
+}
+
+// readArguments reads what stands behind the name of a block. off says that the block is
+// switched off: nothing else can follow.
+func readArguments(d *caddyfile.Dispenser, t reflect.Type) (values map[string]any, off bool, err error) {
+	values = map[string]any{}
+	arguments := []string{}
+	for f := range allFields(t) {
+		name, field, ok := settingOf(f)
+		if ok && field.argument {
+			arguments = append(arguments, name)
+		}
+		if ok && field.onOff {
+			if d.NextArg() {
+				if d.Val() == switchedOff {
+					return map[string]any{name: false}, true, endOfLine(d)
+				}
+				d.Prev()
+			}
+			values[name] = true
+		}
+	}
+	known := fieldsOf(t)
+	for _, name := range arguments {
+		typ := withoutPointer(known[name].typ)
+		if isList(typ) {
+			list := []any{}
+			for d.NextArg() {
+				one, err := scalar(d, name, setting{typ: typ.Elem()})
+				if err != nil {
+					return nil, false, err
+				}
+				list = append(list, one)
+			}
+			if len(list) > 0 {
+				values[name] = list
+			}
+			break
+		}
+		if !d.NextArg() {
+			break
+		}
+		if values[name], err = scalar(d, name, known[name]); err != nil {
+			return nil, false, err
+		}
+	}
+	return values, false, nil
 }
 
 // readBlock reads every line of a block. settingOf says what a name stands for.
@@ -133,7 +215,7 @@ func readBlock(d *caddyfile.Dispenser, settingOf func(key string) (setting, erro
 			}
 			d.Prev()
 		}
-		if out[key], err = readValue(d, key, s.typ, out[key]); err != nil {
+		if out[key], err = readValue(d, key, s, out[key]); err != nil {
 			return nil, err
 		}
 	}
@@ -141,8 +223,8 @@ func readBlock(d *caddyfile.Dispenser, settingOf func(key string) (setting, erro
 }
 
 // readValue reads the value of the setting key. before is what an earlier line gave a list.
-func readValue(d *caddyfile.Dispenser, key string, t reflect.Type, before any) (any, error) {
-	t = withoutPointer(t)
+func readValue(d *caddyfile.Dispenser, key string, s setting, before any) (any, error) {
+	t := withoutPointer(s.typ)
 	if readsItself(t) {
 		return readText(d, key, t)
 	}
@@ -158,13 +240,13 @@ func readValue(d *caddyfile.Dispenser, key string, t reflect.Type, before any) (
 		}
 		if elem := withoutPointer(t.Elem()); elem.Kind() == reflect.Struct && !readsItself(elem) {
 			one, err := readStruct(d, key, elem)
-			if len(one) == 0 { // the name alone
-				return list, err
+			if err == nil && len(one) == 0 { // the name alone
+				err = d.ArgErr()
 			}
 			return append(list, one), err
 		}
 		for d.NextArg() {
-			one, err := scalar(d, key, t.Elem())
+			one, err := scalar(d, key, setting{typ: t.Elem()})
 			if err != nil {
 				return nil, err
 			}
@@ -180,7 +262,7 @@ func readValue(d *caddyfile.Dispenser, key string, t reflect.Type, before any) (
 			return nil, d.ArgErr()
 		}
 	}
-	v, err := scalar(d, key, t)
+	v, err := scalar(d, key, s)
 	if err != nil {
 		return nil, err
 	}
@@ -188,9 +270,16 @@ func readValue(d *caddyfile.Dispenser, key string, t reflect.Type, before any) (
 }
 
 // scalar is the word d stands on as a value of the type t.
-func scalar(d *caddyfile.Dispenser, key string, t reflect.Type) (any, error) {
-	t = withoutPointer(t)
+func scalar(d *caddyfile.Dispenser, key string, s setting) (any, error) {
+	t := withoutPointer(s.typ)
 	word := d.Val()
+	if s.size {
+		bytes, err := humanize.ParseBytes(word)
+		if err != nil || bytes > math.MaxInt64 {
+			return nil, d.Errf("%s is a size such as 10MB, not %q", key, word)
+		}
+		return int64(bytes), nil
+	}
 	if readsItself(t) {
 		return word, checkText(d, key, t, word)
 	}
@@ -267,22 +356,60 @@ func noBlock(d *caddyfile.Dispenser) error {
 // struct are its own, as in encoding/json.
 func fieldsOf(t reflect.Type) map[string]setting {
 	fields := map[string]setting{}
-	for f := range t.Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		embedded := withoutPointer(f.Type)
-		switch {
-		case name == "-":
-		case f.Anonymous && name == "" && embedded.Kind() == reflect.Struct:
-			for n, own := range fieldsOf(embedded) {
-				if _, outer := fields[n]; !outer {
-					fields[n] = own
-				}
+	for f := range allFields(t) {
+		if name, s, ok := settingOf(f); ok {
+			if _, outer := fields[name]; !outer {
+				fields[name] = s
 			}
-		case name != "" && f.IsExported():
-			fields[name] = setting{typ: f.Type, dashboard: f.Tag.Get("caddyfile") == chosenInDashboard}
 		}
 	}
 	return fields
+}
+
+// allFields are the fields of a struct in their order, and after them those of the structs
+// embedded in it.
+func allFields(t reflect.Type) iter.Seq[reflect.StructField] {
+	return func(yield func(reflect.StructField) bool) {
+		embedded := []reflect.Type{}
+		for f := range t.Fields() {
+			if inner := withoutPointer(f.Type); f.Anonymous && f.Tag.Get("json") == "" && inner.Kind() == reflect.Struct {
+				embedded = append(embedded, inner)
+				continue
+			}
+			if !yield(f) {
+				return
+			}
+		}
+		for _, inner := range embedded {
+			for f := range allFields(inner) {
+				if !yield(f) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// settingOf reads the tags of a field. ok is false for one that is no setting.
+func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
+	name, _, _ = strings.Cut(f.Tag.Get("json"), ",")
+	if name == "" || name == "-" || !f.IsExported() {
+		return "", setting{}, false
+	}
+	s.typ = f.Type
+	for word := range strings.SplitSeq(f.Tag.Get("caddyfile"), ",") {
+		switch word {
+		case "dashboard":
+			s.dashboard = true
+		case "argument":
+			s.argument = true
+		case "switch":
+			s.onOff = true
+		case "size":
+			s.size = true
+		}
+	}
+	return name, s, true
 }
 
 func isList(t reflect.Type) bool {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddyfile_settings"
@@ -30,6 +31,18 @@ type entry struct {
 	Label string `json:"label"`
 }
 
+type named struct {
+	ID    string `json:"id" caddyfile:"argument"`
+	Limit int    `json:"limit"`
+}
+
+type listener struct {
+	Enabled *bool          `json:"enabled" caddyfile:"switch"`
+	Listen  string         `json:"listen" caddyfile:"argument"`
+	Peers   []string       `json:"peers" caddyfile:"argument"`
+	Wait    caddy.Duration `json:"wait"`
+}
+
 type embedded struct {
 	Listen string `json:"listen"`
 }
@@ -48,7 +61,14 @@ type settings struct {
 	Headers map[string]string `json:"headers"`
 	Limits  map[string]entry  `json:"limits"`
 	Entries []entry           `json:"entries"`
-	Hidden  string            `json:"-"`
+	Limit   []named           `json:"limit"`
+	API     listener          `json:"api"`
+	Pair    struct {
+		Cert string `json:"cert" caddyfile:"argument"`
+		Key  string `json:"key" caddyfile:"argument"`
+	} `json:"pair"`
+	MaxSize int64  `json:"max_size" caddyfile:"dashboard,size"`
+	Hidden  string `json:"-"`
 }
 
 func read(t *testing.T, text string) (string, error) {
@@ -79,7 +99,15 @@ func TestRead(t *testing.T) {
 		"the name is on":   {"mod {\nenabled\nminutes 5\n}", `{"enabled":true,"minutes":5}`},
 		"a list":           {"mod {\nhosts a b\nhosts c\n}", `{"hosts":["a","b","c"]}`},
 		"an empty list":    {"mod {\nhosts\n}", `{"hosts":[]}`},
-		"no structs":       {"mod {\nentries\n}", `{"entries":[]}`},
+		"named blocks":     {"mod {\nlimit a {\nlimit 5\n}\nlimit b\n}", `{"limit":[{"id":"a","limit":5},{"id":"b"}]}`},
+		"switched on":      {"mod {\napi\n}", `{"api":{"enabled":true}}`},
+		"switched off":     {"mod {\napi off\nminutes 1\n}", `{"api":{"enabled":false},"minutes":1}`},
+		"arguments":        {"mod {\napi :1 a b {\nwait 1h30m\n}\n}", `{"api":{"enabled":true,"listen":":1","peers":["a","b"],"wait":"1h30m"}}`},
+		"two in order":     {"mod {\npair c.pem k.pem\n}", `{"pair":{"cert":"c.pem","key":"k.pem"}}`},
+		"days":             {"mod {\napi {\nwait 7d\n}\n}", `{"api":{"enabled":true,"wait":"7d"}}`},
+		"a size":           {"mod {\nmax_size 10MB\n}", `{"max_size":10000000}`},
+		"a binary size":    {"mod {\nmax_size 64MiB\n}", `{"max_size":67108864}`},
+		"a size, later":    {"mod {\nmax_size dashboard\n}", `{}`},
 		"reads itself":     {"mod {\nstate detect\n}", `{"state":"detect"}`},
 		"dashboard":        {"mod {\nstate dashboard\nminutes dashboard\nlisten x\n}", `{"listen":"x"}`},
 		"a number or word": {"mod {\nkeep unlimited\n}", `{"keep":"unlimited"}`},
@@ -103,7 +131,7 @@ func TestRead(t *testing.T) {
 
 func TestReadRefuses(t *testing.T) {
 	for name, c := range map[string]struct{ text, want string }{
-		"an unknown name":       {"mod {\nlisten_on x\n}", `mod has no setting "listen_on", it has: enabled, `},
+		"an unknown name":       {"mod {\nlisten_on x\n}", `mod has no setting "listen_on", it has: api, enabled, `},
 		"an unknown inner name": {"mod {\ntls {\nkey x\n}\n}", `tls has no setting "key"`},
 		"a hidden field":        {"mod {\nHidden x\n}", `no setting "Hidden"`},
 		"no value":              {"mod {\nlisten\n}", "wrong argument count"},
@@ -116,6 +144,14 @@ func TestReadRefuses(t *testing.T) {
 		"dashboard and a value": {"mod {\nminutes dashboard\nminutes 5\n}", "minutes is there twice"},
 		"a block for a value":   {"mod {\nlisten a {\nb c\n}\n}", "a block is not expected"},
 		"an argument":           {"mod x", "wrong argument count"},
+		"no name of an entry":   {"mod {\nlimit\n}", "wrong argument count"},
+		"a block after off":     {"mod {\napi off {\nwait 1s\n}\n}", "a block is not expected"},
+		"an argument after off": {"mod {\napi off x\n}", "wrong argument count"},
+		"too many arguments":    {"mod {\npair a b c\n}", "wrong argument count"},
+		"an argument inside":    {"mod {\npair {\ncert a\n}\n}", "cert stands behind the name: pair <cert>"},
+		"a switch inside":       {"mod {\napi {\nenabled off\n}\n}", "`api off`"},
+		"no unit":               {"mod {\napi {\nwait 90\n}\n}", "missing unit"},
+		"no size":               {"mod {\nmax_size big\n}", "max_size is a size such as 10MB"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := read(t, c.text)
