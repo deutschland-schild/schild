@@ -29,7 +29,8 @@ var notYetInShape = []string{
 // otherCaddyModules are types a feature registers besides its factory, because Caddy
 // itself loads them.
 var otherCaddyModules = map[string]string{
-	"cluster": "ClusterStorage", // caddy.storage.schild_cluster, the certificates of a group
+	"cluster":  "ClusterStorage", // caddy.storage.schild_cluster, the certificates of a group
+	"hot_path": "Handler",        // http.handlers.schild, the directive in a site block
 }
 
 // commandsOnly are features without a part in the running gateway: caddymodule registers
