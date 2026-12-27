@@ -23,8 +23,8 @@ const DefaultReportDir = "/var/lib/schild/host-check"
 // reportFileRe matches <started_at>-<report_id>.json (host-check.md 1).
 var reportFileRe = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.json$`)
 
-// FileName returns the file name of a report.
-func FileName(r *hc.Report) string { return r.Run.StartedAt + "-" + r.ReportID + ".json" }
+// fileName returns the file name of a report.
+func fileName(r *hc.Report) string { return r.Run.StartedAt + "-" + r.ReportID + ".json" }
 
 // WriteReport writes a marshalled report atomically (temp file, fsync,
 // rename) with mode 0640 into dir and keeps the newest keep reports. It
@@ -33,7 +33,7 @@ func WriteReport(dir string, r *hc.Report, body []byte, keep int) (string, error
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	name := FileName(r)
+	name := fileName(r)
 	if !reportFileRe.MatchString(name) {
 		return "", fmt.Errorf("hostcheck: bad report file name %q", name)
 	}
@@ -67,7 +67,7 @@ func WriteReport(dir string, r *hc.Report, body []byte, keep int) (string, error
 		d.Close()
 	}
 	if keep > 0 {
-		if err := Prune(dir, keep); err != nil {
+		if err := prune(dir, keep); err != nil {
 			return final, err
 		}
 	}
@@ -91,8 +91,8 @@ func List(dir string) ([]string, error) {
 	return out, nil
 }
 
-// Prune deletes all but the newest keep reports (and stale temp files).
-func Prune(dir string, keep int) error {
+// prune deletes all but the newest keep reports (and stale temp files).
+func prune(dir string, keep int) error {
 	names, err := List(dir)
 	if err != nil {
 		return err

@@ -48,20 +48,20 @@ type Command struct {
 	Unprivileged bool
 }
 
-// UnprivilegedUID is the uid/gid unprivileged commands run as under root.
-const UnprivilegedUID = 65534
+// unprivilegedUID is the uid/gid unprivileged commands run as under root.
+const unprivilegedUID = 65534
 
 // The complete list of commands the check may run. Every one only reads.
 var (
-	CmdUnameR = Command{ID: "uname-r", Argv: []string{"uname", "-r"}}
-	CmdUnameM = Command{ID: "uname-m", Argv: []string{"uname", "-m"}}
+	cmdUnameR = Command{ID: "uname-r", Argv: []string{"uname", "-r"}}
+	cmdUnameM = Command{ID: "uname-m", Argv: []string{"uname", "-m"}}
 	// apt: list from the existing package lists; no index refresh. The empty
 	// Dir::Cache::pkgcache/srcpkgcache keep apt's binary cache in memory: run
 	// as root, apt would otherwise rewrite /var/cache/apt/*.bin when they are
 	// missing or stale (the testlab read-only proof catches that write).
-	CmdAptUpgradable = Command{ID: "apt-list-upgradable", Argv: []string{"apt", "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "list", "--upgradable"}}
+	cmdAptUpgradable = Command{ID: "apt-list-upgradable", Argv: []string{"apt", "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "list", "--upgradable"}}
 	// apt-get -s only simulates (no root needed, no lock taken).
-	CmdAptSimUpgrade = Command{ID: "apt-get-sim-upgrade", Argv: []string{"apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "dist-upgrade"}}
+	cmdAptSimUpgrade = Command{ID: "apt-get-sim-upgrade", Argv: []string{"apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "dist-upgrade"}}
 	// RHEL-like: dnf, yum and needs-restarting are never run. Even with -C
 	// they append to /var/log/dnf*.log and hawkey.log, rewrite
 	// /var/cache/dnf/*.solv and expired_repos.json as root, and create
@@ -70,35 +70,35 @@ var (
 	// hawkey bindings (the library dnf itself uses), with the solv cache,
 	// the hawkey log and module state writes switched off, as nobody. The
 	// platform python of RHEL 8 comes first (hawkey lives there), then python3.
-	CmdDnfUpdatesPlatform = Command{ID: "dnf-updates-platform-python", Argv: []string{"/usr/libexec/platform-python", "-I", "-B", "-W", "ignore", "-c", dnfUpdatesScript}, Unprivileged: true}
-	CmdDnfUpdates         = Command{ID: "dnf-updates", Argv: []string{"python3", "-I", "-B", "-W", "ignore", "-c", dnfUpdatesScript}, Unprivileged: true}
+	cmdDnfUpdatesPlatform = Command{ID: "dnf-updates-platform-python", Argv: []string{"/usr/libexec/platform-python", "-I", "-B", "-W", "ignore", "-c", dnfUpdatesScript}, Unprivileged: true}
+	cmdDnfUpdates         = Command{ID: "dnf-updates", Argv: []string{"python3", "-I", "-B", "-W", "ignore", "-c", dnfUpdatesScript}, Unprivileged: true}
 	// Install time of every package (reboot needed: a kernel, glibc, systemd
 	// ... installed after the last boot, the rule of needs-restarting -r).
-	CmdRpmInstallTime = Command{ID: "rpm-installtime", Argv: []string{"rpm", "-qa", "--qf", "%{NAME}\\t%{INSTALLTIME}\\n"}, Unprivileged: true}
-	CmdSS             = Command{ID: "ss", Argv: []string{"ss", "-tlnp"}}
-	CmdNft            = Command{ID: "nft", Argv: []string{"nft", "list", "ruleset"}}
-	CmdIptablesSave   = Command{ID: "iptables-save", Argv: []string{"iptables-save"}}
-	CmdIp6tablesSave  = Command{ID: "ip6tables-save", Argv: []string{"ip6tables-save"}}
-	CmdSshdT          = Command{ID: "sshd-t", Argv: []string{"sshd", "-T"}}
-	CmdJournalSSHD    = Command{ID: "journal-sshd", Argv: []string{"journalctl", "-q", "--no-pager", "-o", "short-iso", "--since=-24h", "_COMM=sshd", "_COMM=sshd-session"}}
-	CmdDpkgQuery      = Command{ID: "dpkg-query", Argv: []string{"dpkg-query", "-W", "-f=${Package}\\t${Version}\\t${db:Status-Abbrev}\\n"}, Unprivileged: true}
+	cmdRpmInstallTime = Command{ID: "rpm-installtime", Argv: []string{"rpm", "-qa", "--qf", "%{NAME}\\t%{INSTALLTIME}\\n"}, Unprivileged: true}
+	cmdSS             = Command{ID: "ss", Argv: []string{"ss", "-tlnp"}}
+	cmdNft            = Command{ID: "nft", Argv: []string{"nft", "list", "ruleset"}}
+	cmdIptablesSave   = Command{ID: "iptables-save", Argv: []string{"iptables-save"}}
+	cmdIp6tablesSave  = Command{ID: "ip6tables-save", Argv: []string{"ip6tables-save"}}
+	cmdSshdT          = Command{ID: "sshd-t", Argv: []string{"sshd", "-T"}}
+	cmdJournalSSHD    = Command{ID: "journal-sshd", Argv: []string{"journalctl", "-q", "--no-pager", "-o", "short-iso", "--since=-24h", "_COMM=sshd", "_COMM=sshd-session"}}
+	cmdDpkgQuery      = Command{ID: "dpkg-query", Argv: []string{"dpkg-query", "-W", "-f=${Package}\\t${Version}\\t${db:Status-Abbrev}\\n"}, Unprivileged: true}
 	// rpm as root maps the sqlite rpmdb's shared-memory file writable and
 	// updates it (mtime); as nobody it reads only.
-	CmdRpmQA         = Command{ID: "rpm-qa", Argv: []string{"rpm", "-qa", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\n"}, Unprivileged: true}
-	CmdNodeVersion   = Command{ID: "node-version", Argv: []string{"node", "--version"}, Unprivileged: true}
-	CmdPHPVersion    = Command{ID: "php-version", Argv: []string{"php", "-n", "--version"}, Unprivileged: true}
-	CmdPythonVersion = Command{ID: "python3-version", Argv: []string{"python3", "-I", "-S", "--version"}, Unprivileged: true}
+	cmdRpmQA         = Command{ID: "rpm-qa", Argv: []string{"rpm", "-qa", "--qf", "%{NAME}\\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\\n"}, Unprivileged: true}
+	cmdNodeVersion   = Command{ID: "node-version", Argv: []string{"node", "--version"}, Unprivileged: true}
+	cmdPHPVersion    = Command{ID: "php-version", Argv: []string{"php", "-n", "--version"}, Unprivileged: true}
+	cmdPythonVersion = Command{ID: "python3-version", Argv: []string{"python3", "-I", "-S", "--version"}, Unprivileged: true}
 	// Only when no <java home>/release file names the version: the JVM
 	// writes /tmp/hsperfdata_<user>/ unless perf data is off. Under
 	// MemoryDenyWriteExecute the JVM cannot start at all (the release file
 	// still works there).
-	CmdJavaVersion = Command{ID: "java-version", Argv: []string{"java", "-XX:-UsePerfData", "-Xshare:off", "-version"}, Unprivileged: true}
+	cmdJavaVersion = Command{ID: "java-version", Argv: []string{"java", "-XX:-UsePerfData", "-Xshare:off", "-version"}, Unprivileged: true}
 )
 
-// Commands lists every command the check may run (README, tests).
-var Commands = []Command{CmdUnameR, CmdUnameM, CmdAptUpgradable, CmdAptSimUpgrade, CmdDnfUpdatesPlatform, CmdDnfUpdates, CmdRpmInstallTime,
-	CmdSS, CmdNft, CmdIptablesSave, CmdIp6tablesSave, CmdSshdT, CmdJournalSSHD, CmdDpkgQuery, CmdRpmQA,
-	CmdNodeVersion, CmdPHPVersion, CmdPythonVersion, CmdJavaVersion}
+// commands lists every command the check may run (README, tests).
+var commands = []Command{cmdUnameR, cmdUnameM, cmdAptUpgradable, cmdAptSimUpgrade, cmdDnfUpdatesPlatform, cmdDnfUpdates, cmdRpmInstallTime,
+	cmdSS, cmdNft, cmdIptablesSave, cmdIp6tablesSave, cmdSshdT, cmdJournalSSHD, cmdDpkgQuery, cmdRpmQA,
+	cmdNodeVersion, cmdPHPVersion, cmdPythonVersion, cmdJavaVersion}
 
 // Result of a command. Stdout and Stderr are parsed by the checks and never
 // copied into a report.
@@ -110,12 +110,12 @@ type Result struct {
 
 // Errors of Env.Run besides fs.ErrPermission.
 var (
-	ErrNotInstalled = errors.New("hostcheck: command not installed")
-	ErrTimeout      = errors.New("hostcheck: command timed out")
-	ErrRefused      = errors.New("hostcheck: command not on the read-only list")
-	// ErrNoPrivDrop: an unprivileged command could not drop root (no
+	errNotInstalled = errors.New("hostcheck: command not installed")
+	errTimeout      = errors.New("hostcheck: command timed out")
+	errRefused      = errors.New("hostcheck: command not on the read-only list")
+	// errNoPrivDrop: an unprivileged command could not drop root (no
 	// CAP_SETUID/CAP_SETGID); it was not run.
-	ErrNoPrivDrop = fmt.Errorf("hostcheck: cannot drop root for an unprivileged command: %w", fs.ErrPermission)
+	errNoPrivDrop = fmt.Errorf("hostcheck: cannot drop root for an unprivileged command: %w", fs.ErrPermission)
 )
 
 // Env is everything a check may touch.
@@ -255,11 +255,11 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 
 func (e OSEnv) Run(ctx context.Context, c Command) (Result, error) {
 	if !c.allowed() {
-		return Result{}, ErrRefused
+		return Result{}, errRefused
 	}
 	bin, err := lookPath(c.Argv[0])
 	if err != nil {
-		return Result{}, ErrNotInstalled
+		return Result{}, errNotInstalled
 	}
 	timeout := e.Timeout
 	if timeout == 0 {
@@ -284,7 +284,7 @@ func (e OSEnv) Run(ctx context.Context, c Command) (Result, error) {
 	err = cmd.Run()
 	res := Result{Stdout: out.buf.Bytes(), Stderr: errb.buf.Bytes()}
 	if ctx.Err() != nil {
-		return res, ErrTimeout
+		return res, errTimeout
 	}
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
@@ -293,7 +293,7 @@ func (e OSEnv) Run(ctx context.Context, c Command) (Result, error) {
 	}
 	if err != nil {
 		if cmd.SysProcAttr != nil && cmd.Process == nil && errors.Is(err, fs.ErrPermission) {
-			return res, ErrNoPrivDrop
+			return res, errNoPrivDrop
 		}
 		if errors.Is(err, fs.ErrPermission) {
 			return res, fs.ErrPermission
@@ -308,7 +308,7 @@ func lookPath(name string) (string, error) {
 		if st, err := os.Stat(name); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
 			return name, nil
 		}
-		return "", ErrNotInstalled
+		return "", errNotInstalled
 	}
 	for _, d := range strings.Split(safePath, ":") {
 		p := filepath.Join(d, name)
@@ -316,11 +316,11 @@ func lookPath(name string) (string, error) {
 			return p, nil
 		}
 	}
-	return "", ErrNotInstalled
+	return "", errNotInstalled
 }
 
 func (c Command) allowed() bool {
-	for _, k := range Commands {
+	for _, k := range commands {
 		if k.ID == c.ID && slices.Equal(k.Argv, c.Argv) && k.Unprivileged == c.Unprivileged {
 			return true
 		}
@@ -461,7 +461,7 @@ func (f *FixtureEnv) EvalSymlinks(path string) (string, error) {
 
 func (f *FixtureEnv) Run(_ context.Context, c Command) (Result, error) {
 	if !c.allowed() {
-		return Result{}, ErrRefused
+		return Result{}, errRefused
 	}
 	f.Ran = append(f.Ran, c.ID)
 	p := filepath.Join(f.Dir, "cmd", c.ID)
@@ -470,14 +470,14 @@ func (f *FixtureEnv) Run(_ context.Context, c Command) (Result, error) {
 		case "permission":
 			return Result{}, fs.ErrPermission
 		case "timeout":
-			return Result{}, ErrTimeout
+			return Result{}, errTimeout
 		default:
-			return Result{}, ErrNotInstalled
+			return Result{}, errNotInstalled
 		}
 	}
 	out, err := os.ReadFile(p + ".out")
 	if err != nil {
-		return Result{}, ErrNotInstalled
+		return Result{}, errNotInstalled
 	}
 	res := Result{Stdout: out}
 	res.Stderr, _ = os.ReadFile(p + ".stderr")
@@ -516,13 +516,13 @@ func readErr(err error) string {
 	case err == nil:
 		return ""
 	case errors.Is(err, fs.ErrPermission):
-		return ReasonPermission
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, ErrNotInstalled):
-		return ReasonNotInstalled
-	case errors.Is(err, ErrTimeout):
-		return ReasonTimeout
+		return reasonPermission
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errNotInstalled):
+		return reasonNotInstalled
+	case errors.Is(err, errTimeout):
+		return reasonTimeout
 	}
-	return ReasonNotSupported
+	return reasonNotSupported
 }
 
 var (

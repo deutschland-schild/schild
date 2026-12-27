@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-func newInstaller(t *testing.T, self string) (*Installer, *[]string, *bytes.Buffer) {
+func newInstaller(t *testing.T, self string) (*installer, *[]string, *bytes.Buffer) {
 	t.Helper()
 	var ran []string
 	out := &bytes.Buffer{}
-	in := &Installer{Root: t.TempDir(), Self: self, Version: "test", Out: out,
+	in := &installer{Root: t.TempDir(), Self: self, Version: "test", Out: out,
 		Run: func(name string, args ...string) error {
 			ran = append(ran, name+" "+strings.Join(args, " "))
 			return nil
@@ -20,7 +20,7 @@ func newInstaller(t *testing.T, self string) (*Installer, *[]string, *bytes.Buff
 	return in, &ran, out
 }
 
-func put(t *testing.T, in *Installer, path, body string) {
+func put(t *testing.T, in *installer, path, body string) {
 	t.Helper()
 	full := in.path(path)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -31,7 +31,7 @@ func put(t *testing.T, in *Installer, path, body string) {
 	}
 }
 
-func read(t *testing.T, in *Installer, path string) string {
+func read(t *testing.T, in *installer, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(in.path(path))
 	if err != nil {
@@ -71,27 +71,27 @@ func TestInstallContainer(t *testing.T) {
 	if err := in.Install(Options{Apps: []string{"/var/www/shop"}, Caddyfile: "/srv/caddy/Caddyfile"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, in, DefaultBin); got != "binary" {
+	if got := read(t, in, defaultBin); got != "binary" {
 		t.Errorf("binary not copied: %q", got)
 	}
-	if st, _ := os.Stat(in.path(DefaultBin)); st.Mode().Perm() != 0o755 {
+	if st, _ := os.Stat(in.path(defaultBin)); st.Mode().Perm() != 0o755 {
 		t.Errorf("binary mode %v", st.Mode())
 	}
-	svc := read(t, in, UnitDir+"/schild-check.service")
+	svc := read(t, in, unitDir+"/schild-check.service")
 	if !strings.Contains(svc, "\nExecStart=/usr/local/bin/schild check --dir /var/lib/schild/host-check --app /var/www/shop --caddyfile /srv/caddy/Caddyfile\n") {
 		t.Errorf("ExecStart:\n%s", svc)
 	}
 	if strings.Count(svc, "ExecStart=") != 1 {
 		t.Error("more than one ExecStart")
 	}
-	tmp := read(t, in, TmpfilesPath)
+	tmp := read(t, in, tmpfilesPath)
 	if strings.Count(tmp, " root 65532 -\n") != 2 {
 		t.Errorf("tmpfiles:\n%s", tmp)
 	}
 	for _, n := range []string{"schild-check.timer", "schild-check.path"} {
-		read(t, in, UnitDir+"/"+n)
+		read(t, in, unitDir+"/"+n)
 	}
-	if in.exists(DropInPath) {
+	if in.exists(dropInPath) {
 		t.Error("drop-in written in container mode")
 	}
 	want := []string{
@@ -119,17 +119,17 @@ func TestInstallService(t *testing.T) {
 	if err := in.Install(Options{NoStart: true, Certs: []string{"/etc/ssl/site/*.crt"}}); err != nil {
 		t.Fatal(err)
 	}
-	if in.exists(DefaultBin) {
+	if in.exists(defaultBin) {
 		t.Error("a binary in /usr/bin must not be copied")
 	}
-	svc := read(t, in, UnitDir+"/schild-check.service")
+	svc := read(t, in, unitDir+"/schild-check.service")
 	if !strings.Contains(svc, "\nExecStart=/usr/bin/schild check --dir /var/lib/schild/host-check --cert /etc/ssl/site/*.crt\n") {
 		t.Errorf("ExecStart:\n%s", svc)
 	}
-	if tmp := read(t, in, TmpfilesPath); strings.Count(tmp, " root 997 -\n") != 2 || strings.Contains(tmp, " root 65532 ") {
+	if tmp := read(t, in, tmpfilesPath); strings.Count(tmp, " root 997 -\n") != 2 || strings.Contains(tmp, " root 65532 ") {
 		t.Errorf("tmpfiles:\n%s", tmp)
 	}
-	d := read(t, in, DropInPath)
+	d := read(t, in, dropInPath)
 	if !strings.Contains(d, "Environment=SCHILD_HOST_CHECK_TRIGGER=/run/schild-check/request\n") || !strings.Contains(d, "ReadWritePaths=-/run/schild-check\n") {
 		t.Errorf("drop-in:\n%s", d)
 	}
@@ -157,7 +157,7 @@ func TestPlanRefuses(t *testing.T) {
 		{Apps: []string{"/x\nExecStartPre=/bin/sh"}},
 		{Caddyfile: "Caddyfile"},
 		{Mode: "host"},
-		{Mode: ModeService}, // no group schild
+		{Mode: modeService}, // no group schild
 		{GID: -1},
 	} {
 		if _, err := in.Plan(o); err == nil {
@@ -184,8 +184,8 @@ func TestUninstall(t *testing.T) {
 	in, ran, _ := newInstaller(t, "/usr/bin/schild")
 	put(t, in, "/usr/lib/systemd/system/schild.service", "[Service]\n")
 	put(t, in, "/etc/group", "schild:x:997:\n")
-	put(t, in, ReportDir+"/report.json", "{}")
-	put(t, in, UnitDir+"/other.service", "")
+	put(t, in, reportDir+"/report.json", "{}")
+	put(t, in, unitDir+"/other.service", "")
 	if err := in.Install(Options{}); err != nil {
 		t.Fatal(err)
 	}
@@ -193,12 +193,12 @@ func TestUninstall(t *testing.T) {
 	if err := in.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{UnitDir + "/schild-check.service", UnitDir + "/schild-check.timer", UnitDir + "/schild-check.path", TmpfilesPath, DropInPath, filepath.Dir(DropInPath)} {
+	for _, p := range []string{unitDir + "/schild-check.service", unitDir + "/schild-check.timer", unitDir + "/schild-check.path", tmpfilesPath, dropInPath, filepath.Dir(dropInPath)} {
 		if in.exists(p) {
 			t.Errorf("%s still there", p)
 		}
 	}
-	for _, p := range []string{ReportDir + "/report.json", UnitDir + "/other.service", "/usr/lib/systemd/system/schild.service"} {
+	for _, p := range []string{reportDir + "/report.json", unitDir + "/other.service", "/usr/lib/systemd/system/schild.service"} {
 		if !in.exists(p) {
 			t.Errorf("%s removed", p)
 		}

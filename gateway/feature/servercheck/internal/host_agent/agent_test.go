@@ -57,14 +57,14 @@ func TestCheckKeepsPreviousReport(t *testing.T) {
 func TestNewClientValidates(t *testing.T) {
 	pin := "sha256:" + strings.Repeat("a", 64)
 	for _, u := range []string{"http://gw:8790", "https://user@gw:8790", "https://gw:8790/x", "https://gw:8790?a=1", "gw:8790"} {
-		if _, err := NewClient(u, pin); err == nil {
+		if _, err := newClient(u, pin); err == nil {
 			t.Errorf("%s accepted", u)
 		}
 	}
-	if _, err := NewClient("https://gw.example:8790", "sha256:xyz"); err == nil {
+	if _, err := newClient("https://gw.example:8790", "sha256:xyz"); err == nil {
 		t.Error("bad pin accepted")
 	}
-	c, err := NewClient("https://gw.example:8790/", pin)
+	c, err := newClient("https://gw.example:8790/", pin)
 	if err != nil || c.URL != "https://gw.example:8790" {
 		t.Fatal(err)
 	}
@@ -79,11 +79,11 @@ func TestPinRefusesOtherCertificate(t *testing.T) {
 	hit := false
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, "sha256:"+strings.Repeat("0", 64))
+	c, _ := newClient(srv.URL, "sha256:"+strings.Repeat("0", 64))
 	if _, err := c.post(context.Background(), "/v0/agent/report", []byte("{}"), strings.Repeat("a", 32), ""); err == nil || hit {
 		t.Fatalf("pin not enforced: %v %v", err, hit)
 	}
-	good, _ := NewClient(srv.URL, CertPin(srv.Certificate()))
+	good, _ := newClient(srv.URL, certPin(srv.Certificate()))
 	if _, err := good.post(context.Background(), "/x", []byte("{}"), strings.Repeat("a", 32), ""); err == nil || !hit {
 		t.Fatalf("a non-ack answer must be an error: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestNoRedirects(t *testing.T) {
 		http.Redirect(w, r, target.URL+"/steal", http.StatusTemporaryRedirect)
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, CertPin(srv.Certificate()))
+	c, _ := newClient(srv.URL, certPin(srv.Certificate()))
 	_, _ = c.post(context.Background(), "/v0/agent/report", []byte("{}"), strings.Repeat("a", 32), "")
 	if other {
 		t.Fatal("redirect followed")
@@ -144,7 +144,7 @@ func TestJitter(t *testing.T) {
 }
 
 func TestFingerprint(t *testing.T) {
-	if fp := Fingerprint(make([]byte, 32)); fp != "sha256:66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925" {
+	if fp := fingerprint(make([]byte, 32)); fp != "sha256:66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925" {
 		t.Fatal(fp)
 	}
 }

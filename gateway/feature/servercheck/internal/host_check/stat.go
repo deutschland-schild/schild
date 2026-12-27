@@ -37,14 +37,14 @@ type FSStat struct {
 	Total, Avail int64
 }
 
-// FSEnv is implemented by envs that can read file system sizes (statfs).
+// fsEnv is implemented by envs that can read file system sizes (statfs).
 // Checks work without it (no fs_percent then).
-type FSEnv interface {
+type fsEnv interface {
 	StatFS(path string) (FSStat, error)
 }
 
 func statFS(env Env, path string) (FSStat, bool) {
-	fe, ok := env.(FSEnv)
+	fe, ok := env.(fsEnv)
 	if !ok {
 		return FSStat{}, false
 	}

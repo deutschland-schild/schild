@@ -17,15 +17,15 @@ import (
 // checks produce for that id (KnownFix). Agent text is shown marked as
 // "vom Agent gemeldet".
 
-// CatalogueEntry is the gateway-side text of one finding id.
-type CatalogueEntry struct {
+// catalogueEntry is the gateway-side text of one finding id.
+type catalogueEntry struct {
 	Title       string
 	Explanation string
 }
 
 // Catalogue has one entry per finding id of the check (a test keeps it
 // complete).
-var Catalogue = map[string]CatalogueEntry{
+var Catalogue = map[string]catalogueEntry{
 	"distribution.eol":             {"Supportende der Distribution", "Der Check vergleicht die Version der Distribution mit der mitgelieferten Liste der Supportenden. Nach dem Supportende kommen keine Sicherheitsupdates mehr."},
 	"distribution.kernel_outdated": {"Laufender Kernel", "Der Check prüft, ob ein neuerer Kernel installiert ist, als gerade läuft. Der neue Kernel wirkt erst nach einem Neustart."},
 	"updates.security_pending":     {"Ausstehende Sicherheitsupdates", "Der Check liest aus dem vorhandenen Paket-Cache, ob für installierte Pakete Sicherheitskorrekturen bereitstehen. Bis sie eingespielt sind, bleiben bekannte Lücken offen."},

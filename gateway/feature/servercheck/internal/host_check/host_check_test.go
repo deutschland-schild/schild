@@ -351,7 +351,7 @@ func mustGeneric(t *testing.T, b []byte) map[string]any {
 // the list holds no command that changes state or refreshes indexes.
 func TestOnlyReadOnlyCommands(t *testing.T) {
 	bad := []string{"update", "upgrade", "install", "makecache", "refresh", "remove", "enable", "disable", "start", "stop", "restart", "reload", "-y", "--assumeyes", "flush", "delete", "add", "set"}
-	for _, c := range Commands {
+	for _, c := range commands {
 		for _, a := range c.Argv {
 			for _, b := range bad {
 				if a == b {
@@ -367,13 +367,13 @@ func TestOnlyReadOnlyCommands(t *testing.T) {
 		}
 	}
 	env := &FixtureEnv{Dir: "testdata/hosts/debian12", Time: fixtureNow}
-	if _, err := env.Run(context.Background(), Command{ID: "evil", Argv: []string{"apt", "update"}}); err != ErrRefused {
+	if _, err := env.Run(context.Background(), Command{ID: "evil", Argv: []string{"apt", "update"}}); err != errRefused {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := env.Run(context.Background(), Command{ID: CmdAptUpgradable.ID, Argv: []string{"apt", "upgrade"}}); err != ErrRefused {
+	if _, err := env.Run(context.Background(), Command{ID: cmdAptUpgradable.ID, Argv: []string{"apt", "upgrade"}}); err != errRefused {
 		t.Fatalf("argv mismatch: got %v", err)
 	}
-	if _, err := (OSEnv{}).Run(context.Background(), Command{ID: "rm", Argv: []string{"rm", "-rf", "/tmp/x"}}); err != ErrRefused {
+	if _, err := (OSEnv{}).Run(context.Background(), Command{ID: "rm", Argv: []string{"rm", "-rf", "/tmp/x"}}); err != errRefused {
 		t.Fatalf("OSEnv: got %v", err)
 	}
 	// Every command a fixture run uses is on the list.
@@ -381,7 +381,7 @@ func TestOnlyReadOnlyCommands(t *testing.T) {
 		_, e := runFixture(t, h)
 		for _, id := range e.Ran {
 			found := false
-			for _, c := range Commands {
+			for _, c := range commands {
 				found = found || c.ID == id
 			}
 			if !found {
@@ -419,31 +419,31 @@ func TestPrivilegeDowngrade(t *testing.T) {
 }
 
 func TestParsers(t *testing.T) {
-	ls := ParseSS([]byte("State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 [::ffff:127.0.0.1]:8080 *:*\nLISTEN 0 4096 127.0.0.53%lo:53 0.0.0.0:*\nLISTEN 0 5 [fe80::1%eth0]:9000 [::]:* users:((\"x\",pid=1,fd=2))\nESTAB 0 0 10.0.0.1:22 10.0.0.2:5000\n"))
+	ls := parseSS([]byte("State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\nLISTEN 0 128 [::ffff:127.0.0.1]:8080 *:*\nLISTEN 0 4096 127.0.0.53%lo:53 0.0.0.0:*\nLISTEN 0 5 [fe80::1%eth0]:9000 [::]:* users:((\"x\",pid=1,fd=2))\nESTAB 0 0 10.0.0.1:22 10.0.0.2:5000\n"))
 	if len(ls) != 3 || exposure(ls[0].Addr) != exposeLoopback || exposure(ls[1].Addr) != exposeLoopback || exposure(ls[2].Addr) != exposeInternal || ls[2].Process != "x" {
 		t.Fatalf("%+v", ls)
 	}
-	p := ParseProcNetTCP([]byte("sl local rem st\n 0: 0100007F:1F90 00000000:0000 0A 0 0 0\n 1: 00000000:0016 00000000:0000 0A\n 2: 0500000A:0016 0A00000A:D431 01\n"), false)
+	p := parseProcNetTCP([]byte("sl local rem st\n 0: 0100007F:1F90 00000000:0000 0A 0 0 0\n 1: 00000000:0016 00000000:0000 0A\n 2: 0500000A:0016 0A00000A:D431 01\n"), false)
 	if len(p) != 2 || p[0].Addr != "127.0.0.1" || p[0].Port != 8080 || p[1].Addr != "0.0.0.0" || p[1].Port != 22 {
 		t.Fatalf("%+v", p)
 	}
-	p6 := ParseProcNetTCP([]byte(" 0: 00000000000000000000000001000000:0050 0000:0 0A\n"), true)
+	p6 := parseProcNetTCP([]byte(" 0: 00000000000000000000000001000000:0050 0000:0 0A\n"), true)
 	if len(p6) != 1 || p6[0].Addr != "::1" {
 		t.Fatalf("%+v", p6)
 	}
-	ups := ParseAptSimulate([]byte("NOTE: This is only a simulation!\nInst libssl3 [3.0.14-1~deb12u2] (3.0.15-1~deb12u1 Debian-Security:12/stable-security [amd64])\nInst tzdata [2024a-0+deb12u1] (2024b-0+deb12u1 Debian:12.7/stable-updates [all])\nConf libssl3 (3.0.15-1~deb12u1 Debian-Security:12/stable-security [amd64])\n"))
+	ups := parseAptSimulate([]byte("NOTE: This is only a simulation!\nInst libssl3 [3.0.14-1~deb12u2] (3.0.15-1~deb12u1 Debian-Security:12/stable-security [amd64])\nInst tzdata [2024a-0+deb12u1] (2024b-0+deb12u1 Debian:12.7/stable-updates [all])\nConf libssl3 (3.0.15-1~deb12u1 Debian-Security:12/stable-security [amd64])\n"))
 	if len(ups) != 2 || !ups[0].Security || ups[1].Security || ups[0].Installed != "3.0.14-1~deb12u2" {
 		t.Fatalf("%+v", ups)
 	}
-	r := ParseIptablesSave([]byte("*filter\n:INPUT DROP [0:0]\n:DOCKER-USER - [0:0]\n-A DOCKER-USER -s 10.0.0.0/8 -j ACCEPT\n-A DOCKER-USER -j RETURN\nCOMMIT\n"))
+	r := parseIptablesSave([]byte("*filter\n:INPUT DROP [0:0]\n:DOCKER-USER - [0:0]\n-A DOCKER-USER -s 10.0.0.0/8 -j ACCEPT\n-A DOCKER-USER -j RETURN\nCOMMIT\n"))
 	if r.InputPolicy != "drop" || !r.Docker || r.DockerUserRules != 1 {
 		t.Fatalf("%+v", r)
 	}
-	set := ParseSshdT([]byte("port 2222\nPasswordAuthentication no\npermitrootlogin no\n"))
+	set := parseSshdT([]byte("port 2222\nPasswordAuthentication no\npermitrootlogin no\n"))
 	if set["port"] != "2222" || set["passwordauthentication"] != "no" {
 		t.Fatalf("%v", set)
 	}
-	if n := CountFailedSSH([]byte("Oct 27 10:00:00 h sshd[1]: Invalid user a from 192.0.2.1 port 1\nOct 27 10:00:01 h sshd[1]: Failed password for invalid user a from 192.0.2.1 port 1 ssh2\nOct 25 10:00:00 h sshd[1]: Failed password for root from 192.0.2.1 port 1 ssh2\nOct 27 11:00:00 h sshd[2]: Failed password for root from 192.0.2.1 port 1 ssh2\nOct 27 11:00:00 h cron[2]: Failed password for root\n"), fixtureNow.Add(-24*time.Hour), fixtureNow); n != 2 {
+	if n := countFailedSSH([]byte("Oct 27 10:00:00 h sshd[1]: Invalid user a from 192.0.2.1 port 1\nOct 27 10:00:01 h sshd[1]: Failed password for invalid user a from 192.0.2.1 port 1 ssh2\nOct 25 10:00:00 h sshd[1]: Failed password for root from 192.0.2.1 port 1 ssh2\nOct 27 11:00:00 h sshd[2]: Failed password for root from 192.0.2.1 port 1 ssh2\nOct 27 11:00:00 h cron[2]: Failed password for root\n"), fixtureNow.Add(-24*time.Hour), fixtureNow); n != 2 {
 		t.Fatalf("count %d", n)
 	}
 }
@@ -456,20 +456,20 @@ func TestCompareVersions(t *testing.T) {
 		{"1.0", "1.0", 0}, {"1.0~rc1", "1.0", -1}, {"2:1.0", "1:9.9", 1}, {"1.10", "1.9", 1}, {"6.1.0-26-amd64", "6.1.0-25-amd64", 1},
 		{"5.14.0-427.33.1.el9_4.x86_64", "5.14.0-427.13.1.el9_4.x86_64", 1}, {"3.0.15-1~deb12u1", "3.0.14-1~deb12u2", 1}, {"1.0a", "1.0", 1}, {"1.0", "1.0.0", -1},
 	} {
-		if got := CompareVersions(c.a, c.b); got != c.want {
+		if got := compareVersions(c.a, c.b); got != c.want {
 			t.Errorf("%s vs %s: %d", c.a, c.b, got)
 		}
-		if got := CompareVersions(c.b, c.a); got != -c.want {
+		if got := compareVersions(c.b, c.a); got != -c.want {
 			t.Errorf("%s vs %s (reverse): %d", c.b, c.a, got)
 		}
 	}
-	if Upstream("2:8.2.7-1~deb12u1") != "8.2.7" || Cycle("10.11.6-0+deb12u1", 2) != "10.11" || javaMajor("1.8.0") != "8" || javaMajor("17.0.12") != "17" {
+	if upstream("2:8.2.7-1~deb12u1") != "8.2.7" || cycle("10.11.6-0+deb12u1", 2) != "10.11" || javaMajor("1.8.0") != "8" || javaMajor("17.0.12") != "17" {
 		t.Fatal("upstream/cycle")
 	}
 }
 
 func TestEOLTable(t *testing.T) {
-	tb := Table()
+	tb := bundledEOLTable()
 	if _, err := time.Parse("2006-01-02", tb.Date); err != nil || tb.Source == "" {
 		t.Fatal("table needs date and source")
 	}
@@ -580,11 +580,11 @@ func TestRHELReadOnlyUpdates(t *testing.T) {
 	if s := strings.Join(got["updates.reboot_required"], ","); s != "kernel,kernel-core" {
 		t.Errorf("reboot packages %q", s)
 	}
-	ups, ok := ParseDnfUpdates([]byte("schild-dnf-updates 1\nrepos\t1\nu\tglibc\tx86_64\t2.34-1\t0\nu\tglibc\ti686\t2.34-1\t1\n"))
+	ups, ok := parseDnfUpdates([]byte("schild-dnf-updates 1\nrepos\t1\nu\tglibc\tx86_64\t2.34-1\t0\nu\tglibc\ti686\t2.34-1\t1\n"))
 	if !ok || len(ups) != 1 || !ups[0].Security {
 		t.Fatalf("%+v %v", ups, ok)
 	}
-	if _, ok := ParseDnfUpdates([]byte("Last metadata expiration check\n")); ok {
+	if _, ok := parseDnfUpdates([]byte("Last metadata expiration check\n")); ok {
 		t.Fatal("foreign output accepted")
 	}
 }
@@ -621,7 +621,7 @@ func TestJavaVersionFromReleaseFile(t *testing.T) {
 		t.Fatalf("java not inventoried: %+v", r.Inventory)
 	}
 	for _, id := range env.Ran {
-		if id == CmdJavaVersion.ID {
+		if id == cmdJavaVersion.ID {
 			t.Fatal("a JVM was started although the release file names the version")
 		}
 	}
@@ -719,7 +719,7 @@ table ip filter {
 		{"negated source", "table inet filter {\n\tchain input {\n\t\ttype filter hook input priority filter; policy accept;\n\t\tip saddr != 10.0.0.0/8 tcp dport 5432 drop\n\t}\n}\n", true, false, "accept", "ok/info", "finding/medium"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			r := ParseNft([]byte(c.nft))
+			r := parseNftRuleset([]byte(c.nft))
 			if r.InputFilters != c.filters || r.InputCatchAll != c.catchAll || r.InputPolicy != c.policy {
 				t.Fatalf("%+v", r)
 			}
@@ -743,7 +743,7 @@ table ip filter {
 		{"-A INPUT -m comment --comment \"default deny\" -j DROP", true, true},
 		{"-A INPUT -j ufw-before-input", true, false},
 	} {
-		r := ParseIptablesSave([]byte("*filter\n:INPUT ACCEPT [0:0]\n" + c.rules + "\nCOMMIT\n"))
+		r := parseIptablesSave([]byte("*filter\n:INPUT ACCEPT [0:0]\n" + c.rules + "\nCOMMIT\n"))
 		if r.InputFilters != c.filters || r.InputCatchAll != c.catchAll {
 			t.Errorf("%s: %+v", c.rules, r)
 		}
@@ -964,10 +964,10 @@ func TestFirewallIPv6HasItsOwnRules(t *testing.T) {
 	}
 	// The families of one nft ruleset are kept apart.
 	both := []byte(v4drop + v6open)
-	if r := ParseNftFamily(both, "ip"); r.InputPolicy != "drop" {
+	if r := parseNftFamily(both, "ip"); r.InputPolicy != "drop" {
 		t.Errorf("ip: %+v", r)
 	}
-	if r := ParseNftFamily(both, "ip6"); r.InputPolicy != "accept" || r.InputRules != 0 {
+	if r := parseNftFamily(both, "ip6"); r.InputPolicy != "accept" || r.InputRules != 0 {
 		t.Errorf("ip6: %+v", r)
 	}
 }

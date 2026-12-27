@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// CompareVersions compares two package or kernel versions with the dpkg
+// compareVersions compares two package or kernel versions with the dpkg
 // algorithm (epoch, then upstream and revision by alternating non-digit and
 // digit runs, '~' sorts before everything). It is good enough for RPM
 // versions and kernel release strings as well. Result: -1, 0 or 1.
-func CompareVersions(a, b string) int {
+func compareVersions(a, b string) int {
 	ea, ra := splitEpoch(a)
 	eb, rb := splitEpoch(b)
 	if c := cmpPart(ea, eb); c != 0 {
@@ -125,9 +125,9 @@ func cmpInt(a, b int) int {
 
 var upstreamRe = regexp.MustCompile(`^(?:[0-9]+:)?([0-9]+(?:\.[0-9]+)*)`)
 
-// Upstream returns the leading dotted number of a version ("2:8.2.7-1~deb12u1"
+// upstream returns the leading dotted number of a version ("2:8.2.7-1~deb12u1"
 // -> "8.2.7"), or "".
-func Upstream(v string) string {
+func upstream(v string) string {
 	m := upstreamRe.FindStringSubmatch(v)
 	if m == nil {
 		return ""
@@ -135,10 +135,10 @@ func Upstream(v string) string {
 	return m[1]
 }
 
-// Cycle returns the first n dotted components of a version ("8.2.7", 2 ->
+// cycle returns the first n dotted components of a version ("8.2.7", 2 ->
 // "8.2").
-func Cycle(v string, n int) string {
-	parts := strings.Split(Upstream(v), ".")
+func cycle(v string, n int) string {
+	parts := strings.Split(upstream(v), ".")
 	if len(parts) < n || parts[0] == "" {
 		return ""
 	}

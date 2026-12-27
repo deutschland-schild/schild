@@ -13,8 +13,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
 
-// Update is one pending package update.
-type Update struct {
+// update is one pending package update.
+type update struct {
 	Package   string
 	Installed string
 	Candidate string
@@ -26,9 +26,9 @@ var (
 	aptSimRe  = regexp.MustCompile(`^Inst\s+(\S+)\s+(?:\[([^\]]+)\]\s+)?\((\S+)\s+([^\[]*)`)
 )
 
-// ParseAptUpgradable parses `apt list --upgradable`.
-func ParseAptUpgradable(b []byte) []Update {
-	var out []Update
+// parseAptUpgradable parses `apt list --upgradable`.
+func parseAptUpgradable(b []byte) []update {
+	var out []update
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
@@ -36,14 +36,14 @@ func ParseAptUpgradable(b []byte) []Update {
 		if m == nil {
 			continue
 		}
-		out = append(out, Update{Package: m[1], Candidate: m[3], Installed: m[4], Security: strings.Contains(m[2], "-security")})
+		out = append(out, update{Package: m[1], Candidate: m[3], Installed: m[4], Security: strings.Contains(m[2], "-security")})
 	}
 	return out
 }
 
-// ParseAptSimulate parses `apt-get -s dist-upgrade` ("Inst" lines).
-func ParseAptSimulate(b []byte) []Update {
-	var out []Update
+// parseAptSimulate parses `apt-get -s dist-upgrade` ("Inst" lines).
+func parseAptSimulate(b []byte) []update {
+	var out []update
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
@@ -51,7 +51,7 @@ func ParseAptSimulate(b []byte) []Update {
 		if m == nil {
 			continue
 		}
-		out = append(out, Update{Package: m[1], Installed: m[2], Candidate: m[3], Security: strings.Contains(strings.ToLower(m[4]), "security")})
+		out = append(out, update{Package: m[1], Installed: m[2], Candidate: m[3], Security: strings.Contains(strings.ToLower(m[4]), "security")})
 	}
 	return out
 }
@@ -59,7 +59,7 @@ func ParseAptSimulate(b []byte) []Update {
 var packageNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9.+_:@/-]{0,127}$`)
 
 // names returns up to 50 package names that fit the contract pattern.
-func names(us []Update, security bool) []string {
+func names(us []update, security bool) []string {
 	var out []string
 	for _, u := range us {
 		if (!security || u.Security) && packageNameRe.MatchString(u.Package) {
@@ -85,7 +85,7 @@ func (c *checker) checkUpdates() {
 		c.rebootRequiredRHEL()
 	default:
 		for _, id := range []string{"updates.pending", "updates.automatic", "updates.reboot_required"} {
-			c.add(unreadable(id, "updates", "Updates lassen sich nur für Debian, Ubuntu und RHEL-Verwandte prüfen.", ReasonNotSupported, "", hc.Evidence{Source: "os_release"}))
+			c.add(unreadable(id, "updates", "Updates lassen sich nur für Debian, Ubuntu und RHEL-Verwandte prüfen.", reasonNotSupported, "", hc.Evidence{Source: "os_release"}))
 		}
 	}
 }
@@ -97,16 +97,16 @@ const (
 func (c *checker) aptUpdates() {
 	const area = "updates"
 	src := "apt"
-	res, err := c.env.Run(c.ctx, CmdAptUpgradable)
-	var ups []Update
+	res, err := c.env.Run(c.ctx, cmdAptUpgradable)
+	var ups []update
 	if err == nil && res.Exit == 0 {
-		ups = ParseAptUpgradable(res.Stdout)
+		ups = parseAptUpgradable(res.Stdout)
 	} else {
-		res, err = c.env.Run(c.ctx, CmdAptSimUpgrade)
+		res, err = c.env.Run(c.ctx, cmdAptSimUpgrade)
 		if err == nil && res.Exit != 0 {
 			err = fs.ErrPermission
 		}
-		ups = ParseAptSimulate(res.Stdout)
+		ups = parseAptSimulate(res.Stdout)
 	}
 	if err != nil {
 		reason := readErr(err)
@@ -118,7 +118,7 @@ func (c *checker) aptUpdates() {
 }
 
 // reportUpdates writes updates.security_pending and updates.pending.
-func (c *checker) reportUpdates(ups []Update, securityKnown bool, src, secFix, fix string) {
+func (c *checker) reportUpdates(ups []update, securityKnown bool, src, secFix, fix string) {
 	const area = "updates"
 	sec := 0
 	for _, u := range ups {
@@ -151,8 +151,8 @@ func (c *checker) reportUpdates(ups []Update, securityKnown bool, src, secFix, f
 	}
 }
 
-func nonSecurity(us []Update) []Update {
-	var out []Update
+func nonSecurity(us []update) []update {
+	var out []update
 	for _, u := range us {
 		if !u.Security {
 			out = append(out, u)
@@ -202,7 +202,7 @@ func (c *checker) rebootRequiredDebian() {
 	p := "/var/run/reboot-required"
 	if _, err := c.env.Stat(p); err != nil {
 		if errors.Is(err, fs.ErrPermission) {
-			c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht lesen.", ReasonPermission, "", hc.Evidence{Source: "reboot_required", Path: p}))
+			c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht lesen.", reasonPermission, "", hc.Evidence{Source: "reboot_required", Path: p}))
 			return
 		}
 		c.add(ok(id, area, "Kein Neustart nötig", "Kein Update wartet auf einen Neustart.", hc.Evidence{Source: "reboot_required", Path: p, Enabled: bp(false)}))
@@ -225,9 +225,9 @@ func (c *checker) rebootRequiredDebian() {
 		fixReboot, hc.Evidence{Source: "reboot_required", Path: p, Enabled: bp(true), Packages: pkgs}))
 }
 
-// ParseDnfUpdates parses the output of dnfUpdatesScript. ok is false when
+// parseDnfUpdates parses the output of dnfUpdatesScript. ok is false when
 // the header is missing (not our script's output).
-func ParseDnfUpdates(b []byte) (ups []Update, ok bool) {
+func parseDnfUpdates(b []byte) (ups []update, ok bool) {
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	seen := map[string]bool{}
@@ -252,7 +252,7 @@ func ParseDnfUpdates(b []byte) (ups []Update, ok bool) {
 			continue
 		}
 		seen[f[1]] = true
-		ups = append(ups, Update{Package: f[1], Candidate: f[3], Security: f[4] == "1"})
+		ups = append(ups, update{Package: f[1], Candidate: f[3], Security: f[4] == "1"})
 	}
 	return ups, ok
 }
@@ -265,34 +265,34 @@ func (c *checker) dnfUpdates() {
 		// yum (RHEL 7 family) writes its cache and history even with -C and
 		// has no read-only interface the check could use.
 		what := "Ausstehende Updates lassen sich mit yum nicht lesen, ohne dass yum dabei schreibt; die Prüfung lässt es deshalb."
-		c.add(unreadable("updates.pending", area, what, ReasonNotSupported, "", hc.Evidence{Source: "yum"}))
-		c.add(unreadable("updates.security_pending", area, what, ReasonNotSupported, "", hc.Evidence{Source: "yum"}))
+		c.add(unreadable("updates.pending", area, what, reasonNotSupported, "", hc.Evidence{Source: "yum"}))
+		c.add(unreadable("updates.security_pending", area, what, reasonNotSupported, "", hc.Evidence{Source: "yum"}))
 		return
 	}
-	res, err := c.env.Run(c.ctx, CmdDnfUpdatesPlatform)
-	if errors.Is(err, ErrNotInstalled) {
-		res, err = c.env.Run(c.ctx, CmdDnfUpdates)
+	res, err := c.env.Run(c.ctx, cmdDnfUpdatesPlatform)
+	if errors.Is(err, errNotInstalled) {
+		res, err = c.env.Run(c.ctx, cmdDnfUpdates)
 	}
-	var ups []Update
+	var ups []update
 	reason, needs, what := "", "", "Ausstehende Updates ließen sich nicht aus dem Paket-Cache lesen."
 	switch {
 	case err != nil:
 		reason = readErr(err)
-		if errors.Is(err, ErrNoPrivDrop) {
+		if errors.Is(err, errNoPrivDrop) {
 			needs = "CAP_SETUID"
 		}
 	case res.Exit == 2:
-		reason, what = ReasonNotSupported, "Ausstehende Updates lassen sich hier nicht nur lesend bestimmen (die dnf-Bibliothek libdnf/hawkey fehlt, etwa bei dnf5)."
+		reason, what = reasonNotSupported, "Ausstehende Updates lassen sich hier nicht nur lesend bestimmen (die dnf-Bibliothek libdnf/hawkey fehlt, etwa bei dnf5)."
 	case res.Exit == 3:
-		reason, what = ReasonNotConfigured, "Für keine aktive Paketquelle liegt ein dnf-Cache vor; die Prüfung lädt selbst keine Paketlisten. Ein regelmäßiges „dnf makecache“ (Timer von dnf) füllt ihn."
+		reason, what = reasonNotConfigured, "Für keine aktive Paketquelle liegt ein dnf-Cache vor; die Prüfung lädt selbst keine Paketlisten. Ein regelmäßiges „dnf makecache“ (Timer von dnf) füllt ihn."
 	case res.Exit == 4:
-		reason, what = ReasonNotSupported, "Die Modul-Streams von dnf ließen sich nicht nur lesend auswerten; ohne sie wäre die Liste falsch."
+		reason, what = reasonNotSupported, "Die Modul-Streams von dnf ließen sich nicht nur lesend auswerten; ohne sie wäre die Liste falsch."
 	case res.Exit != 0:
-		reason = ReasonParse
+		reason = reasonParse
 	default:
 		var ok bool
-		if ups, ok = ParseDnfUpdates(res.Stdout); !ok {
-			reason = ReasonParse
+		if ups, ok = parseDnfUpdates(res.Stdout); !ok {
+			reason = reasonParse
 		}
 	}
 	if reason != "" {
@@ -352,9 +352,9 @@ var needsReboot = map[string]bool{"kernel": true, "kernel-core": true, "kernel-r
 	"linux-firmware": true, "systemd": true, "dbus": true, "dbus-broker": true, "dbus-daemon": true, "microcode_ctl": true,
 	"zlib": true, "openssl-libs": true, "gnutls": true}
 
-// ParseRpmInstallTime parses `rpm -qa --qf '%{NAME}\t%{INSTALLTIME}\n'`
+// parseRpmInstallTime parses `rpm -qa --qf '%{NAME}\t%{INSTALLTIME}\n'`
 // into the newest install time per name (Unix seconds).
-func ParseRpmInstallTime(b []byte) map[string]int64 {
+func parseRpmInstallTime(b []byte) map[string]int64 {
 	out := map[string]int64{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -384,27 +384,27 @@ func (c *checker) rebootRequiredRHEL() {
 	boot, err := bootTime(c.env)
 	if err != nil {
 		reason := readErr(err)
-		if reason == ReasonNotInstalled {
-			reason = ReasonParse
+		if reason == reasonNotInstalled {
+			reason = reasonParse
 		}
 		c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht prüfen (Startzeit unbekannt).", reason, "", ev))
 		return
 	}
-	res, err := c.env.Run(c.ctx, CmdRpmInstallTime)
+	res, err := c.env.Run(c.ctx, cmdRpmInstallTime)
 	if err != nil || res.Exit != 0 {
-		reason, needs := ReasonParse, ""
+		reason, needs := reasonParse, ""
 		if err != nil {
 			reason = readErr(err)
-			if errors.Is(err, ErrNoPrivDrop) {
+			if errors.Is(err, errNoPrivDrop) {
 				needs = "CAP_SETUID"
 			}
 		}
 		c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht prüfen (Paketdatenbank nicht lesbar).", reason, needs, ev))
 		return
 	}
-	times := ParseRpmInstallTime(res.Stdout)
+	times := parseRpmInstallTime(res.Stdout)
 	if len(times) == 0 {
-		c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht prüfen (Paketdatenbank leer).", ReasonParse, "", ev))
+		c.add(unreadable(id, area, "Ob ein Neustart nötig ist, ließ sich nicht prüfen (Paketdatenbank leer).", reasonParse, "", ev))
 		return
 	}
 	names := map[string]bool{}

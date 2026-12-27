@@ -218,7 +218,7 @@ func (c *checker) readDockerDaemon(db []byte, derr error) (dockerDaemon, bool) {
 	if derr == nil {
 		var m map[string]json.RawMessage
 		if err := json.Unmarshal(db, &m); err != nil {
-			c.add(unreadable(id, areaLogs, "Die Docker-Einstellungen in /etc/docker/daemon.json ließen sich nicht lesen.", ReasonParse, "", hc.Evidence{Source: "docker_daemon", Path: daemonPath}))
+			c.add(unreadable(id, areaLogs, "Die Docker-Einstellungen in /etc/docker/daemon.json ließen sich nicht lesen.", reasonParse, "", hc.Evidence{Source: "docker_daemon", Path: daemonPath}))
 			return d, false
 		}
 		for k, v := range m {
@@ -232,7 +232,7 @@ func (c *checker) readDockerDaemon(db []byte, derr error) (dockerDaemon, bool) {
 			}
 		}
 	} else if !d.daemonMissing {
-		c.add(unreadable(id, areaLogs, "Die Docker-Einstellungen in /etc/docker/daemon.json ließen sich nicht lesen.", readErr(derr), NeedsRoot, hc.Evidence{Source: "docker_daemon", Path: daemonPath}))
+		c.add(unreadable(id, areaLogs, "Die Docker-Einstellungen in /etc/docker/daemon.json ließen sich nicht lesen.", readErr(derr), needsRoot, hc.Evidence{Source: "docker_daemon", Path: daemonPath}))
 		return d, false
 	}
 	d.bounded = boundedLog(d.driver, d.opts)
@@ -254,7 +254,7 @@ func (c *checker) scanContainers(daemon dockerDaemon) (bad []unboundedContainer,
 	const containers = "/var/lib/docker/containers"
 	es, err := c.env.ReadDir(containers)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		c.add(unreadable(id, areaLogs, "Die Log-Einstellungen der Docker-Container ließen sich nicht lesen.", readErr(err), NeedsRoot, hc.Evidence{Source: "docker_container", Path: containers}))
+		c.add(unreadable(id, areaLogs, "Die Log-Einstellungen der Docker-Container ließen sich nicht lesen.", readErr(err), needsRoot, hc.Evidence{Source: "docker_container", Path: containers}))
 		return nil, 0, false
 	}
 	for _, e := range es {
@@ -299,7 +299,7 @@ func (c *checker) noDocker(id string) {
 	const daemonPath = "/etc/docker/daemon.json"
 	for _, p := range []string{"/usr/bin/podman", "/usr/bin/dockerd-rootless.sh"} {
 		if exists(c.env, p) {
-			c.add(unreadable(id, areaLogs, "Die Container-Logs von rootless Docker oder Podman liegen an anderen Orten.", ReasonNotSupported, "", hc.Evidence{Source: "docker_daemon", Path: p}))
+			c.add(unreadable(id, areaLogs, "Die Container-Logs von rootless Docker oder Podman liegen an anderen Orten.", reasonNotSupported, "", hc.Evidence{Source: "docker_daemon", Path: p}))
 			return
 		}
 	}

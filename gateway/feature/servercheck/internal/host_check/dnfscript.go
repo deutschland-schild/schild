@@ -1,6 +1,6 @@
 package host_check
 
-// dnfUpdatesScript is the fixed program CmdDnfUpdates runs (python3 -I -B -c,
+// dnfUpdatesScript is the fixed program cmdDnfUpdates runs (python3 -I -B -c,
 // as nobody). It reads only: the rpm database (system repo), the metadata
 // dnf already downloaded (/var/cache/dnf/<repo>-<hash>/repodata: repomd.xml,
 // primary.xml.gz, updateinfo.xml.gz, modules.yaml.*) of the repos enabled in

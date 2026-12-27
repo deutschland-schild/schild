@@ -330,9 +330,9 @@ func mustValid(t *testing.T, fs []hc.Finding) {
 	t.Helper()
 	r := &hc.Report{Schema: hc.SchemaReport, ReportID: msg.NewID(),
 		Host:     hc.Host{Hostname: "logs-test", Role: hc.RoleGateway, OS: hc.OS{ID: "debian", VersionID: "12", Name: "Debian GNU/Linux 12", Kernel: "6.1.0-26-amd64", Arch: "x86_64"}},
-		Run:      hc.Run{StartedAt: msg.FormatTime(fixtureNow), DurationMS: 1, SchildVersion: "test", EOLTable: Table().Date, AsRoot: true},
+		Run:      hc.Run{StartedAt: msg.FormatTime(fixtureNow), DurationMS: 1, SchildVersion: "test", EOLTable: bundledEOLTable().Date, AsRoot: true},
 		Findings: append([]hc.Finding(nil), fs...)}
-	Normalize(r)
+	normalize(r)
 	if _, err := Marshal(r); err != nil {
 		t.Fatalf("logs findings fail the contract: %v", err)
 	}
@@ -407,7 +407,7 @@ func TestLogsDefaultInstallWithoutRoot(t *testing.T) {
 	fs := runLogs(t, f.env(), Options{})
 	u := mustGet(t, fs, "logs.large_file", "/var/log/private")
 	want(t, u, hc.StatusUnreadable, "info")
-	if u.Unreadable.Reason != ReasonPermission || u.Unreadable.Needs != NeedsRoot {
+	if u.Unreadable.Reason != reasonPermission || u.Unreadable.Needs != needsRoot {
 		t.Errorf("unreadable %+v", u.Unreadable)
 	}
 	for _, x := range fs {
@@ -496,7 +496,7 @@ func TestLogsDockerUnbounded(t *testing.T) {
 		f.denied = []string{"/var/lib/docker/containers"}
 		d := mustGet(t, runLogs(t, f.env(), Options{}), id, "")
 		want(t, d, hc.StatusUnreadable, "info")
-		if d.Unreadable.Needs != NeedsRoot {
+		if d.Unreadable.Needs != needsRoot {
 			t.Errorf("needs %q", d.Unreadable.Needs)
 		}
 	})
@@ -505,7 +505,7 @@ func TestLogsDockerUnbounded(t *testing.T) {
 		f.file("/usr/bin/podman", "")
 		d := mustGet(t, runLogs(t, f.env(), Options{}), id, "")
 		want(t, d, hc.StatusUnreadable, "info")
-		if d.Unreadable.Reason != ReasonNotSupported {
+		if d.Unreadable.Reason != reasonNotSupported {
 			t.Errorf("reason %q", d.Unreadable.Reason)
 		}
 	})
@@ -877,7 +877,7 @@ func TestLogsBoundedWalk(t *testing.T) {
 	}
 	u := mustGet(t, fs, "logs.large_file", "/var/log")
 	want(t, u, hc.StatusUnreadable, "info")
-	if u.Unreadable.Reason != ReasonTimeout || *u.Evidence.Count > int64(logWalkEntries)+1 {
+	if u.Unreadable.Reason != reasonTimeout || *u.Evidence.Count > int64(logWalkEntries)+1 {
 		t.Errorf("%+v %+v", u.Unreadable, u.Evidence)
 	}
 	// The time bound holds on its own as well.
@@ -968,7 +968,7 @@ func TestLogsReadOnly(t *testing.T) {
 		}
 	}
 	// The read-only proof of the whole run: logs adds no command.
-	for _, c := range Commands {
+	for _, c := range commands {
 		for _, a := range c.Argv {
 			if a == "logrotate" || a == "docker" {
 				t.Errorf("%s runs %s", c.ID, a)

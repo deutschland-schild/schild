@@ -112,7 +112,7 @@ func (c *checker) checkJournald() {
 	const jdir = "/var/log/journal"
 	storage, maxUse, found := c.journaldSettings()
 	if !found && !exists(c.env, jdir) && !exists(c.env, "/usr/lib/systemd/systemd-journald") && !exists(c.env, "/lib/systemd/systemd-journald") {
-		c.add(unreadable(id, areaLogs, "Auf diesem Server gibt es kein systemd-Journal.", ReasonNotInstalled, "", hc.Evidence{Source: "journald_conf"}))
+		c.add(unreadable(id, areaLogs, "Auf diesem Server gibt es kein systemd-Journal.", reasonNotInstalled, "", hc.Evidence{Source: "journald_conf"}))
 		return
 	}
 	if storage == "" {
@@ -126,7 +126,7 @@ func (c *checker) checkJournald() {
 	}
 	size, err := c.dirSize(jdir, 2)
 	if err != nil {
-		c.add(unreadable(id, areaLogs, "Die Größe des Journals ließ sich nicht lesen.", readErr(err), NeedsGroupJournal, hc.Evidence{Source: "stat", Path: jdir}))
+		c.add(unreadable(id, areaLogs, "Die Größe des Journals ließ sich nicht lesen.", readErr(err), needsGroupJournal, hc.Evidence{Source: "stat", Path: jdir}))
 		return
 	}
 	ev := hc.Evidence{Source: "journald_conf", Path: jdir, SizeBytes: i64p(size)}

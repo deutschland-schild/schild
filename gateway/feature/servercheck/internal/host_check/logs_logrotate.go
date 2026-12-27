@@ -58,7 +58,7 @@ func (c *checker) checkLogrotateRuns(st *logState) {
 	// logs.logrotate_stale
 	const sid = "logs.logrotate_stale"
 	if !installed || sched == "" {
-		c.add(unreadable(sid, areaLogs, "Wann logrotate zuletzt lief, lässt sich nur prüfen, wenn es regelmäßig läuft.", ReasonNotConfigured, "", hc.Evidence{Source: "logrotate_status"}))
+		c.add(unreadable(sid, areaLogs, "Wann logrotate zuletzt lief, lässt sich nur prüfen, wenn es regelmäßig läuft.", reasonNotConfigured, "", hc.Evidence{Source: "logrotate_status"}))
 		return
 	}
 	var status string
@@ -70,7 +70,7 @@ func (c *checker) checkLogrotateRuns(st *logState) {
 			break
 		}
 		if errors.Is(err, fs.ErrPermission) {
-			c.add(unreadable(sid, areaLogs, "Wann logrotate zuletzt lief, ließ sich nicht lesen.", ReasonPermission, NeedsRoot, hc.Evidence{Source: "logrotate_status", Path: p}))
+			c.add(unreadable(sid, areaLogs, "Wann logrotate zuletzt lief, ließ sich nicht lesen.", reasonPermission, needsRoot, hc.Evidence{Source: "logrotate_status", Path: p}))
 			return
 		}
 	}
@@ -121,7 +121,7 @@ func (cc *configCollector) add(f hc.Finding) {
 func (c *checker) checkLogrotateConfig(st *logState) {
 	const id = "logs.logrotate_config"
 	if st.conf.dirErr != "" {
-		c.add(unreadable(id, areaLogs, "Die Regeln in /etc/logrotate.d ließen sich nicht lesen.", st.conf.dirErr, NeedsRoot, hc.Evidence{Source: "logrotate_conf", Path: logrotateDir}))
+		c.add(unreadable(id, areaLogs, "Die Regeln in /etc/logrotate.d ließen sich nicht lesen.", st.conf.dirErr, needsRoot, hc.Evidence{Source: "logrotate_conf", Path: logrotateDir}))
 		return
 	}
 	cc := &configCollector{c: c, seen: map[string]bool{}}
@@ -178,7 +178,7 @@ func (c *checker) checkCaddyOutputs(st *logState, cc *configCollector) {
 	b, err := c.env.ReadFile(p, 1<<20)
 	switch {
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
-		f := unreadable(id, areaLogs, "Das Caddyfile von schild ließ sich nicht lesen.", readErr(err), NeedsRoot, hc.Evidence{Source: "caddyfile", Path: evPath(p)})
+		f := unreadable(id, areaLogs, "Das Caddyfile von schild ließ sich nicht lesen.", readErr(err), needsRoot, hc.Evidence{Source: "caddyfile", Path: evPath(p)})
 		f.Subject = p
 		cc.add(f)
 	case err == nil:
@@ -395,13 +395,13 @@ func (c *checker) reportLargeFileErrors(st *logState, id string) {
 		if i >= maxDeniedResults || !subjectRe.MatchString(d) {
 			break
 		}
-		f := unreadable(id, areaLogs, "Ein Teil von /var/log ist nur für root lesbar.", ReasonPermission, NeedsRoot, hc.Evidence{Source: "stat", Path: evPath(d)})
+		f := unreadable(id, areaLogs, "Ein Teil von /var/log ist nur für root lesbar.", reasonPermission, needsRoot, hc.Evidence{Source: "stat", Path: evPath(d)})
 		f.Title = "Logverzeichnis nicht lesbar"
 		f.Subject = d
 		c.add(f)
 	}
 	if st.walk.truncated {
-		f := unreadable(id, areaLogs, "/var/log hat mehr Einträge, als die Prüfung in der vorgesehenen Zeit ansieht.", ReasonTimeout, "", hc.Evidence{Source: "stat", Path: "/var/log", Count: i64p(int64(st.walk.entries))})
+		f := unreadable(id, areaLogs, "/var/log hat mehr Einträge, als die Prüfung in der vorgesehenen Zeit ansieht.", reasonTimeout, "", hc.Evidence{Source: "stat", Path: "/var/log", Count: i64p(int64(st.walk.entries))})
 		f.Subject = "/var/log"
 		c.add(f)
 	}

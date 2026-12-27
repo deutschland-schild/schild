@@ -13,8 +13,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
 
-// Listener is one listening TCP socket.
-type Listener struct {
+// listener is one listening TCP socket.
+type listener struct {
 	Addr    string // "0.0.0.0", "::", "*", "203.0.113.5"
 	Port    int
 	Process string
@@ -22,9 +22,9 @@ type Listener struct {
 
 var ssProcRe = regexp.MustCompile(`users:\(\("([^"]+)"`)
 
-// ParseSS parses `ss -tlnp` (with or without header).
-func ParseSS(b []byte) []Listener {
-	var out []Listener
+// parseSS parses `ss -tlnp` (with or without header).
+func parseSS(b []byte) []listener {
+	var out []listener
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
@@ -45,7 +45,7 @@ func ParseSS(b []byte) []Listener {
 		if j := strings.IndexByte(addr, '%'); j >= 0 {
 			addr = addr[:j]
 		}
-		l := Listener{Addr: addr, Port: port}
+		l := listener{Addr: addr, Port: port}
 		if m := ssProcRe.FindStringSubmatch(strings.Join(f[5:], " ")); m != nil {
 			l.Process = m[1]
 		}
@@ -54,9 +54,9 @@ func ParseSS(b []byte) []Listener {
 	return out
 }
 
-// ParseProcNetTCP parses /proc/net/tcp or /proc/net/tcp6 (state 0A = LISTEN).
-func ParseProcNetTCP(b []byte, v6 bool) []Listener {
-	var out []Listener
+// parseProcNetTCP parses /proc/net/tcp or /proc/net/tcp6 (state 0A = LISTEN).
+func parseProcNetTCP(b []byte, v6 bool) []listener {
+	var out []listener
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
 	for sc.Scan() {
@@ -81,7 +81,7 @@ func ParseProcNetTCP(b []byte, v6 bool) []Listener {
 			raw[w], raw[w+1], raw[w+2], raw[w+3] = raw[w+3], raw[w+2], raw[w+1], raw[w]
 		}
 		a, _ := netip.AddrFromSlice(raw)
-		out = append(out, Listener{Addr: a.Unmap().String(), Port: int(port)})
+		out = append(out, listener{Addr: a.Unmap().String(), Port: int(port)})
 	}
 	return out
 }
@@ -133,12 +133,12 @@ var knownPorts = map[int]portClass{
 
 var processRe = regexp.MustCompile(`^[A-Za-z0-9._+-]{1,64}$`)
 
-func (c *checker) listeners() ([]Listener, string, error) {
-	res, err := c.env.Run(c.ctx, CmdSS)
+func (c *checker) listeners() ([]listener, string, error) {
+	res, err := c.env.Run(c.ctx, cmdSS)
 	if err == nil && res.Exit == 0 {
-		return ParseSS(res.Stdout), "ss", nil
+		return parseSS(res.Stdout), "ss", nil
 	}
-	var out []Listener
+	var out []listener
 	var firstErr error
 	for _, p := range []struct {
 		path string
@@ -151,7 +151,7 @@ func (c *checker) listeners() ([]Listener, string, error) {
 			}
 			continue
 		}
-		out = append(out, ParseProcNetTCP(b, p.v6)...)
+		out = append(out, parseProcNetTCP(b, p.v6)...)
 	}
 	if out == nil && firstErr != nil {
 		return nil, "proc_net", firstErr
@@ -195,8 +195,8 @@ func (c *checker) checkPorts() {
 // bestListener keeps one entry per port: the most exposed address wins, and a
 // missing process name of the winner is filled from the other listeners of
 // the same port.
-func bestListener(ls []Listener) map[int]Listener {
-	best := map[int]Listener{}
+func bestListener(ls []listener) map[int]listener {
+	best := map[int]listener{}
 	for _, l := range ls {
 		if exposure(l.Addr) == exposeLoopback {
 			continue
@@ -218,7 +218,7 @@ func bestListener(ls []Listener) map[int]Listener {
 	return best
 }
 
-func sortedPorts(best map[int]Listener) []int {
+func sortedPorts(best map[int]listener) []int {
 	ports := make([]int, 0, len(best))
 	for p := range best {
 		ports = append(ports, p)
@@ -229,7 +229,7 @@ func sortedPorts(best map[int]Listener) []int {
 
 // reportPort classifies one listening port and emits its result, bumping the
 // counter of the category it belongs to.
-func (c *checker) reportPort(area, src string, p int, l Listener, counts *portCounts) {
+func (c *checker) reportPort(area, src string, p int, l listener, counts *portCounts) {
 	r := portFacts{p: p, l: l, cl: c.classifyPort(p, l), ex: exposure(l.Addr)}
 	r.subject = "tcp/" + strconv.Itoa(p)
 	r.ev = portEvidence(src, p, l)
@@ -245,7 +245,7 @@ func (c *checker) reportPort(area, src string, p int, l Listener, counts *portCo
 // once per listener so the builders keep short parameter lists.
 type portFacts struct {
 	p       int
-	l       Listener
+	l       listener
 	cl      portClass
 	ex      int
 	subject string
@@ -255,7 +255,7 @@ type portFacts struct {
 	fix     string
 }
 
-func (c *checker) classifyPort(p int, l Listener) portClass {
+func (c *checker) classifyPort(p int, l listener) portClass {
 	cl, known := knownPorts[p]
 	switch {
 	case l.Process == "dockerd" && p != 2376:
@@ -270,7 +270,7 @@ func (c *checker) classifyPort(p int, l Listener) portClass {
 	return cl
 }
 
-func portEvidence(src string, p int, l Listener) hc.Evidence {
+func portEvidence(src string, p int, l listener) hc.Evidence {
 	ev := hc.Evidence{Source: src, Port: p, Protocol: "tcp", Address: evAddr(l.Addr)}
 	if processRe.MatchString(l.Process) {
 		ev.Process = l.Process

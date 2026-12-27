@@ -17,17 +17,17 @@ import (
 
 // Unreadable reasons and needs (host-report.schema.json).
 const (
-	ReasonPermission    = "permission_denied"
-	ReasonNotInstalled  = "not_installed"
-	ReasonNotSupported  = "not_supported"
-	ReasonNotConfigured = "not_configured"
-	ReasonTimeout       = "timeout"
-	ReasonParse         = "parse_error"
+	reasonPermission    = "permission_denied"
+	reasonNotInstalled  = "not_installed"
+	reasonNotSupported  = "not_supported"
+	reasonNotConfigured = "not_configured"
+	reasonTimeout       = "timeout"
+	reasonParse         = "parse_error"
 
-	NeedsRoot         = "root"
-	NeedsNetAdmin     = "CAP_NET_ADMIN"
-	NeedsGroupAdm     = "group:adm"
-	NeedsGroupJournal = "group:systemd-journal"
+	needsRoot         = "root"
+	needsNetAdmin     = "CAP_NET_ADMIN"
+	needsGroupAdm     = "group:adm"
+	needsGroupJournal = "group:systemd-journal"
 )
 
 // Options of one check run.
@@ -40,7 +40,7 @@ type Options struct {
 	// Nextcloud). Nothing outside them is searched.
 	Apps []string
 	// CertGlobs are certificate files of the sites (gateway only). Default
-	// DefaultCertGlobs.
+	// defaultCertGlobs.
 	CertGlobs []string
 	// Previous is the newest kept report of this host (logs.large_file
 	// growth per day); nil on the first run.
@@ -50,8 +50,8 @@ type Options struct {
 	Caddyfile string
 }
 
-// DefaultCertGlobs are the usual certificate stores of the front proxy.
-var DefaultCertGlobs = []string{
+// defaultCertGlobs are the usual certificate stores of the front proxy.
+var defaultCertGlobs = []string{
 	"/etc/letsencrypt/live/*/cert.pem",
 	"/var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt",
 	"/var/lib/schild/caddy/certificates/*/*/*.crt",
@@ -106,21 +106,21 @@ func unreadable(id, area, what, reason, needs string, ev hc.Evidence) hc.Finding
 func reasonText(reason, needs string) string {
 	s := ""
 	switch reason {
-	case ReasonPermission:
+	case reasonPermission:
 		s = "Dem Prüfprogramm fehlen die Rechte, das zu lesen."
-	case ReasonNotInstalled:
+	case reasonNotInstalled:
 		s = "Das nötige Programm oder die Datei gibt es auf diesem Server nicht."
-	case ReasonNotSupported:
+	case reasonNotSupported:
 		s = "Auf diesem System kann die Prüfung das nicht lesen."
-	case ReasonNotConfigured:
+	case reasonNotConfigured:
 		s = "Dafür ist nichts eingerichtet."
-	case ReasonTimeout:
+	case reasonTimeout:
 		s = "Das Lesen hat zu lange gedauert und wurde abgebrochen."
-	case ReasonParse:
+	case reasonParse:
 		s = "Die Ausgabe hatte ein unerwartetes Format."
 	}
 	switch {
-	case needs == NeedsRoot:
+	case needs == needsRoot:
 		s += " Mit Root-Rechten (zum Beispiel über den systemd-Timer) klappt es."
 	case strings.HasPrefix(needs, "CAP_"):
 		s += " Es braucht die Capability " + needs + "."
@@ -195,15 +195,15 @@ func Run(ctx context.Context, env Env, opts Options) *hc.Report {
 	r := &hc.Report{
 		Schema: hc.SchemaReport, ReportID: msg.NewID(), Host: host,
 		Run: hc.Run{StartedAt: msg.FormatTime(start), DurationMS: time.Since(t0).Milliseconds(), SchildVersion: version,
-			EOLTable: Table().Date, AsRoot: env.IsRoot()},
+			EOLTable: bundledEOLTable().Date, AsRoot: env.IsRoot()},
 		Findings: c.findings, Inventory: c.inv,
 	}
-	Normalize(r)
+	normalize(r)
 	return r
 }
 
-// Normalize sorts and caps a report to the contract limits.
-func Normalize(r *hc.Report) {
+// normalize sorts and caps a report to the contract limits.
+func normalize(r *hc.Report) {
 	area := func(a string) int { return slices.Index(hc.Areas, a) }
 	sort.SliceStable(r.Findings, func(i, j int) bool { return area(r.Findings[i].Area) < area(r.Findings[j].Area) })
 	if len(r.Findings) > hc.MaxFindings {

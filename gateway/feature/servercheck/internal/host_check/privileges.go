@@ -7,18 +7,18 @@ import (
 	"text/tabwriter"
 )
 
-// Privilege documents what one check reads and the minimal rights it needs
+// privilege documents what one check reads and the minimal rights it needs
 // (host-check.md section 4). Without them the check reports "unreadable".
-type Privilege struct {
+type privilege struct {
 	Check   string
 	Reads   string
 	Without string // what works without extra rights
 	Needs   string // group or capability for the rest
 }
 
-// Privileges is the table printed by `schild check --privileges` and
+// privileges is the table printed by `schild check --privileges` and
 // documented in gateway/README.md.
-var Privileges = []Privilege{
+var privileges = []privilege{
 	{"distribution.eol, kernel_outdated", "/etc/os-release, uname -r/-m, /boot/vmlinuz-*", "everything", "root only where /boot is 0700 (Alma/Rocky hardening)"},
 	{"updates.* (apt)", "apt list --upgradable (cache only), apt-get -s, /etc/apt/apt.conf.d, /var/run/reboot-required", "everything", "-"},
 	{"updates.* (dnf)", "dnf's metadata cache (/var/cache/dnf) and the rpm database via a fixed hawkey script as nobody (dnf, yum and needs-restarting are never run: they write logs and caches); rpm install times and /proc/stat btime for the reboot rule; timer links", "everything", "as root: CAP_SETUID and CAP_SETGID to drop to nobody (else not run, \"nicht lesbar\"); yum hosts (RHEL 7 family): pending updates not readable without writes"},
@@ -35,14 +35,14 @@ var Privileges = []Privilege{
 func PrintPrivileges(w io.Writer) {
 	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(tw, "CHECK\tREADS\tWITHOUT EXTRA RIGHTS\tNEEDS FOR THE REST")
-	for _, p := range Privileges {
+	for _, p := range privileges {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", p.Check, p.Reads, p.Without, p.Needs)
 	}
 	_ = tw.Flush()
 	fmt.Fprintln(w, "\nCommands the check may run (fixed argv, nothing else; [nobody]: run as uid/gid 65534 when the check runs as root):")
-	for _, c := range Commands {
+	for _, c := range commands {
 		argv := c.Argv
-		if c.ID == CmdDnfUpdates.ID || c.ID == CmdDnfUpdatesPlatform.ID {
+		if c.ID == cmdDnfUpdates.ID || c.ID == cmdDnfUpdatesPlatform.ID {
 			argv = append(append([]string{}, argv[:len(argv)-1]...), "<fixed hawkey script, see dnfscript.go>")
 		}
 		line := "  " + strings.Join(argv, " ")

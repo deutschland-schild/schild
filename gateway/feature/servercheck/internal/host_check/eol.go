@@ -13,12 +13,12 @@ import (
 //go:embed eol.json
 var eolJSON []byte
 
-// EOLTable is the parsed eol.json.
-type EOLTable struct {
+// eolTable is the parsed eol.json.
+type eolTable struct {
 	Date     string     `json:"date"`
 	Source   string     `json:"source"`
 	OS       []OSEOL    `json:"os"`
-	Software []CycleEOL `json:"software"`
+	Software []cycleEOL `json:"software"`
 }
 
 // OSEOL is one distribution release.
@@ -32,8 +32,8 @@ type OSEOL struct {
 	Approx       bool   `json:"approx,omitempty"`
 }
 
-// CycleEOL is one release cycle of a runtime, database or app.
-type CycleEOL struct {
+// cycleEOL is one release cycle of a runtime, database or app.
+type cycleEOL struct {
 	Name   string `json:"name"`
 	Cycle  string `json:"cycle"`
 	EOL    string `json:"eol"`
@@ -42,13 +42,13 @@ type CycleEOL struct {
 
 var (
 	tableOnce sync.Once
-	table     *EOLTable
+	table     *eolTable
 )
 
-// Table returns the bundled EOL table.
-func Table() *EOLTable {
+// bundledEOLTable returns the bundled EOL table.
+func bundledEOLTable() *eolTable {
 	tableOnce.Do(func() {
-		table = &EOLTable{}
+		table = &eolTable{}
 		if err := json.Unmarshal(eolJSON, table); err != nil {
 			panic("hostcheck: eol.json: " + err.Error())
 		}
@@ -61,7 +61,7 @@ var rhelLike = map[string]bool{"rhel": true, "rocky": true, "almalinux": true, "
 
 // LookupOS finds the release of a distribution. RHEL-like systems match by
 // major version, Alpine by major.minor, others exactly.
-func (t *EOLTable) LookupOS(id, versionID, prettyName string) *OSEOL {
+func (t *eolTable) LookupOS(id, versionID, prettyName string) *OSEOL {
 	v := versionID
 	if rhelLike[id] {
 		v, _, _ = strings.Cut(versionID, ".")
@@ -84,7 +84,7 @@ func (t *EOLTable) LookupOS(id, versionID, prettyName string) *OSEOL {
 }
 
 // LookupCycle finds the EOL date of name at cycle ("" when unknown).
-func (t *EOLTable) LookupCycle(name, cycle string) string {
+func (t *eolTable) LookupCycle(name, cycle string) string {
 	for _, c := range t.Software {
 		if c.Name == name && c.Cycle == cycle {
 			return c.EOL

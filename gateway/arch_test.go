@@ -202,7 +202,7 @@ func featureOf(pkg string) string {
 // the rules in this file, the strict budget in quality_test.go and the list of
 // what schild-agent must not link.
 func TestNamedPackagesExist(t *testing.T) {
-	named := slices.Concat([]string{contractsPackage, requestPathPackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, exportsMoreThanNeeded, publicCorePackages, slices.Collect(maps.Keys(corePackagesStillOpen)), librariesOfFeatures)
+	named := slices.Concat([]string{contractsPackage, requestPathPackage, corePackage, storePackage, auditLogPackage}, featurePackages, hotPathPackages, notHotPath, managementPackages, contractPackages, modulePackages, notYetModules, publicCorePackages, slices.Collect(maps.Keys(corePackagesStillOpen)), librariesOfFeatures)
 	agent, err := parser.ParseFile(token.NewFileSet(), "cmd/schild-agent/main_test.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)

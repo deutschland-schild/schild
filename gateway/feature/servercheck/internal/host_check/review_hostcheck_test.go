@@ -26,7 +26,7 @@ import (
 // refreshes indexes, installs, or runs without its read-only flag.
 func TestReviewCommandListIsReadOnly(t *testing.T) {
 	bad := []string{"update", "makecache", "install", "remove", "upgrade", "reinstall", "clean", "autoremove", "--refresh", "-y", "--assumeyes", "rebuilddb", "--initdb", "reload", "restart", "flush", "-F", "-X", "add", "delete"}
-	for _, c := range Commands {
+	for _, c := range commands {
 		args := c.Argv[1:]
 		for _, a := range args {
 			if slices.Contains(bad, a) {
@@ -50,7 +50,7 @@ func TestReviewCommandListIsReadOnly(t *testing.T) {
 	}
 	// The env refuses everything else, also a listed id with other argv.
 	env := OSEnv{}
-	if _, err := env.Run(context.Background(), Command{ID: "apt-list-upgradable", Argv: []string{"apt", "update"}}); err != ErrRefused {
+	if _, err := env.Run(context.Background(), Command{ID: "apt-list-upgradable", Argv: []string{"apt", "update"}}); err != errRefused {
 		t.Fatalf("listed id with other argv: %v", err)
 	}
 }
@@ -62,8 +62,8 @@ func TestReviewCommandListIsReadOnly(t *testing.T) {
 // filter does not know). Repro on a real system:
 // adversaries/host-check/readonly/readonly-distros.sh (debian-java image).
 func TestReviewJavaLeavesNoPerfData(t *testing.T) {
-	if !slices.Contains(CmdJavaVersion.Argv, "-XX:-UsePerfData") {
-		t.Fatalf("java runs as %v: without -XX:-UsePerfData the JVM creates /tmp/hsperfdata_<user>/", CmdJavaVersion.Argv)
+	if !slices.Contains(cmdJavaVersion.Argv, "-XX:-UsePerfData") {
+		t.Fatalf("java runs as %v: without -XX:-UsePerfData the JVM creates /tmp/hsperfdata_<user>/", cmdJavaVersion.Argv)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestReviewJavaLeavesNoPerfData(t *testing.T) {
 // every write it would otherwise attempt. Repro of the original defect and
 // proof of the fix on Rocky 9: adversaries/host-check/readonly/readonly-distros.sh.
 func TestReviewDnfWritesLogsAndCaches(t *testing.T) {
-	for _, c := range Commands {
+	for _, c := range commands {
 		switch path.Base(c.Argv[0]) {
 		case "dnf", "dnf5", "yum", "microdnf", "needs-restarting", "dnf-3", "yum-config-manager", "repoquery":
 			t.Errorf("%s runs %s, which writes logs and caches", c.ID, c.Argv[0])
@@ -143,7 +143,7 @@ func TestReviewCanariesNeverInReport(t *testing.T) {
 
 	env := &FixtureEnv{Dir: dir, Time: time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)}
 	r := Run(context.Background(), env, Options{Role: "gateway", SchildVersion: "review", Apps: []string{"/var/www/shop", "/var/www/laravel"},
-		CertGlobs: append([]string{"/etc/haproxy/certs/*.pem"}, DefaultCertGlobs...)})
+		CertGlobs: append([]string{"/etc/haproxy/certs/*.pem"}, defaultCertGlobs...)})
 	b, err := Marshal(r)
 	if err != nil {
 		t.Fatalf("report fails the contract: %v", err)

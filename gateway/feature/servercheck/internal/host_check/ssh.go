@@ -11,8 +11,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
 
-// SSHSettings are the global settings the check looks at (lower-case keys).
-type SSHSettings map[string]string
+// sshSettings are the global settings the check looks at (lower-case keys).
+type sshSettings map[string]string
 
 var sshKeys = []string{"passwordauthentication", "permitrootlogin", "port", "kbdinteractiveauthentication",
 	"challengeresponseauthentication", "usepam", "authenticationmethods"}
@@ -28,15 +28,15 @@ var sshAliases = map[string]string{"challengeresponseauthentication": "kbdintera
 // challengeresponseauthentication separately, which switched
 // keyboard-interactive on as well. AuthenticationMethods other than "any"
 // is a deliberate setup (e.g. key plus one-time code) and is not judged.
-func (set SSHSettings) passwordViaPAM() bool {
+func (set sshSettings) passwordViaPAM() bool {
 	kbd := set["kbdinteractiveauthentication"] == "yes" || set["challengeresponseauthentication"] == "yes"
 	am := set["authenticationmethods"]
 	return kbd && set["usepam"] == "yes" && (am == "" || am == "any")
 }
 
-// ParseSshdT parses `sshd -T` (lower-case "key value" lines).
-func ParseSshdT(b []byte) SSHSettings {
-	out := SSHSettings{}
+// parseSshdT parses `sshd -T` (lower-case "key value" lines).
+func parseSshdT(b []byte) sshSettings {
+	out := sshSettings{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		k, v, ok := strings.Cut(strings.TrimSpace(sc.Text()), " ")
@@ -61,7 +61,7 @@ func ParseSshdT(b []byte) SSHSettings {
 // file is looked at or stored.
 type sshdConfig struct {
 	env      Env
-	settings SSHSettings
+	settings sshSettings
 	files    int
 	include  bool // the main file includes sshd_config.d
 	stopped  bool
@@ -140,19 +140,19 @@ func (c *checker) checkSSH() {
 		return
 	}
 	src, cfgPath := "sshd_t", ""
-	var set SSHSettings
+	var set sshSettings
 	include := false
-	if res, err := c.env.Run(c.ctx, CmdSshdT); err == nil && res.Exit == 0 && len(res.Stdout) > 0 {
-		set = ParseSshdT(res.Stdout)
+	if res, err := c.env.Run(c.ctx, cmdSshdT); err == nil && res.Exit == 0 && len(res.Stdout) > 0 {
+		set = parseSshdT(res.Stdout)
 	}
-	p := &sshdConfig{env: c.env, settings: SSHSettings{}}
+	p := &sshdConfig{env: c.env, settings: sshSettings{}}
 	perr := p.parse("/etc/ssh/sshd_config", 0)
 	include = p.include
 	if set == nil {
 		if perr != nil {
 			reason, needs := readErr(perr), ""
-			if reason == ReasonPermission {
-				needs = NeedsRoot
+			if reason == reasonPermission {
+				needs = needsRoot
 			}
 			for _, id := range []string{"ssh.password_authentication", "ssh.permit_root_login", "ssh.port"} {
 				c.add(unreadable(id, area, "Die SSH-Einstellungen ließen sich nicht lesen.", reason, needs, hc.Evidence{Source: "sshd_config", Path: "/etc/ssh/sshd_config"}))
@@ -226,10 +226,10 @@ func (c *checker) checkSSH() {
 	c.checkFailedLogins(pwOn)
 }
 
-// CountFailedSSH counts failed SSH logins in journal or auth.log lines since
+// countFailedSSH counts failed SSH logins in journal or auth.log lines since
 // `since`. Each attempt counts once: "Invalid user" lines, and "Failed ..."
 // lines for existing users.
-func CountFailedSSH(b []byte, since, now time.Time) int64 {
+func countFailedSSH(b []byte, since, now time.Time) int64 {
 	var n int64
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -284,28 +284,28 @@ func (c *checker) checkFailedLogins(pwOn bool) {
 	since := now.Add(-24 * time.Hour)
 	var count int64 = -1
 	src, p := "journal", ""
-	needs := NeedsGroupJournal
-	res, err := c.env.Run(c.ctx, CmdJournalSSHD)
+	needs := needsGroupJournal
+	res, err := c.env.Run(c.ctx, cmdJournalSSHD)
 	if err == nil && res.Exit == 0 && !bytes.Contains(res.Stderr, []byte("not seeing messages")) && !bytes.Contains(res.Stderr, []byte("insufficient permissions")) {
-		count = CountFailedSSH(res.Stdout, since, now)
+		count = countFailedSSH(res.Stdout, since, now)
 	} else {
 		for _, f := range []string{"/var/log/auth.log", "/var/log/secure"} {
 			b, ferr := readTail(c.env, f, authLogMax)
 			if ferr != nil {
-				if readErr(ferr) == ReasonPermission {
-					needs = NeedsGroupAdm
+				if readErr(ferr) == reasonPermission {
+					needs = needsGroupAdm
 					if f == "/var/log/secure" {
-						needs = NeedsRoot
+						needs = needsRoot
 					}
 				}
 				continue
 			}
-			count, src, p = CountFailedSSH(b, since, now), "auth_log", f
+			count, src, p = countFailedSSH(b, since, now), "auth_log", f
 			break
 		}
 	}
 	if count < 0 {
-		c.add(unreadable(id, area, "Fehlgeschlagene SSH-Anmeldungen ließen sich nicht zählen.", ReasonPermission, needs, hc.Evidence{Source: "journal", WindowHours: 24}))
+		c.add(unreadable(id, area, "Fehlgeschlagene SSH-Anmeldungen ließen sich nicht zählen.", reasonPermission, needs, hc.Evidence{Source: "journal", WindowHours: 24}))
 		return
 	}
 	ev := hc.Evidence{Source: src, Path: p, Count: i64p(count), WindowHours: 24}

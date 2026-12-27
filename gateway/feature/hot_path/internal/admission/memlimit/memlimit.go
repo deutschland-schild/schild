@@ -19,38 +19,38 @@ import (
 	"github.com/deutschland-schild/schild/contract/bodylimit"
 )
 
-// Share of the container or machine memory used as the Go memory limit.
-const Share = 0.8
+// share of the container or machine memory used as the Go memory limit.
+const share = 0.8
 
-// Headroom is the memory always left between the Go memory limit and the
+// headroom is the memory always left between the Go memory limit and the
 // container or machine memory (ADR-0003: the heap sits at the Go limit after
 // a flood, and 20 % of 1 GiB left only about 0.2 GiB for stacks, Caddy
 // buffers and the rest of the process).
-const Headroom = 256 << 20
+const headroom = 256 << 20
 
-// FloorShare is the lowest share of a tiny limit used as the Go limit:
+// floorShare is the lowest share of a tiny limit used as the Go limit:
 // below about 512 MiB the headroom would leave too little for the heap.
-const FloorShare = 0.5
+const floorShare = 0.5
 
 // Rules that set the limit (logged).
 const (
-	RuleShare    = "share"    // Share of the total
-	RuleHeadroom = "headroom" // total minus Headroom (smaller than Share)
-	RuleFloor    = "floor"    // FloorShare of a tiny total
+	ruleShare    = "share"    // share of the total
+	ruleHeadroom = "headroom" // total minus headroom (smaller than share)
+	ruleFloor    = "floor"    // floorShare of a tiny total
 )
 
-// Of returns the Go memory limit for total bytes of container or machine
-// memory: min(Share * total, total - Headroom), at least FloorShare * total.
-func Of(total int64) (int64, string) {
-	share := int64(float64(total) * Share)
-	floor := int64(float64(total) * FloorShare)
-	switch head := total - Headroom; {
-	case share <= head:
-		return share, RuleShare
+// of returns the Go memory limit for total bytes of container or machine
+// memory: min(share * total, total - headroom), at least floorShare * total.
+func of(total int64) (int64, string) {
+	usual := int64(float64(total) * share)
+	floor := int64(float64(total) * floorShare)
+	switch head := total - headroom; {
+	case usual <= head:
+		return usual, ruleShare
 	case head >= floor:
-		return head, RuleHeadroom
+		return head, ruleHeadroom
 	default:
-		return floor, RuleFloor
+		return floor, ruleFloor
 	}
 }
 
@@ -58,7 +58,7 @@ func Of(total int64) (int64, string) {
 const (
 	SourceEnv    = "GOMEMLIMIT" // set by the operator, applied by the Go runtime
 	SourceCgroup = "cgroup"     // the container's cgroup memory limit
-	SourceRAM    = "ram"        // the machine's memory (no container limit)
+	sourceRAM    = "ram"        // the machine's memory (no container limit)
 	SourceNone   = "none"       // nothing readable: no limit
 )
 
@@ -70,8 +70,8 @@ type Result struct {
 	// limit of the cgroup, 0 without one: the kernel kills on that limit, whatever
 	// the operator told the Go runtime (ADR-0003).
 	Total int64
-	// Rule is how the limit follows from Total (RuleShare, RuleHeadroom,
-	// RuleFloor; empty for SourceEnv and SourceNone).
+	// Rule is how the limit follows from Total (ruleShare, ruleHeadroom,
+	// ruleFloor; empty for SourceEnv and SourceNone).
 	Rule string
 }
 
@@ -96,15 +96,15 @@ func cgroupLimit(readFile func(string) ([]byte, error)) int64 {
 	return 0
 }
 
-// Derive finds the limit: GOMEMLIMIT wins (the runtime has applied it
+// derive finds the limit: GOMEMLIMIT wins (the runtime has applied it
 // already, current is its value), then the cgroup v2 or v1 memory limit,
 // then MemTotal of /proc/meminfo; Of it.
-func Derive(getenv func(string) string, readFile func(string) ([]byte, error), current int64) Result {
+func derive(getenv func(string) string, readFile func(string) ([]byte, error), current int64) Result {
 	if strings.TrimSpace(getenv("GOMEMLIMIT")) != "" {
 		return Result{Limit: current, Source: SourceEnv, Total: cgroupLimit(readFile)}
 	}
 	share := func(total int64, src string) Result {
-		l, rule := Of(total)
+		l, rule := of(total)
 		return Result{Limit: l, Source: src, Total: total, Rule: rule}
 	}
 	if n := cgroupLimit(readFile); n > 0 {
@@ -116,7 +116,7 @@ func Derive(getenv func(string) string, readFile func(string) ([]byte, error), c
 			f := strings.Fields(sc.Text())
 			if len(f) >= 2 && f[0] == "MemTotal:" {
 				if kb, err := strconv.ParseInt(f[1], 10, 64); err == nil && kb > 0 {
-					return share(kb<<10, SourceRAM)
+					return share(kb<<10, sourceRAM)
 				}
 			}
 		}
@@ -130,8 +130,8 @@ func Apply() Result {
 	if cur == math.MaxInt64 {
 		cur = 0
 	}
-	r := Derive(os.Getenv, os.ReadFile, cur)
-	if r.Source == SourceCgroup || r.Source == SourceRAM {
+	r := derive(os.Getenv, os.ReadFile, cur)
+	if r.Source == SourceCgroup || r.Source == sourceRAM {
 		debug.SetMemoryLimit(r.Limit)
 	}
 	return r
@@ -144,13 +144,13 @@ const memoryStat = "/sys/fs/cgroup/memory.stat"
 // Stat holds the lines of memory.stat the kernel cannot drop at once.
 type Stat = bodylimit.MemoryStat
 
-// WithoutOutside is the Go limit left when the kernel holds outside bytes for
+// withoutOutside is the Go limit left when the kernel holds outside bytes for
 // the container, at least half of limit. The kernel charges socket buffers and
 // dirty pages to the container, and the Go runtime knows nothing of them: full
 // buffers on a thousand connections and the temp files of their bodies took more
 // than the headroom, while the collector saw no reason to run, and the container
 // was killed (ADR-0003).
-func WithoutOutside(limit, outside int64) int64 { return max(limit-outside, limit/2) }
+func withoutOutside(limit, outside int64) int64 { return max(limit-outside, limit/2) }
 
 // readStat reads the lines of Stat from a memory.stat file.
 func readStat(readFile func(string) ([]byte, error)) (Stat, bool) {
@@ -226,7 +226,7 @@ func (f *Follower) Follow() (s Stat, ok bool) {
 		return Stat{}, false
 	}
 	// With GOMEMLIMIT=off the limit is 0 and next stays 0, so nothing moves.
-	if next := WithoutOutside(f.Result.Limit, s.Outside()); next-f.last >= followStep || f.last-next >= followStep {
+	if next := withoutOutside(f.Result.Limit, s.Outside()); next-f.last >= followStep || f.last-next >= followStep {
 		f.set(next)
 		f.last = next
 	}

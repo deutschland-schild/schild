@@ -16,9 +16,9 @@ import (
 	"github.com/deutschland-schild/schild/contract/msg"
 )
 
-// CertInfo is what the TLS check keeps of a certificate: the site name and
+// certInfo is what the TLS check keeps of a certificate: the site name and
 // the expiry. The file content itself is never kept.
-type CertInfo struct {
+type certInfo struct {
 	Site     string
 	NotAfter time.Time
 	Path     string
@@ -26,9 +26,9 @@ type CertInfo struct {
 
 var subjectRe = regexp.MustCompile(`^[A-Za-z0-9._:/@+-]{1,128}$`)
 
-// ParseCert reads the first certificate of a PEM file. Blocks other than
+// parseCert reads the first certificate of a PEM file. Blocks other than
 // CERTIFICATE (a private key in a combined file) are skipped unread.
-func ParseCert(b []byte) (*x509.Certificate, error) {
+func parseCert(b []byte) (*x509.Certificate, error) {
 	for {
 		var blk *pem.Block
 		blk, b = pem.Decode(b)
@@ -57,7 +57,7 @@ func siteOf(c *x509.Certificate) string {
 func (c *checker) certCandidates() ([]string, error) {
 	globs := c.opts.CertGlobs
 	if len(globs) == 0 {
-		globs = DefaultCertGlobs
+		globs = defaultCertGlobs
 	}
 	var out []string
 	var denied error
@@ -89,7 +89,7 @@ func (c *checker) checkTLS() {
 	const id, area = "tls.certificate_expiry", "tls"
 	files, denied := c.certCandidates()
 	now := c.env.Now()
-	best := map[string]CertInfo{}
+	best := map[string]certInfo{}
 	for _, f := range files {
 		b, err := c.env.ReadFile(f, 256<<10)
 		if err != nil {
@@ -98,7 +98,7 @@ func (c *checker) checkTLS() {
 			}
 			continue
 		}
-		cert, err := ParseCert(b)
+		cert, err := parseCert(b)
 		if err != nil {
 			continue
 		}
@@ -108,15 +108,15 @@ func (c *checker) checkTLS() {
 		}
 		// Several files per site (renewals): the newest one counts.
 		if old, ok := best[site]; !ok || cert.NotAfter.After(old.NotAfter) {
-			best[site] = CertInfo{Site: site, NotAfter: cert.NotAfter.UTC(), Path: f}
+			best[site] = certInfo{Site: site, NotAfter: cert.NotAfter.UTC(), Path: f}
 		}
 	}
 	if len(best) == 0 {
 		if denied != nil {
-			c.add(unreadable(id, area, "Die Zertifikate der Websites ließen sich nicht lesen.", ReasonPermission, NeedsRoot, hc.Evidence{Source: "cert_store"}))
+			c.add(unreadable(id, area, "Die Zertifikate der Websites ließen sich nicht lesen.", reasonPermission, needsRoot, hc.Evidence{Source: "cert_store"}))
 			return
 		}
-		c.add(unreadable(id, area, "Es wurden keine Zertifikatsdateien gefunden. Gib die Pfade mit --cert an.", ReasonNotConfigured, "", hc.Evidence{Source: "cert_store"}))
+		c.add(unreadable(id, area, "Es wurden keine Zertifikatsdateien gefunden. Gib die Pfade mit --cert an.", reasonNotConfigured, "", hc.Evidence{Source: "cert_store"}))
 		return
 	}
 	sites := make([]string, 0, len(best))

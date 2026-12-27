@@ -67,7 +67,7 @@ func (g *Gate) Ready() bool { return g.Loaded() && g.mods.Load().Group.InService
 
 // Health paths answered on the proxy port without inspection.
 const (
-	HealthPath = "/.schild/healthz"
+	healthPath = "/.schild/healthz"
 	ReadyPath  = "/.schild/readyz"
 )
 
@@ -108,7 +108,7 @@ func (g *Gate) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		// measurement). On HTTP/2 the server turns the header into a GOAWAY.
 		w.Header().Set("Connection", "close")
 	}
-	if r.URL.Path == HealthPath || r.URL.Path == ReadyPath {
+	if r.URL.Path == healthPath || r.URL.Path == ReadyPath {
 		g.health(w, r)
 		return
 	}

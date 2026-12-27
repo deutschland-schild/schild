@@ -9,8 +9,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
 
-// Ruleset is what the firewall check needs from nft or iptables-save.
-type Ruleset struct {
+// ruleset is what the firewall check needs from nft or iptables-save.
+type ruleset struct {
 	InputPolicy string // accept, drop, reject, unknown ("" when no input chain)
 	InputRules  int    // rules in input chains
 	// InputFilters: an input chain drops or rejects by service (port,
@@ -80,18 +80,18 @@ func sourceBlocklist(line string) bool {
 	return strings.Contains(line, "saddr ") || strings.Contains(line, " -s ") || strings.Contains(line, "--match-set ") && strings.Contains(line, " src")
 }
 
-// ParseNft parses `nft list ruleset` (text), all address families together.
-func ParseNft(b []byte) Ruleset { return parseNft(b, "") }
+// parseNftRuleset parses `nft list ruleset` (text), all address families together.
+func parseNftRuleset(b []byte) ruleset { return parseNft(b, "") }
 
-// ParseNftFamily parses `nft list ruleset` for one address family ("ip" or
+// parseNftFamily parses `nft list ruleset` for one address family ("ip" or
 // "ip6"): its own tables and the inet tables, which filter both. A packet
 // over IPv6 never passes a table of the family ip, so a default deny there
 // says nothing about IPv6.
-func ParseNftFamily(b []byte, family string) Ruleset { return parseNft(b, family) }
+func parseNftFamily(b []byte, family string) ruleset { return parseNft(b, family) }
 
 // nftState is what the parseNft loop keeps while it walks one ruleset.
 type nftState struct {
-	r       Ruleset
+	r       ruleset
 	family  string // "" reads every family, else only family and inet
 	chain   string
 	inInput bool
@@ -100,8 +100,8 @@ type nftState struct {
 
 // parseNft reads `nft list ruleset` line by line. A table line ends the chain
 // it was in, so a chain of the same name in another table starts over.
-func parseNft(b []byte, family string) Ruleset {
-	st := nftState{r: Ruleset{}, family: family}
+func parseNft(b []byte, family string) ruleset {
+	st := nftState{r: ruleset{}, family: family}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
 	for sc.Scan() {
@@ -210,14 +210,14 @@ func strictest(a, b string) string {
 
 var iptPolicyRe = regexp.MustCompile(`^:INPUT\s+(ACCEPT|DROP|REJECT)`)
 
-// iptState is what the ParseIptablesSave loop keeps while it walks the dump.
+// iptState is what the parseIptablesSave loop keeps while it walks the dump.
 type iptState struct {
-	r     Ruleset
+	r     ruleset
 	table string
 }
 
-// ParseIptablesSave parses `iptables-save` output.
-func ParseIptablesSave(b []byte) Ruleset {
+// parseIptablesSave parses `iptables-save` output.
+func parseIptablesSave(b []byte) ruleset {
 	st := iptState{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
@@ -312,7 +312,7 @@ var (
 // firewallRead is what checkFirewall learned about the host's firewall
 // configuration and rulesets before it reports findings.
 type firewallRead struct {
-	rs, rs6   *Ruleset // IPv4 and IPv6 rulesets; nil when unreadable
+	rs, rs6   *ruleset // IPv4 and IPv6 rulesets; nil when unreadable
 	src       string   // nft or iptables
 	rerr      error
 	ufwOn     bool
@@ -322,13 +322,13 @@ type firewallRead struct {
 
 // filtersIncoming reports whether a ruleset filters incoming traffic. One that
 // was not readable (nil) counts as none.
-func (rs *Ruleset) filtersIncoming() bool {
+func (rs *ruleset) filtersIncoming() bool {
 	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputFilters)
 }
 
 // deniesIncoming reports whether a ruleset has a default deny or catch-all
 // drop for incoming traffic; false for one that was not readable (nil).
-func (rs *Ruleset) deniesIncoming() bool {
+func (rs *ruleset) deniesIncoming() bool {
 	return rs != nil && (rs.InputPolicy == "drop" || rs.InputPolicy == "reject" || rs.InputCatchAll)
 }
 
@@ -349,11 +349,11 @@ func (c *checker) readUfwConfig() (ufwOn bool, ufwPolicy string) {
 }
 
 // readRulesets reads the ruleset via nft, falling back to iptables-save.
-func (c *checker) readRulesets() (rs, rs6 *Ruleset, src string, rerr error) {
+func (c *checker) readRulesets() (rs, rs6 *ruleset, src string, rerr error) {
 	var nftEmpty, noIptables bool
-	res, err := c.env.Run(c.ctx, CmdNft)
+	res, err := c.env.Run(c.ctx, cmdNft)
 	if err == nil && res.Exit == 0 && len(bytes.TrimSpace(res.Stdout)) > 0 {
-		r, r6 := ParseNftFamily(res.Stdout, "ip"), ParseNftFamily(res.Stdout, "ip6")
+		r, r6 := parseNftFamily(res.Stdout, "ip"), parseNftFamily(res.Stdout, "ip6")
 		rs, rs6, src = &r, &r6, "nft"
 	} else {
 		rerr = err
@@ -364,7 +364,7 @@ func (c *checker) readRulesets() (rs, rs6 *Ruleset, src string, rerr error) {
 	// that could hold rules nft does not show: the host has no rules. That
 	// is a result ("Keine Firewall auf dem Server aktiv"), not an unreadable ruleset.
 	if rs == nil && nftEmpty && noIptables && c.env.IsRoot() {
-		rs, rs6, src, rerr = &Ruleset{}, &Ruleset{}, "nft", nil
+		rs, rs6, src, rerr = &ruleset{}, &ruleset{}, "nft", nil
 	}
 	return rs, rs6, src, rerr
 }
@@ -372,21 +372,21 @@ func (c *checker) readRulesets() (rs, rs6 *Ruleset, src string, rerr error) {
 // readIptables reads IPv4 and IPv6 rules with iptables-save after nft gave
 // no usable ruleset. It returns the rulesets, the updated error, and
 // whether iptables is not installed.
-func (c *checker) readIptables(rerr error) (rs, rs6 *Ruleset, src string, nextErr error, noIptables bool) {
+func (c *checker) readIptables(rerr error) (rs, rs6 *ruleset, src string, nextErr error, noIptables bool) {
 	nextErr = rerr
-	res2, err2 := c.env.Run(c.ctx, CmdIptablesSave)
+	res2, err2 := c.env.Run(c.ctx, cmdIptablesSave)
 	if err2 == nil && res2.Exit == 0 && len(bytes.TrimSpace(res2.Stdout)) > 0 {
-		r := ParseIptablesSave(res2.Stdout)
+		r := parseIptablesSave(res2.Stdout)
 		rs, src, nextErr = &r, "iptables", nil
 		// iptables-save lists the IPv4 rules only.
-		if res6, err6 := c.env.Run(c.ctx, CmdIp6tablesSave); err6 == nil && res6.Exit == 0 && len(bytes.TrimSpace(res6.Stdout)) > 0 {
-			r6 := ParseIptablesSave(res6.Stdout)
+		if res6, err6 := c.env.Run(c.ctx, cmdIp6tablesSave); err6 == nil && res6.Exit == 0 && len(bytes.TrimSpace(res6.Stdout)) > 0 {
+			r6 := parseIptablesSave(res6.Stdout)
 			rs6 = &r6
 		}
 		return rs, rs6, src, nextErr, false
 	}
-	noIptables = err2 == ErrNotInstalled
-	if rerr == nil || readErr(rerr) == ReasonNotInstalled {
+	noIptables = err2 == errNotInstalled
+	if rerr == nil || readErr(rerr) == reasonNotInstalled {
 		nextErr = err2
 		if err2 == nil {
 			nextErr = errPermissionLike
@@ -439,10 +439,10 @@ func (c *checker) reportFirewallActive(st firewallRead, fixOn string, v6, active
 		ev.Source = how
 	}
 	ev.Enabled = bp(active)
-	needs := NeedsNetAdmin
+	needs := needsNetAdmin
 	switch {
 	case active && how == src && v6 && rs6 == nil:
-		c.add(unreadable("firewall.active", area, "Ob die Firewall auch IPv6 filtert, ließ sich nicht lesen.", ReasonPermission, needs, hc.Evidence{Source: src}))
+		c.add(unreadable("firewall.active", area, "Ob die Firewall auch IPv6 filtert, ließ sich nicht lesen.", reasonPermission, needs, hc.Evidence{Source: src}))
 	case active && how == src && v6 && !active6:
 		c.add(finding("firewall.active", area, "high", "Firewall filtert IPv6 nicht",
 			"Für IPv4 werden eingehende Verbindungen gefiltert, für IPv6 nicht. Der Server hat eine öffentliche IPv6-Adresse: jeder Dienst, der auf ihr lauscht, ist darüber von außen erreichbar, auch wenn die Firewall ihn für IPv4 sperrt. IPv6 braucht eigene Regeln (ip6tables, nft-Tabellen der Familie ip6 oder inet; bei ufw IPV6=yes in /etc/default/ufw).",
@@ -454,7 +454,7 @@ func (c *checker) reportFirewallActive(st firewallRead, fixOn string, v6, active
 			"Auf dem Server selbst werden eingehende Verbindungen nicht gefiltert. Jeder Dienst, der auf einer Netzwerkadresse lauscht, ist dann von außen erreichbar, wenn nicht eine Firewall deines Hosters davor filtert. Die sieht der Check vom Server aus nicht. Hast du eine solche Firewall, kannst du den Befund im Dashboard als akzeptiert markieren. Eine Firewall lässt nur durch, was du freigibst. Gib vor dem Einschalten den SSH-Port frei, sonst sperrst du dich aus.",
 			fixOn, ev))
 	default:
-		c.add(unreadable("firewall.active", area, "Ob eine Firewall filtert, ließ sich nicht lesen (weder ufw noch firewalld eingerichtet, Regeln nicht lesbar).", reasonOr(st.rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
+		c.add(unreadable("firewall.active", area, "Ob eine Firewall filtert, ließ sich nicht lesen (weder ufw noch firewalld eingerichtet, Regeln nicht lesbar).", reasonOr(st.rerr, reasonPermission), needs, hc.Evidence{Source: "nft"}))
 	}
 }
 
@@ -485,11 +485,11 @@ func (c *checker) reportFirewallDefaultIncoming(st firewallRead, fixOn string, v
 	const area = "firewall"
 	policy, psrc := st.inputPolicy()
 	pev := hc.Evidence{Source: psrc, Policy: policy, Expected: sp("drop")}
-	needs := NeedsNetAdmin
+	needs := needsNetAdmin
 	switch policy {
 	case "drop", "reject":
 		if psrc == st.src && v6 && st.rs6 == nil {
-			c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen über IPv6 ließ sich nicht lesen.", ReasonPermission, needs, hc.Evidence{Source: st.src}))
+			c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen über IPv6 ließ sich nicht lesen.", reasonPermission, needs, hc.Evidence{Source: st.src}))
 			return
 		}
 		if psrc == st.src && v6 && !deny6 {
@@ -504,7 +504,7 @@ func (c *checker) reportFirewallDefaultIncoming(st firewallRead, fixOn string, v
 			"Die Grundregel für eingehende Verbindungen lässt alles durch, was keine Regel ausdrücklich sperrt. Üblich ist es umgekehrt: alles abweisen und nur nötige Ports freigeben.",
 			fixOn, pev))
 	default:
-		c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen ließ sich nicht lesen.", reasonOr(st.rerr, ReasonPermission), needs, hc.Evidence{Source: "nft"}))
+		c.add(unreadable("firewall.default_incoming", area, "Die Grundregel für eingehende Verbindungen ließ sich nicht lesen.", reasonOr(st.rerr, reasonPermission), needs, hc.Evidence{Source: "nft"}))
 	}
 }
 
@@ -516,14 +516,14 @@ func (c *checker) reportFirewallDockerBypass(st firewallRead) {
 	if dev.Source == "" {
 		dev.Source = "nft"
 	}
-	needs := NeedsNetAdmin
+	needs := needsNetAdmin
 	switch {
 	case !c.facts.dockerPresent:
 		c.add(ok(bid, area, "Kein Docker gefunden", "Docker ist nicht installiert, es kann also keine Regeln an der Firewall vorbei setzen.", dev))
 	case !st.ufwOn && !st.fwdOn:
 		c.add(ok(bid, area, "Docker ohne ufw oder firewalld", "Docker setzt seine Regeln direkt; ufw oder firewalld, die umgangen werden könnten, sind nicht aktiv. Welche Ports Docker veröffentlicht, steht im Bereich Ports.", dev))
 	case st.rs == nil:
-		c.add(unreadable(bid, area, "Ob Docker-Ports an ufw oder firewalld vorbei offen sind, ließ sich nicht lesen.", reasonOr(st.rerr, ReasonPermission), needs, dev))
+		c.add(unreadable(bid, area, "Ob Docker-Ports an ufw oder firewalld vorbei offen sind, ließ sich nicht lesen.", reasonOr(st.rerr, reasonPermission), needs, dev))
 	case st.rs.DockerUserRules > 0:
 		c.add(ok(bid, area, "Docker-Ports werden zusätzlich gefiltert", "In der Kette DOCKER-USER stehen eigene Regeln, die vor Docker greifen.", dev))
 	default:
@@ -566,7 +566,7 @@ func reasonOr(err error, def string) string {
 	if err == nil || err == errPermissionLike {
 		return def
 	}
-	if r := readErr(err); r != ReasonNotSupported {
+	if r := readErr(err); r != reasonNotSupported {
 		return r
 	}
 	return def

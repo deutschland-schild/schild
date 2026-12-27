@@ -56,9 +56,9 @@ var pkgClasses = []pkgClass{
 	{regexp.MustCompile(`^mongodb-org-server$`), "database", "mongodb", 2},
 }
 
-// ParseDpkgQuery parses dpkg-query output ("name\tversion\tstatus"); only
+// parseDpkgQuery parses dpkg-query output ("name\tversion\tstatus"); only
 // installed packages ("ii") count.
-func ParseDpkgQuery(b []byte) map[string]string {
+func parseDpkgQuery(b []byte) map[string]string {
 	out := map[string]string{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -76,8 +76,8 @@ func ParseDpkgQuery(b []byte) map[string]string {
 	return out
 }
 
-// ParseRpmQA parses rpm -qa output ("name\tepoch:version-release").
-func ParseRpmQA(b []byte) map[string]string {
+// parseRpmQA parses rpm -qa output ("name\tepoch:version-release").
+func parseRpmQA(b []byte) map[string]string {
 	out := map[string]string{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -87,7 +87,7 @@ func ParseRpmQA(b []byte) map[string]string {
 			continue
 		}
 		v = strings.TrimPrefix(strings.TrimSpace(v), "0:")
-		if old, seen := out[name]; !seen || CompareVersions(v, old) > 0 {
+		if old, seen := out[name]; !seen || compareVersions(v, old) > 0 {
 			out[name] = v // kernels: several installed, newest wins
 		}
 	}
@@ -97,10 +97,10 @@ func ParseRpmQA(b []byte) map[string]string {
 func (c *checker) loadPackages() {
 	c.facts.packages = map[string]string{}
 	var all map[string]string
-	if res, err := c.env.Run(c.ctx, CmdDpkgQuery); err == nil && res.Exit == 0 {
-		all, c.facts.pkgSource = ParseDpkgQuery(res.Stdout), "dpkg"
-	} else if res, err := c.env.Run(c.ctx, CmdRpmQA); err == nil && res.Exit == 0 {
-		all, c.facts.pkgSource = ParseRpmQA(res.Stdout), "rpm"
+	if res, err := c.env.Run(c.ctx, cmdDpkgQuery); err == nil && res.Exit == 0 {
+		all, c.facts.pkgSource = parseDpkgQuery(res.Stdout), "dpkg"
+	} else if res, err := c.env.Run(c.ctx, cmdRpmQA); err == nil && res.Exit == 0 {
+		all, c.facts.pkgSource = parseRpmQA(res.Stdout), "rpm"
 	}
 	for n, v := range all {
 		if relevantPackage.MatchString(n) {
@@ -135,10 +135,10 @@ type binaryRuntime struct {
 }
 
 var binaryRuntimes = []binaryRuntime{
-	{CmdNodeVersion, "node", 1, regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)`)},
-	{CmdPHPVersion, "php", 2, regexp.MustCompile(`^PHP ([0-9]+\.[0-9]+\.[0-9]+)`)},
-	{CmdPythonVersion, "python", 2, regexp.MustCompile(`^Python ([0-9]+\.[0-9]+\.[0-9]+)`)},
-	{CmdJavaVersion, "java", 1, regexp.MustCompile(`version "([0-9]+(?:\.[0-9]+)*)`)},
+	{cmdNodeVersion, "node", 1, regexp.MustCompile(`^v?([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{cmdPHPVersion, "php", 2, regexp.MustCompile(`^PHP ([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{cmdPythonVersion, "python", 2, regexp.MustCompile(`^Python ([0-9]+\.[0-9]+\.[0-9]+)`)},
+	{cmdJavaVersion, "java", 1, regexp.MustCompile(`version "([0-9]+(?:\.[0-9]+)*)`)},
 }
 
 func (c *checker) checkSoftware() {
@@ -183,11 +183,11 @@ func (c *checker) addPackageComponents(found map[string]comp, n, v string) {
 		if !cl.re.MatchString(n) {
 			continue
 		}
-		up := Upstream(v)
-		if up == "" || Cycle(up, cl.digits) == "" || (cl.digits > 1 && !strings.Contains(up, ".")) {
+		up := upstream(v)
+		if up == "" || cycle(up, cl.digits) == "" || (cl.digits > 1 && !strings.Contains(up, ".")) {
 			continue // metapackages such as php-common 2:93
 		}
-		if old, ok := found[cl.name]; !ok || CompareVersions(up, old.version) > 0 {
+		if old, ok := found[cl.name]; !ok || compareVersions(up, old.version) > 0 {
 			found[cl.name] = comp{cl.kind, cl.name, up, src, cl.digits}
 		}
 	}
@@ -228,11 +228,11 @@ func (c *checker) runtimeBinaryVersion(b binaryRuntime) string {
 // finding id of the component kind, or "" when the cycle is not in the EOL
 // table and nothing was reported for it.
 func (c *checker) reportComponent(x comp, now time.Time) string {
-	cycle := Cycle(x.version, x.digits)
+	cycle := cycle(x.version, x.digits)
 	if x.name == "java" {
 		cycle = javaMajor(x.version)
 	}
-	eol := Table().LookupCycle(x.name, cycle)
+	eol := bundledEOLTable().LookupCycle(x.name, cycle)
 	item := hc.InventoryItem{Kind: x.kind, Name: x.name, Version: x.version, Source: x.source}
 	if eol != "" {
 		item.EOL = sp(eol)
@@ -316,7 +316,7 @@ func (c *checker) javaReleaseVersion() string {
 }
 
 func javaMajor(v string) string {
-	parts := strings.Split(Upstream(v), ".")
+	parts := strings.Split(upstream(v), ".")
 	if len(parts) >= 2 && parts[0] == "1" {
 		return parts[1] // 1.8.0 -> 8
 	}
@@ -355,8 +355,8 @@ func displayName(n string) string {
 
 // ---------------------------------------------------------------- apps
 
-// App is an application found under a configured path.
-type App struct {
+// app is an application found under a configured path.
+type app struct {
 	Name    string // wordpress, typo3, laravel, nextcloud
 	Version string
 	Path    string
@@ -374,14 +374,14 @@ var (
 	headerMaxRead = int64(8 << 10)
 )
 
-// DetectApp looks for a known application at dir. Only version markers are
+// detectApp looks for a known application at dir. Only version markers are
 // parsed (a version line, a plugin header); nothing else is kept.
-func DetectApp(env Env, dir string) (*App, error) {
+func detectApp(env Env, dir string) (*app, error) {
 	if _, err := env.Stat(dir); err != nil {
 		return nil, err
 	}
 	if b, err := env.ReadFile(path.Join(dir, "wp-includes/version.php"), 64<<10); err == nil {
-		a := &App{Name: "wordpress", Path: dir}
+		a := &app{Name: "wordpress", Path: dir}
 		if m := wpVersionRe.FindSubmatch(b); m != nil {
 			a.Version = cleanVersion(string(m[1]))
 		}
@@ -390,12 +390,12 @@ func DetectApp(env Env, dir string) (*App, error) {
 	}
 	if b, err := env.ReadFile(path.Join(dir, "version.php"), 64<<10); err == nil {
 		if m := ncVersionRe.FindSubmatch(b); m != nil {
-			return &App{Name: "nextcloud", Path: dir, Version: cleanVersion(string(m[1]))}, nil
+			return &app{Name: "nextcloud", Path: dir, Version: cleanVersion(string(m[1]))}, nil
 		}
 	}
 	for _, p := range []string{"typo3/sysext/core/ext_emconf.php", "vendor/typo3/cms-core/ext_emconf.php", "public/typo3/sysext/core/ext_emconf.php"} {
 		if b, err := env.ReadFile(path.Join(dir, p), 64<<10); err == nil {
-			a := &App{Name: "typo3", Path: dir}
+			a := &app{Name: "typo3", Path: dir}
 			if m := typo3VerRe.FindSubmatch(b); m != nil {
 				a.Version = cleanVersion(string(m[1]))
 			}
@@ -412,11 +412,11 @@ func DetectApp(env Env, dir string) (*App, error) {
 		if json.Unmarshal(b, &lock) == nil {
 			for _, p := range lock.Packages {
 				if p.Name == "laravel/framework" {
-					return &App{Name: "laravel", Path: dir, Version: cleanVersion(strings.TrimPrefix(p.Version, "v"))}, nil
+					return &app{Name: "laravel", Path: dir, Version: cleanVersion(strings.TrimPrefix(p.Version, "v"))}, nil
 				}
 			}
 		}
-		return &App{Name: "laravel", Path: dir}, nil
+		return &app{Name: "laravel", Path: dir}, nil
 	}
 	return nil, nil
 }
@@ -480,7 +480,7 @@ func (c *checker) checkApps() {
 		if !valid || !absPathRe.MatchString(dir) {
 			continue
 		}
-		a, err := DetectApp(c.env, dir)
+		a, err := detectApp(c.env, dir)
 		subject := "path:" + dir
 		if len(subject) > 128 {
 			subject = subject[:128]
@@ -488,14 +488,14 @@ func (c *checker) checkApps() {
 		ev := hc.Evidence{Source: "app_path", Path: dir}
 		if err != nil {
 			needs := ""
-			if readErr(err) == ReasonPermission {
-				needs = NeedsRoot
+			if readErr(err) == reasonPermission {
+				needs = needsRoot
 			}
 			c.add(sub(unreadable(id, area, "Der App-Pfad "+dir+" ließ sich nicht lesen.", readErr(err), needs, ev), subject))
 			continue
 		}
 		if a == nil {
-			c.add(sub(unreadable(id, area, "Unter "+dir+" wurde keine bekannte App erkannt (WordPress, TYPO3, Laravel, Nextcloud).", ReasonNotSupported, "", ev), subject))
+			c.add(sub(unreadable(id, area, "Unter "+dir+" wurde keine bekannte App erkannt (WordPress, TYPO3, Laravel, Nextcloud).", reasonNotSupported, "", ev), subject))
 			continue
 		}
 		version := a.Version
@@ -512,7 +512,7 @@ func (c *checker) checkApps() {
 		const digits = 1 // major versions: Nextcloud 28, TYPO3 12, Laravel 11
 		eol := ""
 		if a.Version != "" {
-			eol = Table().LookupCycle(a.Name, Cycle(a.Version, digits))
+			eol = bundledEOLTable().LookupCycle(a.Name, cycle(a.Version, digits))
 		}
 		if eol != "" {
 			ev.Date = eol
@@ -520,9 +520,9 @@ func (c *checker) checkApps() {
 		switch {
 		case eol != "" && past(eol, now):
 			c.add(sub(finding(id, area, "high", label+" "+a.Version+" ohne Sicherheitskorrekturen",
-				label+" "+Cycle(a.Version, digits)+" bekommt seit "+eol+" keine Sicherheitskorrekturen mehr. Plane das Update auf eine gepflegte Hauptversion.", "", ev), subject))
+				label+" "+cycle(a.Version, digits)+" bekommt seit "+eol+" keine Sicherheitskorrekturen mehr. Plane das Update auf eine gepflegte Hauptversion.", "", ev), subject))
 		case a.Version == "":
-			c.add(sub(unreadable(id, area, label+" unter "+dir+" erkannt, aber die Version ließ sich nicht lesen.", ReasonParse, "", ev), subject))
+			c.add(sub(unreadable(id, area, label+" unter "+dir+" erkannt, aber die Version ließ sich nicht lesen.", reasonParse, "", ev), subject))
 		default:
 			expl := label + " " + a.Version + " ist im Inventar erfasst."
 			if a.Name == "wordpress" {

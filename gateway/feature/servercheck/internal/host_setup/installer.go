@@ -34,23 +34,23 @@ import (
 //go:embed units/schild-check.service units/schild-check.timer units/schild-check.path units/schild-host-check.tmpfiles.conf
 var units embed.FS
 
-// Paths on the host. ReportDir and RequestDir are the ones the units, the
+// Paths on the host. reportDir and requestDir are the ones the units, the
 // tmpfiles entry and the container mounts agree on.
 const (
-	ReportDir     = "/var/lib/schild/host-check"
-	RequestDir    = "/run/schild-check"
-	RequestFile   = RequestDir + "/request"
-	UnitDir       = "/etc/systemd/system"
-	TmpfilesPath  = "/etc/tmpfiles.d/schild-host-check.conf"
-	DropInPath    = UnitDir + "/schild.service.d/50-host-check.conf"
-	DefaultBin    = "/usr/local/bin/schild"
-	ContainerGID  = 65532
-	ModeAuto      = "auto"
-	ModeContainer = "container"
-	ModeService   = "service"
+	reportDir     = "/var/lib/schild/host-check"
+	requestDir    = "/run/schild-check"
+	requestFile   = requestDir + "/request"
+	unitDir       = "/etc/systemd/system"
+	tmpfilesPath  = "/etc/tmpfiles.d/schild-host-check.conf"
+	dropInPath    = unitDir + "/schild.service.d/50-host-check.conf"
+	defaultBin    = "/usr/local/bin/schild"
+	containerGID  = 65532
+	modeAuto      = "auto"
+	modeContainer = "container"
+	modeService   = "service"
 )
 
-// unitNames are the files written to UnitDir, in the order they are named.
+// unitNames are the files written to unitDir, in the order they are named.
 var unitNames = []string{"schild-check.service", "schild-check.timer", "schild-check.path"}
 
 // serviceUnitPaths: where a schild.service may be installed (package,
@@ -75,8 +75,8 @@ type Options struct {
 	DryRun    bool // print the files and commands, change nothing
 }
 
-// Installer does the work; the fields are the host as tests replace it.
-type Installer struct {
+// installer does the work; the fields are the host as tests replace it.
+type installer struct {
 	Root    string                                  // prefix of every path ("" on a real host)
 	Self    string                                  // the running binary
 	Version string                                  // for the header of the written files
@@ -99,15 +99,15 @@ type Plan struct {
 	Files   []File
 }
 
-func (in *Installer) path(p string) string { return filepath.Join(in.Root, p) }
+func (in *installer) path(p string) string { return filepath.Join(in.Root, p) }
 
-func (in *Installer) exists(p string) bool {
+func (in *installer) exists(p string) bool {
 	_, err := os.Stat(in.path(p))
 	return err == nil
 }
 
 // groupGID reads the gid of a group from /etc/group.
-func (in *Installer) groupGID(name string) (int, bool) {
+func (in *installer) groupGID(name string) (int, bool) {
 	f, err := os.Open(in.path("/etc/group"))
 	if err != nil {
 		return 0, false
@@ -126,7 +126,7 @@ func (in *Installer) groupGID(name string) (int, bool) {
 }
 
 // Plan resolves mode, group and binary path and renders the files.
-func (in *Installer) Plan(o Options) (*Plan, error) {
+func (in *installer) Plan(o Options) (*Plan, error) {
 	if err := o.validateArgs(); err != nil {
 		return nil, err
 	}
@@ -164,16 +164,16 @@ func (o Options) validateArgs() error {
 // resolveModeAndGID fills in the mode of `auto` and the default group id of
 // the resolved mode. The mode in the error is the one the caller asked for
 // (requested), not the resolved p.Mode.
-func (in *Installer) resolveModeAndGID(p *Plan, requested string) error {
-	if p.Mode == "" || p.Mode == ModeAuto {
+func (in *installer) resolveModeAndGID(p *Plan, requested string) error {
+	if p.Mode == "" || p.Mode == modeAuto {
 		p.Mode = in.detectMode()
 	}
 	switch p.Mode {
-	case ModeContainer:
+	case modeContainer:
 		if p.GID == 0 {
-			p.GID = ContainerGID
+			p.GID = containerGID
 		}
-	case ModeService:
+	case modeService:
 		if p.GID == 0 {
 			gid, ok := in.groupGID("schild")
 			if !ok {
@@ -190,11 +190,11 @@ func (in *Installer) resolveModeAndGID(p *Plan, requested string) error {
 
 // detectMode picks service when a schild.service is installed, else
 // container.
-func (in *Installer) detectMode() string {
-	mode := ModeContainer
+func (in *installer) detectMode() string {
+	mode := modeContainer
 	for _, u := range serviceUnitPaths {
 		if in.exists(u) {
-			mode = ModeService
+			mode = modeService
 		}
 	}
 	return mode
@@ -206,14 +206,14 @@ func (in *Installer) detectMode() string {
 func (p *Plan) resolveBin(self string) {
 	p.Bin = self
 	if d := filepath.Dir(self); d != "/usr/bin" && d != "/usr/local/bin" && d != "/usr/sbin" && d != "/usr/local/sbin" {
-		p.Bin, p.CopyBin = DefaultBin, true
+		p.Bin, p.CopyBin = defaultBin, true
 	}
 }
 
 // renderFiles renders the embedded units, the tmpfiles entry and, for a
 // service install, the drop-in that lets schild.service write the request
 // file.
-func (in *Installer) renderFiles(p *Plan, o Options) ([]File, error) {
+func (in *installer) renderFiles(p *Plan, o Options) ([]File, error) {
 	header := "# Written by `schild check install` (" + in.Version + "); `schild check uninstall` removes it.\n"
 	var files []File
 	for _, n := range unitNames {
@@ -226,7 +226,7 @@ func (in *Installer) renderFiles(p *Plan, o Options) ([]File, error) {
 				return nil, err
 			}
 		}
-		files = append(files, File{Path: UnitDir + "/" + n, Body: append([]byte(header), b...)})
+		files = append(files, File{Path: unitDir + "/" + n, Body: append([]byte(header), b...)})
 	}
 	b, err := units.ReadFile("units/schild-host-check.tmpfiles.conf")
 	if err != nil {
@@ -235,9 +235,9 @@ func (in *Installer) renderFiles(p *Plan, o Options) ([]File, error) {
 	if b, err = renderTmpfiles(b, p.GID); err != nil {
 		return nil, err
 	}
-	files = append(files, File{Path: TmpfilesPath, Body: append([]byte(header), b...)})
-	if p.Mode == ModeService {
-		files = append(files, File{Path: DropInPath, Body: []byte(header + dropIn)})
+	files = append(files, File{Path: tmpfilesPath, Body: append([]byte(header), b...)})
+	if p.Mode == modeService {
+		files = append(files, File{Path: dropInPath, Body: []byte(header + dropIn)})
 	}
 	return files, nil
 }
@@ -245,17 +245,17 @@ func (in *Installer) renderFiles(p *Plan, o Options) ([]File, error) {
 // dropIn lets schild.service (ProtectSystem=strict) write the request file.
 const dropIn = `# "Jetzt prüfen": schild writes the request file, schild-check.path starts the check.
 [Service]
-Environment=SCHILD_HOST_CHECK_TRIGGER=` + RequestFile + `
-ReadWritePaths=-` + RequestDir + `
+Environment=SCHILD_HOST_CHECK_TRIGGER=` + requestFile + `
+ReadWritePaths=-` + requestDir + `
 `
 
 // renderService sets the binary and the check's flags in ExecStart.
 func renderService(b []byte, bin string, apps, certs []string, caddyfile string) ([]byte, error) {
-	const old = "ExecStart=/usr/local/bin/schild check --dir " + ReportDir + "\n"
+	const old = "ExecStart=/usr/local/bin/schild check --dir " + reportDir + "\n"
 	if strings.Count(string(b), old) != 1 {
 		return nil, errors.New("hostsetup: schild-check.service has no known ExecStart line")
 	}
-	line := "ExecStart=" + bin + " check --dir " + ReportDir
+	line := "ExecStart=" + bin + " check --dir " + reportDir
 	for _, a := range apps {
 		line += " --app " + a
 	}
@@ -278,7 +278,7 @@ func renderTmpfiles(b []byte, gid int) ([]byte, error) {
 }
 
 // writeFile writes atomically (temp file, rename).
-func (in *Installer) writeFile(path string, body []byte, mode os.FileMode) error {
+func (in *installer) writeFile(path string, body []byte, mode os.FileMode) error {
 	full := in.path(path)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
@@ -305,13 +305,13 @@ func (in *Installer) writeFile(path string, body []byte, mode os.FileMode) error
 
 // Install writes the files, enables timer and path unit and runs the first
 // check.
-func (in *Installer) Install(o Options) error {
+func (in *installer) Install(o Options) error {
 	p, err := in.Plan(o)
 	if err != nil {
 		return err
 	}
 	cmds := [][]string{
-		{"systemd-tmpfiles", "--create", TmpfilesPath},
+		{"systemd-tmpfiles", "--create", tmpfilesPath},
 		{"systemctl", "daemon-reload"},
 		{"systemctl", "enable", "--now", "schild-check.timer", "schild-check.path"},
 	}
@@ -356,7 +356,7 @@ func (in *Installer) Install(o Options) error {
 	}
 	fmt.Fprintf(in.Out, "enabled:  schild-check.timer (daily), schild-check.path (\"Jetzt prüfen\")\n")
 	if !o.NoStart {
-		fmt.Fprintf(in.Out, "checked:  first report is in %s\n", ReportDir)
+		fmt.Fprintf(in.Out, "checked:  first report is in %s\n", reportDir)
 	}
 	fmt.Fprint(in.Out, p.nextSteps(in.certHints(o)))
 	return nil
@@ -365,7 +365,7 @@ func (in *Installer) Install(o Options) error {
 // certHints: certificate stores of Caddy inside Docker volumes, which the
 // check's default globs do not cover. Only named, never added by itself: a
 // left-over volume of an earlier Caddy would report certificates nobody uses.
-func (in *Installer) certHints(o Options) []string {
+func (in *installer) certHints(o Options) []string {
 	if len(o.Certs) > 0 {
 		return nil
 	}
@@ -380,12 +380,12 @@ func (in *Installer) certHints(o Options) []string {
 func (p *Plan) nextSteps(certs []string) string {
 	var b strings.Builder
 	b.WriteString("\nNext:\n")
-	if p.Mode == ModeContainer {
+	if p.Mode == modeContainer {
 		b.WriteString(`  1. Give the schild container two mounts and one variable (docker run; in a
      compose file under volumes and environment):
-       -v ` + ReportDir + `:` + ReportDir + `:ro
-       -v ` + RequestDir + `:` + RequestDir + `
-       -e SCHILD_HOST_CHECK_TRIGGER=` + RequestFile + `
+       -v ` + reportDir + `:` + reportDir + `:ro
+       -v ` + requestDir + `:` + requestDir + `
+       -e SCHILD_HOST_CHECK_TRIGGER=` + requestFile + `
   2. Start the container again with them. The report is under "Server" in the dashboard.
 
 After an update of the image, copy the binary out again and run "check install" again,
@@ -407,14 +407,14 @@ so the check on the host has the version of the gateway.
 
 // Uninstall disables the units and removes every file Install wrote. The
 // reports and the binary stay.
-func (in *Installer) Uninstall() error {
+func (in *installer) Uninstall() error {
 	// Errors of disable are not fatal: units that were never enabled.
 	_ = in.Run("systemctl", "disable", "--now", "schild-check.timer", "schild-check.path")
 	var paths []string
 	for _, n := range unitNames {
-		paths = append(paths, UnitDir+"/"+n)
+		paths = append(paths, unitDir+"/"+n)
 	}
-	paths = append(paths, TmpfilesPath, DropInPath)
+	paths = append(paths, tmpfilesPath, dropInPath)
 	for _, p := range paths {
 		err := os.Remove(in.path(p))
 		switch {
@@ -424,11 +424,11 @@ func (in *Installer) Uninstall() error {
 			return err
 		}
 	}
-	_ = os.Remove(in.path(filepath.Dir(DropInPath))) // only when empty
+	_ = os.Remove(in.path(filepath.Dir(dropInPath))) // only when empty
 	if err := in.Run("systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)
 	}
-	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Take the block servercheck out of\nthe Caddyfile and the mounts from the container when you no longer want the Server section.\n", ReportDir)
+	fmt.Fprintf(in.Out, "\nKept: the reports in %s and the binary. Take the block servercheck out of\nthe Caddyfile and the mounts from the container when you no longer want the Server section.\n", reportDir)
 	return nil
 }
 
@@ -450,7 +450,7 @@ func Main(sub string, args []string, version string) int {
 	var o Options
 	var apps, certs multiFlag
 	if sub == "install" {
-		fs.StringVar(&o.Mode, "mode", ModeAuto, "who reads the reports: container (schild in Docker, gid 65532), service (schild.service, group schild) or auto (service when a schild.service is installed)")
+		fs.StringVar(&o.Mode, "mode", modeAuto, "who reads the reports: container (schild in Docker, gid 65532), service (schild.service, group schild) or auto (service when a schild.service is installed)")
 		fs.IntVar(&o.GID, "gid", 0, "group id that may read the reports (default: by mode)")
 		fs.Var(&apps, "app", "application path the check inventories (repeatable)")
 		fs.Var(&certs, "cert", "certificate file glob of the sites (repeatable)")
@@ -476,7 +476,7 @@ func Main(sub string, args []string, version string) int {
 	if err != nil {
 		return fail(err)
 	}
-	in := &Installer{Self: self, Version: version, Run: runCommand, Out: os.Stdout}
+	in := &installer{Self: self, Version: version, Run: runCommand, Out: os.Stdout}
 	if !o.DryRun {
 		switch {
 		case runtime.GOOS != "linux":

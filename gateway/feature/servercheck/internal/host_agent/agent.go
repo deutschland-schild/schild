@@ -63,12 +63,12 @@ type State struct {
 	Apps            []string `json:"apps,omitempty"`
 }
 
-// StateFile returns <dir>/agent.json.
-func StateFile(dir string) string { return filepath.Join(dir, "agent.json") }
+// stateFile returns <dir>/agent.json.
+func stateFile(dir string) string { return filepath.Join(dir, "agent.json") }
 
 // LoadState reads agent.json.
 func LoadState(dir string) (*State, error) {
-	b, err := os.ReadFile(StateFile(dir))
+	b, err := os.ReadFile(stateFile(dir))
 	if err != nil {
 		return nil, fmt.Errorf("agent not enrolled (%w); run: schild-agent enrol --gateway URL --pin sha256:... --code CODE --gateway-name NAME", err)
 	}
@@ -81,15 +81,15 @@ func LoadState(dir string) (*State, error) {
 
 func saveState(dir string, s *State) error {
 	b, _ := json.MarshalIndent(s, "", "  ")
-	tmp := StateFile(dir) + ".tmp"
+	tmp := stateFile(dir) + ".tmp"
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o640); err != nil {
 		return err
 	}
-	return os.Rename(tmp, StateFile(dir))
+	return os.Rename(tmp, stateFile(dir))
 }
 
-// Fingerprint is sha256 of the 32 public key bytes ("sha256:<hex>").
-func Fingerprint(pub ed25519.PublicKey) string {
+// fingerprint is sha256 of the 32 public key bytes ("sha256:<hex>").
+func fingerprint(pub ed25519.PublicKey) string {
 	h := sha256.Sum256(pub)
 	return "sha256:" + hex.EncodeToString(h[:])
 }
@@ -102,9 +102,9 @@ var (
 	zeroNonce = strings.Repeat("0", 32)
 )
 
-// AgentKeyHeader carries the agent's key id with every report (a lane hint
+// agentKeyHeader carries the agent's key id with every report (a lane hint
 // for the gateway's limits, never trusted on its own).
-const AgentKeyHeader = "Schild-Agent-Key"
+const agentKeyHeader = "Schild-Agent-Key"
 
 // Client talks to one gateway with a pinned certificate.
 type Client struct {
@@ -112,9 +112,9 @@ type Client struct {
 	HTTP *http.Client
 }
 
-// NewClient returns a client that accepts only the gateway certificate whose
+// newClient returns a client that accepts only the gateway certificate whose
 // DER sha256 equals pin. No proxy, no redirects.
-func NewClient(gatewayURL, pin string) (*Client, error) {
+func newClient(gatewayURL, pin string) (*Client, error) {
 	u, err := url.Parse(gatewayURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return nil, fmt.Errorf("gateway URL must be https://host:port, got %q", gatewayURL)
@@ -159,8 +159,8 @@ func verifiedPinTLSConfig(want []byte) *tls.Config {
 	}
 }
 
-// CertPin returns the pin of a certificate (sha256 of the DER bytes).
-func CertPin(c *x509.Certificate) string {
+// certPin returns the pin of a certificate (sha256 of the DER bytes).
+func certPin(c *x509.Certificate) string {
 	h := sha256.Sum256(c.Raw)
 	return "sha256:" + hex.EncodeToString(h[:])
 }
@@ -180,7 +180,7 @@ func (c *Client) post(ctx context.Context, path string, body []byte, nonce, keyi
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if keyid != "" {
-		req.Header.Set(AgentKeyHeader, keyid)
+		req.Header.Set(agentKeyHeader, keyid)
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -254,12 +254,12 @@ func Enrol(ctx context.Context, o EnrolOptions) (*State, error) {
 	cl := o.Client
 	if cl == nil {
 		var err error
-		if cl, err = NewClient(o.GatewayURL, o.Pin); err != nil {
+		if cl, err = newClient(o.GatewayURL, o.Pin); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := os.Stat(StateFile(o.Dir)); err == nil {
-		return nil, fmt.Errorf("%s exists: this host is already enrolled; remove the directory to enrol again with a new key", StateFile(o.Dir))
+	if _, err := os.Stat(stateFile(o.Dir)); err == nil {
+		return nil, fmt.Errorf("%s exists: this host is already enrolled; remove the directory to enrol again with a new key", stateFile(o.Dir))
 	}
 	if err := os.MkdirAll(o.Dir, 0o750); err != nil {
 		return nil, err
@@ -274,7 +274,7 @@ func Enrol(ctx context.Context, o EnrolOptions) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	fp := Fingerprint(k.Public)
+	fp := fingerprint(k.Public)
 	fmt.Fprintf(o.Out, "agent key %s created in %s (mode 0600, stays on this host)\nfingerprint: %s\ncompare it with the one the dashboard shows before you confirm the agent there.\n", keyid, keyFile, fp)
 	signer, err := keys.LoadSigner(keyid, keyFile)
 	if err != nil {
@@ -354,7 +354,7 @@ func New(dir string, log *slog.Logger) (*Agent, error) {
 		log = slog.Default()
 	}
 	warnKeyMode(log, st.KeyFile)
-	cl, err := NewClient(st.GatewayURL, st.Pin)
+	cl, err := newClient(st.GatewayURL, st.Pin)
 	if err != nil {
 		return nil, err
 	}
@@ -405,14 +405,14 @@ func (a *Agent) Check(ctx context.Context) (*hc.Report, error) {
 	return r, nil
 }
 
-// ErrRejected is returned when the gateway rejected a report; the same
+// errRejected is returned when the gateway rejected a report; the same
 // message is never resent.
-var ErrRejected = errors.New("gateway rejected the report")
+var errRejected = errors.New("gateway rejected the report")
 
-// RetryError carries the gateway's retry hint.
-type RetryError struct{ After time.Duration }
+// retryError carries the gateway's retry hint.
+type retryError struct{ After time.Duration }
 
-func (e *RetryError) Error() string { return fmt.Sprintf("gateway busy, retry after %s", e.After) }
+func (e *retryError) Error() string { return fmt.Sprintf("gateway busy, retry after %s", e.After) }
 
 // Deliver signs the report with a fresh nonce and issued_at and posts it.
 func (a *Agent) Deliver(ctx context.Context, r *hc.Report) (*hc.Ack, error) {
@@ -435,13 +435,13 @@ func (a *Agent) Deliver(ctx context.Context, r *hc.Report) (*hc.Ack, error) {
 	case "accepted", "duplicate":
 		return ack, nil
 	case "retry":
-		return ack, &RetryError{After: time.Duration(min(max(ack.RetryAfterS, 1), 86400)) * time.Second}
+		return ack, &retryError{After: time.Duration(min(max(ack.RetryAfterS, 1), 86400)) * time.Second}
 	default:
 		code := ""
 		if ack.Error != nil {
 			code = *ack.Error
 		}
-		return ack, fmt.Errorf("%w: %s %s", ErrRejected, ack.Status, code)
+		return ack, fmt.Errorf("%w: %s %s", errRejected, ack.Status, code)
 	}
 }
 
@@ -491,12 +491,12 @@ func (a *Agent) RunOnce(ctx context.Context, deadline time.Time) error {
 			a.log().Info("host report delivered", "status", ack.Status, "findings", len(r.Findings), "attempt", attempt)
 			return nil
 		}
-		if errors.Is(err, ErrRejected) {
+		if errors.Is(err, errRejected) {
 			a.log().Error("host report rejected; not resent", "err", err)
 			return err
 		}
 		wait := jitter(delay, 0.2)
-		var re *RetryError
+		var re *retryError
 		if errors.As(err, &re) && re.After > wait {
 			wait = re.After
 		}

@@ -12,8 +12,8 @@ import (
 	hc "github.com/deutschland-schild/schild/contract/hostcheck"
 )
 
-// ParseOSRelease parses /etc/os-release (KEY=value, optionally quoted).
-func ParseOSRelease(b []byte) map[string]string {
+// parseOSRelease parses /etc/os-release (KEY=value, optionally quoted).
+func parseOSRelease(b []byte) map[string]string {
 	out := map[string]string{}
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -86,7 +86,7 @@ func (c *checker) checkDistribution() hc.OS {
 	}
 	c.applyOSRelease(&o, rel)
 	now := c.env.Now()
-	e := Table().LookupOS(o.ID, o.VersionID, rel["PRETTY_NAME"])
+	e := bundledEOLTable().LookupOS(o.ID, o.VersionID, rel["PRETTY_NAME"])
 	ev := hc.Evidence{Source: "eol_table", Path: src}
 	if e == nil {
 		c.facts.osSupported = true
@@ -107,10 +107,10 @@ func (c *checker) checkDistribution() hc.OS {
 // detectOS fills kernel and architecture from uname.
 func (c *checker) detectOS() hc.OS {
 	o := hc.OS{ID: "unknown", Name: "Unbekanntes Linux", Kernel: "unknown", Arch: "unknown"}
-	if k, err := c.runOut(CmdUnameR); err == nil && kernelRe.MatchString(k) {
+	if k, err := c.runOut(cmdUnameR); err == nil && kernelRe.MatchString(k) {
 		o.Kernel = k
 	}
-	if a, err := c.runOut(CmdUnameM); err == nil && archRe.MatchString(a) {
+	if a, err := c.runOut(cmdUnameM); err == nil && archRe.MatchString(a) {
 		o.Arch = a
 	}
 	c.facts.kernel = o.Kernel
@@ -128,7 +128,7 @@ func (c *checker) readOSRelease() (string, map[string]string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	return src, ParseOSRelease(b), nil
+	return src, parseOSRelease(b), nil
 }
 
 // applyOSRelease records the distribution identity and family facts.
@@ -209,21 +209,21 @@ func (c *checker) checkKernel() {
 		if m == nil || strings.Contains(m[1], "rescue") || !kernelRe.MatchString(m[1]) {
 			continue
 		}
-		if newest == "" || CompareVersions(m[1], newest) > 0 {
+		if newest == "" || compareVersions(m[1], newest) > 0 {
 			newest = m[1]
 		}
 	}
 	run := c.facts.kernel
 	if newest == "" || run == "unknown" {
-		reason, needs := ReasonNotSupported, ""
-		if _, err := c.env.ReadDir("/boot"); err != nil && readErr(err) == ReasonPermission {
-			reason, needs = ReasonPermission, NeedsRoot
+		reason, needs := reasonNotSupported, ""
+		if _, err := c.env.ReadDir("/boot"); err != nil && readErr(err) == reasonPermission {
+			reason, needs = reasonPermission, needsRoot
 		}
 		c.add(unreadable(id, area, "Die installierten Kernel ließen sich nicht vergleichen.", reason, needs, hc.Evidence{Source: "uname", Path: "/boot"}))
 		return
 	}
 	ev := hc.Evidence{Source: "uname", Path: "/boot", InstalledVersion: cleanVersion(newest), Value: tokp(run)}
-	if CompareVersions(newest, run) > 0 {
+	if compareVersions(newest, run) > 0 {
 		c.add(finding(id, area, "medium", "Neuer Kernel installiert, aber nicht aktiv",
 			"Es ist ein neuerer Kernel installiert, als gerade läuft. Seine Sicherheitskorrekturen wirken erst nach einem Neustart.",
 			fixReboot, ev))

@@ -55,12 +55,12 @@ func Init(o InitOptions) (*State, error) {
 		return nil, fmt.Errorf("hostname %q does not fit the contract; pass --hostname", host)
 	}
 	// Validates URL and pin; no connection is made.
-	cl, err := NewClient(o.GatewayURL, o.Pin)
+	cl, err := newClient(o.GatewayURL, o.Pin)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Stat(StateFile(o.Dir)); err == nil {
-		return nil, fmt.Errorf("%s exists: this host is already set up; remove the directory to start again with a new key", StateFile(o.Dir))
+	if _, err := os.Stat(stateFile(o.Dir)); err == nil {
+		return nil, fmt.Errorf("%s exists: this host is already set up; remove the directory to start again with a new key", stateFile(o.Dir))
 	}
 	if err := os.MkdirAll(o.Dir, 0o750); err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func Init(o InitOptions) (*State, error) {
 			return nil, errors.New("release builds refuse test keys")
 		}
 	}
-	fp := Fingerprint(pub)
+	fp := fingerprint(pub)
 	st := &State{GatewayURL: cl.URL, GatewayName: o.GatewayName, Pin: strings.ToLower(o.Pin), KeyID: keyid, KeyFile: keyFile, Fingerprint: fp,
 		Hostname: host, EnrolledAt: msg.FormatTime(now())}
 	if err := saveState(o.Dir, st); err != nil {
