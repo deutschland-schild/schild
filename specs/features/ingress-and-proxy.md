@@ -43,7 +43,7 @@ Schild operates in two deployment modes feeding the exact same request pipeline 
 
 ## 3. Interfaces & Configuration
 
-- **Global option `schild { … }`:** `node_name`, `data_dir`, `profile`, `health`, and one block per module. Of Caddy: `servers { trusted_proxies, client_ip_headers }`, `storage`.
+- **Global option `schild { … }`:** `node_name`, `data_dir` (wins over `SCHILD_DATA_DIR`, else `/var/lib/schild`), `profile`, `health`, and one block per module. Of Caddy: `servers { trusted_proxies, client_ip_headers }`, `storage`, `grace_period`, `shutdown_delay`.
 - **Site block:** `schild`, `schild { name <website> }`, `schild { waf { … } }` ([`FEAT-04`](websites-and-scope.md)), `schild off`.
 - **CLI:** `schild init --caddyfile|--upstream`, `schild run`, `schild preflight`, `schild ingress validate [--adapt-only]`, `schild reload [--force]`, `schild proxy`, `schild front`, `schild health`.
 - **Caddy plugin:** `gateway/caddyplugin/` (app module `schild`, `README.md`), built with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. `gateway/caddyplugin` alone is the core without the modules. It refuses to start without the modules `schild.limits` and `schild.storage`; with these two alone it starts, and nothing inspects the requests. Settings of a module that the build lacks are refused, and the module is named.
