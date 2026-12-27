@@ -37,6 +37,10 @@
 //   - switch: the block switches the thing on, and `off` behind its name off, as in Caddy's
 //     `admin off`. The field is a bool and has no line of its own.
 //   - size: the number is a size in bytes, written as in Caddy: 10MB or 64MiB.
+//   - each=<name>: the field holds many things, and in the Caddyfile each has a block or a line
+//     of its own under this name, with what it is behind it, as in Caddy's `log <name> {`. That
+//     is an entry of a list (whose fields have an argument), a field of a struct, or a key of a
+//     map: `rate_limit search {`, `scenario path_probing {`, `preset_limit wordpress-login off`.
 //   - dashboard: people can change the setting in the dashboard. Its value can be the word
 //     dashboard, which says that it is chosen there: `mode dashboard`. It is the same as
 //     leaving the line out: the setting is not in the result.
@@ -48,6 +52,7 @@
 package caddyfile_settings
 
 import (
+	"cmp"
 	"encoding"
 	"encoding/json"
 	"iter"
@@ -76,6 +81,10 @@ type setting struct {
 	// argument and onOff are for what stands behind the name of the block.
 	argument, onOff bool
 	size            bool
+	// json is the name in the JSON of Caddy. In the Caddyfile a setting of many has the
+	// name of one: rate_limit there, rate_limits in the JSON.
+	json string
+	each bool
 }
 
 func (s setting) inBlock() bool { return !s.argument && !s.onOff }
@@ -155,11 +164,11 @@ func readArguments(d *caddyfile.Dispenser, t reflect.Type) (values map[string]an
 		if ok && field.onOff {
 			if d.NextArg() {
 				if d.Val() == switchedOff {
-					return map[string]any{name: false}, true, endOfLine(d)
+					return map[string]any{field.json: false}, true, endOfLine(d)
 				}
 				d.Prev()
 			}
-			values[name] = true
+			values[field.json] = true
 		}
 	}
 	known := fieldsOf(t)
@@ -202,7 +211,7 @@ func readBlock(d *caddyfile.Dispenser, settingOf func(key string) (setting, erro
 		if err != nil {
 			return nil, err
 		}
-		if seen[key] && !isList(s.typ) {
+		if seen[key] && !isList(s.typ) && !s.each {
 			return nil, d.Errf("%s is there twice", key)
 		}
 		seen[key] = true
@@ -215,11 +224,50 @@ func readBlock(d *caddyfile.Dispenser, settingOf func(key string) (setting, erro
 			}
 			d.Prev()
 		}
-		if out[key], err = readValue(d, key, s, out[key]); err != nil {
+		name := cmp.Or(s.json, key)
+		if s.each && !isList(s.typ) {
+			out[name], err = readOneOf(d, key, s, out[name])
+		} else {
+			out[name], err = readValue(d, key, s, out[name])
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// readOneOf reads one field of a struct, or one key of a map, that stands behind key: `scenario
+// path_probing {`. before is what the earlier lines gave.
+func readOneOf(d *caddyfile.Dispenser, key string, s setting, before any) (any, error) {
+	all, _ := before.(map[string]any)
+	if all == nil {
+		all = map[string]any{}
+	}
+	if !d.NextArg() {
+		return nil, d.ArgErr()
+	}
+	one := d.Val()
+	t := withoutPointer(s.typ)
+	inner := setting{dashboard: s.dashboard}
+	if t.Kind() == reflect.Map {
+		inner.typ = t.Elem()
+	} else {
+		field, ok := fieldsOf(t)[one]
+		if !ok {
+			return nil, d.Errf("there is no %s %q, there are: %s", key, one, strings.Join(NamesOf(t), ", "))
+		}
+		inner = field
+	}
+	if _, twice := all[one]; twice {
+		return nil, d.Errf("%s %s is there twice", key, one)
+	}
+	value, err := readValue(d, key+" "+one, inner, nil)
+	if err != nil {
+		return nil, err
+	}
+	all[one] = value
+	return all, nil
 }
 
 // readValue reads the value of the setting key. before is what an earlier line gave a list.
@@ -396,7 +444,7 @@ func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
 	if name == "" || name == "-" || !f.IsExported() {
 		return "", setting{}, false
 	}
-	s.typ = f.Type
+	s.typ, s.json = f.Type, name
 	for word := range strings.SplitSeq(f.Tag.Get("caddyfile"), ",") {
 		switch word {
 		case "dashboard":
@@ -407,6 +455,10 @@ func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
 			s.onOff = true
 		case "size":
 			s.size = true
+		default:
+			if one, ok := strings.CutPrefix(word, "each="); ok {
+				name, s.each = one, true
+			}
 		}
 	}
 	return name, s, true

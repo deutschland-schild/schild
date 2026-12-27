@@ -36,6 +36,10 @@ type named struct {
 	Limit int    `json:"limit"`
 }
 
+type counted struct {
+	Count int `json:"count" caddyfile:"dashboard"`
+}
+
 type listener struct {
 	Enabled *bool          `json:"enabled" caddyfile:"switch"`
 	Listen  string         `json:"listen" caddyfile:"argument"`
@@ -67,8 +71,14 @@ type settings struct {
 		Cert string `json:"cert" caddyfile:"argument"`
 		Key  string `json:"key" caddyfile:"argument"`
 	} `json:"pair"`
-	MaxSize int64  `json:"max_size" caddyfile:"dashboard,size"`
-	Hidden  string `json:"-"`
+	Rules     []named `json:"rules" caddyfile:"each=rule"`
+	Scenarios struct {
+		Probing counted `json:"probing"`
+		Crawl   counted `json:"crawl"`
+	} `json:"scenarios" caddyfile:"each=scenario"`
+	Modes   map[string]string `json:"modes" caddyfile:"each=mode_of"`
+	MaxSize int64             `json:"max_size" caddyfile:"dashboard,size"`
+	Hidden  string            `json:"-"`
 }
 
 func read(t *testing.T, text string) (string, error) {
@@ -100,6 +110,9 @@ func TestRead(t *testing.T) {
 		"a list":           {"mod {\nhosts a b\nhosts c\n}", `{"hosts":["a","b","c"]}`},
 		"an empty list":    {"mod {\nhosts\n}", `{"hosts":[]}`},
 		"named blocks":     {"mod {\nlimit a {\nlimit 5\n}\nlimit b\n}", `{"limit":[{"id":"a","limit":5},{"id":"b"}]}`},
+		"each of a list":   {"mod {\nrule a {\nlimit 5\n}\nrule b\n}", `{"rules":[{"id":"a","limit":5},{"id":"b"}]}`},
+		"each of a struct": {"mod {\nscenario crawl {\ncount 1\n}\nscenario probing {\ncount dashboard\n}\n}", `{"scenarios":{"crawl":{"count":1},"probing":{}}}`},
+		"each of a map":    {"mod {\nmode_of a off\nmode_of b block\n}", `{"modes":{"a":"off","b":"block"}}`},
 		"switched on":      {"mod {\napi\n}", `{"api":{"enabled":true}}`},
 		"switched off":     {"mod {\napi off\nminutes 1\n}", `{"api":{"enabled":false},"minutes":1}`},
 		"arguments":        {"mod {\napi :1 a b {\nwait 1h30m\n}\n}", `{"api":{"enabled":true,"listen":":1","peers":["a","b"],"wait":"1h30m"}}`},
@@ -150,6 +163,10 @@ func TestReadRefuses(t *testing.T) {
 		"too many arguments":    {"mod {\npair a b c\n}", "wrong argument count"},
 		"an argument inside":    {"mod {\npair {\ncert a\n}\n}", "cert stands behind the name: pair <cert>"},
 		"a switch inside":       {"mod {\napi {\nenabled off\n}\n}", "`api off`"},
+		"no such scenario":      {"mod {\nscenario loud {\ncount 1\n}\n}", `there is no scenario "loud", there are: crawl, probing`},
+		"a scenario twice":      {"mod {\nscenario crawl\nscenario crawl\n}", "scenario crawl is there twice"},
+		"a scenario, unnamed":   {"mod {\nscenario {\ncount 1\n}\n}", "wrong argument count"},
+		"the word of the JSON":  {"mod {\nrules a\n}", `no setting "rules"`},
 		"no unit":               {"mod {\napi {\nwait 90\n}\n}", "missing unit"},
 		"no size":               {"mod {\nmax_size big\n}", "max_size is a size such as 10MB"},
 	} {
