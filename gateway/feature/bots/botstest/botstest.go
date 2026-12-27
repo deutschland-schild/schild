@@ -3,6 +3,7 @@
 package botstest
 
 import (
+	"sync"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/bots"
@@ -44,3 +45,17 @@ const VerificationMismatch = internal.VerificationMismatch
 func VerificationName(verification uint8) string {
 	return internal.VerificationName(verification)
 }
+
+// StopClockAtShippedRanges has every gateway of the test binary take the shipped address ranges
+// for one day old. They count for 30 days, and a test may not depend on the day it runs. Call
+// it before the first gateway starts; it holds until the binary ends.
+var StopClockAtShippedRanges = sync.OnceFunc(func() {
+	now := time.Now()
+	for _, r := range SharedBotDetector().Ranges() {
+		if at, err := time.Parse(time.RFC3339, r.FetchedAt); err == nil && at.Before(now) {
+			now = at
+		}
+	}
+	now = now.Add(24 * time.Hour)
+	internal.Now = func() time.Time { return now }
+})

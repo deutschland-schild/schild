@@ -103,9 +103,6 @@ type SchildCore struct {
 	Log         *slog.Logger
 	// Started is when the gateway started, before its first config.
 	Started time.Time
-	// BotsNow is the clock for the age of the published address ranges of bots.
-	// nil: time.Now. Tests set it to the day of the ranges in the build.
-	BotsNow func() time.Time
 	// AtConfigEnd has f run when the config has ended or was refused, after the
 	// gateway if it ends too. For a StatePool, and for what Build or Load has to open, such
 	// as a port: a config that is refused never comes to Stop.

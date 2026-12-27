@@ -54,12 +54,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
+
 	"github.com/caddyserver/caddy/v2"
 
 	_ "github.com/deutschland-schild/schild/gateway/caddyplugin/standard" // the modules and the adapter
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
-	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
 	"github.com/deutschland-schild/schild/gateway/feature/dashboard"
 	"github.com/deutschland-schild/schild/gateway/feature/geo/geotest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/module_settings"
@@ -143,10 +144,6 @@ type Options struct {
 	CoreOnly bool
 	// Without leaves this module out of the build (not with Listeners).
 	Without string
-	// BotsNow is the clock of the bot engine (age of the range snapshots);
-	// nil: a time inside the 30 days of the shipped snapshot, so tests of
-	// verification do not depend on the day they run.
-	BotsNow func() time.Time
 	// StartFails: the test expects the start to be refused. Stop returns
 	// its error, and there is no Gateway.
 	StartFails bool
@@ -191,6 +188,7 @@ func refuseMultipathTCP(t testing.TB) {
 // New starts a harness.
 func New(t testing.TB, o Options) *Harness {
 	t.Helper()
+	botstest.StopClockAtShippedRanges()
 	if o.Mode == "observe" {
 		o.Profile = "test"
 	}
@@ -256,7 +254,7 @@ func New(t testing.TB, o Options) *Harness {
 		leaveOut(t, loaded, o.Without)
 		var forConfig core.LoadedModules
 		opts := h.CoreOptions(core.LoadedModules{})
-		opts.Log, opts.BotsNow = log, botsNow(o)
+		opts.Log = log
 		if o.TrustedProxies != nil {
 			opts.ProxiesInFront.Trusted = o.TrustedProxies
 		}
@@ -430,7 +428,7 @@ func (h *Harness) startCaddy(ctx context.Context, path string, log *slog.Logger,
 	var gw *core.Gateway
 	core.TestOptions = func(opts *core.Options) {
 		// TMPDIR belongs to the whole test binary.
-		opts.Log, opts.BodyTemp, opts.BotsNow = log, false, botsNow(o)
+		opts.Log, opts.BodyTemp = log, false
 		opts.BeforeLoops = func(started *core.Gateway) {
 			gw = started
 			checkEvents(gw)
@@ -597,32 +595,6 @@ func (h *Harness) WaitFor(what string, f func() bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	h.T.Fatalf("timeout waiting for %s", what)
-}
-
-// botsNow is the bot engine clock of a harness: Options.BotsNow, else one
-// day after the shipped range snapshot.
-func botsNow(o Options) func() time.Time {
-	if o.BotsNow != nil {
-		return o.BotsNow
-	}
-	t := shippedRangesAt().Add(24 * time.Hour)
-	return func() time.Time { return t }
-}
-
-// shippedRangesAt is when the oldest range snapshot of the shipped
-// catalogue was fetched.
-func shippedRangesAt() time.Time {
-	var t time.Time
-	for _, r := range botstest.SharedBotDetector().Ranges() {
-		at, err := time.Parse(time.RFC3339, r.FetchedAt)
-		if err == nil && (t.IsZero() || at.Before(t)) {
-			t = at
-		}
-	}
-	if t.IsZero() {
-		return time.Now()
-	}
-	return t
 }
 
 // leaveOut takes a module out of the build. A wrong id would test the whole build.

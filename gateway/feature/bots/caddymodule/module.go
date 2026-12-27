@@ -39,8 +39,8 @@ func (m *BotsServiceFactory) Provision(caddy.Context) error {
 func (m *BotsServiceFactory) Validate() error { return m.Check() }
 
 func (m *BotsServiceFactory) Build(_ context.Context, c modules.SchildCore) (modules.SchildService, error) {
-	state := botsStates.Take(c, func() *internal.BotsState { return internal.NewBotsState(c.BotsNow) })
-	s, err := internal.NewBotsService(m.BotsConfig, c.Websites, c.BotsNow, c.Log, state)
+	state := botsStates.Take(c, func() *internal.BotsState { return internal.NewBotsState(internal.Now) })
+	s, err := internal.NewBotsService(m.BotsConfig, c.Websites, internal.Now, c.Log, state)
 	if err != nil {
 		return nil, err // not s: a nil pointer is no nil interface
 	}

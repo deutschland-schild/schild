@@ -70,7 +70,7 @@ func (gw *Gateway) coreOf(set *moduleSet) modules.SchildCore {
 	if gw.opts.Caddyfile != nil {
 		caddyfilePath = gw.opts.Caddyfile.File
 	}
-	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log, BotsNow: gw.opts.BotsNow,
+	return modules.SchildCore{Gateway: gw.Identity, Websites: gw.Websites, DataDir: gw.dataDir, Log: gw.log,
 		Started:      gw.started,
 		NoListeners:  gw.opts.NoListeners,
 		CaddyStorage: gw.caddyStorage, EndProcess: gw.Drain,

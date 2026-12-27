@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+// Now is the clock for the age of address ranges and confirmed names. Tests of whole gateways
+// stop it (botstest.StopClockAtShippedRanges).
+var Now = time.Now
+
 // BotsState is what the gateway learned over the network. It outlives a reload:
 // without it a real search engine would count as unverified until schild has
 // asked again. It is in memory only.

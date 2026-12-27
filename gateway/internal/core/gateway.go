@@ -30,9 +30,6 @@ type Options struct {
 	BodyTemp bool
 	// ProxiesInFront are SchildCore.Proxies of a gateway without a Caddyfile (tests).
 	ProxiesInFront modules.ProxiesInFront
-	// BotsNow is the clock of the bot engine: the age of the range
-	// snapshots (tests; nil: time.Now).
-	BotsNow func() time.Time
 	// BeforeLoops runs before Start starts the loops (tests).
 	BeforeLoops func(gw *Gateway)
 	// Caddyfile is the Caddyfile of the config Caddy starts (caddyfile.go). nil: the operator

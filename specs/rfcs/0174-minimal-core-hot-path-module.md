@@ -835,7 +835,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - The open WebSockets are counted in `request_path`. `recheck` sees to it that a request with two `schild` handlers counts as one stream.
   - Tests that looked into the counts of the gate read them through the new `Admission.Counts`. Nothing else calls it.
   - Allocations per request in the benchmarks of the gate are about the same as before.
-  - Left for later steps: `request_path` still exports more than others need and stays in the list `exportsMoreThanNeeded`. `ADR-0017` names an old path of a test of the gate.
+  - Left for later steps: `ADR-0017` names an old path of a test of the gate.
   - The whole suite ran at the end, see the state of the tests. This holds for both boxes. The test lab and the build of the website did not run. Worth a look: incidents over a reload and with a full queue, incidents and blocks in a group of gateways, the sessions in the events over a reload, and refused bodies under memory pressure through a real Caddy.
 - [x] The import tests: the hot path imports no stage, no `for_hot_path` folder imports `impl`, storage or management
   - `TestHotPathImportsNoStage` reads from the code which feature brings which stage. Each stage has exactly one feature, and the hot path imports none of them. It takes the place of `TestHotPathImportsNoFeature`.
@@ -1122,7 +1122,7 @@ State of the branch `rfc/schild-core-caddy-module`. What turned out different fr
   - `core/for_tests.go` (tag `!release`) gives the tests outside of the core what they need of a `Gateway`.
   - `TestModuleImports` lets everything below `internal/apptest` import any `impl`, and refuses an import of `internal/apptest` in code that is no test.
   - `mise run //gateway:test` runs `splittest` for each of these packages. `mise run //gateway:test:unit` leaves them out.
-  - Left: `SchildCore.BotsNow` is a clock for the tests of one feature.
+  - The clock for the tests of `bots` lies in `bots` (`botstest.StopClockAtShippedRanges`), not in `SchildCore`.
 - [ ] ADR for the lasting rules, with the acceptance of this RFC
 - [ ] Independent review (tier 3)
 - **State of the tests** (2026-12-24)
