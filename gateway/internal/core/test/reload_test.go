@@ -43,7 +43,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if !onAllowlist(t, h, "192.0.2.10") || len(h.BehaviourSettings().RateLimits) != 0 {
 		t.Fatal("the check changed the running settings")
 	}
-	if err := change.Apply(context.Background()); err != nil {
+	if err := change.Apply(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if onAllowlist(t, h, "192.0.2.10") || !onAllowlist(t, h, "192.0.2.77") {
@@ -59,7 +59,7 @@ func TestReloadOfSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := back.Apply(context.Background()); err != nil {
+	if err := back.Apply(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if !onAllowlist(t, h, "192.0.2.10") || onAllowlist(t, h, "192.0.2.77") || len(h.BehaviourSettings().RateLimits) != 0 {
@@ -82,7 +82,7 @@ func TestConfigVersionOfAReload(t *testing.T) {
 	if apptest.ConfigHashOf(h.Gateway) != before {
 		t.Error("a config that is not in force counts")
 	}
-	if err := change.Apply(t.Context()); err != nil {
+	if err := change.Apply(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if apptest.ConfigHashOf(h.Gateway) == before {

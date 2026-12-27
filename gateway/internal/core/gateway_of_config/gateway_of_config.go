@@ -7,9 +7,11 @@ package gateway_of_config
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/core/modules"
 )
 
@@ -26,10 +28,29 @@ type Gateway struct {
 	Modules modules.BuiltModules
 
 	// OwnSites is set when the operator wrote the sites for a Caddy of his own (gateway/
-	// caddyplugin). Schild does not read them: all of them are one website. It holds before
-	// Started already.
+	// caddyplugin). Schild does not read them: a site block is the website it names
+	// (NameWebsite), and all others are one website. It holds before Started already.
 	OwnSites bool
+
+	namedWebsites []string // sorted
 }
+
+// NameWebsite says that a site of an operator with OwnSites is the website name. The handlers
+// of a config call it in their Provision, which Caddy runs one after the other and before it
+// starts anything: NamedWebsites is complete at the start of the apps.
+func (g *Gateway) NameWebsite(name string) error {
+	if err := websites.CheckName(name); err != nil {
+		return err
+	}
+	if at, known := slices.BinarySearch(g.namedWebsites, name); !known {
+		g.namedWebsites = slices.Insert(g.namedWebsites, at, name)
+	}
+	return nil
+}
+
+// NamedWebsites are the names of the websites of this config, each once and sorted: Caddy
+// provisions its servers in any order.
+func (g *Gateway) NamedWebsites() []string { return g.namedWebsites }
 
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,
 // where the other Caddy modules of a config find the gateway.

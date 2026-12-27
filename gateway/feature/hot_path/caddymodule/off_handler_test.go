@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -68,15 +69,22 @@ func TestSchildOffTakesNothingElse(t *testing.T) {
 	}
 }
 
-// TestNameNeedsTheWebsites: in a Caddy the operator built himself all sites are one
-// website, so a name would name one that nobody knows.
-func TestNameNeedsTheWebsites(t *testing.T) {
-	for _, own := range []bool{true, false} {
-		end := (&gateway_of_config.Gateway{OwnSites: own}).UseAsStandIn()
-		err := (&Handler{Website: "intranet"}).Provision(caddy.Context{})
-		end()
-		if (err != nil) != own {
-			t.Errorf("OwnSites %v: %v", own, err)
+// TestHandlerNamesItsWebsite: in a Caddy the operator built himself the handlers tell the
+// gateway the websites. Caddy's JSON has not gone through the directive, so the name is checked.
+func TestHandlerNamesItsWebsite(t *testing.T) {
+	g := &gateway_of_config.Gateway{OwnSites: true}
+	defer g.UseAsStandIn()()
+	for _, name := range []string{"shop", "intranet", "shop", ""} {
+		if err := (&Handler{Website: name}).Provision(caddy.Context{}); err != nil {
+			t.Errorf("%q: %v", name, err)
 		}
+	}
+	for _, name := range []string{"default", "_any", "Shop"} {
+		if err := (&Handler{Website: name}).Provision(caddy.Context{}); err == nil {
+			t.Errorf("%q accepted", name)
+		}
+	}
+	if got := g.NamedWebsites(); !slices.Equal(got, []string{"intranet", "shop"}) {
+		t.Errorf("the websites %v", got)
 	}
 }

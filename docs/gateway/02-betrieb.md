@@ -608,7 +608,7 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 - Geänderte Einstellungen übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Was nur ein Start liest, lehnt der Reload ab und nennt es.
 - Steht dein Caddy hinter einem Proxy, brauchst du in `servers` neben `trusted_proxies` auch `trusted_proxies_strict`. Sonst nimmt Schild die Adresse des Proxys.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
-- Alle Websites deines Caddyfiles zählen für Schild als eine. `schild { name … }` lehnt es dort ab.
+- Gib deinen Websites Namen, dann führt Schild sie einzeln: `schild { name shop }` im Block der Website. Alle Blöcke ohne Namen zählen zusammen als eine Website, `default`. Eigene Regeln je Website (`schild { rules … }`) lehnt Schild hier noch ab.
 - Die 5 Minuten für offene WebSockets und die 30 Sekunden beim Stoppen setzt Schild hier nicht. Trag `stream_close_delay` und `grace_period` selbst ein, wenn du sie brauchst.
 - Dein Caddy bringt die Befehle der eingebauten Module mit, zum Beispiel `caddy lock` oder `caddy allow`. `caddy help` listet sie auf.
 - Befehle wie `caddy lock` erreichen das laufende Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.

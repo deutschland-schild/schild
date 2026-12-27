@@ -27,7 +27,7 @@ func TestARefusedReloadKeepsTheCaddyfile(t *testing.T) {
 	gw.modules.Store(&moduleSet{})
 	gw.putInForce(before)
 	change := &ConfigChange{gw: gw, next: next, modules: &moduleSet{checksChangedSettings: []modules.ChecksChangedSettings{refusesChangedSettings{}}}}
-	if err := change.Apply(t.Context()); err == nil {
+	if err := change.Apply(t.Context(), nil); err == nil {
 		t.Fatal("the config was applied")
 	}
 	if gw.Websites() != before.Websites || string(gw.ingress.Now().JSON) != string(before.Ingress.JSON) {

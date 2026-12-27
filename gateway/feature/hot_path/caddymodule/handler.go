@@ -51,7 +51,8 @@ type Handler struct {
 	// `name` of the directive, or the one caddy_config.BindWebsites writes here when
 	// schild loads a Caddyfile. Empty in a site block without a host and a name, in a
 	// named route when no website has a name, and in proxy mode: then the gate reads the
-	// website from the Host.
+	// website from the Host. In a Caddy of the operator only the `name` stands here, and
+	// everything without one is the website "default".
 	Website string `json:"website,omitempty"`
 
 	// Rules are the states of the rule repositories on this website, from `rules` of the
@@ -74,10 +75,12 @@ func (h *Handler) Provision(ctx caddy.Context) (err error) {
 		return err
 	}
 	if h.Website != "" && h.gateway.OwnSites {
-		return fmt.Errorf("schild: the website %q: `name` is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin all sites are one website", h.Website)
+		if err := h.gateway.NameWebsite(h.Website); err != nil {
+			return fmt.Errorf("schild: %w", err)
+		}
 	}
 	if !h.Rules.IsZero() && h.gateway.OwnSites {
-		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin all sites are one website: set the rules in the global option")
+		return errors.New("schild: `rules` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin set the rules in the global option, they hold for all websites")
 	}
 	return nil
 }

@@ -122,8 +122,9 @@ func (c *ConfigChange) resumeChanges() {
 	c.resume.Do(func() { resumeChanges(c.paused) })
 }
 
-// Apply puts the change in force. Settings made in the dashboard stay.
-func (c *ConfigChange) Apply(ctx context.Context) error {
+// Apply puts the change in force. Settings made in the dashboard stay. namedWebsites are
+// Options.NamedWebsites of the new config: at CheckLoad Caddy has not read its sites yet.
+func (c *ConfigChange) Apply(ctx context.Context, namedWebsites []string) error {
 	defer c.resumeChanges()
 	gw := c.gw
 	gw.mu.Lock()
@@ -137,6 +138,10 @@ func (c *ConfigChange) Apply(ctx context.Context) error {
 	// Nothing fails from here on, so the Caddyfile and the modules change together.
 	if c.next != nil {
 		c.applyCaddyfile()
+	} else {
+		next := websitesOfOwnSites(namedWebsites)
+		gw.warnSettingsLeft(next)
+		gw.UseWebsites(next)
 	}
 	gw.replaceModules(ctx, c.modules)
 	if !c.routes { // the call that adds a route records it
@@ -167,11 +172,8 @@ func (gw *Gateway) replaceModules(ctx context.Context, set *moduleSet) {
 func (c *ConfigChange) applyCaddyfile() {
 	gw := c.gw
 	changed := !bytes.Equal(gw.ingress.Now().JSON, c.next.Ingress.JSON)
-	left := gw.settingsLeft(gw.Websites(), c.next.Websites)
+	gw.warnSettingsLeft(c.next.Websites)
 	gw.putInForce(c.next)
-	if len(left) > 0 {
-		gw.log.Warn("no website has these names any more, so their browser check and their crawler rules apply to no website. A website is named by the first host of its block: keep that host first, or set them again for the new name", "names", left)
-	}
 	if changed && !c.routes { // the call that adds a route says it in the log
 		gw.logIngressRuns(c.next)
 	}

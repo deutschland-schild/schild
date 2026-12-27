@@ -88,7 +88,7 @@ type SchildCore struct {
 	// Caddyfile is the Caddyfile this gateway runs.
 	Caddyfile RunningCaddyfile
 	// OwnSites: the operator wrote the sites for a Caddy of his own, and schild does not know
-	// them. Otherwise they come from the Caddyfile that schild loads.
+	// them, only the names some of them have. Otherwise they come from the Caddyfile that schild loads.
 	OwnSites bool
 	// CaddyfilePath is that Caddyfile, "" with OwnSites.
 	CaddyfilePath string

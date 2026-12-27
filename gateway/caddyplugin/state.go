@@ -133,7 +133,7 @@ func (a *App) checkWebsites() error {
 func (a *App) hold() error {
 	defer close(a.gateway.Started) // after an error too: nobody waits longer
 	v, _, err := states.LoadOrNew(a.dataDir, func() (caddy.Destructor, error) {
-		return newState(a.GatewaySettings, a.Caddyfile, a.modules, a.log)
+		return newState(a.GatewaySettings, a.Caddyfile, a.gateway.NamedWebsites(), a.modules, a.log)
 	})
 	if err != nil {
 		return fmt.Errorf("schild: %w", err)
@@ -165,19 +165,20 @@ func (l loaded) Handle(ctx context.Context, _ caddy.Event) error {
 		a.st.app.FirstConfigRuns(ctx)
 		return nil
 	}
-	return a.change.Apply(ctx)
+	return a.change.Apply(ctx, a.gateway.NamedWebsites())
 }
 
-func newState(settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
+func newState(settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, namedWebsites []string, loaded core.LoadedModules, log *slog.Logger) (*state, error) {
 	s := new(state)
 	s.log.set(log)
 	opts := core.Options{
-		Settings:  settings,
-		Caddyfile: file,
-		Load:      func(cfg []byte) error { return caddy.Load(cfg, true) },
-		Modules:   loaded,
-		Log:       s.log.logger(),
-		BodyTemp:  true,
+		Settings:      settings,
+		Caddyfile:     file,
+		NamedWebsites: namedWebsites,
+		Load:          func(cfg []byte) error { return caddy.Load(cfg, true) },
+		Modules:       loaded,
+		Log:           s.log.logger(),
+		BodyTemp:      true,
 	}
 	if core.TestOptions != nil {
 		core.TestOptions(&opts)

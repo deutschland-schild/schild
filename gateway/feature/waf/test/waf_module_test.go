@@ -92,7 +92,7 @@ func TestReloadOfWAFSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := change.Apply(t.Context()); err != nil {
+	if err := change.Apply(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
 	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)

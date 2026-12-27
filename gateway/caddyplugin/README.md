@@ -95,6 +95,27 @@ example.com {
   `handle_errors`) needs the directive, just as under `schild run`; a plain
   `file_server` site may leave it out.
 
+Give a site a name and Schild treats it as a website of its own, with its own numbers in the
+dashboard, access lock, browser check and crawler rules:
+
+```caddyfile
+shop.example.com {
+	schild {
+		name shop
+	}
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+- All sites without a name are one website together, `default`. It is always in the list.
+- Site blocks with the same name are one website.
+- Write the name in every `schild` of a site block, that of `handle_errors` too. One without it
+  belongs to `default`, and the access lock of `shop` does not hold for it.
+- Schild does not know the hosts of these websites. What needs one does not work for a named
+  website: an exception from a rule for one of its pages, and reading its `robots.txt`.
+- `rules` in a site block is refused. The rules of the global option hold for all websites.
+- With `--adapter schild` Schild reads the sites itself, and none of these limits apply.
+
 Proxies in front of Caddy are Caddy's own options, `trusted_proxies` and
 `client_ip_headers` in `servers`. schild takes the client address from Caddy. With
 `trusted_proxies` it needs `trusted_proxies_strict` too: without that, Caddy believes the

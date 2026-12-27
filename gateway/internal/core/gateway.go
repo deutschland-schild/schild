@@ -38,6 +38,8 @@ type Options struct {
 	// TODO(RFC-0153): the gateway needs the websites, not the Caddyfile. The
 	// adapter shall hand them over (section 3, "TODO").
 	Caddyfile *caddy_config.Caddyfile
+	// NamedWebsites are the websites these sites name. Only without a Caddyfile.
+	NamedWebsites []string
 	// Modules are those of the first config.
 	Modules LoadedModules
 	// Load gives Caddy a config, nil in tests without Caddy.

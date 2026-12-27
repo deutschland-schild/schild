@@ -33,7 +33,7 @@ func reload(t *testing.T, h *apptest.Harness) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := change.Apply(context.Background()); err != nil {
+	if err := change.Apply(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -51,7 +51,7 @@ func (m *pausingModule) ResumeChanges() { m.step("resumes") }
 func TestAReloadPausesTheChangesUntilItIsThrough(t *testing.T) {
 	const id = "schild.test_pausing"
 	apply := func(t *testing.T, change *core.ConfigChange) {
-		if err := change.Apply(t.Context()); err != nil {
+		if err := change.Apply(t.Context(), nil); err != nil {
 			t.Error(err)
 		}
 	}
