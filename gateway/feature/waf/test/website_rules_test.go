@@ -133,17 +133,17 @@ func TestRuleRepositoryStateOfOneWebsite(t *testing.T) {
 // back. The request passes with or without this rule; what the test adds is
 // that the gateway starts with such a file and names the state as off.
 func TestWebsiteCannotSwitchOnARepositoryTheGatewayHasOff(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: withRules(apptest.ThreeWebsites, "a.example", "crs block"), Rules: "  crs: {state: \"off\"}\n"})
+	h := apptest.New(t, apptest.Options{Listeners: true, Caddyfile: withRules(apptest.ThreeWebsites, "a.example", "crs block"), Rules: "  crs: {mode: \"off\"}\n"})
 	_, port, _ := strings.Cut(h.IngressAddr, ":")
 	if code, _ := apptest.GetHost(t, "http://"+h.IngressAddr+"/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "a.example:"+port); code != 200 {
 		t.Errorf("a.example: %d, want the request passed", code)
 	}
-	if s := h.Module[*internal.WAFService]().OwnStates("a.example").InForce(rules.RepoCRS, h.Module[*internal.WAFService]().State(rules.RepoCRS)); s != rules.StateOff {
+	if s := h.Module[*internal.WAFService]().OwnStates("a.example").InForce(rules.RepoCRS, h.Module[*internal.WAFService]().State(rules.RepoCRS)); s != rules.EnforcementOff {
 		t.Errorf("state of crs on a.example: %q, want off", s)
 	}
 	// The view says both: what the website set, and that it does nothing.
 	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
-	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != rules.StateBlock || crs.Websites[0].Effect != rules.EffectOff {
+	if err != nil || len(crs.Websites) != 1 || crs.Websites[0].State != rules.EnforcementBlock || crs.Websites[0].Effect != rules.EffectOff {
 		t.Errorf("websites of crs: %+v %v, want a.example with state block and effect off", crs.Websites, err)
 	}
 }

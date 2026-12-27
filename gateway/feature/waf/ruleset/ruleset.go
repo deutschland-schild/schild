@@ -82,20 +82,20 @@ type Counts struct {
 
 // RepositoryView is the RuleRepository of both APIs.
 type RepositoryView struct {
-	ID           rules.Repository `json:"id"`
-	Name         string           `json:"name"`
-	State        rules.State      `json:"state"`
-	ConfigState  rules.State      `json:"config_state"`
-	StateSource  author.Kind      `json:"state_source"`
-	StateSetAt   *string          `json:"state_set_at,omitempty"`
-	StateSetBy   *TokenRef        `json:"state_set_by,omitempty"`
-	Differs      bool             `json:"differs"`
-	Effect       rules.Effect     `json:"effect"`
-	LimitedBy    rules.Limit      `json:"limited_by,omitzero"`
-	Origin       string           `json:"origin"`
-	Counts       Counts           `json:"counts"`
-	LastChangeAt *string          `json:"last_change_at,omitempty"`
-	Licence      string           `json:"licence,omitempty"`
+	ID           rules.Repository      `json:"id"`
+	Name         string                `json:"name"`
+	State        rules.EnforcementMode `json:"state"`
+	ConfigState  rules.EnforcementMode `json:"config_state"`
+	StateSource  author.Kind           `json:"state_source"`
+	StateSetAt   *string               `json:"state_set_at,omitempty"`
+	StateSetBy   *TokenRef             `json:"state_set_by,omitempty"`
+	Differs      bool                  `json:"differs"`
+	Effect       rules.Effect          `json:"effect"`
+	LimitedBy    rules.Limit           `json:"limited_by,omitzero"`
+	Origin       string                `json:"origin"`
+	Counts       Counts                `json:"counts"`
+	LastChangeAt *string               `json:"last_change_at,omitempty"`
+	Licence      string                `json:"licence,omitempty"`
 	// Websites that set a state of their own in the Caddyfile (FEAT-02, FEAT-04).
 	Websites []WebsiteState `json:"websites,omitempty"`
 	CRS      *CRSInfo       `json:"crs,omitempty"`
@@ -106,9 +106,9 @@ type RepositoryView struct {
 // WebsiteState is the state one website sets for a repository
 // (RuleRepositoryWebsite), and what the repository does there.
 type WebsiteState struct {
-	Website string       `json:"website"`
-	State   rules.State  `json:"state"`
-	Effect  rules.Effect `json:"effect"`
+	Website string                `json:"website"`
+	State   rules.EnforcementMode `json:"state"`
+	Effect  rules.Effect          `json:"effect"`
 }
 
 // RepositoryList is the answer of listRuleRepositories.
@@ -195,15 +195,15 @@ type RepositoryPatch struct {
 
 // Check returns the requested state or the reset; ok is false for a body the
 // contract does not allow.
-func (p RepositoryPatch) Check() (state rules.State, reset, ok bool) {
+func (p RepositoryPatch) Check() (state rules.EnforcementMode, reset, ok bool) {
 	switch {
 	case p.State != nil && p.ResetState == nil:
-		state, err := rules.ParseState(*p.State)
+		state, err := rules.ParseEnforcementMode(*p.State)
 		return state, false, err == nil
 	case p.State == nil && p.ResetState != nil && *p.ResetState:
-		return rules.State{}, true, true
+		return rules.EnforcementMode{}, true, true
 	}
-	return rules.State{}, false, false
+	return rules.EnforcementMode{}, false, false
 }
 
 // Filter of the rule list.

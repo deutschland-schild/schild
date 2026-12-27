@@ -20,7 +20,7 @@ func (rulesInDetect) Instance() waf.Instance { return nil }
 func (rulesInDetect) Released(netip.Addr, decisions.Source, time.Time) bool { return false }
 
 func (rulesInDetect) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
-	return rules.Compute(rules.Input{Mode: mode, State: rules.StateDetect, Origin: rules.OriginRelease, Now: now.Unix()})
+	return rules.Compute(rules.Input{Mode: mode, State: rules.EnforcementDetect, Origin: rules.OriginRelease, Now: now.Unix()})
 }
 
 // Nothing of a match in detect may feed a counter that later blocks.

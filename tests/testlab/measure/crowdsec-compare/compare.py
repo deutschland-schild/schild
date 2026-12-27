@@ -63,10 +63,10 @@ CADDYFILE = """# TEST ONLY
 		waf {
 			max_concurrent_evals 64
 			crs {
-				state detect
+				mode detect
 			}
 			crowdsec {
-				state detect
+				mode detect
 				auto_update off
 			}
 		}

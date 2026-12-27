@@ -17,11 +17,11 @@ type ownStatesOfWebsites struct {
 
 type ownStatesOfConfig struct {
 	of     *modules.WebsitesOfConfig
-	states map[string]rules.WebsiteStates
+	states map[string]rules.WebsiteEnforcementModes
 }
 
 // OfRunningWebsites are the states by the id of the website. Nobody changes the map.
-func (o *ownStatesOfWebsites) OfRunningWebsites() map[string]rules.WebsiteStates {
+func (o *ownStatesOfWebsites) OfRunningWebsites() map[string]rules.WebsiteEnforcementModes {
 	running := o.running()
 	if last := o.last.Load(); last != nil && last.of == running {
 		return last.states

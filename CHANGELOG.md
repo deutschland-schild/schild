@@ -78,7 +78,7 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
   		}
   		waf {
   			crs {
-  				state detect
+  				mode detect
   			}
   		}
   	}

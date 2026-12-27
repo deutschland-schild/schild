@@ -133,7 +133,7 @@ func TestAgentRuleWritesNeedTheirScope(t *testing.T) {
 			t.Fatalf("%s: call log %+v", scope, c)
 		}
 	}
-	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
+	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.EnforcementDetect {
 		t.Fatalf("changed by a token without the scope: %s", st)
 	}
 	if d, _ := a.h.Module[*waftest.WAFService]().Rule(rules.RepoCRS, "942100"); d.Status != rules.StatusActive {
@@ -152,7 +152,7 @@ func TestAgentRepositoryWrite(t *testing.T) {
 	validate(t, "client-dashboard.openapi.yaml", "RuleRepository", w.Body.Bytes())
 	var v ruleset.RepositoryView
 	_ = json.Unmarshal(w.Body.Bytes(), &v)
-	if v.State != rules.StateBlock || v.StateSource != author.Agent || v.StateSetBy == nil || v.StateSetBy.TokenID != id ||
+	if v.State != rules.EnforcementBlock || v.StateSource != author.Agent || v.StateSetBy == nil || v.StateSetBy.TokenID != id ||
 		v.StateSetBy.Label != "Local agent" || v.StateSetAt == nil || !v.Differs || v.Effect != rules.EffectBlock {
 		t.Fatalf("%+v", v)
 	}
@@ -338,7 +338,7 @@ func TestAgentRepositoryWriteRefusals(t *testing.T) {
 			t.Errorf("%s %s: %d", c[0], c[1], w.Code)
 		}
 	}
-	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.StateDetect {
+	if st := a.h.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); st != rules.EnforcementDetect {
 		t.Fatalf("changed: %s", st)
 	}
 }

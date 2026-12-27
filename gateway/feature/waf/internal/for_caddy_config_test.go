@@ -18,19 +18,19 @@ func TestOwnStatesOfWebsites(t *testing.T) {
 	const proxy = "\treverse_proxy 127.0.0.1:9\n"
 	set := func(line string) string { return "\tschild {\n\t\trules {\n\t\t\t" + line + "\n\t\t}\n\t}\n" }
 	named := func(name, line string) string { return strings.Replace(set(line), "{\n", "{\n\t\tname "+name+"\n", 1) }
-	detect := rules.WebsiteStates{CRS: rules.StateDetect}
+	detect := rules.WebsiteEnforcementModes{CRS: rules.EnforcementDetect}
 	for _, c := range []struct {
 		name, caddyfile string
-		want            map[string]rules.WebsiteStates
+		want            map[string]rules.WebsiteEnforcementModes
 		refused         string
 	}{
 		{name: "none", caddyfile: "http://a.example.org {\n\tschild\n" + proxy + "}\n"},
 		{name: "one website", caddyfile: "http://a.example.org, http://www.example.org {\n" + set("crs detect") + proxy + "}\nhttp://b.example.org {\n\tschild\n" + proxy + "}\n",
-			want: map[string]rules.WebsiteStates{"a.example.org": detect}},
+			want: map[string]rules.WebsiteEnforcementModes{"a.example.org": detect}},
 		{name: "a schild that names none agrees", caddyfile: "http://a.example.org {\n" + set("crs detect") + proxy + "\thandle_errors {\n\t\tschild\n\t\trespond 500\n\t}\n}\n",
-			want: map[string]rules.WebsiteStates{"a.example.org": detect}},
+			want: map[string]rules.WebsiteEnforcementModes{"a.example.org": detect}},
 		{name: "two site blocks with the same", caddyfile: "http://a.example.org {\n" + named("intranet", "crs detect") + proxy + "}\nhttp://b.example.org {\n" + named("intranet", "crs detect") + proxy + "}\n",
-			want: map[string]rules.WebsiteStates{"intranet": detect}},
+			want: map[string]rules.WebsiteEnforcementModes{"intranet": detect}},
 		{name: "two site blocks that differ", caddyfile: "http://a.example.org {\n" + named("intranet", "crs detect") + proxy + "}\nhttp://b.example.org {\n" + named("intranet", "crs off") + proxy + "}\n",
 			refused: "the website intranet has two different"},
 		{name: "a site block without a host", caddyfile: ":8080 {\n" + set("crs detect") + proxy + "}\n", refused: "no website of its own"},

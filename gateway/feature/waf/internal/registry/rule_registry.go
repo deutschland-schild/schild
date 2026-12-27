@@ -69,7 +69,7 @@ type RuleRegistryOptions struct {
 	CRSVersion string
 	// OwnStates are the states that websites of the config that runs set of their own, by the
 	// id of the website (FEAT-02, FEAT-04).
-	OwnStates func() map[string]rules.WebsiteStates
+	OwnStates func() map[string]rules.WebsiteEnforcementModes
 	// Hub are the options of the crowdsec source; Store, Settings, Events,
 	// Log, Now, Builder and Decisions are set here, Check and Cost when they are nil.
 	Hub waf_crowdsec.Options
@@ -351,14 +351,14 @@ func (r *RuleRegistry) view(repo Repository, mode string, now time.Time) ruleset
 
 // repositoryHeader is the state and the effective state of a repository, the
 // part of the view that comes before the repository describes itself.
-func (r *RuleRegistry) repositoryHeader(id rules.Repository, mode string) (rules.State, ruleset.RepositoryView) {
+func (r *RuleRegistry) repositoryHeader(id rules.Repository, mode string) (rules.EnforcementMode, ruleset.RepositoryView) {
 	base, overlay := r.settings.inForce().states(id)
 	owner := r.settings.owners(context.Background())[id.String()]
 	st, src := rules.EffectiveState(id, base, overlay, owner.By)
-	sw := rules.ApplySwitch(id, base, overlay, owner.By, rules.State{}, owner.By, false)
+	sw := rules.ApplySwitch(id, base, overlay, owner.By, rules.EnforcementMode{}, owner.By, false)
 	cs := base
 	if cs.IsZero() {
-		cs = rules.DefaultState(id)
+		cs = rules.DefaultEnforcementMode(id)
 	}
 	v := ruleset.RepositoryView{ID: id, State: st, ConfigState: cs, StateSource: src, Differs: sw.Differs}
 	if !overlay.IsZero() && owner.At != "" {

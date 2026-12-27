@@ -148,7 +148,7 @@ func (b blocking) Instance() waf.Instance { return b.rules }
 func (blocking) Released(netip.Addr, decisions.Source, time.Time) bool { return false }
 
 func (blocking) Effect(_ string, _ rules.Repository, _ int, mode string, now time.Time) rules.Rule {
-	return rules.Compute(rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()})
+	return rules.Compute(rules.Input{Mode: mode, State: rules.EnforcementBlock, Origin: rules.OriginRelease, Now: now.Unix()})
 }
 
 // Port is the port of addr.

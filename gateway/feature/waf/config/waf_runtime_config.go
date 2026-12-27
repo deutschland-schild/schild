@@ -32,7 +32,7 @@ type CRSRuntimeConfig struct {
 
 // RepositoryRuntimeConfig are the changes every repository can have.
 type RepositoryRuntimeConfig struct {
-	State rules.State `json:"state,omitzero"`
+	State rules.EnforcementMode `json:"state,omitzero"`
 }
 
 // ParseWAFRuntimeConfig reads the stored JSON, nil for no change, and checks it. It refuses
@@ -70,7 +70,7 @@ func (c WAFRuntimeConfig) Check() error {
 }
 
 // State returns the changed state of a repository, none when nobody changed it.
-func (c WAFRuntimeConfig) State(repository rules.Repository) rules.State {
+func (c WAFRuntimeConfig) State(repository rules.Repository) rules.EnforcementMode {
 	switch repository {
 	case rules.RepoCRS:
 		return c.CRS.State
@@ -79,11 +79,11 @@ func (c WAFRuntimeConfig) State(repository rules.Repository) rules.State {
 	case rules.RepoLocal:
 		return c.Local.State
 	}
-	return rules.State{}
+	return rules.EnforcementMode{}
 }
 
 // SetState changes the state of a repository. No state takes the change back.
-func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.State) {
+func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.EnforcementMode) {
 	switch repository {
 	case rules.RepoCRS:
 		c.CRS.State = state
@@ -97,9 +97,9 @@ func (c *WAFRuntimeConfig) SetState(repository rules.Repository, state rules.Sta
 // With returns the settings in force: c, with what people changed where c says nothing, and
 // the defaults for the rest.
 func (c WAFConfig) With(changes WAFRuntimeConfig) WAFConfig {
-	c.CRS.State = cmp.Or(c.CRS.State, changes.CRS.State, rules.DefaultState(rules.RepoCRS))
-	c.Crowdsec.State = cmp.Or(c.Crowdsec.State, changes.Crowdsec.State, rules.DefaultState(rules.RepoCrowdsec))
-	c.Local.State = cmp.Or(c.Local.State, changes.Local.State, rules.DefaultState(rules.RepoLocal))
+	c.CRS.Mode = cmp.Or(c.CRS.Mode, changes.CRS.State, rules.DefaultEnforcementMode(rules.RepoCRS))
+	c.Crowdsec.Mode = cmp.Or(c.Crowdsec.Mode, changes.Crowdsec.State, rules.DefaultEnforcementMode(rules.RepoCrowdsec))
+	c.Local.Mode = cmp.Or(c.Local.Mode, changes.Local.State, rules.DefaultEnforcementMode(rules.RepoLocal))
 	c.CRS.ParanoiaLevel = cmp.Or(c.CRS.ParanoiaLevel, valueOrZero(changes.CRS.ParanoiaLevel), config.DefaultParanoiaLevel)
 	c.CRS.InboundAnomalyThreshold = cmp.Or(c.CRS.InboundAnomalyThreshold, valueOrZero(changes.CRS.InboundAnomalyThreshold), config.DefaultInboundAnomalyThreshold)
 	return c

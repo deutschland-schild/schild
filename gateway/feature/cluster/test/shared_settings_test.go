@@ -35,20 +35,20 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 	ctx := context.Background()
 	const key = apptest.RulesKey
 	base := a.H.Module[*waftest.WAFService]().State(rules.RepoCRS)
-	state := func(g *group_of_gateways.GroupNode, s rules.State, reset bool) {
+	state := func(g *group_of_gateways.GroupNode, s rules.EnforcementMode, reset bool) {
 		t.Helper()
 		if _, err := g.H.Module[*waftest.WAFService]().SetState(ctx, rules.RepoCRS, s, reset, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	runs := func(want rules.State) func(g *group_of_gateways.GroupNode) bool {
+	runs := func(want rules.EnforcementMode) func(g *group_of_gateways.GroupNode) bool {
 		return func(g *group_of_gateways.GroupNode) bool {
 			return g.H.Module[*waftest.WAFService]().State(rules.RepoCRS) == want
 		}
 	}
-	first, second := rules.StateDetect, rules.StateOff
+	first, second := rules.EnforcementDetect, rules.EnforcementOff
 	if base == first {
-		first = rules.StateBlock
+		first = rules.EnforcementBlock
 	}
 
 	state(a, first, false)
@@ -60,7 +60,7 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 
 	// Back to what the config says: the row and the note of who set
 	// the state hold nothing any more.
-	state(a, rules.State{}, true)
+	state(a, rules.EnforcementMode{}, true)
 	onBoth(t, nodes, key, "a setting set back to the file did not reach both gateways", runs(base))
 	sameStored(t, nodes, key, "after the last setting was set back")
 	sameStored(t, nodes, apptest.RuleStateByKey, "after the last setting was set back")
@@ -91,13 +91,13 @@ func TestGroupSharesTheSettingsOverlayDownToItsLastEntry(t *testing.T) {
 		t.Error("the setting that was set back is set again")
 	}
 	for repository, g := range map[rules.Repository]*group_of_gateways.GroupNode{rules.RepoCrowdsec: a, rules.RepoLocal: b} {
-		if _, err := g.H.Module[*waftest.WAFService]().SetState(ctx, repository, rules.StateOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+		if _, err := g.H.Module[*waftest.WAFService]().SetState(ctx, repository, rules.EnforcementOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	onBoth(t, nodes, key, "two states changed at the same moment are not both on both gateways", func(g *group_of_gateways.GroupNode) bool {
 		w := g.H.Module[*waftest.WAFService]()
-		return w.State(rules.RepoCrowdsec) == rules.StateOff && w.State(rules.RepoLocal) == rules.StateOff
+		return w.State(rules.RepoCrowdsec) == rules.EnforcementOff && w.State(rules.RepoLocal) == rules.EnforcementOff
 	})
 	sameStored(t, nodes, key, "at the end")
 }

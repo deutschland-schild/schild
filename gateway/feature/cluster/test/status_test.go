@@ -44,7 +44,7 @@ func TestGroupConfigVersionLeavesOutWhatDiffersByDesign(t *testing.T) {
 	for name, other := range map[string][]byte{
 		"another profile":       settings(`"profile": "test"`, members, ""),
 		"another peers":         settings(`"profile": "production"`, `"peers": ["10.0.0.1:8790"]`, ""),
-		"a setting of a module": settings(`"profile": "production"`, members, `, "waf": {"crs": {"state": "detect"}}`),
+		"a setting of a module": settings(`"profile": "production"`, members, `, "waf": {"crs": {"mode": "detect"}}`),
 	} {
 		if clusterimpl.GroupConfigVersion(other, "rules") == v {
 			t.Errorf("%s: same config version", name)

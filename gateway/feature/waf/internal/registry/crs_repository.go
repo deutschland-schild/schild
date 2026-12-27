@@ -32,7 +32,7 @@ func (c *crsRepository) Rules() []RepositoryRule {
 	return out
 }
 
-func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
+func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.EnforcementMode) {
 	now := c.registry.settings.inForce()
 	crs, base := now.CRS, now.base.With(config.WAFRuntimeConfig{}).CRS
 	v.Name, v.Origin, v.Licence = "OWASP CRS", "built_in", "Apache-2.0"
@@ -44,9 +44,9 @@ func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
 // Apply sets the CRS of the WAF: off leaves it out, detect and block build
 // the same rules, the gate decides by the state. Disabled rules leave with
 // SecRuleRemoveById after the CRS include.
-func (c *crsRepository) Apply(cfg *engine.Config, state rules.State, disabled []int) {
+func (c *crsRepository) Apply(cfg *engine.Config, state rules.EnforcementMode, disabled []int) {
 	crs := c.registry.settings.inForce().CRS
-	cfg.CRS = state != rules.StateOff
+	cfg.CRS = state != rules.EnforcementOff
 	cfg.ParanoiaLevel, cfg.AnomalyThreshold, cfg.Livewire = crs.ParanoiaLevel, crs.InboundAnomalyThreshold, *crs.LivewireException
 	cfg.CRSRemove = disabled
 }

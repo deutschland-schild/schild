@@ -155,7 +155,7 @@ func (s *Source) Check(ctx context.Context) {
 		}
 	}()
 	cfg := s.cfg()
-	if cfg.State == rules.StateOff {
+	if cfg.State == rules.EnforcementOff {
 		return
 	}
 	cur := s.running()
@@ -185,7 +185,7 @@ func (s *Source) Check(ctx context.Context) {
 		s.checked(ctx, now)
 		return
 	}
-	if s.cfg().State == rules.StateOff {
+	if s.cfg().State == rules.EnforcementOff {
 		return
 	}
 	s.apply(ctx, raw, newTag, cfg.Pin, now)

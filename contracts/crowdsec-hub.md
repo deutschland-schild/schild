@@ -6,7 +6,7 @@ Go: `contract/crowdsec`, the hub profile of `contract/seclang`. Python: `contrac
 
 ## 1. The state
 
-One state for the whole repository, in the settings of the module `waf` as `crowdsec.state` (the block `waf` of the global option `schild`), in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
+One state for the whole repository, in the settings of the module `waf` as `crowdsec.mode` (the block `waf` of the global option `schild`), in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
 
 | State | UI | Rules | Fetch | A match |
 | --- | --- | --- | --- | --- |

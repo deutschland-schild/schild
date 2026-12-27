@@ -25,10 +25,10 @@ func TestGroupRetriesRuleActivation(t *testing.T) {
 	if _, err := db.Exec("ALTER TABLE rule_decisions RENAME TO unavailable_decisions"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.H.Module[*waftest.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.StateOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+	if _, err := a.H.Module[*waftest.WAFService]().SetState(t.Context(), rules.RepoCRS, rules.EnforcementOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 		t.Fatal(err)
 	}
-	b.H.WaitFor("settings arrived", func() bool { return b.H.Module[*waftest.WAFService]().State(rules.RepoCRS) == rules.StateOff })
+	b.H.WaitFor("settings arrived", func() bool { return b.H.Module[*waftest.WAFService]().State(rules.RepoCRS) == rules.EnforcementOff })
 	// The state is in force before the rules are built with it.
 	b.H.WaitFor("the build failed and has a retry pending", func() bool { return apptest.SharedRuleRetry(target, false) })
 	if !b.H.Module[*waftest.WAFService]().Composer.Config().CRS || testutil.ToFloat64(apptest.MetricsOf(target).BaselineProtection) != 1 {

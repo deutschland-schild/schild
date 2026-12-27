@@ -59,7 +59,7 @@ type Handler struct {
 	// Rules are the states of the rule repositories on this website, from `rules` of the
 	// directive. The module schild.waf reads them for the whole website
 	// (WebsitesOfConfig.SchildBlocks): a handler that names none is no exception.
-	Rules rules.WebsiteStates `json:"rules,omitzero"`
+	Rules rules.WebsiteEnforcementModes `json:"rules,omitzero"`
 
 	gateway *gateway_of_config.Gateway
 	// countsFor is the website of the site block, when Website is empty and the gateway found

@@ -13,13 +13,13 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 )
 
-// DefaultState is the state of a repository that neither the config nor the
+// DefaultEnforcementMode is the state of a repository that neither the config nor the
 // settings overlay set: crs and local block, crowdsec detects.
-func DefaultState(repository Repository) State {
+func DefaultEnforcementMode(repository Repository) EnforcementMode {
 	if repository == RepoCrowdsec {
-		return StateDetect
+		return EnforcementDetect
 	}
-	return StateBlock
+	return EnforcementBlock
 }
 
 // The two values of the mode input (D89): there is no protection mode to set.
@@ -32,8 +32,8 @@ const (
 
 // Input is one rule of one repository at one moment.
 type Input struct {
-	Mode       string // observe (test profile) | autoblock
-	State      State  // of the repository
+	Mode       string          // observe (test profile) | autoblock
+	State      EnforcementMode // of the repository
 	Origin     Origin
 	Disabled   bool
 	DisabledBy author.Kind // config | dashboard | agent, with Disabled
@@ -68,9 +68,9 @@ func Compute(in Input) Rule {
 		r.Status = StatusActive
 	}
 	switch {
-	case r.Status == StatusDisabled, in.State == StateOff:
+	case r.Status == StatusDisabled, in.State == EnforcementOff:
 		r.Effect = EffectOff
-	case in.State == StateDetect:
+	case in.State == EnforcementDetect:
 		r.Effect, r.LimitedBy = EffectDetect, LimitRepositoryDetect
 	case r.Status == StatusSettling:
 		r.Effect, r.LimitedBy = EffectDetect, LimitSettling
@@ -146,9 +146,9 @@ type RepositoryEffect struct {
 }
 
 // EffectOfRepository computes effect and limited_by of a repository.
-func EffectOfRepository(state State, mode string) RepositoryEffect {
+func EffectOfRepository(state EnforcementMode, mode string) RepositoryEffect {
 	switch {
-	case state != StateBlock:
+	case state != EnforcementBlock:
 		return RepositoryEffect{Effect: effectOf(state)}
 	case mode == ModeObserve:
 		return RepositoryEffect{Effect: EffectWouldBlock, LimitedBy: LimitGatewayObserve}
@@ -157,8 +157,8 @@ func EffectOfRepository(state State, mode string) RepositoryEffect {
 }
 
 // effectOf is the effect of a repository that never blocks: that of its state.
-func effectOf(state State) Effect {
-	if state == StateDetect {
+func effectOf(state EnforcementMode) Effect {
+	if state == EnforcementDetect {
 		return EffectDetect
 	}
 	return EffectOff
@@ -166,18 +166,18 @@ func effectOf(state State) Effect {
 
 // Switch is one evaluation of a repository's state.
 type Switch struct {
-	State   State       `json:"state"`
-	Source  author.Kind `json:"source"`  // default | config | dashboard | agent
-	Changed bool        `json:"changed"` // the effective state changed: write the change history
-	Rebuild bool        `json:"rebuild"` // off against the others: the WAF is built again
-	Differs bool        `json:"differs"` // the state in force is another one than without the overlay
-	Refused bool        `json:"refused"` // the config has a state, so nobody can set another one
+	State   EnforcementMode `json:"state"`
+	Source  author.Kind     `json:"source"`  // default | config | dashboard | agent
+	Changed bool            `json:"changed"` // the effective state changed: write the change history
+	Rebuild bool            `json:"rebuild"` // off against the others: the WAF is built again
+	Differs bool            `json:"differs"` // the state in force is another one than without the overlay
+	Refused bool            `json:"refused"` // the config has a state, so nobody can set another one
 }
 
 // EffectiveState resolves the state of a repository. A state in the config is fixed: what
 // was set in the dashboard or by an agent (the overlay) counts only without one. overlayBy
 // is author.Dashboard or author.Agent; "" counts as the dashboard.
-func EffectiveState(repository Repository, config, overlay State, overlayBy author.Kind) (State, author.Kind) {
+func EffectiveState(repository Repository, config, overlay EnforcementMode, overlayBy author.Kind) (EnforcementMode, author.Kind) {
 	switch {
 	case !config.IsZero():
 		return config, author.Config
@@ -186,7 +186,7 @@ func EffectiveState(repository Repository, config, overlay State, overlayBy auth
 	case !overlay.IsZero():
 		return overlay, author.Dashboard
 	}
-	return DefaultState(repository), author.Default
+	return DefaultEnforcementMode(repository), author.Default
 }
 
 // ApplySwitch computes the state after a change by actor (author.Dashboard or
@@ -195,19 +195,19 @@ func EffectiveState(repository Repository, config, overlay State, overlayBy auth
 // set it, reset drops both. No password on any transition. A rebuild is
 // needed only when the rules load or unload (off against the others): detect
 // and block run the same instance.
-func ApplySwitch(repository Repository, config, overlay State, overlayBy author.Kind, requested State, actor author.Kind, reset bool) Switch {
+func ApplySwitch(repository Repository, config, overlay EnforcementMode, overlayBy author.Kind, requested EnforcementMode, actor author.Kind, reset bool) Switch {
 	before, _ := EffectiveState(repository, config, overlay, overlayBy)
 	refused := !reset && !requested.IsZero() && !config.IsZero()
 	if reset {
-		overlay, overlayBy = State{}, author.Kind{}
+		overlay, overlayBy = EnforcementMode{}, author.Kind{}
 	} else if !requested.IsZero() && !refused {
 		overlay, overlayBy = requested, actor
 	}
 	after, src := EffectiveState(repository, config, overlay, overlayBy)
 	cfg := config
 	if cfg.IsZero() {
-		cfg = DefaultState(repository)
+		cfg = DefaultEnforcementMode(repository)
 	}
 	return Switch{State: after, Source: src, Changed: before != after,
-		Rebuild: (before == StateOff) != (after == StateOff), Differs: !overlay.IsZero() && after != cfg, Refused: refused}
+		Rebuild: (before == EnforcementOff) != (after == EnforcementOff), Differs: !overlay.IsZero() && after != cfg, Refused: refused}
 }

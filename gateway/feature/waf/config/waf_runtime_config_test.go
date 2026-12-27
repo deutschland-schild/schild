@@ -53,7 +53,7 @@ func TestRefusedChanges(t *testing.T) {
 
 // What people changed counts before the config, and the config before the default.
 func TestWith(t *testing.T) {
-	config, err := load(t, `{"crs": {"state": "detect", "paranoia_level": 3}, "local": {"disabled_rules": ["7"]}}`)
+	config, err := load(t, `{"crs": {"mode": "detect", "paranoia_level": 3}, "local": {"disabled_rules": ["7"]}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,14 +64,14 @@ func TestWith(t *testing.T) {
 	}
 	got := config.With(changes)
 	want := config
-	want.CRS.InboundAnomalyThreshold, want.Crowdsec.State, want.Local.State = 9, rules.StateDetect, rules.StateOff
+	want.CRS.InboundAnomalyThreshold, want.Crowdsec.Mode, want.Local.Mode = 9, rules.EnforcementDetect, rules.EnforcementOff
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, want %+v", got, want)
 	}
 	if !reflect.DeepEqual(config, before) {
 		t.Errorf("With changed the config: %+v", config)
 	}
-	if s := (WAFConfig{}).With(WAFRuntimeConfig{}); s.CRS.State != rules.StateBlock || s.Crowdsec.State != rules.StateDetect || s.Local.State != rules.StateBlock {
-		t.Errorf("states nobody set: %+v", s)
+	if s := (WAFConfig{}).With(WAFRuntimeConfig{}); s.CRS.Mode != rules.EnforcementBlock || s.Crowdsec.Mode != rules.EnforcementDetect || s.Local.Mode != rules.EnforcementBlock {
+		t.Errorf("modes nobody set: %+v", s)
 	}
 }

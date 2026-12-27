@@ -26,12 +26,12 @@ func CheckCaddyConfig(of modules.CaddyConfigFor) error {
 // The `schild` of a website, those of handle_errors and of its other site blocks too, are
 // asked for the same states: one that names none agrees with the others, and two that name
 // different ones are refused.
-func ownStatesIn(schildBlocks map[string][]json.RawMessage) (map[string]rules.WebsiteStates, error) {
-	of := map[string]rules.WebsiteStates{}
+func ownStatesIn(schildBlocks map[string][]json.RawMessage) (map[string]rules.WebsiteEnforcementModes, error) {
+	of := map[string]rules.WebsiteEnforcementModes{}
 	for website, blocks := range schildBlocks {
 		for _, block := range blocks {
 			var own struct {
-				Rules rules.WebsiteStates `json:"rules"`
+				Rules rules.WebsiteEnforcementModes `json:"rules"`
 			}
 			if err := json.Unmarshal(block, &own); err != nil {
 				return nil, fmt.Errorf("caddyfile: `schild { rules ... }`: %w", err)

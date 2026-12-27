@@ -86,10 +86,10 @@ func TestRepositoriesList(t *testing.T) {
 	if len(l.Items) != 3 || l.Items[0].ID != rules.RepoCRS || l.Items[1].ID != rules.RepoCrowdsec || l.Items[2].ID != rules.RepoLocal {
 		t.Fatalf("%+v", l)
 	}
-	if c := l.Items[0]; c.State != rules.StateBlock || c.CRS == nil || c.Counts.Rules < 200 || c.Effect != rules.EffectBlock {
+	if c := l.Items[0]; c.State != rules.EnforcementBlock || c.CRS == nil || c.Counts.Rules < 200 || c.Effect != rules.EffectBlock {
 		t.Fatalf("crs %+v", c)
 	}
-	if c := l.Items[2]; c.State != rules.StateBlock || c.Local == nil || c.Local.Dir == "" || c.Origin != "operator" {
+	if c := l.Items[2]; c.State != rules.EnforcementBlock || c.Local == nil || c.Local.Dir == "" || c.Origin != "operator" {
 		t.Fatalf("local %+v", c)
 	}
 	if code, _ := h.API("GET", "/rule-repositories/network", nil); code != 404 {
@@ -102,7 +102,7 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 	h := apptest.New(t, apptest.Options{})
 	h.Login()
 	v := repo(t, h, "crowdsec")
-	if v.State != rules.StateDetect || v.StateSource != author.Default || v.Crowdsec.SetSource != crowdsec.SetImage || v.Counts.Rules < 150 || v.Differs {
+	if v.State != rules.EnforcementDetect || v.StateSource != author.Default || v.Crowdsec.SetSource != crowdsec.SetImage || v.Counts.Rules < 150 || v.Differs {
 		t.Fatalf("default: %+v", v)
 	}
 	// detect in autoblock: the request passes, the event names the rule.
@@ -121,7 +121,7 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 		t.Fatalf("confirm accepted: %d", code)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"state": "block"})
-	if v.State != rules.StateBlock || v.StateSource != author.Dashboard || !v.Differs || v.ConfigState != rules.StateDetect ||
+	if v.State != rules.EnforcementBlock || v.StateSource != author.Dashboard || !v.Differs || v.ConfigState != rules.EnforcementDetect ||
 		v.StateSetAt == nil || v.StateSetBy != nil || v.Effect != rules.EffectBlock {
 		t.Fatalf("block: %+v", v)
 	}
@@ -129,14 +129,14 @@ func TestCrowdsecDefaultAndSwitch(t *testing.T) {
 		t.Fatalf("block answered %d", r.StatusCode)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"state": "off"})
-	if v.State != rules.StateOff || v.Crowdsec.SetSource != crowdsec.SetNone || v.Counts.Rules != 0 || v.Crowdsec.UpdateState != "off" {
+	if v.State != rules.EnforcementOff || v.Crowdsec.SetSource != crowdsec.SetNone || v.Counts.Rules != 0 || v.Crowdsec.UpdateState != "off" {
 		t.Fatalf("off: %+v", v)
 	}
 	if n := len(h.Module[*waftest.WAFService]().Engine.Current().Hub); n != 0 {
 		t.Fatalf("%d hub ids in the WAF after off", n)
 	}
 	v = setState(t, h, "crowdsec", map[string]any{"reset_state": true})
-	if v.State != rules.StateDetect || v.StateSource != author.Default || v.Differs || v.Counts.Rules == 0 {
+	if v.State != rules.EnforcementDetect || v.StateSource != author.Default || v.Differs || v.Counts.Rules == 0 {
 		t.Fatalf("reset: %+v", v)
 	}
 	if n := len(h.Module[*waftest.WAFService]().Engine.Current().Hub); n == 0 {
@@ -161,7 +161,7 @@ func TestRepositorySwitchRefusals(t *testing.T) {
 		}
 	}
 	h.CSRF = csrf
-	if v := repo(t, h, "crowdsec"); v.State != rules.StateDetect {
+	if v := repo(t, h, "crowdsec"); v.State != rules.EnforcementDetect {
 		t.Fatalf("%+v", v)
 	}
 	if code, b := h.API("POST", "/rule-repositories/crs/sync", nil); code != 409 || !strings.Contains(string(b), "not_supported") {
@@ -263,7 +263,7 @@ func TestCrowdsecBlockIncidentAndOverlaySurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := apptest.New(t, apptest.Options{Dir: dir})
-	if got := r.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); got != rules.StateBlock {
+	if got := r.Module[*waftest.WAFService]().State(rules.RepoCrowdsec); got != rules.EnforcementBlock {
 		t.Fatalf("overlay lost: %s", got)
 	}
 	if v, _ := r.Module[*waftest.WAFService]().Repository(rules.RepoCrowdsec); v.StateSource != author.Dashboard || !v.Differs {
@@ -403,7 +403,7 @@ func TestCRSSettings(t *testing.T) {
 	// A threshold above the score of the request lets it through; the values
 	// of the configuration stay visible next to the ones that run.
 	v := set(map[string]any{"inbound_anomaly_threshold": 100})
-	if c := v.CRS; c.InboundAnomalyThreshold != 100 || c.ConfigInboundAnomalyThreshold != 5 || c.ParanoiaLevel != 1 || v.State != rules.StateBlock {
+	if c := v.CRS; c.InboundAnomalyThreshold != 100 || c.ConfigInboundAnomalyThreshold != 5 || c.ParanoiaLevel != 1 || v.State != rules.EnforcementBlock {
 		t.Fatalf("threshold 100: %+v", v)
 	}
 	if r := h.Visit("GET", xss, "203.0.113.21", "", ""); r.StatusCode != 200 {
@@ -424,13 +424,13 @@ func TestCRSSettings(t *testing.T) {
 	if s := setState(t, h, "crs", map[string]any{"state": "detect"}); s.CRS.ParanoiaLevel != 2 {
 		t.Fatalf("the switch dropped the level: %+v", s.CRS)
 	}
-	if v = set(map[string]any{"paranoia_level": 2, "inbound_anomaly_threshold": 7}); v.State != rules.StateDetect || v.CRS.InboundAnomalyThreshold != 7 {
+	if v = set(map[string]any{"paranoia_level": 2, "inbound_anomaly_threshold": 7}); v.State != rules.EnforcementDetect || v.CRS.InboundAnomalyThreshold != 7 {
 		t.Fatalf("the settings dropped the state: %+v", v)
 	}
 
 	// An empty body: the configuration and the defaults hold again.
 	v = set(map[string]any{})
-	if c := v.CRS; c.ParanoiaLevel != 1 || c.InboundAnomalyThreshold != 5 || v.Counts.Rules != before.Counts.Rules || v.State != rules.StateDetect {
+	if c := v.CRS; c.ParanoiaLevel != 1 || c.InboundAnomalyThreshold != 5 || v.Counts.Rules != before.Counts.Rules || v.State != rules.EnforcementDetect {
 		t.Fatalf("reset: %+v", v)
 	}
 
@@ -455,7 +455,7 @@ func TestCRSSettings(t *testing.T) {
 // A value of the config is fixed: the dashboard shows it and cannot change it. What the config
 // leaves out can be changed.
 func TestValuesOfTheConfigAreFixed(t *testing.T) {
-	h := apptest.New(t, apptest.Options{Rules: "  crs: {state: block, paranoia_level: 1}\n"})
+	h := apptest.New(t, apptest.Options{Rules: "  crs: {mode: block, paranoia_level: 1}\n"})
 	h.Login()
 	if c := repo(t, h, "crs"); c.StateSource != author.Config || !slices.Equal(c.CRS.Fixed, []string{"paranoia_level"}) {
 		t.Fatalf("%+v %+v", c, c.CRS)
@@ -468,14 +468,14 @@ func TestValuesOfTheConfigAreFixed(t *testing.T) {
 			t.Errorf("%s: %d: %s", path, code, b)
 		}
 	}
-	if c := repo(t, h, "crs"); c.State != rules.StateBlock || c.CRS.ParanoiaLevel != 1 {
+	if c := repo(t, h, "crs"); c.State != rules.EnforcementBlock || c.CRS.ParanoiaLevel != 1 {
 		t.Fatalf("a refused change is in force: %+v %+v", c, c.CRS)
 	}
 	expect(t, h, "PATCH", "/rule-repositories/crs/settings", map[string]any{"paranoia_level": 1, "inbound_anomaly_threshold": 7}, 200, "RuleRepository")
 	if c := repo(t, h, "crs"); c.CRS.InboundAnomalyThreshold != 7 {
 		t.Fatalf("%+v", c.CRS)
 	}
-	if v := setState(t, h, "local", map[string]any{"state": "detect"}); v.State != rules.StateDetect || v.StateSource != author.Dashboard {
+	if v := setState(t, h, "local", map[string]any{"state": "detect"}); v.State != rules.EnforcementDetect || v.StateSource != author.Dashboard {
 		t.Fatalf("%+v", v)
 	}
 }

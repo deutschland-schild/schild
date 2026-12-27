@@ -26,7 +26,7 @@ func init() {
 //			node_name web-1
 //			waf {
 //				crs {
-//					state detect
+//					mode detect
 //				}
 //			}
 //		}

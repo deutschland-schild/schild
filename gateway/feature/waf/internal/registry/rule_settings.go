@@ -141,8 +141,8 @@ func (s *ruleSettings) inForce() *settingsInForce {
 
 // states returns the state of a repository in the config and the one people chose, each
 // none without one.
-func (s *settingsInForce) states(repository rules.Repository) (base, changed rules.State) {
-	return s.base.State(repository), s.changes.State(repository)
+func (s *settingsInForce) states(repository rules.Repository) (base, changed rules.EnforcementMode) {
+	return s.base.EnforcementMode(repository), s.changes.State(repository)
 }
 
 // owners are who set the state of each repository.
@@ -155,9 +155,9 @@ func (s *ruleSettings) owners(ctx context.Context) map[string]ruleset.Owner {
 }
 
 // setState stores the state owner chose, or takes the one people chose back with reset.
-func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository, state rules.State, reset bool, owner ruleset.Owner) error {
+func (s *ruleSettings) setState(ctx context.Context, repository rules.Repository, state rules.EnforcementMode, reset bool, owner ruleset.Owner) error {
 	if reset {
-		state = rules.State{}
+		state = rules.EnforcementMode{}
 	}
 	return s.change(ctx, repository, func(c *config.WAFRuntimeConfig) { c.SetState(repository, state) }, func(ctx context.Context) error {
 		owners := s.owners(ctx)
@@ -247,7 +247,7 @@ func (r *RuleRegistry) TakeShared(ctx context.Context, old, shared []byte) (diff
 // auditState is what rule_repository.set records of a repository: its state and, for the
 // CRS, paranoia level and threshold, as they are in force.
 func auditState(c config.WAFConfig, repository rules.Repository) map[string]any {
-	m := map[string]any{"state": c.State(repository).String()}
+	m := map[string]any{"state": c.EnforcementMode(repository).String()}
 	if repository == rules.RepoCRS {
 		m["paranoia_level"], m["inbound_anomaly_threshold"] = c.CRS.ParanoiaLevel, c.CRS.InboundAnomalyThreshold
 	}
@@ -272,7 +272,7 @@ func (r *RuleRegistry) ChangedSettings(next config.WAFConfig) []string {
 	return changed
 }
 
-// flatSettings are the settings by their key, e.g. crs.state, each as JSON.
+// flatSettings are the settings by their key, e.g. crs.mode, each as JSON.
 func flatSettings(c config.WAFConfig) map[string]string {
 	raw, _ := json.Marshal(c) // of texts, numbers and lists
 	var all map[string]json.RawMessage
@@ -295,8 +295,8 @@ func flatSettings(c config.WAFConfig) map[string]string {
 }
 
 // State is the state in force of a repository: the config counts before what people chose.
-func (r *RuleRegistry) State(repository rules.Repository) rules.State {
-	return r.settings.inForce().State(repository)
+func (r *RuleRegistry) State(repository rules.Repository) rules.EnforcementMode {
+	return r.settings.inForce().EnforcementMode(repository)
 }
 
 func (r *RuleRegistry) CRSSettings() ruleset.CRSSettings {
@@ -315,5 +315,5 @@ func (r *RuleRegistry) SettingsDropped() bool { return r.settings.dropped.Load()
 // crowdsecSettings are those of the source of the crowdsec rules.
 func (r *RuleRegistry) crowdsecSettings() waf.CrowdsecSettings {
 	c := r.settings.inForce().Crowdsec
-	return waf.CrowdsecSettings{State: c.State, AutoUpdate: *c.AutoUpdate, IntervalS: c.IntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
+	return waf.CrowdsecSettings{State: c.Mode, AutoUpdate: *c.AutoUpdate, IntervalS: c.IntervalS, Pin: c.Pin, DisabledRules: c.DisabledRules, SettlingS: *c.SettlingS}
 }

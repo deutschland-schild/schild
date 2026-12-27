@@ -168,9 +168,9 @@ func baselineOf(codes []string, withoutCRS bool) string {
 // when it is in force (FEAT-02, FEAT-04, contracts/website-scope.md section 4): none
 // without one, and none while the gateway has the CRS off, which no website brings
 // back.
-func (s *DashboardService) ownCRSState(website string) rules.State {
-	if state, _ := waf.CRSInForce(s.wafRules); state == rules.StateOff {
-		return rules.State{}
+func (s *DashboardService) ownCRSState(website string) rules.EnforcementMode {
+	if state, _ := waf.CRSInForce(s.wafRules); state == rules.EnforcementOff {
+		return rules.EnforcementMode{}
 	}
 	return s.wafRules.OwnStates(website).CRS
 }

@@ -67,9 +67,9 @@ func (w *testWAF) Effect(website string, repository rules.Repository, id int, mo
 	if w.repos != nil {
 		return w.repos.Effect(website, repository, id, mode, now)
 	}
-	in := rules.Input{Mode: mode, State: rules.StateBlock, Origin: rules.OriginRelease, Now: now.Unix()}
+	in := rules.Input{Mode: mode, State: rules.EnforcementBlock, Origin: rules.OriginRelease, Now: now.Unix()}
 	if repository == rules.RepoCrowdsec {
-		in.State = rules.StateDetect
+		in.State = rules.EnforcementDetect
 	}
 	return rules.Compute(in)
 }

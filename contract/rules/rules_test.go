@@ -8,7 +8,7 @@ import (
 
 var (
 	modes    = []string{ModeObserve, ModeAutoblock}
-	states   = []State{StateOff, StateDetect, StateBlock}
+	states   = []EnforcementMode{EnforcementOff, EnforcementDetect, EnforcementBlock}
 	origins  = []Origin{OriginRelease, OriginUpdate, OriginOperator}
 	allows   = []allow.Level{{}, allow.NoBlock, allow.BypassWAF}
 	settling = []int64{0, 2000}
@@ -45,7 +45,7 @@ func TestOnlyActiveBlockBlocks(t *testing.T) {
 		if a.CountsAsHit != (a.Action == VerdictBlock) {
 			t.Errorf("%+v %+v: counts_as_hit without a block: %+v", in, q, a)
 		}
-		if a.Action == VerdictBlock && (in.State != StateBlock || in.Mode == ModeObserve || r.Status != StatusActive || in.Disabled || !q.Allow.IsZero()) {
+		if a.Action == VerdictBlock && (in.State != EnforcementBlock || in.Mode == ModeObserve || r.Status != StatusActive || in.Disabled || !q.Allow.IsZero()) {
 			t.Errorf("%+v %+v: %+v blocks", in, q, a)
 		}
 	})
@@ -55,7 +55,7 @@ func TestOnlyActiveBlockBlocks(t *testing.T) {
 // never counts as a hit.
 func TestDetectNeverBlocks(t *testing.T) {
 	every(func(in Input, q Request, r Rule, a Action) {
-		if in.State == StateDetect && (a.CountsAsHit || a.Action != VerdictWouldBlock && a.Action != VerdictNone) {
+		if in.State == EnforcementDetect && (a.CountsAsHit || a.Action != VerdictWouldBlock && a.Action != VerdictNone) {
 			t.Errorf("%+v %+v: %+v", in, q, a)
 		}
 	})

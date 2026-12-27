@@ -155,7 +155,7 @@ The settings of schild and its modules are in the global option `schild` of the 
 		data_dir /var/lib/schild
 		waf {
 			crs {
-				state block
+				mode block
 			}
 		}
 	}
@@ -171,7 +171,7 @@ shop.example {
 }
 ```
 
-What the Caddyfile sets is fixed: the dashboard shows it and cannot change it. What it leaves out is chosen in the dashboard. A line with the value `dashboard` (`state dashboard`) says the same as leaving it out, for whoever reads the file. When a line is removed, a value that was set in the dashboard before holds again.
+What the Caddyfile sets is fixed: the dashboard shows it and cannot change it. What it leaves out is chosen in the dashboard. A line with the value `dashboard` (`mode dashboard`) says the same as leaving it out, for whoever reads the file. When a line is removed, a value that was set in the dashboard before holds again.
 
 **After a change of the Caddyfile, check it with `schild preflight` and run `schild reload`.** A setting that only a start reads is refused by name; restart schild for it. Local rules (`schild rules sync local` or `SIGHUP`) and CrowdSec Hub syncs (`schild rules sync crowdsec`) apply without a restart too. Settings changed in the dashboard act at once and are kept in the data directory. If a later change of the Caddyfile no longer fits them, schild starts with the file alone and says so in the dashboard, in `schild status` and in `schild preflight`, until you save the settings again.
 
@@ -411,26 +411,32 @@ Read only except the five write scopes, each with `--label`: `rules:write` sets 
 
 Three repositories, each with one state `off` (not built, nothing fetched), `detect` (matches logged, never a block) or `block`, set in the Caddyfile (block `waf`, needs a restart), on the Regeln page or through the agent API. A value in the Caddyfile is fixed; without one, what is set on the page or by an agent acts at once and holds until `reset_state`. No password. `off` against the others rebuilds the WAF, `detect` against `block` changes only the decision.
 
-```yaml
-rules:
-  crs:                     # OWASP CRS, built into the binary
-    state: block           # off | detect | block (default)
-    paranoia_level: 1
-    inbound_anomaly_threshold: 5
-    livewire_exception: true
-    disabled_rules: []     # CRS ids, e.g. "942100" (SecRuleRemoveById at build)
-  crowdsec:                # CrowdSec Hub virtual patches: image snapshot plus updates
-    state: detect          # off | detect (default, nothing blocks) | block
-    auto_update: true      # false: no outgoing request, the running set stays
-    interval_s: 3600       # with +-10 % jitter
-    # pin: <40 hex>        # a hub commit: fetched once, auto_update has no effect
-    settling_s: 86400      # a rule received from the hub only detects this long, then blocks
-    disabled_rules: []     # hub names, e.g. crowdsecurity/vpatch-CVE-2026-1207
-  local:                   # the operator's SecLang files
-    state: block
-    dir: /etc/schild/rules.d   # *.conf in name order
-    disabled_rules: []     # local ids (SecRuleRemoveById at build)
+```caddyfile
+waf {
+	crs {                              # OWASP CRS, built into the binary
+		mode block                     # off | detect | block (default)
+		paranoia_level 1
+		inbound_anomaly_threshold 5
+		livewire_exception on
+		disabled_rules                 # CRS ids, e.g. 942100 (SecRuleRemoveById at build)
+	}
+	crowdsec {                         # CrowdSec Hub virtual patches: image snapshot plus updates
+		mode detect                    # off | detect (default, nothing blocks) | block
+		auto_update on                 # off: no outgoing request, the running set stays
+		interval_s 3600                # with +-10 % jitter
+		# pin <40 hex>                 # a hub commit: fetched once, auto_update has no effect
+		settling_s 86400               # a rule received from the hub only detects this long, then blocks
+		disabled_rules                 # hub names, e.g. crowdsecurity/vpatch-CVE-2026-1207
+	}
+	local {                            # the operator's SecLang files
+		mode block
+		dir /etc/schild/rules.d        # *.conf in name order
+		disabled_rules                 # local ids (SecRuleRemoveById at build)
+	}
+}
 ```
+
+The APIs, the database and the cluster call the mode `state`.
 
 - **One vocabulary** (`contract/rules`, `feature/waf/internal/registry`): a rule is `{repository, id}` with origin (`release`, `update`, `operator`), status (`active`, `settling`, `disabled`) and effect (`off`, `detect`, `would_block`, `block`). Both APIs: `/rule-repositories[/{repository}[/sync|/reset]]`, `/rules[/{repository}/{rule}]`.
 - **Id ranges**, checked at every build: crs 900000–999999 and the engine's 200000–200099, crowdsec 60000000–99999999, agent exceptions 1900000–1999999, 7700000–7799999 reserved; local takes everything else. A local rule in another range is refused: at a sync the running rules stay, at a start the gateway does not come up.

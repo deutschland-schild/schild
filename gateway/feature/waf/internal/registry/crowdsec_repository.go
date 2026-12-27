@@ -38,7 +38,7 @@ func (c *crowdsecRepository) Rules() []RepositoryRule {
 	return out
 }
 
-func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, state rules.State) {
+func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, state rules.EnforcementMode) {
 	sum := c.source.Summary(state)
 	v.Name, v.Origin, v.Licence = "CrowdSec Hub", "remote", "MIT"
 	v.Counts.Skipped, v.LastChangeAt = sum.Skipped, sum.LastChangeAt
@@ -48,7 +48,7 @@ func (c *crowdsecRepository) Describe(v *ruleset.RepositoryView, state rules.Sta
 
 // Apply leaves the crowdsec rules to feature/waf_crowdsec: they load, update and
 // unload through the composer's hub builder.
-func (c *crowdsecRepository) Apply(*engine.Config, rules.State, []int) {}
+func (c *crowdsecRepository) Apply(*engine.Config, rules.EnforcementMode, []int) {}
 
 // Sync checks the hub now; the outcome is in the status.
 func (c *crowdsecRepository) Sync(ctx context.Context) (ruleset.SyncResult, error) {

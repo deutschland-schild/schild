@@ -602,7 +602,7 @@ class Node(VM):
             "dashboard": {"listen": "0.0.0.0:%d" % DASH_PORT},   # test network only; the driver calls the documented API here
             "geo": {"db_path": "/opt/geo.mmdb"},                 # TEST ONLY geo fixture of the documentation ranges
             # no call leaves the lab (docs/gateway/02-betrieb.md); the VMs have no route out anyway
-            "waf": {"crowdsec": {"state": "off"}},
+            "waf": {"crowdsec": {"mode": "off"}},
             "bots": {"ranges_fetch": False},
         }
         if cluster:

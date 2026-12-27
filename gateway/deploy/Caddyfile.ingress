@@ -56,7 +56,7 @@
 		# value `dashboard`, is chosen in the dashboard.
 		waf {
 			crs {
-				state dashboard
+				mode dashboard
 			}
 		}
 		# The dashboard is on 127.0.0.1:8788; reach it with:

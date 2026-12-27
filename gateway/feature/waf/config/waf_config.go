@@ -40,10 +40,10 @@ type WAFConfig struct {
 
 // CRSConfig is the OWASP CRS, embedded in the binary. It blocks by anomaly score.
 type CRSConfig struct {
-	// State has no default from SetDefaults: the APIs say whether the operator chose it.
+	// Mode has no default from SetDefaults: the APIs say whether the operator chose it.
 	// With fills it in.
-	State rules.State `json:"state,omitzero" caddyfile:"dashboard"`
-	// Zero is not set, as for State.
+	Mode rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"`
+	// Zero is not set, as for Mode.
 	ParanoiaLevel           int `json:"paranoia_level" caddyfile:"dashboard"`
 	InboundAnomalyThreshold int `json:"inbound_anomaly_threshold" caddyfile:"dashboard"`
 	// LivewireException leaves the signed Livewire snapshot uninspected (D52).
@@ -67,9 +67,9 @@ func (c *CRSConfig) FixedNumbers() []string {
 // CrowdsecConfig are the virtual patches of the public CrowdSec Hub
 // (contracts/crowdsec-hub.md).
 type CrowdsecConfig struct {
-	State      rules.State `json:"state,omitzero" caddyfile:"dashboard"` // as CRSConfig.State
-	AutoUpdate *bool       `json:"auto_update"`
-	IntervalS  int         `json:"interval_s"`
+	Mode       rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
+	AutoUpdate *bool                 `json:"auto_update"`
+	IntervalS  int                   `json:"interval_s"`
 	// Pin is a commit of the hub: its rules are loaded once and no others.
 	Pin           string   `json:"pin"`
 	DisabledRules []string `json:"disabled_rules"`
@@ -79,9 +79,9 @@ type CrowdsecConfig struct {
 
 // LocalConfig are the operator's own files.
 type LocalConfig struct {
-	State         rules.State `json:"state,omitzero" caddyfile:"dashboard"` // as CRSConfig.State
-	Dir           string      `json:"dir"`
-	DisabledRules []string    `json:"disabled_rules"`
+	Mode          rules.EnforcementMode `json:"mode,omitzero" caddyfile:"dashboard"` // as CRSConfig.Mode
+	Dir           string                `json:"dir"`
+	DisabledRules []string              `json:"disabled_rules"`
 }
 
 // Defaults of what is not set.
@@ -93,17 +93,17 @@ const (
 	defaultLocalDir      = "/etc/schild/rules.d"
 )
 
-// State returns the state of a repository, none when nobody set it.
-func (c *WAFConfig) State(repository rules.Repository) rules.State {
+// EnforcementMode returns the mode of a repository, none when nobody set it.
+func (c *WAFConfig) EnforcementMode(repository rules.Repository) rules.EnforcementMode {
 	switch repository {
 	case rules.RepoCRS:
-		return c.CRS.State
+		return c.CRS.Mode
 	case rules.RepoCrowdsec:
-		return c.Crowdsec.State
+		return c.Crowdsec.Mode
 	case rules.RepoLocal:
-		return c.Local.State
+		return c.Local.Mode
 	}
-	return rules.State{}
+	return rules.EnforcementMode{}
 }
 
 // Disabled returns the disabled_rules of a repository.

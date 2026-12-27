@@ -199,7 +199,7 @@ class Node:
             "geo": {"db_path": self.lab.geo},
             "agentapi": {"enabled": True, "listen": "127.0.0.1:%d" % self.agent},
             # no call leaves the machine (docs/gateway/02-betrieb.md, "Welche Daten wo bleiben")
-            "waf": {"crowdsec": {"state": "off"}},
+            "waf": {"crowdsec": {"mode": "off"}},
             "bots": {"ranges_fetch": False},
         }
         c = self.cluster

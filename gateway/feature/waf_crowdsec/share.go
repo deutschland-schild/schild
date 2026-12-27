@@ -74,7 +74,7 @@ func (s *Source) SharedIndex() (info IndexInfo, gz []byte, ok bool) {
 // it did not refuse this very index before.
 func (s *Source) WantsIndex(in IndexInfo) bool {
 	cfg := s.cfg()
-	if cfg.State == rules.StateOff || cfg.Pin != in.Pin || (cfg.Pin == "" && !cfg.AutoUpdate) {
+	if cfg.State == rules.EnforcementOff || cfg.Pin != in.Pin || (cfg.Pin == "" && !cfg.AutoUpdate) {
 		return false
 	}
 	at, err := time.Parse(time.RFC3339, in.FetchedAt)

@@ -154,7 +154,7 @@ type env struct {
 }
 
 type setup struct {
-	state    rules.State
+	state    rules.EnforcementMode
 	auto     bool
 	pin      string
 	image    []byte
@@ -183,7 +183,7 @@ func newEnv(t *testing.T, o setup) *env {
 		t.Fatal(err)
 	}
 	if o.state.IsZero() {
-		o.state = rules.StateDetect
+		o.state = rules.EnforcementDetect
 	}
 	e.cfg.Store(&waf.CrowdsecSettings{State: o.state, AutoUpdate: o.auto, IntervalS: 3600, Pin: o.pin, SettlingS: 86400, DisabledRules: o.disabled})
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
@@ -260,7 +260,7 @@ type stat struct {
 	RulesLoaded, RulesSkipped, RulesDisabled, RulesSettling int
 }
 
-func statusOf(src *waf_crowdsec.Source, state rules.State, now time.Time) stat {
+func statusOf(src *waf_crowdsec.Source, state rules.EnforcementMode, now time.Time) stat {
 	sum := src.Summary(state)
 	st := stat{Info: sum.Info, RulesLoaded: sum.Loaded, RulesSkipped: sum.Skipped}
 	for _, r := range src.Rules() {
@@ -498,7 +498,7 @@ func TestSlowHubIsAbandoned(t *testing.T) {
 	client.Timeout = 100 * time.Millisecond
 	src := newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Client: &client, Image: []byte{}})
 	src.Check(context.Background())
-	if st := statusOf(src, rules.StateDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
+	if st := statusOf(src, rules.EnforcementDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
 		t.Fatalf("%+v", st.LastRefusal)
 	}
 }
@@ -514,7 +514,7 @@ func TestRedirectAwayIsRefused(t *testing.T) {
 	if foreign.Load() != 0 {
 		t.Fatal("redirect followed")
 	}
-	if st := statusOf(src, rules.StateDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
+	if st := statusOf(src, rules.EnforcementDetect, *e.now.Load()); st.LastRefusal == nil || st.LastRefusal.Code != crowdsec.RefuseFetchFailed {
 		t.Fatalf("%+v", st.LastRefusal)
 	}
 }
@@ -603,7 +603,7 @@ func runInProcess(t *testing.T, o setup, fn func(t *testing.T, e *env)) {
 	}
 	state := o.state
 	if state.IsZero() {
-		state = rules.StateDetect
+		state = rules.EnforcementDetect
 	}
 
 	synctest.Test(t, func(t *testing.T) {
@@ -723,7 +723,7 @@ func TestHostileUpdateNeverStopsRequests(t *testing.T) {
 
 func TestSwitch(t *testing.T) {
 	ctx := context.Background()
-	e := newEnv(t, setup{state: rules.StateOff, auto: true})
+	e := newEnv(t, setup{state: rules.EnforcementOff, auto: true})
 	e.serve(index("one", "two", "three", "four"))
 	if st := e.status2(); st.UpdateState != "off" || st.RulesLoaded != 0 || loadedCount(e) != 0 {
 		t.Fatalf("off: %+v", st)
@@ -732,28 +732,28 @@ func TestSwitch(t *testing.T) {
 	if e.reqs.Load() != 0 {
 		t.Fatal("off fetched")
 	}
-	set := func(s rules.State) {
+	set := func(s rules.EnforcementMode) {
 		c := *e.cfg.Load()
 		before := c.State
 		c.State = s
 		e.cfg.Store(&c)
-		if err := e.src.SetState(ctx, (before == rules.StateOff) != (s == rules.StateOff)); err != nil {
+		if err := e.src.SetState(ctx, (before == rules.EnforcementOff) != (s == rules.EnforcementOff)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	set(rules.StateDetect)
+	set(rules.EnforcementDetect)
 	if loadedCount(e) != 4 || e.status2().SetSource != crowdsec.SetImage {
 		t.Fatalf("on: %d", loadedCount(e))
 	}
 	builds := e.b.prepared.Load()
-	set(rules.StateBlock)
+	set(rules.EnforcementBlock)
 	if e.b.prepared.Load() != builds {
 		t.Fatal("detect to block rebuilt")
 	}
 	if h := e.src.Lookup(crowdsec.BaseID("crowdsecurity/vpatch-one")); h.Origin != rules.OriginRelease || h.Disabled {
 		t.Fatalf("%+v", h)
 	}
-	set(rules.StateOff)
+	set(rules.EnforcementOff)
 	if loadedCount(e) != 0 || e.b.prepared.Load() != builds+1 {
 		t.Fatalf("off: %d", loadedCount(e))
 	}
@@ -763,7 +763,7 @@ func TestSwitch(t *testing.T) {
 // act at once, a rule the hub brought later waits settling_s from changed_at
 // in mode autoblock, and an approval of its version ends that at once.
 func TestSettlingCountsFromChangedAt(t *testing.T) {
-	e := newEnv(t, setup{state: rules.StateBlock, auto: true})
+	e := newEnv(t, setup{state: rules.EnforcementBlock, auto: true})
 	if st := e.status2(); st.RulesSettling != 0 {
 		t.Fatalf("%+v", st)
 	}
@@ -843,7 +843,7 @@ func TestShippedSnapshot(t *testing.T) {
 	e := newEnv(t, setup{auto: false})
 	src := newSource(waf_crowdsec.Options{Store: e.st, Builder: e.b, Settings: e.settings, Log: quiet, Now: func() time.Time { return *e.now.Load() }})
 	src.Prepare(context.Background())
-	st := statusOf(src, rules.StateDetect, *e.now.Load())
+	st := statusOf(src, rules.EnforcementDetect, *e.now.Load())
 	if st.SetSource != crowdsec.SetImage || st.RulesLoaded < 150 || st.HubCommit == "" || st.SnapshotAt == nil {
 		t.Fatalf("%+v", st)
 	}
@@ -945,15 +945,15 @@ func TestPinWinsOverTheNewerSet(t *testing.T) {
 
 func TestSwitchChangesCoalesce(t *testing.T) {
 	ctx := context.Background()
-	e := newEnv(t, setup{state: rules.StateOff, auto: false})
+	e := newEnv(t, setup{state: rules.EnforcementOff, auto: false})
 	e.b.delay = 20 * time.Millisecond
-	set := func(s rules.State) {
+	set := func(s rules.EnforcementMode) {
 		c := *e.cfg.Load()
 		c.State = s
 		e.cfg.Store(&c)
 	}
 	var wg sync.WaitGroup
-	for _, s := range []rules.State{rules.StateDetect, rules.StateOff, rules.StateDetect, rules.StateOff, rules.StateDetect} {
+	for _, s := range []rules.EnforcementMode{rules.EnforcementDetect, rules.EnforcementOff, rules.EnforcementDetect, rules.EnforcementOff, rules.EnforcementDetect} {
 		set(s)
 		wg.Add(1)
 		go func() {

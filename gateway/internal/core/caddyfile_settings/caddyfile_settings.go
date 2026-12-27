@@ -33,7 +33,7 @@
 // A setting that people can change in the dashboard has the tag `caddyfile:"dashboard"`. Its value
 // can be the word dashboard, which says that it is chosen there:
 //
-//	state dashboard
+//	mode dashboard
 //
 // It is the same as leaving the line out: the setting is not in the result.
 //

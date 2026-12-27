@@ -516,7 +516,7 @@ So gehst du vor:
 | `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.body`, `waf.requests`, `waf.connections` | dieselben Schlüssel in `hot_path` |
 | `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms` | dieselben Schlüssel in `waf` |
 | `waiting_page.enabled` | `hot_path.waiting_page`, `on` oder `off` |
-| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local` |
+| `rules.crs`, `rules.crowdsec`, `rules.local` | `waf.crs`, `waf.crowdsec`, `waf.local`. `state` heißt dort `mode` |
 | `listen.dashboard` | `dashboard.listen` |
 | `listen.metrics` | `metrics.listen` |
 | `retention` | `storage.retention` |
@@ -562,7 +562,7 @@ wird dieses Caddyfile:
 		}
 		waf {
 			crs {
-				state detect
+				mode detect
 			}
 		}
 	}
@@ -743,9 +743,9 @@ Was gesperrt wird, entscheiden die Schalter der einzelnen Quellen:
 
 | Quelle | Schalter | ab Werk |
 | --- | --- | --- |
-| Core Rule Set (`waf.crs.state`) | aus, erkennen, sperren | sperren |
-| CrowdSec Hub (`waf.crowdsec.state`) | aus, erkennen, sperren | erkennen |
-| eigene Regeln (`waf.local.state`) | aus, erkennen, sperren | sperren |
+| Core Rule Set (`waf.crs.mode`) | aus, erkennen, sperren | sperren |
+| CrowdSec Hub (`waf.crowdsec.mode`) | aus, erkennen, sperren | erkennen |
+| eigene Regeln (`waf.local.mode`) | aus, erkennen, sperren | sperren |
 | Szenarien | aus, beobachten, sperren (erst nach 14 Tagen Lernzeit) | die Empfehlung: sperren, nur „Aggressives Abrufen“ beobachtet |
 | Limits | aus, beobachten, begrenzen, je Limit | die Empfehlung: Login, Passwort vergessen und `xmlrpc.php` begrenzen, die übrigen beobachten |
 | Crawler-Regeln je Website | erlauben, sperren | erlauben |
@@ -754,7 +754,7 @@ Die [harten Grenzen](01-funktionen.md#harte-grenzen) gelten immer. Sperren, die 
 
 Eine Regel stoppt die einzelne Anfrage, auf die sie passt. Eine Adresse für eine Weile sperrt nur ein Szenario, ein Limit oder du selbst. Was eine Quelle auf „erkennen“ oder „beobachten“ findet, steht im Dashboard als „Erkannt“, mit dem Grund dazu. Bei einem Szenario kannst du es direkt dort auf „sperren“ stellen. Unter „Regeln“ → „Szenarien und Limits“ ist an jedem Schalter die empfohlene Stellung markiert. „Empfehlung übernehmen“ stellt alle abweichenden Schalter auf einmal um, über das Menü daneben auch alle Szenarien auf „sperren“ oder „beobachten“. Das ist kein eigener Modus: Danach stellst du jeden Schalter wieder einzeln.
 
-**Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (im Dashboard unter „Regeln“ oder mit `state detect` im Block `waf`, `crs`). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
+**Erst zusehen:** Bei einer empfindlichen Anwendung stellst du das Core Rule Set für ein paar Tage auf „erkennen“ (im Dashboard unter „Regeln“ oder mit `mode detect` im Block `waf`, `crs`). Dann siehst du, was gesperrt worden wäre, legst Ausnahmen an und schaltest auf „sperren“.
 
 **Regeln aus Updates:** Neue oder geänderte Regeln aus dem CrowdSec Hub erkennen zuerst nur und sperren nach einer Wartezeit von selbst (`waf.crowdsec.settling_s`, Standard 24 Stunden), wenn der Hub auf „sperren“ steht. Willst du eine Regel nicht, schaltest du sie einzeln aus.
 
@@ -769,24 +769,24 @@ Die drei [Regel-Repositories](01-funktionen.md#regeln) stellst du [beim Modul `w
 ```caddyfile
 waf {
 	crs {
-		state block
+		mode block
 		paranoia_level 1
 		inbound_anomaly_threshold 5
 	}
 	crowdsec {
-		state detect
+		mode detect
 		auto_update on
 		interval_s 3600
 		settling_s 86400
 	}
 	local {
-		state block
+		mode block
 		dir /etc/schild/rules.d
 	}
 }
 ```
 
-- `state` ist `off`, `detect` oder `block`.
+- `mode` ist `off` (aus), `detect` (nur erkennen) oder `block` (sperren).
 - `paranoia_level` ist die Strenge des Core Rule Sets, 1 bis 4. `inbound_anomaly_threshold` sind die Punkte, ab denen es sperrt.
 - `auto_update off` schaltet die Anfragen an den CrowdSec Hub ab. `interval_s` ist der Abstand der Update-Prüfungen, `settling_s` die Wartezeit, bis Regeln aus Updates sperren, beides in Sekunden.
 - `dir` ist der Ordner mit deinen eigenen Regeln. Schild liest `*.conf` in der Reihenfolge der Dateinamen.
@@ -1028,7 +1028,7 @@ Im Cluster schreibt jeder Server seine eigenen Einträge und holt sich die der a
 
 | Abruf | Wohin | Abschalten |
 | --- | --- | --- |
-| Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `waf.crowdsec.auto_update` auf `off` oder `waf.crowdsec.state` auf `off` |
+| Index der CrowdSec-Hub-Regeln, stündlich | GitHub | `waf.crowdsec.auto_update` auf `off` oder `waf.crowdsec.mode` auf `off` |
 | Adresslisten echter Crawler, täglich | die Betreiber der Crawler (Google, OpenAI …) | `bots.ranges_fetch` auf `off` |
 | Geodaten, nur wenn du [IPinfo oder MaxMind einrichtest](#geodatenbank-wählen) | der jeweilige Anbieter | Anbieter nicht einrichten |
 | Export von Ereignissen oder Anfragen, nur wenn du `export` einschaltest | dein eigenes OTLP-Ziel (z. B. VictoriaLogs, Loki) oder NATS | ab Werk aus |

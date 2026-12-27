@@ -1,19 +1,19 @@
 package rules
 
-// WebsiteStates are the states one website sets for the rule repositories
+// WebsiteEnforcementModes are the states one website sets for the rule repositories
 // (contracts/website-scope.md section 3). A repository it leaves out has the state of the
 // gateway.
-type WebsiteStates struct {
-	CRS      State `json:"crs,omitzero"`
-	Crowdsec State `json:"crowdsec,omitzero"`
-	Local    State `json:"local,omitzero"`
+type WebsiteEnforcementModes struct {
+	CRS      EnforcementMode `json:"crs,omitzero"`
+	Crowdsec EnforcementMode `json:"crowdsec,omitzero"`
+	Local    EnforcementMode `json:"local,omitzero"`
 }
 
 // IsZero reports whether the website sets none.
-func (s WebsiteStates) IsZero() bool { return s == WebsiteStates{} }
+func (s WebsiteEnforcementModes) IsZero() bool { return s == WebsiteEnforcementModes{} }
 
 // State is the state the website sets for repository, none without one.
-func (s WebsiteStates) State(repository Repository) State {
+func (s WebsiteEnforcementModes) State(repository Repository) EnforcementMode {
 	switch repository {
 	case RepoCRS:
 		return s.CRS
@@ -22,11 +22,11 @@ func (s WebsiteStates) State(repository Repository) State {
 	case RepoLocal:
 		return s.Local
 	}
-	return State{}
+	return EnforcementMode{}
 }
 
 // Set sets the state of repository.
-func (s *WebsiteStates) Set(repository Repository, state State) {
+func (s *WebsiteEnforcementModes) Set(repository Repository, state EnforcementMode) {
 	switch repository {
 	case RepoCRS:
 		s.CRS = state
@@ -40,8 +40,8 @@ func (s *WebsiteStates) Set(repository Repository, state State) {
 // InForce is the state of repository on the website when the gateway has the state gateway.
 // A repository the gateway has off is off on every website: the one WAF instance does not
 // load its rules.
-func (s WebsiteStates) InForce(repository Repository, gateway State) State {
-	if own := s.State(repository); gateway != StateOff && !own.IsZero() {
+func (s WebsiteEnforcementModes) InForce(repository Repository, gateway EnforcementMode) EnforcementMode {
+	if own := s.State(repository); gateway != EnforcementOff && !own.IsZero() {
 		return own
 	}
 	return gateway

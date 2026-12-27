@@ -45,7 +45,7 @@ func TestDefaults(t *testing.T) {
 
 // A value of the config is fixed, and a change counts for what the config leaves out.
 func TestConfigWinsOverChanges(t *testing.T) {
-	c, err := load(t, `{"crs": {"state": "block", "paranoia_level": 1}}`)
+	c, err := load(t, `{"crs": {"mode": "block", "paranoia_level": 1}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,10 +54,10 @@ func TestConfigWinsOverChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := c.With(changes)
-	if got.CRS.State.String() != "block" || got.CRS.ParanoiaLevel != 1 {
+	if got.CRS.Mode.String() != "block" || got.CRS.ParanoiaLevel != 1 {
 		t.Errorf("a change replaced a value of the config: %+v", got.CRS)
 	}
-	if got.CRS.InboundAnomalyThreshold != 9 || got.Local.State.String() != "detect" || got.Crowdsec.State.String() != "detect" {
+	if got.CRS.InboundAnomalyThreshold != 9 || got.Local.Mode.String() != "detect" || got.Crowdsec.Mode.String() != "detect" {
 		t.Errorf("a change is not in force: %+v", got)
 	}
 	if fixed := c.CRS.FixedNumbers(); !reflect.DeepEqual(fixed, []string{"paranoia_level"}) {
@@ -75,10 +75,10 @@ func TestLimits(t *testing.T) {
 		return string(b)
 	}
 	for _, c := range []struct{ json, says string }{ // says "": valid
-		{`{"crs": {"state": "off"}, "crowdsec": {"state": "detect"}, "local": {"state": "block"}}`, ""},
-		{`{"crs": {"state": "on"}}`, `"on" is no state of a rule repository`},
-		{`{"crowdsec": {"state": "enforce"}}`, `"enforce" is no state of a rule repository`},
-		{`{"local": {"state": "Block"}}`, `"Block" is no state of a rule repository`},
+		{`{"crs": {"mode": "off"}, "crowdsec": {"mode": "detect"}, "local": {"mode": "block"}}`, ""},
+		{`{"crs": {"mode": "on"}}`, `"on" is no enforcement mode of a rule repository`},
+		{`{"crowdsec": {"mode": "enforce"}}`, `"enforce" is no enforcement mode of a rule repository`},
+		{`{"local": {"mode": "Block"}}`, `"Block" is no enforcement mode of a rule repository`},
 		{`{"crs": {"paranoia_level": 4, "inbound_anomaly_threshold": 100}}`, ""},
 		{`{"crs": {"paranoia_level": 5}}`, "waf.crs.paranoia_level"},
 		{`{"crs": {"paranoia_level": -1}}`, "waf.crs.paranoia_level"},

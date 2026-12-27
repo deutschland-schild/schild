@@ -44,12 +44,12 @@ func modulesOf(t *testing.T, cfg []byte) map[string]json.RawMessage {
 }
 
 func TestGlobalOption(t *testing.T) {
-	got, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\n\tschild {\n\t\twaf {\n\t\t\tcrs {\n\t\t\t\tstate detect\n\t\t\t\tparanoia_level dashboard\n\t\t\t}\n\t\t}\n\t\tdashboard {\n\t\t\tlisten 127.0.0.1:9443\n\t\t}\n\t}\n}\n"), nil)
+	got, _, err := caddyconfig.GetAdapter("caddyfile").Adapt([]byte("{\n\tschild {\n\t\twaf {\n\t\t\tcrs {\n\t\t\t\tmode detect\n\t\t\t\tparanoia_level dashboard\n\t\t\t}\n\t\t}\n\t\tdashboard {\n\t\t\tlisten 127.0.0.1:9443\n\t\t}\n\t}\n}\n"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	modules := modulesOf(t, got)
-	if s := string(modules["waf"]); s != `{"crs":{"state":"detect"}}` {
+	if s := string(modules["waf"]); s != `{"crs":{"mode":"detect"}}` {
 		t.Errorf("waf: %s", s)
 	}
 	if s := string(modules["dashboard"]); s != `{"listen":"127.0.0.1:9443"}` {
@@ -62,8 +62,8 @@ func TestGlobalOptionRefuses(t *testing.T) {
 		"nothing_like_this":                  `no module "nothing_like_this"`,
 		"metrics\nmetrics":                   "metrics is there twice",
 		"dashboard {\nlisten dashboard x\n}": "wrong argument count",
-		"waf {\ncrs {\nstate loud\n}\n}":     "state",
-		"waf {\ncrs {\nstates detect\n}\n}":  `no setting "states"`,
+		"waf {\ncrs {\nmode loud\n}\n}":      "mode",
+		"waf {\ncrs {\nstate detect\n}\n}":   `no setting "state"`,
 		"crawlers {\nlisten_nowhere on\n}":   "crawlers has no settings",
 		"geo {\nrefresh_hours dashboard\n}":  "refresh_hours is a whole number",
 	} {
@@ -76,7 +76,7 @@ func TestGlobalOptionRefuses(t *testing.T) {
 
 // The adapter and the commands that run next to the gateway get the settings of the block.
 func TestSettingsOfTheGlobalOption(t *testing.T) {
-	path := caddyfileWith(t, "waf {\ncrs {\nstate detect\n}\n}")
+	path := caddyfileWith(t, "waf {\ncrs {\nmode detect\n}\n}")
 	body, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -85,19 +85,19 @@ func TestSettingsOfTheGlobalOption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(modulesOf(t, cfg)["waf"]); s != `{"crs":{"state":"detect"}}` {
+	if s := string(modulesOf(t, cfg)["waf"]); s != `{"crs":{"mode":"detect"}}` {
 		t.Errorf("the adapter gives waf %s", s)
 	}
 	var own struct {
 		CRS struct {
-			State string `json:"state"`
+			Mode string `json:"mode"`
 		} `json:"crs"`
 	}
 	if err := caddy_config.ModuleSettings(path, "waf", &own); err != nil {
 		t.Fatal(err)
 	}
-	if own.CRS.State != "detect" {
-		t.Errorf("a command reads the state %q", own.CRS.State)
+	if own.CRS.Mode != "detect" {
+		t.Errorf("a command reads the mode %q", own.CRS.Mode)
 	}
 }
 

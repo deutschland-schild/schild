@@ -7,9 +7,9 @@ import (
 
 func TestStateInJSON(t *testing.T) {
 	type settings struct {
-		State State `json:"state,omitzero"`
+		State EnforcementMode `json:"state,omitzero"`
 	}
-	for text, want := range map[string]State{`{"state":"off"}`: StateOff, `{"state":"detect"}`: StateDetect, `{"state":"block"}`: StateBlock, `{}`: {}} {
+	for text, want := range map[string]EnforcementMode{`{"state":"off"}`: EnforcementOff, `{"state":"detect"}`: EnforcementDetect, `{"state":"block"}`: EnforcementBlock, `{}`: {}} {
 		var got settings
 		if err := json.Unmarshal([]byte(text), &got); err != nil || got.State != want || got.State.IsZero() != (text == `{}`) {
 			t.Errorf("%s: %+v %v, want %s", text, got, err, want)

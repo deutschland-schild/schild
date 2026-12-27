@@ -129,7 +129,7 @@ func TestNoAttackPassesAReload(t *testing.T) {
 		}
 		change := func() {
 			// The rules are built and swapped while both configs are there.
-			if _, err := wafOf(t, s).SetState(t.Context(), rules.RepoCrowdsec, []rules.State{rules.StateBlock, rules.StateDetect}[i%2], false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+			if _, err := wafOf(t, s).SetState(t.Context(), rules.RepoCrowdsec, []rules.EnforcementMode{rules.EnforcementBlock, rules.EnforcementDetect}[i%2], false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 				t.Error(err)
 			}
 		}
@@ -201,7 +201,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 				t.Fatal(err)
 			}
 			change := func() {
-				if _, err := before.SetState(t.Context(), rules.RepoCRS, rules.StateDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+				if _, err := before.SetState(t.Context(), rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 					t.Error(err)
 				}
 				s.write(filepath.Join(dir, "a.conf"), `SecRule REQUEST_URI "@beginsWith /stop-here" "id:1000001,phase:1,deny,status:403,log"`+"\n")
@@ -231,7 +231,7 @@ func TestRulesChangedDuringAReload(t *testing.T) {
 			// The loop of the hub runs on: a repository that is switched on asks
 			// the hub soon, and the audit log records what came.
 			count.Store(201)
-			for _, state := range []rules.State{rules.StateOff, rules.StateDetect} {
+			for _, state := range []rules.EnforcementMode{rules.EnforcementOff, rules.EnforcementDetect} {
 				if _, err := after.SetState(t.Context(), rules.RepoCrowdsec, state, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
 					t.Fatal(err)
 				}

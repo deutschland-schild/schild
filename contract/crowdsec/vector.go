@@ -86,7 +86,7 @@ func RunVector(raw []byte) (any, error) {
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "now: %v", err)
 		}
-		state, err := rules.ParseState(str(v, "state"))
+		state, err := rules.ParseEnforcementMode(str(v, "state"))
 		if err != nil {
 			return nil, contract.Errf(contract.CodeSchema, "state: %v", err)
 		}

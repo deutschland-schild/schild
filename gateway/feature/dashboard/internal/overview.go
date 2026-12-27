@@ -73,9 +73,9 @@ func (s *DashboardService) reasons(now time.Time) []string {
 		out = append(out, "waf_down")
 	}
 	switch state, _ := waf.CRSInForce(s.wafRules); state {
-	case rules.StateOff:
+	case rules.EnforcementOff:
 		out = append(out, "crs_off")
-	case rules.StateDetect:
+	case rules.EnforcementDetect:
 		out = append(out, "crs_detect")
 	}
 	if g := s.geoSource(); !g.Loaded || g.Source == "" || now.Sub(g.BuiltAt) > 60*24*time.Hour {

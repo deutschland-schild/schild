@@ -157,7 +157,7 @@ func (s *WAFState) Instance() waf.Instance {
 }
 
 // OwnStates are the states that the website sets itself in its site block.
-func (s *WAFState) OwnStates(website string) rules.WebsiteStates {
+func (s *WAFState) OwnStates(website string) rules.WebsiteEnforcementModes {
 	return s.ownStates.OfRunningWebsites()[website]
 }
 

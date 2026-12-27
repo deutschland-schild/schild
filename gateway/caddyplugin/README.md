@@ -147,7 +147,7 @@ when it is not named. To switch one off, use its own setting.
 		}
 		waf {
 			crs {
-				state detect
+				mode detect
 			}
 		}
 		agentapi {

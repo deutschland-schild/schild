@@ -114,7 +114,7 @@ type Options struct {
 	Mode    string
 	Profile string // "" or test
 	// Rules are the settings of the module waf as YAML lines (two spaces deep), e.g.
-	// "  crs: {state: detect}\n". The harness adds local.dir <dir>/rules.d
+	// "  crs: {mode: detect}\n". The harness adds local.dir <dir>/rules.d
 	// and crowdsec.auto_update false unless they name local or crowdsec;
 	// {rules.d} stands for <dir>/rules.d.
 	Rules string

@@ -18,7 +18,7 @@ import (
 
 // emitSwitched logs the switch and writes schild.rule.repository_switched.v1
 // when the state changed.
-func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.State, sw rules.Switch, a ruleset.Actor, reset bool, now time.Time) {
+func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.EnforcementMode, sw rules.Switch, a ruleset.Actor, reset bool, now time.Time) {
 	if !sw.Changed {
 		return
 	}
@@ -36,7 +36,7 @@ func (r *RuleRegistry) emitSwitched(id rules.Repository, before rules.State, sw 
 // the hub source, crs and local build the WAF again when the state needs it.
 // A rebuild that fails leaves the state standing and the running rules until
 // the next change.
-func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, state rules.State, rebuild bool) {
+func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, state rules.EnforcementMode, rebuild bool) {
 	if id == rules.RepoCrowdsec {
 		if err := r.crowdsec.source.SetState(ctx, rebuild); err != nil {
 			r.log().Error("crowdsec state: WAF not rebuilt", "state", state, "err", err)
@@ -55,7 +55,7 @@ func (r *RuleRegistry) applyState(ctx context.Context, id rules.Repository, stat
 // dashboard or through the agent API with reset. No password on any
 // transition. off against the others rebuilds the WAF; detect against block
 // changes only the decision.
-func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state rules.State, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
+func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state rules.EnforcementMode, reset bool, a ruleset.Actor) (ruleset.RepositoryView, error) {
 	x := r.repository(id)
 	if x == nil {
 		return ruleset.RepositoryView{}, ruleset.ErrNotFound
@@ -89,8 +89,8 @@ func (r *RuleRegistry) SetState(ctx context.Context, id rules.Repository, state 
 }
 
 // baselineProtection is the metric that says whether the CRS runs.
-func baselineProtection(crsState rules.State) float64 {
-	if crsState == rules.StateOff {
+func baselineProtection(crsState rules.EnforcementMode) float64 {
+	if crsState == rules.EnforcementOff {
 		return 0
 	}
 	return 1
@@ -123,7 +123,7 @@ func (r *RuleRegistry) SetCRSSettings(ctx context.Context, id rules.Repository, 
 	if before != after {
 		r.log().Info("CRS settings changed in the dashboard", "paranoia_level", after.ParanoiaLevel, "inbound_anomaly_threshold", after.InboundAnomalyThreshold,
 			"paranoia_level_before", before.ParanoiaLevel, "inbound_anomaly_threshold_before", before.InboundAnomalyThreshold)
-		if r.State(id) != rules.StateOff {
+		if r.State(id) != rules.EnforcementOff {
 			if err := r.rebuild(id); err != nil {
 				r.log().Error("CRS settings: WAF not rebuilt", "err", err)
 			}

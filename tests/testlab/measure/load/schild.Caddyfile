@@ -9,10 +9,10 @@
 		data_dir /var/lib/schild
 		waf {
 			crs {
-				state block
+				mode block
 			}
 			crowdsec {
-				state block
+				mode block
 				auto_update off
 			}
 		}

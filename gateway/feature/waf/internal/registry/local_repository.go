@@ -92,7 +92,7 @@ func (l *localRepository) Rules() []RepositoryRule {
 	return out
 }
 
-func (l *localRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
+func (l *localRepository) Describe(v *ruleset.RepositoryView, _ rules.EnforcementMode) {
 	v.Name, v.Origin = "Eigene Regeln", "operator"
 	l.setLock.Lock()
 	defer l.setLock.Unlock()
@@ -104,9 +104,9 @@ func (l *localRepository) Describe(v *ruleset.RepositoryView, _ rules.State) {
 	v.Local = info
 }
 
-func (l *localRepository) Apply(cfg *engine.Config, state rules.State, disabled []int) {
+func (l *localRepository) Apply(cfg *engine.Config, state rules.EnforcementMode, disabled []int) {
 	cfg.LocalRules, cfg.LocalRemove = "", nil
-	if state == rules.StateOff {
+	if state == rules.EnforcementOff {
 		return
 	}
 	cfg.LocalRules, cfg.LocalRemove = l.current().text, disabled
@@ -163,7 +163,7 @@ func (l *localRepository) sync() (ruleset.SyncResult, error) {
 	}
 	reg := l.registry
 	state := reg.State(rules.RepoLocal)
-	if state != rules.StateOff {
+	if state != rules.EnforcementOff {
 		disabled := reg.removeIDs(rules.RepoLocal, l.idsOf(set))
 		if _, err := reg.options.Composer.rebuild(func(cfg *engine.Config) { cfg.LocalRules, cfg.LocalRemove = set.text, disabled }); err != nil {
 			code := ruleset.CodeCompileFailed

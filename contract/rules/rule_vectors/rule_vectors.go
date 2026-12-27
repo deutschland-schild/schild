@@ -49,7 +49,7 @@ func RunVector(raw []byte) (any, error) {
 		return nil, err
 	}
 	str := func(k string) string { s, _ := v[k].(string); return s }
-	state := func(k string) rules.State { s, _ := rules.ParseState(str(k)); return s } // the schema knows the states
+	state := func(k string) rules.EnforcementMode { s, _ := rules.ParseEnforcementMode(str(k)); return s } // the schema knows the states
 	level := func(k string) allow.Level { l, _ := allow.ParseLevel(str(k)); return l }
 	flag := func(k string) bool { b, _ := v[k].(bool); return b }
 	num := func(k string) int64 {

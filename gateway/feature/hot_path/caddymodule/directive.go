@@ -93,7 +93,7 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 }
 
 // unmarshalRules reads the block `rules`: a line per rule repository, with its state.
-func unmarshalRules(d *caddyfile.Dispenser, states *rules.WebsiteStates) error {
+func unmarshalRules(d *caddyfile.Dispenser, states *rules.WebsiteEnforcementModes) error {
 	if d.NextArg() {
 		return d.ArgErr()
 	}
@@ -108,7 +108,7 @@ func unmarshalRules(d *caddyfile.Dispenser, states *rules.WebsiteStates) error {
 		if !d.NextArg() {
 			return d.ArgErr()
 		}
-		state, err := rules.ParseState(d.Val())
+		state, err := rules.ParseEnforcementMode(d.Val())
 		if err != nil {
 			return d.Errf("rules: %s is off, detect or block, not %q", repository, d.Val())
 		}
