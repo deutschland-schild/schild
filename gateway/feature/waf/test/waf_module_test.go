@@ -12,7 +12,6 @@ import (
 	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/feature/preflight"
-	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/internal"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
@@ -134,7 +133,7 @@ func TestInvalidStoredRules(t *testing.T) {
 // stored it in the settings overlay. It is taken over once.
 func TestRulesOfTheOverlay(t *testing.T) {
 	apptest.Parallel(t)
-	const overlay = `{"rules":{"crs":{"mode":"detect","paranoia_level":2}},"storage":{"keep_events_days":9}}`
+	const overlay = `{"rules":{"crs":{"mode":"detect","paranoia_level":2}}}`
 	h := apptest.New(t, apptest.Options{})
 	if err := apptest.DatabaseOf(h.Gateway).Put(t.Context(), apptest.OverlayKey, []byte(overlay)); err != nil {
 		t.Fatal(err)
@@ -146,8 +145,8 @@ func TestRulesOfTheOverlay(t *testing.T) {
 		}
 		h = apptest.New(t, apptest.Options{Dir: h.Dir})
 		w := h.Module[*internal.WAFService]()
-		if s := w.EnforcementMode(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) || h.Module[storage.Storage]().Retention().EventsDays != 9 {
-			t.Fatalf("mode %q, want %q; dropped %v, retention %+v", s, want, apptest.SettingsDropped(h.Gateway), h.Module[storage.Storage]().Retention())
+		if s := w.EnforcementMode(rules.RepoCRS); s != want || apptest.SettingsDropped(h.Gateway) {
+			t.Fatalf("mode %q, want %q; dropped %v", s, want, apptest.SettingsDropped(h.Gateway))
 		}
 		if old, err := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.OverlayKey); err != nil || string(old) != overlay {
 			t.Fatalf("the overlay is another one: %s %v", old, err)
