@@ -51,7 +51,11 @@ func TestOnlyCrawlersIsMissing(t *testing.T) {
 	var want []string
 	for _, spec := range standard.Imports {
 		_, path, isModule := strings.Cut(strings.Trim(spec.Path.Value, `"`), "/feature/")
-		if name := strings.TrimSuffix(path, "/caddymodule"); isModule && name != "crawlers" {
+		name := strings.TrimSuffix(path, "/caddymodule")
+		if name == "hot_path" { // the one feature whose module has another name
+			name = "limits"
+		}
+		if isModule && name != "crawlers" {
 			want = append(want, "schild."+name)
 		}
 	}

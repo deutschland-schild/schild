@@ -128,7 +128,7 @@ func TestAgentConfigInSync(t *testing.T) {
 	if withoutComment(base) != withoutComment(before+"\n"+after) {
 		t.Error("config/t1/api-agents drifted from config/t1/api (only server_check may differ)")
 	}
-	if !strings.Contains(check, "\t\t\tagents {\n\t\t\t\tenabled on\n\t\t\t\tlisten 0.0.0.0:8790\n") {
-		t.Error("agents: want enabled on 0.0.0.0:8790")
+	if !strings.Contains(check, "\t\t\tagents 0.0.0.0:8790 {\n") {
+		t.Error("agents: want them on 0.0.0.0:8790")
 	}
 }

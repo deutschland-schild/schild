@@ -35,7 +35,7 @@ func TestGatewayConfigs(t *testing.T) {
 	}
 	for _, p := range matches {
 		// The gateway service and the smoke reach the dashboard from other containers.
-		if !strings.Contains(readCaddyfile(t, p), "\n\t\tdashboard {\n\t\t\tlisten 0.0.0.0:8788\n") {
+		if !strings.Contains(readCaddyfile(t, p), "\n\t\tdashboard 0.0.0.0:8788") {
 			t.Errorf("%s: the dashboard does not listen on 0.0.0.0:8788", p)
 		}
 	}
