@@ -36,7 +36,7 @@ var StatusCommand = command_line.Command{
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	_ = fs.Parse(args)
 	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {

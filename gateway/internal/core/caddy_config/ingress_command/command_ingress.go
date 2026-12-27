@@ -42,7 +42,7 @@ func runIngress(args []string) error {
 	}
 	fs := flag.NewFlagSet("ingress validate", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir; only for the default storage root)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR; only for the default storage root)")
 	adaptOnly := fs.Bool("adapt-only", false, "check the Caddyfile only: no Caddy provisioning, no look at the certificate storage, log files and sockets (for machines without the server's files)")
 	_ = fs.Parse(args[1:])
 	caddyfile := caddy_config.CaddyfileAt(*cfgPath)

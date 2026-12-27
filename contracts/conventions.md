@@ -86,7 +86,7 @@ Every service also answers `GET /healthz` (liveness) and `GET /readyz` (readines
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `SCHILD_CONFIG` | `/etc/schild/Caddyfile` | `schild` |
-| `SCHILD_DATA_DIR` | `/var/lib/schild` (events DB, geo DB, rule cache) | `schild` |
+| `SCHILD_DATA_DIR` | `/var/lib/schild` (events DB, geo DB, rule cache); `data_dir` of the Caddyfile wins over it | `schild` |
 | `SCHILD_LAB_CONFIG` | `/etc/schild-lab/lab.yaml` | `schild-lab` |
 | `SCHILD_LAB_DATA_DIR` | `/var/lib/schild-lab` (queue, public log, bundles) | `schild-lab` |
 | `SCHILD_RELAY_ID` | hostname | `schild-relay` |

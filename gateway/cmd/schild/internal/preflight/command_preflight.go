@@ -30,7 +30,7 @@ var PreflightCommand = command_line.Command{
 func runPreflight(args []string) error {
 	fs := flag.NewFlagSet("preflight", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "Caddyfile of schild, or a Caddy JSON with the app schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	_ = fs.Parse(args)
 	settings, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {

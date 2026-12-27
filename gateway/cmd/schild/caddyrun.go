@@ -96,7 +96,7 @@ func oldRunFlag(args []string) error {
 	}
 	instead := map[string]string{
 		"config": "use schild run --config FILE",
-		"data":   "set SCHILD_DATA_DIR=DIR",
+		"data":   "set data_dir in the Caddyfile",
 		"check":  "use schild preflight",
 	}
 	for _, a := range args[1:] {

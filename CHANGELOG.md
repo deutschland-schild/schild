@@ -11,7 +11,8 @@ The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing tran
 ### Breaking: command line, socket and log
 
 - **Breaking:** `schild run -config FILE` is `schild run --config FILE`. A bare `schild run` works as before: it reads `$SCHILD_CONFIG`, else `/etc/schild/Caddyfile`.
-- **Breaking:** `schild run -data DIR` is gone. Set `SCHILD_DATA_DIR=DIR`.
+- **Breaking:** `schild run -data DIR` is gone. Set `data_dir DIR` in `schild { … }`.
+- **Breaking:** `data_dir` of the Caddyfile wins over `SCHILD_DATA_DIR`, as every other setting in the file wins. The variable counts when the file has no `data_dir`, and without both it is `/var/lib/schild`. If you set the variable to another directory and your file names one too, remove `data_dir` from the file before the update: else Schild starts with the directory of the file.
 - **Breaking:** `schild run -check` is gone. Use `schild preflight`.
 - **Breaking:** the log comes from Caddy, as JSON on stderr. Before, it went to stdout. The logger name is `schild`, and the keys are `level` (lower case), `ts`, `logger` and `msg`. The `log` options of the Caddyfile decide what is logged. `SCHILD_LOG_LEVEL`, `SCHILD_CADDY_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect on `schild run`.
 - **Breaking:** the local socket is `<data>/caddy-admin.sock`, the admin API of Caddy with mode `0600`. It replaces `<data>/control/schild.sock`. The other host commands keep their names and flags.

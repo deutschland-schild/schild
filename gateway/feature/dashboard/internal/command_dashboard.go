@@ -74,7 +74,7 @@ func runDashboardCommand(args []string) error {
 		fs.PrintDefaults()
 	}
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	if pos := command_line.ParseInterleaved(fs, args[1:]); len(pos) > 0 {
 		fs.Usage()
 		os.Exit(2)

@@ -9,6 +9,7 @@ import (
 )
 
 func TestDefaults(t *testing.T) {
+	t.Setenv("SCHILD_DATA_DIR", "")
 	var s GatewaySettings
 	s.SetDefaults()
 	if err := s.Check(); err != nil {
@@ -50,16 +51,18 @@ func TestTheProfileTestOnlyObserves(t *testing.T) {
 }
 
 func TestDataDirectory(t *testing.T) {
-	s := GatewaySettings{DataDir: "/a"}
-	if got := s.DataDirectory(""); got != "/a" {
-		t.Errorf("of the settings: %q", got)
-	}
-	t.Setenv("SCHILD_DATA_DIR", "/b")
-	if got := s.DataDirectory(""); got != "/b" {
-		t.Errorf("of the environment: %q", got)
-	}
-	if got := s.DataDirectory("/c"); got != "/c" {
-		t.Errorf("of the flag: %q", got)
+	for _, c := range []struct{ of, setting, variable, flag, want string }{
+		{"the default", "", "", "", "/var/lib/schild"},
+		{"the environment", "", "/b", "", "/b"},
+		{"the settings", "/a", "/b", "", "/a"},
+		{"the flag", "/a", "/b", "/c", "/c"},
+	} {
+		t.Setenv("SCHILD_DATA_DIR", c.variable)
+		s := GatewaySettings{DataDir: c.setting}
+		s.SetDefaults()
+		if got := s.DataDirectory(c.flag); got != c.want {
+			t.Errorf("of %s: %q, want %q", c.of, got, c.want)
+		}
 	}
 }
 

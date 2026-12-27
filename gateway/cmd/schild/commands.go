@@ -26,7 +26,7 @@ is refused by name and needs a restart. SIGHUP and "schild rules sync local" onl
 What the Caddyfile leaves out can be set in the dashboard: that applies at once and is stored in the data directory.
 What the Caddyfile sets is fixed, and the dashboard shows it as set there.
 
-Environment: SCHILD_CONFIG, SCHILD_DATA_DIR (wins over data_dir),
+Environment: SCHILD_CONFIG, SCHILD_DATA_DIR (without a data_dir),
 SCHILD_LOG_LEVEL, SCHILD_LOG_FORMAT (json|text; "schild run" logs through the log options of the Caddyfile),
 SCHILD_GEO_TOKEN (token of geo.provider instead of geo.token_file),
 SCHILD_HOST_CHECK_TRIGGER (request file of the server check for a schild in a container),

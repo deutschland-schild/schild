@@ -73,7 +73,7 @@ func runCluster(args []string, out io.Writer, now func() time.Time) error {
 	fs := flag.NewFlagSet("cluster "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfgPath := fs.String("config", "", "Caddyfile of schild, or the JSON of Caddy (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	pos := command_line.ParseInterleaved(fs, args[1:])
 	cfg, err := caddy_config.LoadSettings(*cfgPath)
 	if err != nil {

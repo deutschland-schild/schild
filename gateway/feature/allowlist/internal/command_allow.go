@@ -33,7 +33,7 @@ var AllowCommand = command_line.Command{
 func runAllowCommand(args []string) error {
 	fs := flag.NewFlagSet("allow", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
 	level := fs.String("level", allow.NoBlock.String(), "no_block or bypass_waf")

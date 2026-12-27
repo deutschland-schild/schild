@@ -82,7 +82,7 @@ func runAudit(args []string, out io.Writer, now func() time.Time) error {
 	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	website := fs.String("website", "", "entries of one website")
 	token := fs.String("token", "", "entries of one agent token")
 	action := fs.String("action", "", "entries of one action")

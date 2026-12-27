@@ -80,7 +80,7 @@ func runLockCommand(args []string) error {
 		fs.PrintDefaults()
 	}
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
-	data := fs.String("data", "", "data directory (default $SCHILD_DATA_DIR or data_dir)")
+	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	var paths, except, addresses stringList
 	fs.Var(&paths, "path", "protect only this path (repeatable)")
 	fs.Var(&except, "except", "path of a site lock that stays reachable (repeatable)")

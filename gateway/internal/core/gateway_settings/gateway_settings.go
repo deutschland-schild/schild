@@ -35,7 +35,8 @@ type GatewaySettings struct {
 	// first part of the host name.
 	NodeName string `json:"node_name,omitempty"`
 	// DataDir is where the gateway keeps its databases, and the certificates unless the
-	// Caddyfile has a storage option. The variable SCHILD_DATA_DIR wins over it (DataDirectory).
+	// Caddyfile has a storage option. Without it the variable SCHILD_DATA_DIR counts, else
+	// /var/lib/schild.
 	DataDir string `json:"data_dir,omitempty"`
 	// Health is the address of a listener that only answers whether the gateway is ready,
 	// for a load balancer. Without it there is none.
@@ -52,7 +53,7 @@ const (
 	defaultDataDir = "/var/lib/schild"
 	// fallbackNodeName is for a host whose name is no node name.
 	fallbackNodeName = "schild-1"
-	// dataDirEnv is the variable that wins over DataDir.
+	// dataDirEnv is the variable for a DataDir that is not set.
 	dataDirEnv = "SCHILD_DATA_DIR"
 )
 
@@ -73,6 +74,7 @@ func NodeNameOf(hostname string) string {
 // SetDefaults fills in what is not set.
 func (s *GatewaySettings) SetDefaults() {
 	config_defaults.SetIfZero(&s.Profile, ProfileProduction)
+	config_defaults.SetIfZero(&s.DataDir, os.Getenv(dataDirEnv))
 	config_defaults.SetIfZero(&s.DataDir, defaultDataDir)
 	if s.NodeName == "" {
 		hostname, _ := os.Hostname() // "" gives the fallback
@@ -106,13 +108,10 @@ func (s *GatewaySettings) Mode() string {
 	return config.ModeAutoblock
 }
 
-// DataDirectory is the absolute path of the data directory: override, else SCHILD_DATA_DIR,
-// else DataDir.
+// DataDirectory is the absolute path of the data directory: override, else DataDir. Call it
+// after SetDefaults.
 func (s *GatewaySettings) DataDirectory(override string) string {
 	dir := s.DataDir
-	if v := os.Getenv(dataDirEnv); v != "" {
-		dir = v
-	}
 	if override != "" {
 		dir = override
 	}
@@ -123,8 +122,8 @@ func (s *GatewaySettings) DataDirectory(override string) string {
 }
 
 // ChangedKeys are the settings that differ in next, sorted. Call it after SetDefaults on both.
-// The data directory is none of them: SCHILD_DATA_DIR may win over it. A running gateway is found
-// by its directory, so whoever looks for it notices another one.
+// The data directory is none of them: a running gateway is found by its directory, so whoever
+// looks for it notices another one.
 func (s *GatewaySettings) ChangedKeys(next *GatewaySettings) (keys []string) {
 	if s.Health != next.Health {
 		keys = append(keys, "health")

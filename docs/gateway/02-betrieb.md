@@ -151,7 +151,7 @@ Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { �
 | Schlüssel | Bedeutung |
 | --- | --- |
 | `node_name` | Name dieses Gateways im Dashboard und in den Logs. Ohne ihn nimmt Schild den ersten Teil des Hostnamens |
-| `data_dir` | Datenverzeichnis, ab Werk `/var/lib/schild` |
+| `data_dir` | Datenverzeichnis. Fehlt die Angabe, gilt die Umgebungsvariable `SCHILD_DATA_DIR`, sonst `/var/lib/schild` |
 | `health` | [eigener Port für die Prüfung eines Load Balancers](03-cluster.md#was-der-loadbalancer-braucht), ab Werk aus |
 | `profile` | `production` (Standard) oder [`test`](#was-sperrt) |
 
@@ -461,7 +461,7 @@ Sieh auch nach, wie Schild bei dir startet:
 | --- | --- |
 | `schild run` | bleibt |
 | `schild run -config DATEI` | `schild run --config DATEI`, mit zwei Strichen, `DATEI` ist jetzt ein Caddyfile |
-| `schild run -data ORDNER` | `schild run` mit der Umgebungsvariable `SCHILD_DATA_DIR=ORDNER` |
+| `schild run -data ORDNER` | `data_dir ORDNER` in `schild { … }` |
 | `schild run -check` | `schild preflight` |
 | `schild ingress reload` | `schild reload` |
 | `schild ingress load DATEI` | Caddyfile schreiben, dann `schild reload` |

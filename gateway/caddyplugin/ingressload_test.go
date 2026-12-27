@@ -4,6 +4,7 @@ package caddyplugin
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,7 @@ type ingressSite struct {
 	dash            string
 	backend         string
 	caddyfile       string
+	relativeDir     string            // the data_dir of the Caddyfile, when it is not dir
 	modules         map[string]string // the settings of modules, by their name, before those in dir
 	app             *core.Gateway
 }
@@ -78,7 +80,6 @@ func writeIngress(t *testing.T, hosts ...string) *ingressSite {
 	backend, _ := e2eBackend(t)
 	s := &ingressSite{t: t, dir: socketDir(t), addr: testport.Free(t), backend: strings.TrimPrefix(backend.URL, "http://")}
 	_, s.port, _ = net.SplitHostPort(s.addr)
-	t.Setenv("SCHILD_DATA_DIR", s.dir)
 	s.caddyfile = filepath.Join(s.dir, "Caddyfile")
 	s.write(s.caddyfile, s.text(hosts...))
 	s.dash = testport.Free(t)
@@ -120,7 +121,7 @@ func (s *ingressSite) writeSettings() {
 	}
 	settings := settingsOf(s.t, s.dir)
 	maps.Copy(settings, s.modules)
-	s.write(s.caddyfile, withSettings(s.t, string(text), s.dir, settings))
+	s.write(s.caddyfile, withSettings(s.t, string(text), cmp.Or(s.relativeDir, s.dir), settings))
 }
 
 // reload is `schild reload`.
@@ -432,8 +433,8 @@ func TestPortInUse(t *testing.T) {
 	}
 }
 
-// TestRelativeDataDirectory: SCHILD_DATA_DIR may be a relative path, for the
-// start and for what comes after it.
+// TestRelativeDataDirectory: data_dir may be a relative path, for the start and for what comes
+// after it.
 func TestRelativeDataDirectory(t *testing.T) {
 	s := writeIngress(t, "a.example.test")
 	data := filepath.Join(s.dir, "data")
@@ -441,7 +442,7 @@ func TestRelativeDataDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(s.dir)
-	t.Setenv("SCHILD_DATA_DIR", "data")
+	s.relativeDir = "data"
 	s.start(data)
 	s.write(s.caddyfile, s.text("a.example.test", "b.example.test"))
 	if err := s.reload(); err != nil {
