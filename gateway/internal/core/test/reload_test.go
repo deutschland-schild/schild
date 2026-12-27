@@ -107,7 +107,7 @@ func TestReloadNamesStartOnlySettings(t *testing.T) {
 	settings["storage"] = `{"keep_raw_ips": "3d", "max_size": 314572800}`
 	settings["hot_path"] = `{"waiting_page": false, "connections": {"max_open": 9000}}`
 	_, err = h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), settings))
-	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"hot_path.connections.max_open", "storage.storage.keep_raw_ips"}) {
+	if !errors.As(err, &start) || !slices.Equal(start.Keys, []string{"hot_path.connections.max_open", "storage.keep_raw_ips"}) {
 		t.Fatalf("err %v", err)
 	}
 	// A default written out is no change.

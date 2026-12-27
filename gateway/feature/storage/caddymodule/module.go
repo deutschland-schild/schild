@@ -47,10 +47,10 @@ func (m *StorageServiceFactory) StartOnlyChanges(running modules.SchildServiceFa
 	}
 	var changed []string
 	if !reflect.DeepEqual(m.KeepRawIPs, before.KeepRawIPs) {
-		changed = append(changed, "storage.storage.keep_raw_ips")
+		changed = append(changed, "storage.keep_raw_ips")
 	}
 	if !reflect.DeepEqual(m.KeepEvents, before.KeepEvents) {
-		changed = append(changed, "storage.storage.keep_events")
+		changed = append(changed, "storage.keep_events")
 	}
 	return changed
 }
