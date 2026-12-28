@@ -8,7 +8,9 @@ import (
 )
 
 // readFilled reads the 10 min ring over [start, end] for the KPIs and
-// totals. A finished 10 min bucket that is partial or missing while its
+// totals. The running 10 min bucket is read from its finished minutes, or
+// what was stopped a moment ago would be missing for up to 10 minutes. A
+// finished 10 min bucket that is partial or missing while its
 // minutes are still in the 1 min ring (48 h by default) is read from the
 // 1 min ring instead (FEAT-04 fix round 2, re-measurement A 2.2 and D: after a
 // hard kill the 10 min bucket in progress lost every request before the
@@ -53,7 +55,7 @@ func (m nodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 	ring, ring1 := m.rings[2], m.rings[1]
 	cov.step = ring.Step
 	oldest1, cur := ring1.Oldest(now), ring.Start(now)
-	byMinute := func(t time.Time) bool { return fine && !t.Before(oldest1) && t.Before(cur) }
+	byMinute := func(t time.Time) bool { return fine && !t.Before(oldest1) && !t.After(cur) }
 	starts := m.store.startTimes(start, end.Add(ring.Step))
 	var spans []filledSpan
 	covered := func() {
@@ -77,7 +79,7 @@ func (m nodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 		return err
 	}
 	// Only buckets byMinute accepts can be refilled: the walk starts at
-	// oldest1 (on the grid of start) and stops at cur, so a range reaching
+	// oldest1 (on the grid of start) and ends with cur, so a range reaching
 	// far into the past or future costs no more than the 1 min ring.
 	redo = addMissingRedo(redo, seen, byMinute, fine, start, end, oldest1, cur, ring.Step)
 	if len(redo) == 0 {
@@ -102,7 +104,7 @@ func (m nodeView) fill(start, end, now time.Time, parts readParts, fine bool, co
 	if err != nil {
 		return err
 	}
-	spans = append(spans, m.applySlots(redo, slots, seen, spans, ring, merge, fn)...)
+	spans = append(spans, m.applySlots(redo, slots, seen, spans, ring, now, merge, fn)...)
 	covered()
 	return nil
 }
@@ -118,7 +120,7 @@ func addMissingRedo(redo []time.Time, seen map[int64]bool, byMinute func(time.Ti
 		}
 		t = t.Add(n * step)
 	}
-	for ; fine && !t.After(end) && t.Before(cur); t = t.Add(step) {
+	for ; fine && !t.After(end) && !t.After(cur); t = t.Add(step) {
 		if !seen[t.Unix()] && byMinute(t) {
 			redo = append(redo, t)
 		}
@@ -147,9 +149,15 @@ func (s *fillSlot) add(t1 time.Time, b *cm.MetricBucket, step time.Duration, sta
 
 // applySlots closes every refilled 10 min bucket: its span goes to the
 // coverage and, when merging, the merged bucket goes to fn.
-func (m nodeView) applySlots(redo []time.Time, slots map[int64]*fillSlot, seen map[int64]bool, spans []filledSpan, ring cm.Ring, merge bool, fn func(t time.Time, b *cm.MetricBucket, span float64)) []filledSpan {
-	perBucket := int(ring.Step / m.rings[1].Step)
+func (m nodeView) applySlots(redo []time.Time, slots map[int64]*fillSlot, seen map[int64]bool, spans []filledSpan, ring cm.Ring, now time.Time, merge bool, fn func(t time.Time, b *cm.MetricBucket, span float64)) []filledSpan {
+	step1 := m.rings[1].Step
 	for _, t := range redo {
+		perBucket := int(ring.Step / step1)
+		if t.Equal(ring.Start(now)) {
+			// The minutes to come are no gap, and the last finished one may still be on its way
+			// into the ring.
+			perBucket = int(now.Sub(t)/step1) - 1
+		}
 		s := slots[t.Unix()]
 		n := len(s.minutes)
 		if n == 0 && !seen[t.Unix()] {
