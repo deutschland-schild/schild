@@ -1,7 +1,27 @@
 #!/usr/bin/env bash
 #MISE description="All tests with the race detector (needs a C compiler)"
+#USAGE arg "[part]" default="all" help="all, packages, parallel, or sequential" {
+#USAGE   choices "all" "packages" "parallel" "sequential"
+#USAGE }
 set -euo pipefail
 
 . mise/lib/go-test.sh
 export CGO_ENABLED=1
-go_test_gateway -race -short
+case "${usage_part:-all}" in
+  all)
+    go_test_gateway -race -short
+    ;;
+  packages)
+    go_test_gateway_packages -race -short
+    ;;
+  parallel)
+    whole_gateway_tests parallel -race -short
+    ;;
+  sequential)
+    whole_gateway_tests sequential -race -short
+    ;;
+  *)
+    echo "race: unknown part: ${usage_part:-}" >&2
+    exit 2
+    ;;
+esac
