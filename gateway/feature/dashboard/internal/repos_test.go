@@ -86,7 +86,7 @@ func TestRepositoriesList(t *testing.T) {
 	if len(l.Items) != 3 || l.Items[0].ID != rules.RepoCRS || l.Items[1].ID != rules.RepoCrowdsec || l.Items[2].ID != rules.RepoLocal {
 		t.Fatalf("%+v", l)
 	}
-	if c := l.Items[0]; c.Mode != rules.EnforcementBlock || c.CRS == nil || c.Counts.Rules < 200 || c.Effect != rules.EffectBlock {
+	if c := l.Items[0]; c.Mode != rules.EnforcementBlock || c.CRS == nil || c.Counts.Rules < 150 || c.Effect != rules.EffectBlock {
 		t.Fatalf("crs %+v", c)
 	}
 	if c := l.Items[2]; c.Mode != rules.EnforcementBlock || c.Local == nil || c.Local.Dir == "" || c.Origin != "operator" {

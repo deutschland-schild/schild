@@ -33,10 +33,11 @@ var (
 	crsCatalogueOnce sync.Once
 )
 
-// The ids between the initialisation of the CRS and its correlation report.
+// The ids between the initialisation of the CRS and its rules for responses: schild inspects
+// requests only, so those from 950000 on never run.
 const (
 	crsFirstFinding = 911000
-	crsLastFinding  = 959999
+	crsLastFinding  = 949999
 )
 
 // CRSRules lists the rules up to the paranoia level, by number. The files are read
@@ -71,8 +72,8 @@ func readCRSRules(fsys fs.FS) []CRSRule {
 }
 
 // parseCRSRules takes the rules with an id and a msg: what has none is flow control
-// or the setup of a score, and no finding, as are the check of the setup and the
-// correlation report outside crsFirstFinding and crsLastFinding. A chained rule has both on its first line;
+// or the setup of a score, and no finding, as are the check of the setup, the rules for
+// responses and the correlation report outside crsFirstFinding and crsLastFinding. A chained rule has both on its first line;
 // the rules chained to it belong to its text.
 func parseCRSRules(text string) []CRSRule {
 	var out []CRSRule

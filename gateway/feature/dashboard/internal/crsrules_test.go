@@ -42,11 +42,14 @@ func TestRuleListShowsEveryRunningCRSRule(t *testing.T) {
 			quiet = &page.Items[i]
 		}
 	}
-	if crs < 200 {
+	if crs < 150 {
 		t.Fatalf("%d CRS rules listed", crs)
 	}
 	if quiet == nil || quiet.Status != rules.StatusActive || quiet.Msg == "" {
 		t.Fatalf("942100 %+v", quiet)
+	}
+	if code, body := h.API("GET", "/rules/crs/951100", nil); code != 404 {
+		t.Fatalf("a rule for responses never runs: %d %s", code, body)
 	}
 	if code, body := h.API("GET", "/rules/crs/942131", nil); code != 404 {
 		t.Fatalf("a rule of paranoia level 2 does not run at level 1: %d %s", code, body)

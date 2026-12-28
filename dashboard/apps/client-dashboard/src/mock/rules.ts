@@ -307,7 +307,7 @@ export function createRulesState(scenario: Scenario, t0: number): RulesMock {
         config_source: 'default',
         mode_source: 'default',
         last_change_at: null,
-        crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: CRS_VERSION, rules_per_level: [219, 308, 342, 351] },
+        crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: CRS_VERSION, rules_per_level: [162, 246, 280, 289] },
       },
       crowdsec: standalone
         ? {

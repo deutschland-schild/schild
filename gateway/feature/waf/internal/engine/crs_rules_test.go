@@ -28,6 +28,10 @@ func TestCRSRulesUpToTheParanoiaLevel(t *testing.T) {
 	if has(one, 901001) {
 		t.Fatal("flow control is no finding")
 	}
+	// 951100 looks for a database error in the response, which nobody inspects.
+	if has(four, 951100) || four[len(four)-1].ID >= 950000 {
+		t.Fatal("a rule for responses never runs")
+	}
 	for _, r := range four {
 		if r.Msg == "" {
 			t.Fatalf("rule %d without a text", r.ID)
