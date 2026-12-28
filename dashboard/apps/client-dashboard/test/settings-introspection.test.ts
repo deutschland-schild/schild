@@ -67,12 +67,12 @@ describe('which value applies where (RFC-0182)', () => {
     expect((byTestId('settings-same') as HTMLDetailsElement).open).toBe(false)
   })
 
-  it('has one column and everything open without a cluster', async () => {
+  it('shows the settings as a Caddyfile without a cluster', async () => {
     await mountApp('/settings/introspection')
-    await waitFor(() => !!byTestId('settings-same'))
+    await waitFor(() => !!byTestId('caddyfile-settings'))
     expect(byTestId('settings-differing')).toBeNull()
-    expect((byTestId('settings-same') as HTMLDetailsElement).open).toBe(true)
-    expect(row('waf.crs.mode')).toMatch(/^waf\.crs\.mode ?block ?Dashboard$/)
+    expect(byTestId('settings-same')).toBeNull()
+    expect(row('storage.keep_events')).toMatch(/^keep_events 30d ?geändert$/)
   })
 
   it('shows the hint at the switch of a rule source, and asks nobody without a difference', async () => {

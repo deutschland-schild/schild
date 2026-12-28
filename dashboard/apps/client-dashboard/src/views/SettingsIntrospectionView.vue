@@ -3,7 +3,9 @@ import { Card, ErrorState, formatNumber, PageHeader, Skeleton } from '@schild/ui
 import { computed } from 'vue'
 import { errorMessage } from '@/api/client'
 import { useSettingsIntrospection } from '@/api/settings-introspection'
+import CaddyfileSettings from '@/components/CaddyfileSettings.vue'
 import SettingRows from '@/components/SettingRows.vue'
+import SiteSettings from '@/components/SiteSettings.vue'
 import { list } from '@/lib/group'
 import { settingsOverview } from '@/lib/settings-introspection'
 
@@ -13,6 +15,8 @@ import { settingsOverview } from '@/lib/settings-introspection'
  */
 const q = useSettingsIntrospection(true, 'always')
 const o = computed(() => q.data.value ? settingsOverview(q.data.value) : null)
+/** What is no setting of schild itself: the websites, the options of Caddy, rules.d. */
+const sites = computed(() => q.data.value?.settings.some(s => s.area !== 'schild') ?? false)
 </script>
 
 <template>
@@ -52,7 +56,16 @@ const o = computed(() => q.data.value ? settingsOverview(q.data.value) : null)
         </Card>
       </section>
 
-      <details class="rounded-xl border bg-card" :open="o.alone" data-testid="settings-same">
+      <template v-if="o.alone">
+        <CaddyfileSettings :settings="q.data.value!.settings" :gateway="q.data.value!.gateways[0]!.id" />
+        <details v-if="sites" class="rounded-xl border bg-card" data-testid="settings-sites">
+          <summary class="cursor-pointer px-4 py-3 font-semibold select-none">
+            Websites und Caddy
+          </summary>
+          <SiteSettings :settings="q.data.value!.settings" :gateway="q.data.value!.gateways[0]!.id" class="border-t" />
+        </details>
+      </template>
+      <details v-else class="rounded-xl border bg-card" data-testid="settings-same">
         <summary class="cursor-pointer px-4 py-3 font-semibold select-none">
           {{ o.sameTitle }} ({{ formatNumber(o.same.length) }})
         </summary>

@@ -69,6 +69,8 @@ COPY dashboard/packages/ui/package.json packages/ui/
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')" \
  && pnpm install --frozen-lockfile --filter '@schild/client-dashboard...'
 COPY dashboard/ ./
+# The dashboard shows the texts of this page beside the settings.
+COPY docs/gateway/05-caddyfile.md /docs/gateway/05-caddyfile.md
 RUN pnpm --filter @schild/client-dashboard build \
  && test -s apps/client-dashboard/dist/index.html \
  && node scripts/third-party-licenses.mjs /ui/THIRD_PARTY_LICENSES.ui \

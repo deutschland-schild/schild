@@ -7,6 +7,7 @@
 !contract/
 !gateway/
 !dashboard/
+!docs/gateway/05-caddyfile.md
 !docs/ops/systemd/schild.service
 !docs/ops/systemd/schild-firewall.service
 # The dashboard is built in the ui stage; a local build copy (mise run //dashboard:build) never
