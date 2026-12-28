@@ -31,7 +31,9 @@ type Request struct {
 func (r Request) HTTPRequest(ctx context.Context, t Target) (*http.Request, error) {
 	url := strings.TrimRight(t.BaseURL, "/") + r.Path
 	if r.Query != "" {
-		url += "?" + r.Query
+		// A space would end the target in the request line, and a server answers 400 before
+		// anybody sees the payload.
+		url += "?" + strings.ReplaceAll(r.Query, " ", "%20")
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, r.Method, url, bytes.NewReader(r.Body))
 	if err != nil {
