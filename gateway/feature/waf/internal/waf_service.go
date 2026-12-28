@@ -69,7 +69,8 @@ func (s *WAFService) Connect(builtModules modules.BuiltModules) error {
 }
 
 // Load compiles the rules for the first config only. The next ones take them over as they
-// are, so it refuses settings that are others than those the rules were built with.
+// are, so it refuses settings that require rebuilding the compiled rules (such as paranoia
+// level or switching a repository across off).
 //
 // TEMPORARY: until the WAFState can build the rules anew for a config and give them back
 // when it is refused.
@@ -77,6 +78,20 @@ func (s *WAFService) Load(ctx context.Context) error {
 	if s.RuleRegistry == nil {
 		return s.load(ctx, s.settings, s.storage, s.events, s.audit, s.hotPath, s.released)
 	}
+	return s.checkSettings()
+}
+
+// CheckChangedSettings re-checks s.settings right before Apply commits the reload,
+// catching dashboard mode switches (such as switching a repository to off) that happened
+// after Load.
+func (s *WAFService) CheckChangedSettings() error {
+	if s.RuleRegistry == nil {
+		return nil
+	}
+	return s.checkSettings()
+}
+
+func (s *WAFService) checkSettings() error {
 	if changed := s.ChangedSettings(s.settings); len(changed) > 0 {
 		for i, key := range changed {
 			changed[i] = "waf." + key
@@ -86,13 +101,20 @@ func (s *WAFService) Load(ctx context.Context) error {
 	return nil
 }
 
+// ComeIntoForce puts the new config's live-reloadable WAF settings in force before
+// requests take over and before the applied config is recorded.
+func (s *WAFService) ComeIntoForce(context.Context) {
+	if s.RuleRegistry != nil {
+		s.UseConfig(s.settings)
+	}
+}
+
 func (*WAFService) StartSlot() modules.StartSlot { return modules.StartSlotFeatures }
 
 func (*WAFService) StopSlot() modules.StopSlot { return modules.StopSlotFeatures }
 
 func (s *WAFService) Start() {
 	s.started = true
-	s.UseConfig(s.settings) // whether a mode is written out is all that can differ
 	s.addRunningConfig()
 }
 
@@ -108,6 +130,8 @@ var (
 	_ modules.SchildService                                = (*WAFService)(nil)
 	_ modules.ConnectsToOthers                             = (*WAFService)(nil)
 	_ modules.LoadsStoredState                             = (*WAFService)(nil)
+	_ modules.ChecksChangedSettings                        = (*WAFService)(nil)
+	_ modules.ComesIntoForce                               = (*WAFService)(nil)
 	_ modules.ReloadsOnSignal                              = (*WAFService)(nil)
 	_ waf.Rules                                            = (*WAFService)(nil)
 	_ waf.Inspections                                      = (*WAFService)(nil)

@@ -265,20 +265,56 @@ func auditState(c config.WAFConfig, repository rules.Repository) map[string]any 
 
 // UseConfig takes over the settings of a new config. ChangedSettings names none, so no
 // rule has to be built again.
-func (r *RuleRegistry) UseConfig(base config.WAFConfig) { r.settings.base.Store(&base) }
+func (r *RuleRegistry) UseConfig(base config.WAFConfig) {
+	r.writeLock.Lock()
+	defer r.writeLock.Unlock()
+	r.settings.changeLock.Lock()
+	defer r.settings.changeLock.Unlock()
+	r.settings.base.Store(&base)
+}
 
 // ChangedSettings names the settings that are others with the config next, sorted. A
-// default written out is no change.
+// default written out is no change. Repository modes may switch live between detect and
+// block; crossing effective off (accounting for dashboard overrides) needs a rule rebuild
+// and is refused.
 func (r *RuleRegistry) ChangedSettings(next config.WAFConfig) []string {
+	r.writeLock.Lock()
+	r.settings.changeLock.Lock()
+	base := *r.settings.base.Load()
+	changes := *r.settings.changes.Load()
+	r.settings.changeLock.Unlock()
+	r.writeLock.Unlock()
+
 	none := config.WAFRuntimeConfig{}
-	now, then := flatSettings(r.settings.base.Load().With(none)), flatSettings(next.With(none))
+	now, then := flatSettings(base.With(none)), flatSettings(next.With(none))
+	beforeEff := base.With(changes)
+	afterEff := next.With(changes)
 	var changed []string
 	for _, key := range slices.Sorted(maps.Keys(now)) {
+		if repo, ok := liveModeRepository(key); ok {
+			if (beforeEff.EnforcementMode(repo) == rules.EnforcementOff) != (afterEff.EnforcementMode(repo) == rules.EnforcementOff) {
+				changed = append(changed, key)
+			}
+			continue
+		}
 		if now[key] != then[key] {
 			changed = append(changed, key)
 		}
 	}
 	return changed
+}
+
+func liveModeRepository(key string) (rules.Repository, bool) {
+	switch key {
+	case "crs.mode":
+		return rules.RepoCRS, true
+	case "crowdsec.mode":
+		return rules.RepoCrowdsec, true
+	case "local.mode":
+		return rules.RepoLocal, true
+	default:
+		return rules.Repository{}, false
+	}
 }
 
 // flatSettings are the settings by their key, e.g. crs.mode, each as JSON.

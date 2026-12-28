@@ -75,8 +75,9 @@ func TestWAFReportsWhatRuns(t *testing.T) {
 	})
 }
 
-// TestReloadOfWAFSettings: a reload that would change a setting of the rules is refused
-// and names it, and the rules stay. A default written out is no change.
+// TestReloadOfWAFSettings: a reload that would rebuild the rules (such as paranoia level
+// or crossing off) is refused and names every offending setting, while switching a
+// repository mode between detect and block applies live.
 func TestReloadOfWAFSettings(t *testing.T) {
 	apptest.Parallel(t)
 	h := apptest.New(t, apptest.Options{})
@@ -84,10 +85,10 @@ func TestReloadOfWAFSettings(t *testing.T) {
 		waf := strings.Replace(h.AllModuleSettings()["waf"], "{", `{"crs": `+crs+", ", 1)
 		return h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), map[string]string{"waf": waf}))
 	}
-	if _, err := with(`{"mode": "detect", "paranoia_level": 2}`); err == nil || !strings.Contains(err.Error(), "waf.crs.mode, waf.crs.paranoia_level ") {
+	if _, err := with(`{"mode": "off", "paranoia_level": 2}`); err == nil || !strings.Contains(err.Error(), "waf.crs.mode, waf.crs.paranoia_level ") {
 		t.Errorf("%v, want a refusal that names both settings", err)
 	}
-	change, err := with(`{"mode": "block", "paranoia_level": 1}`)
+	change, err := with(`{"mode": "detect", "paranoia_level": 1}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,8 +96,75 @@ func TestReloadOfWAFSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	crs, err := h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
+	if err != nil || crs.Mode != rules.EnforcementDetect || crs.ModeSource != author.Config {
+		t.Errorf("%+v %v, want detect from the new config", crs, err)
+	}
+	change, err = with(`{"mode": "block", "paranoia_level": 1}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := change.Apply(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	crs, err = h.Module[*internal.WAFService]().Repository(rules.RepoCRS)
 	if err != nil || crs.Mode != rules.EnforcementBlock || crs.ModeSource != author.Config {
 		t.Errorf("%+v %v, want the mode of the new config", crs, err)
+	}
+}
+
+// TestReloadRefusesEffectiveOffCrossing: a reload that would cross effective off because
+// of a dashboard override — either at CheckLoad time or switched in between CheckLoad and
+// Apply (TOCTOU) — must be refused so the compiled engine never disagrees with the mode.
+func TestReloadRefusesEffectiveOffCrossing(t *testing.T) {
+	apptest.Parallel(t)
+	h := apptest.New(t, apptest.Options{})
+	with := func(crs string) (*core.ConfigChange, error) {
+		waf := strings.Replace(h.AllModuleSettings()["waf"], "{", `{"crs": `+crs+", ", 1)
+		return h.Gateway.CheckLoad(t.Context(), h.Settings, nil, apptest.LoadModulesWith(t, caddymodule.Modules(), map[string]string{"waf": waf}))
+	}
+
+	// Case 1 (TOCTOU): CheckLoad accepts crs=block while crs is unset (effective block).
+	// Before Apply runs, dashboard switches crs=off (engine rebuilds without CRS).
+	// Apply must refuse via CheckChangedSettings.
+	change, err := with(`{"mode": "block", "paranoia_level": 1}`)
+	if err != nil {
+		t.Fatalf("CheckLoad before dashboard switch: %v", err)
+	}
+	if _, err := h.Module[*internal.WAFService]().SetEnforcementMode(t.Context(), rules.RepoCRS, rules.EnforcementOff, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+		t.Fatal(err)
+	}
+	if err := change.Apply(t.Context(), nil); err == nil || !strings.Contains(err.Error(), "waf.crs.mode") {
+		t.Fatalf("Apply after dashboard switched crs=off: %v, want refusal naming waf.crs.mode", err)
+	}
+	if got := h.Module[*internal.WAFService]().EnforcementMode(rules.RepoCRS); got != rules.EnforcementOff {
+		t.Fatalf("mode after refused Apply = %s, want off", got)
+	}
+
+	// Case 2: Dashboard has crs=off, config now tries to set crs=block (same flat default
+	// "block", but effective mode would cross off -> block without rebuilding CRS).
+	if _, err := with(`{"mode": "block", "paranoia_level": 1}`); err == nil || !strings.Contains(err.Error(), "waf.crs.mode") {
+		t.Fatalf("CheckLoad overriding dashboard off -> config block: %v, want refusal naming waf.crs.mode", err)
+	}
+
+	// Case 3: Dashboard switches back to detect, config sets crs=block (succeeds), then
+	// stored dashboard override is off (e.g. from earlier or group), and config unsets crs
+	// (would drop effective mode from block -> off without rebuilding CRS).
+	if _, err := h.Module[*internal.WAFService]().SetEnforcementMode(t.Context(), rules.RepoCRS, rules.EnforcementDetect, false, ruleset.Actor{Kind: author.Dashboard}); err != nil {
+		t.Fatal(err)
+	}
+	change, err = with(`{"mode": "block", "paranoia_level": 1}`)
+	if err != nil {
+		t.Fatalf("CheckLoad detect -> block: %v", err)
+	}
+	if err := change.Apply(t.Context(), nil); err != nil {
+		t.Fatalf("Apply detect -> block: %v", err)
+	}
+	old, _ := apptest.DatabaseOf(h.Gateway).Get(t.Context(), apptest.RulesKey)
+	if _, err := h.Module[*internal.WAFService]().TakeShared(t.Context(), old, []byte(`{"crs":{"mode":"off"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := with(`{"paranoia_level": 1}`); err == nil || !strings.Contains(err.Error(), "waf.crs.mode") {
+		t.Fatalf("CheckLoad unsetting crs while dashboard override is off: %v, want refusal naming waf.crs.mode", err)
 	}
 }
 
