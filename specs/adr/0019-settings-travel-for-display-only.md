@@ -35,5 +35,5 @@ Every gateway of a cluster has a Caddyfile of its own, written by the deployment
 ## Related
 
 - [`contracts/cluster.md`](../../contracts/cluster.md) section 14
-- [RFC-0175](../rfcs/0175-settings-in-force.md)
+- [RFC-0182](../rfcs/0182-settings-in-force.md)
 - [ADR-0010](0010-storeless-p2p-cluster.md)
