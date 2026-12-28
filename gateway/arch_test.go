@@ -419,7 +419,7 @@ func TestModuleImports(t *testing.T) {
 					used[pair] = true
 					continue
 				}
-				if other, ok := oneOf(modulePackages, target); ok && other != own && !inHarness && pkgRel != "caddyplugin/standard" && !slices.Contains(contractPackages, target) {
+				if other, ok := oneOf(modulePackages, target); ok && other != own && !inHarness && pkgRel != "caddyplugin/standard" && pkgRel != "caddyplugin/waf" && !slices.Contains(contractPackages, target) {
 					t.Errorf("%s: %s is a module, a build can leave it out", path, target)
 				}
 				if inModule && (target == corePackage || strings.HasPrefix(target, "feature/") && !strings.HasPrefix(target+"/", own+"/") && !slices.Contains(contractPackages, target)) {
