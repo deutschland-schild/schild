@@ -22,7 +22,8 @@
     "config_inbound_anomaly_threshold": 5,
     "fixed": [],
     "livewire_exception": true,
-    "version": "4.20.0"
+    "version": "4.20.0",
+    "rules_per_level": [219, 308, 342, 351]
   },
   "mode_set_at": "2026-11-06T10:00:00Z"
 }

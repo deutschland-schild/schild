@@ -2512,7 +2512,7 @@ components:
     RuleRepositoryCRS:
       type: object
       additionalProperties: false
-      required: [paranoia_level, inbound_anomaly_threshold, config_paranoia_level, config_inbound_anomaly_threshold, fixed, livewire_exception, version]
+      required: [paranoia_level, inbound_anomaly_threshold, config_paranoia_level, config_inbound_anomaly_threshold, fixed, livewire_exception, version, rules_per_level]
       properties:
         paranoia_level: { type: integer, minimum: 1, maximum: 4, description: "The level that runs: the value of the Caddyfile, else the one set in the dashboard, else the default." }
         inbound_anomaly_threshold: { type: integer, minimum: 1, maximum: 100, description: "The threshold that runs: the value of the Caddyfile, else the one set in the dashboard, else the default." }
@@ -2525,6 +2525,12 @@ components:
           description: "The values set in the Caddyfile. They can only be changed there: another value answers 409 `config_limit`."
         livewire_exception: { type: boolean }
         version: { type: string, maxLength: 32, description: "CRS version of the image." }
+        rules_per_level:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: { type: integer, minimum: 0 }
+          description: "How many rules run at the paranoia levels 1 to 4, the disabled ones included. Every level has the rules of the ones below."
     RuleRepositoryCrowdsec:
       type: object
       additionalProperties: false

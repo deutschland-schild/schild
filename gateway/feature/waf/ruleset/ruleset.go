@@ -128,6 +128,9 @@ type CRSInfo struct {
 	Fixed             []string `json:"fixed"`
 	LivewireException bool     `json:"livewire_exception"`
 	Version           string   `json:"version"`
+	// RulesPerLevel says how many rules run at the paranoia levels 1 to 4, the disabled ones
+	// included.
+	RulesPerLevel [4]int `json:"rules_per_level"`
 }
 
 // CRSSettings are the values of the crs repository the dashboard sets

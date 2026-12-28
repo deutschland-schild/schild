@@ -1706,6 +1706,8 @@ export interface components {
             livewire_exception: boolean;
             /** @description CRS version of the image. */
             version: string;
+            /** @description How many rules run at the paranoia levels 1 to 4, the disabled ones included. Every level has the rules of the ones below. */
+            rules_per_level: number[];
         };
         RuleRepositoryCrowdsec: {
             /**

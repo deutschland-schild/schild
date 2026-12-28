@@ -39,6 +39,9 @@ func (c *crsRepository) Describe(v *ruleset.RepositoryView, _ rules.EnforcementM
 	v.CRS = &ruleset.CRSInfo{ParanoiaLevel: crs.ParanoiaLevel, InboundAnomalyThreshold: crs.InboundAnomalyThreshold,
 		ConfigParanoiaLevel: base.ParanoiaLevel, ConfigInboundAnomalyThreshold: base.InboundAnomalyThreshold,
 		Fixed: now.base.CRS.FixedNumbers(), LivewireException: *crs.LivewireException, Version: c.version}
+	for i := range v.CRS.RulesPerLevel {
+		v.CRS.RulesPerLevel[i] = len(engine.CRSRules(i + 1))
+	}
 }
 
 // Apply sets the CRS of the WAF: off leaves it out, detect and block build

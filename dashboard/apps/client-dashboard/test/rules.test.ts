@@ -76,7 +76,7 @@ describe('rule copy', () => {
     expect(effectText({ id: 'crowdsec', mode: 'block', effect: 'block', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toContain('24 Stunden lang nur')
     expect(effectText({ id: 'crowdsec', mode: 'detect', effect: 'detect', crowdsec: { settling_s: 86400 } as RuleRepository['crowdsec'] })).toBeNull()
     expect(effectText({ id: 'crs', mode: 'block', effect: 'block' })).toBeNull()
-    expect(modeExplain({ id: 'crs', mode: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0' } })).toContain('Ab 5 Punkten')
+    expect(modeExplain({ id: 'crs', mode: 'block', crs: { paranoia_level: 1, inbound_anomaly_threshold: 5, config_paranoia_level: 1, config_inbound_anomaly_threshold: 5, fixed: [], livewire_exception: false, version: '4.30.0', rules_per_level: [219, 308, 342, 351] } })).toContain('Ab 5 Punkten')
   })
 
   it('labels and links the annotation of a switch', () => {
@@ -373,6 +373,7 @@ describe('the switch of a repository', () => {
     await click(byTestId('crs-settings-open'))
     await waitFor(() => !!byTestId('crs-settings-form'))
     expect(byTestId('crs-settings-config')!.textContent).toContain('Ohne Änderung im Dashboard: Stufe 1, sperrt ab 5 Punkten')
+    expect(byTestId('crs-settings-level')!.textContent).toMatch(/Stufe 1 \(ab Werk\): 219 Regeln.*Stufe 2: 308 Regeln/s)
     expect(byTestId('crs-settings-reset')).toBeNull()
     expect(byTestId('crs-settings-threshold-hint')).toBeNull()
 
@@ -385,7 +386,7 @@ describe('the switch of a repository', () => {
     await type(byTestId('crs-settings-threshold') as HTMLInputElement, '12')
     await waitFor(() => !!byTestId('crs-settings-threshold-hint'))
     await select(byTestId('crs-settings-level'), '2')
-    await waitFor(() => !!byTestId('crs-settings-level-hint')?.textContent?.includes('Ab Stufe 2'))
+    await waitFor(() => !!byTestId('crs-settings-level-hint')?.textContent?.includes('89 zusätzliche Regeln'))
     await click(byTestId('crs-settings-submit'))
     await waitFor(() => repos().crs.crs!.inbound_anomaly_threshold === 12 && repos().crs.crs!.paranoia_level === 2)
     await waitFor(() => !!byTestId('crs-threshold')?.textContent?.includes('angepasst'))

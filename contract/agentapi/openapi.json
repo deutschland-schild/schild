@@ -5336,6 +5336,16 @@
       "minimum": 1,
       "type": "integer"
      },
+     "rules_per_level": {
+      "description": "How many rules run at the paranoia levels 1 to 4, the disabled ones included. Every level has the rules of the ones below.",
+      "items": {
+       "minimum": 0,
+       "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+     },
      "version": {
       "description": "CRS version of the image.",
       "maxLength": 32,
@@ -5349,7 +5359,8 @@
      "config_inbound_anomaly_threshold",
      "fixed",
      "livewire_exception",
-     "version"
+     "version",
+     "rules_per_level"
     ],
     "type": "object"
    },
@@ -6586,7 +6597,7 @@
       "$ref": "#/components/schemas/BreakdownCounts"
      },
      "partial": {
-      "description": "The window is incomplete - schild did not count every second of [from, to) up to now: a bucket marked partial (a schild start or a skipped sample inside it), a missing bucket (a gap: schild down or a write skipped) or a schild start inside the range. Counts then miss the seconds that were not counted. A range ending at now is not partial because of the running bucket alone. Absent = false. Independent of exact: exact says whether the number is counted or estimated, partial says whether the window was fully covered; all four combinations occur. The UI shows partial as a gap hint (e.g. \"Messlücke im Zeitraum\", linked to the monitoring_gap and restart annotations), never as \"Näherungswert\".",
+      "description": "The window is incomplete - schild did not count every second of [from, to) up to now: a bucket marked partial (a schild start or a skipped sample inside it), a missing bucket (a gap: schild down or a write skipped) or a schild start inside the range. Counts then miss the seconds that were not counted. A range ending at now counts the running 10 min bucket from its finished minutes, as far as the 1 min ring goes, and is not partial because of the running bucket alone. Absent = false. Independent of exact: exact says whether the number is counted or estimated, partial says whether the window was fully covered; all four combinations occur. The UI shows partial as a gap hint (e.g. \"Messlücke im Zeitraum\", linked to the monitoring_gap and restart annotations), never as \"Näherungswert\".",
       "type": "boolean"
      },
      "resolution": {

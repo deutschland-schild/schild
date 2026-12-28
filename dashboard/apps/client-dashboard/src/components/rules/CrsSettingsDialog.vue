@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RuleRepository } from '@/api/types'
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, NativeSelect, NativeSelectOption, toast } from '@schild/ui'
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, formatNumber, Input, NativeSelect, NativeSelectOption, toast } from '@schild/ui'
 import { computed, ref, watch } from 'vue'
 import { fieldErrors } from '@/api/client'
 import { ruleError, useUpdateRuleRepositorySettings } from '@/api/rules'
@@ -40,6 +40,12 @@ function fillConfig() {
   level.value = config.value.level
   threshold.value = config.value.threshold
 }
+
+/** Rules that would run on top of those that run now. */
+const moreRules = computed(() => {
+  const all = crs.value?.rules_per_level
+  return all ? (all[level.value - 1] ?? 0) - (all[crs.value!.paranoia_level - 1] ?? 0) : 0
+})
 
 const errors = computed(() => ({
   level: server.value.paranoia_level ? 'Eine Stufe von 1 bis 4.' : null,
@@ -82,10 +88,10 @@ async function submit() {
         </DialogHeader>
 
         <div class="grid gap-2">
-          <label for="crs-settings-level" class="text-sm font-medium">Strenge (Paranoia-Level)</label>
+          <label for="crs-settings-level" class="text-sm font-medium">Strenge: Wie viele Regeln laufen? (Paranoia-Level)</label>
           <NativeSelect id="crs-settings-level" v-model.number="level" :disabled="fixed.level" :aria-invalid="!!errors.level" data-testid="crs-settings-level">
             <NativeSelectOption v-for="l in CRS_LEVELS" :key="l.value" :value="l.value">
-              {{ l.label }}
+              {{ l.label }}: {{ formatNumber(crs?.rules_per_level[l.value - 1] ?? 0) }} Regeln
             </NativeSelectOption>
           </NativeSelect>
           <p v-if="fixed.level" class="text-sm text-muted-foreground" data-testid="crs-settings-level-fixed">
@@ -95,18 +101,21 @@ async function submit() {
           <p v-if="errors.level" class="text-sm text-destructive" role="alert">
             {{ errors.level }}
           </p>
+          <p v-if="level === crs?.paranoia_level && repo.counts.disabled" class="text-sm" data-testid="crs-settings-disabled">
+            {{ repo.counts.disabled === 1 ? '1 davon ist ausgeschaltet.' : `${formatNumber(repo.counts.disabled)} davon sind ausgeschaltet.` }}
+          </p>
           <p class="text-sm text-muted-foreground" data-testid="crs-settings-level-hint">
-            <template v-if="level > 1">
-              Ab Stufe 2 laufen zusätzliche Regeln. Sie finden mehr und schlagen öfter bei normalen Anfragen an. Stell OWASP CRS vorher für ein paar Tage auf „Erkennen“ und sieh dir die Treffer an.
+            <template v-if="moreRules > 0">
+              Dann laufen {{ formatNumber(moreRules) }} zusätzliche Regeln. Sie finden mehr und schlagen öfter bei normalen Anfragen an. Was sie bei dir sperren, weiß Schild erst, wenn sie laufen. Sieh danach in den Ereignissen nach, was neu gesperrt wird.
             </template>
             <template v-else>
-              Stufe 1 ist der Stand ab Werk. Jede höhere Stufe lädt zusätzliche Regeln.
+              Jede höhere Stufe lädt zusätzliche Regeln, die auch mehr normale Anfragen treffen.
             </template>
           </p>
         </div>
 
         <div class="grid gap-2">
-          <span class="text-sm font-medium">Schwelle</span>
+          <span class="text-sm font-medium">Schwelle: Ab wann wird gesperrt?</span>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <span>Sperrt ab</span>
             <Input v-model.number="threshold" type="number" min="1" max="100" class="w-24" :disabled="fixed.threshold" aria-label="Punkte, ab denen gesperrt wird" :aria-invalid="!!errors.threshold" data-testid="crs-settings-threshold" />
@@ -120,7 +129,7 @@ async function submit() {
             {{ errors.threshold }}
           </p>
           <p class="text-sm text-muted-foreground">
-            Ein kritischer Treffer zählt 5 Punkte, ein leichterer 2 bis 4.
+            Jede Regel, die anschlägt, gibt Punkte: ein kritischer Treffer 5, ein leichterer 2 bis 4. Erreicht eine Anfrage die Schwelle, sperrt Schild sie. Ein kleinerer Wert ist strenger.
           </p>
           <p v-if="threshold > CRS_SINGLE_HIT" class="rounded-xl border border-status-warning/40 bg-status-warning-subtle p-3 text-sm" role="status" data-testid="crs-settings-threshold-hint">
             Über 5 Punkten kommt eine Anfrage mit einem einzelnen kritischen Treffer durch.

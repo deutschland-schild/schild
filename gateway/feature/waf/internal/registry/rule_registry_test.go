@@ -225,6 +225,9 @@ func TestDisableCRSAndLocal(t *testing.T) {
 	if _, err := e.reg.Sync(ctx, rules.RepoLocal); !errors.As(err, &se) || se.Code != ruleset.CodeIDRange || !matches(t, engine(), "/stop", 1000001) {
 		t.Fatalf("id range: %v", err)
 	}
+	if v, _ := e.reg.Repository(rules.RepoCRS); v.CRS.RulesPerLevel[v.CRS.ParanoiaLevel-1] != v.Counts.Rules || v.CRS.RulesPerLevel[3] <= v.CRS.RulesPerLevel[0] {
+		t.Errorf("rules per level %v, listed at level %d: %d", v.CRS.RulesPerLevel, v.CRS.ParanoiaLevel, v.Counts.Rules)
+	}
 	if _, err := e.reg.Sync(ctx, rules.RepoCRS); !errors.Is(err, ruleset.ErrNotSupported) {
 		t.Fatalf("crs sync: %v", err)
 	}
