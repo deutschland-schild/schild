@@ -62,7 +62,7 @@ Was sich nicht prüfen lässt, erreicht deine Anwendung nie, egal wie die Schalt
 | mehr als 1000 Parameter, JSON tiefer als 64 Ebenen oder kaputtes JSON | 400 |
 | Query über 32 KiB, mehr als 100 Header oder 64 KiB Header, mehr als 150 Cookies | 400 |
 | Pfad und Query zusammen über 40 KiB | 414 |
-| Body ohne Text- oder Formularformat (z. B. ein Datei-Upload per `PUT`) über 128 KiB, `waf.raw_body_limit` | 413 |
+| Body ohne Text- oder Formularformat (z. B. ein Datei-Upload per `PUT`) über 128 KiB, `limits.raw_body_limit` | 413 |
 
 ## Regeln
 
@@ -80,7 +80,7 @@ Die Bilder auf dieser Seite zeigen das Dashboard mit Testdaten. Dort stehen nur 
 
 ### OWASP Core Rule Set
 
-Das Core Rule Set erkennt typische Angriffsversuche: SQL-Injection, Cross-Site-Scripting, das Einschleusen von Befehlen oder PHP-Code, Zugriffe auf Dateien außerhalb der Website und Ähnliches. Jede Regel vergibt Punkte, ab einer Schwelle wird gesperrt. Strenge (Paranoia-Level) und Schwelle stellst du im Dashboard unter „Regeln › OWASP CRS“ ein oder in der Konfiguration unter `waf.crs` ([Regeln einstellen](02-betrieb.md#regeln-einstellen)). Was du im Dashboard einstellst, gilt vor der Konfiguration und sofort, ohne Neustart. Ein kritischer Treffer zählt 5 Punkte: Mit einer Schwelle über 5 kommt eine Anfrage mit einem einzelnen kritischen Treffer durch. Ab Stufe 2 laufen zusätzliche Regeln, die öfter bei normalen Anfragen anschlagen; stell das Core Rule Set dafür erst ein paar Tage auf „Erkennen“. Steht das Core Rule Set auf „Aus“ oder „Erkennen“, ist der Grundschutz eingeschränkt, und das Dashboard sagt es dir.
+Das Core Rule Set erkennt typische Angriffsversuche: SQL-Injection, Cross-Site-Scripting, das Einschleusen von Befehlen oder PHP-Code, Zugriffe auf Dateien außerhalb der Website und Ähnliches. Jede Regel vergibt Punkte, ab einer Schwelle wird gesperrt. Strenge (Paranoia-Level) und Schwelle stellst du im Dashboard unter „Regeln › OWASP CRS“ ein oder in der Konfiguration unter `waf.crs` ([Regeln einstellen](02-betrieb.md#regeln-einstellen)). Steht ein Wert im Caddyfile, ist er im Dashboard fest. Sonst gilt, was du dort einstellst, und zwar sofort. Ein kritischer Treffer zählt 5 Punkte: Mit einer Schwelle über 5 kommt eine Anfrage mit einem einzelnen kritischen Treffer durch. Ab Stufe 2 laufen zusätzliche Regeln, die öfter bei normalen Anfragen anschlagen; stell das Core Rule Set dafür erst ein paar Tage auf „Erkennen“. Steht das Core Rule Set auf „Aus“ oder „Erkennen“, ist der Grundschutz eingeschränkt, und das Dashboard sagt es dir.
 
 ![Schild Dashboard, OWASP CRS: Schalter Aus, Erkennen, Sperren, Strenge und Sperrschwelle, darunter die Liste der Regeln mit Status, Wirkung und Treffern der letzten 24 Stunden. Testdaten.](../../site/public/img/dashboards/doku-crs.webp)
 
@@ -114,9 +114,9 @@ Jedes Repository hat einen Schalter mit drei Stellungen:
 - **Erkennen:** Die Regeln prüfen und zeigen Treffer in den Ereignissen als „Erkannt“, sperren aber nie.
 - **Sperren:** Treffer werden gesperrt.
 
-Willst du erst zusehen, stellst du ein Repository auf „Erkennen“. Nur im Testprofil (`profile: test`) sperrt Schild gar nichts.
+Willst du erst zusehen, stellst du ein Repository auf „Erkennen“. Nur im Testprofil (`profile test`) sperrt Schild gar nichts.
 
-Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder [in der Konfiguration](02-betrieb.md#regeln-einstellen) um. Im Dashboard und über die Agent-API wirkt er sofort, in der Konfiguration nach einem Neustart. Ein Wert aus dem Dashboard oder von der Agent-API gilt vor dem Wert in der Konfiguration, bis du ihn zurücksetzt.
+Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder [in der Konfiguration](02-betrieb.md#regeln-einstellen) um. Im Dashboard und über die Agent-API wirkt er sofort, in der Konfiguration nach einem Neustart. Steht der Schalter im Caddyfile, ist er dort fest: Dashboard und Agent-API können ihn dann nicht ändern.
 
 ### Einzelne Regeln ausschalten
 

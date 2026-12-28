@@ -548,7 +548,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Set the mode of one repository (off, detect, block) or drop the value set here (reset_mode). Session and CSRF header, no password on any transition. Written to the settings overlay, which wins over the configuration until reset_mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as schild.rule.repository_switched.v1 and the annotation rule_repository_changed. */
+        /** Set the mode of one repository (off, detect, block) or drop the value set here (reset_mode). Session and CSRF header, no password on any transition. Kept until reset_mode, and refused with 409 `config_limit` when the Caddyfile sets the mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as schild.rule.repository_switched.v1 and the annotation rule_repository_changed. */
         patch: operations["updateRuleRepository"];
         trace?: never;
     };

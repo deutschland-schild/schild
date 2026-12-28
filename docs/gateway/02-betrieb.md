@@ -113,7 +113,7 @@ Willst du im Caddyfile festhalten, dass eine Einstellung im Dashboard gemacht wi
 	schild {
 		waf {
 			crs {
-				state dashboard
+				mode dashboard
 				paranoia_level 2
 			}
 		}

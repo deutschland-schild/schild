@@ -900,8 +900,8 @@ paths:
       operationId: updateRuleRepository
       summary: >-
         Set the mode of one repository (off, detect, block) or drop the value set here (reset_mode). Session and CSRF
-        header, no password on any transition. Written to the settings overlay, which wins over the configuration until
-        reset_mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as
+        header, no password on any transition. Kept until reset_mode, and refused with 409
+        `config_limit` when the Caddyfile sets the mode; takes effect without a restart (off against the others rebuilds the WAF). Recorded as
         schild.rule.repository_switched.v1 and the annotation rule_repository_changed.
       parameters: [{ $ref: "#/components/parameters/RuleRepository" }, { $ref: "#/components/parameters/CSRF" }]
       requestBody:
