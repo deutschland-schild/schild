@@ -41,17 +41,18 @@ import (
 	"time"
 
 	"github.com/deutschland-schild/schild/contract/logtree"
+	"github.com/deutschland-schild/schild/testlab/internal/dashboard_api"
 	"github.com/deutschland-schild/schild/testlab/internal/label"
 )
 
 type site struct {
 	Name, Stripper, Dashboard, SetupCode, Export, Mode string
-	api                                                *apiClient
+	api                                                *dashboard_api.Client
 }
 
 type labNode struct {
 	Name, Dashboard, Feed string
-	users                 map[string]*apiClient
+	users                 map[string]*dashboard_api.Client
 }
 
 type stepResult struct {
@@ -130,12 +131,12 @@ func main() {
 			log.Fatalf("smoke: bad -sites entry %q", kv)
 		}
 		s.sites = append(s.sites, &site{Name: name, Stripper: p[0], Dashboard: p[1], Export: p[2], Mode: p[3],
-			SetupCode: os.Getenv("SMOKE_SETUP_CODE_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))), api: newAPI("schild-"+name, p[1])})
+			SetupCode: os.Getenv("SMOKE_SETUP_CODE_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))), api: dashboard_api.NewClient("schild-"+name, p[1])})
 	}
 	for _, kv := range splitList(*labsF) {
 		name, v, _ := strings.Cut(kv, "=")
 		dash, feed, _ := strings.Cut(v, "|")
-		s.labs = append(s.labs, &labNode{Name: name, Dashboard: dash, Feed: feed, users: map[string]*apiClient{}})
+		s.labs = append(s.labs, &labNode{Name: name, Dashboard: dash, Feed: feed, users: map[string]*dashboard_api.Client{}})
 	}
 	for _, kv := range splitList(*relaysF) {
 		name, v, _ := strings.Cut(kv, "=")
@@ -279,14 +280,14 @@ func (s *smoke) ready() (string, any, error) {
 
 func (s *smoke) logins() (string, any, error) {
 	for _, st := range s.sites {
-		if err := st.api.loginClient(st.SetupCode, s.password); err != nil {
+		if err := st.api.LoginGateway(st.SetupCode, s.password); err != nil {
 			return "", nil, err
 		}
 	}
 	for _, l := range s.labs {
 		for _, u := range []string{"carol", "alice", "bob"} {
-			a := newAPI(l.Name+"/"+u, l.Dashboard)
-			if err := a.loginLab(u, s.password); err != nil {
+			a := dashboard_api.NewClient(l.Name+"/"+u, l.Dashboard)
+			if err := a.LoginLab(u, s.password); err != nil {
 				return "", nil, err
 			}
 			l.users[u] = a
@@ -349,7 +350,7 @@ func (st *site) events(query string) ([]eventSummary, error) {
 	var page struct {
 		Items []eventSummary `json:"items"`
 	}
-	_, err := st.api.do("GET", "/events?limit=500"+query, nil, &page)
+	_, err := st.api.Do("GET", "/events?limit=500"+query, nil, &page)
 	return page.Items, err
 }
 
@@ -425,7 +426,7 @@ func (s *smoke) patterns() (string, any, error) {
 			var page struct {
 				Items []patternSummary `json:"items"`
 			}
-			if _, err := l.users["alice"].do("GET", "/patterns?sort=signals&limit=100", nil, &page); err != nil {
+			if _, err := l.users["alice"].Do("GET", "/patterns?sort=signals&limit=100", nil, &page); err != nil {
 				return false, err
 			}
 			for i, p := range page.Items {
@@ -443,7 +444,7 @@ func (s *smoke) patterns() (string, any, error) {
 		var sig struct {
 			Items []json.RawMessage `json:"items"`
 		}
-		if _, err := l.users["alice"].do("GET", "/signals?limit=200&pattern_id="+found.PatternID, nil, &sig); err != nil {
+		if _, err := l.users["alice"].Do("GET", "/signals?limit=200&pattern_id="+found.PatternID, nil, &sig); err != nil {
 			return "", nil, err
 		}
 		for _, raw := range sig.Items {
@@ -492,7 +493,7 @@ func (s *smoke) proposal() (string, any, error) {
 	s.secRuleID = fmt.Sprintf("77%05d", time.Now().Unix()%100000)
 	rule := `SecRule ARGS "@detectSQLi" "id:` + s.secRuleID + `,phase:2,deny,status:403,severity:CRITICAL,msg:'SQL injection in request arguments (smoke test)'"`
 	var p proposal
-	if _, err := carol.do("POST", "/proposals", map[string]any{
+	if _, err := carol.Do("POST", "/proposals", map[string]any{
 		"pattern_id": s.patternID, "class": "virtual_patch", "stage": "general", "requested_max_action": "challenge",
 		"seclang": rule, "target": map[string]any{"software": "testlab/site-api", "versions": "*"},
 	}, &p, 201); err != nil {
@@ -502,16 +503,16 @@ func (s *smoke) proposal() (string, any, error) {
 		return "", nil, fmt.Errorf("created_by %v, want carol", p.CreatedBy)
 	}
 	s.proposalID, s.ruleID = p.ID, p.RuleID
-	if _, err := carol.do("POST", "/proposals/"+p.ID+"/evidence", map[string]any{"kind": "reproduction", "image": "schild-testlab:dev site-api", "version": "0.1.0-alpha",
+	if _, err := carol.Do("POST", "/proposals/"+p.ID+"/evidence", map[string]any{"kind": "reproduction", "image": "schild-testlab:dev site-api", "version": "0.1.0-alpha",
 		"request": "GET /api/items?id=1%27%20OR%20%271%27%3D%271 HTTP/1.1\r\nHost: site-api\r\n\r\n"}, &p); err != nil {
 		return "", nil, err
 	}
-	if _, err := carol.do("POST", "/proposals/"+p.ID+"/evidence", map[string]any{"kind": "negative_corpus", "corpus_version": "corpus-2026.10", "corpus_matches": 0}, &p); err != nil {
+	if _, err := carol.Do("POST", "/proposals/"+p.ID+"/evidence", map[string]any{"kind": "negative_corpus", "corpus_version": "corpus-2026.10", "corpus_matches": 0}, &p); err != nil {
 		return "", nil, err
 	}
 	// Four eyes: the author may not approve.
-	code, err := carol.do("POST", "/proposals/"+p.ID+"/approve", map[string]any{"max_action": "observe", "org": "Betreiber A"}, nil, 403)
-	var ae *apiError
+	code, err := carol.Do("POST", "/proposals/"+p.ID+"/approve", map[string]any{"max_action": "observe", "org": "Betreiber A"}, nil, 403)
+	var ae *dashboard_api.ResponseError
 	if err != nil || code != 403 {
 		if errors.As(err, &ae) {
 			return "", nil, fmt.Errorf("self approval was not refused with 403: %v", ae)
@@ -531,7 +532,7 @@ func (s *smoke) approve() (string, any, error) {
 	people := []struct{ user, org string }{{"alice", "Betreiber A"}, {"bob", "Betreiber B"}}[:s.approvers]
 	var p proposal
 	for _, who := range people {
-		if _, err := s.lab0().users[who.user].do("POST", "/proposals/"+s.proposalID+"/approve",
+		if _, err := s.lab0().users[who.user].Do("POST", "/proposals/"+s.proposalID+"/approve",
 			map[string]any{"max_action": "challenge", "max_action_until": until, "org": who.org, "note": "Smoke-Test: Reproduktion nachvollzogen"}, &p); err != nil {
 			return "", nil, fmt.Errorf("approval by %s: %w", who.user, err)
 		}
@@ -558,7 +559,7 @@ type bundleView struct {
 
 func (s *smoke) bundleCosign() (string, any, error) {
 	var b bundleView
-	if _, err := s.lab0().users["alice"].do("POST", "/bundles", map[string]any{"add": []string{s.proposalID}, "remove": []string{}}, &b, 201); err != nil {
+	if _, err := s.lab0().users["alice"].Do("POST", "/bundles", map[string]any{"add": []string{s.proposalID}, "remove": []string{}}, &b, 201); err != nil {
 		return "", nil, err
 	}
 	if b.Status != "collecting" {
@@ -571,21 +572,21 @@ func (s *smoke) bundleCosign() (string, any, error) {
 		bob := l.users["bob"]
 		if err := eventually(s.ctx, 60*time.Second, 2*time.Second, l.Name+" sees the offered bundle", func() (bool, error) {
 			var v bundleView
-			if _, err := bob.do("GET", path, nil, &v, 200, 404); err != nil {
+			if _, err := bob.Do("GET", path, nil, &v, 200, 404); err != nil {
 				return false, err
 			}
 			return v.Version == b.Version && v.ProposedBy == s.lab0().Name, nil
 		}); err != nil {
 			return "", nil, err
 		}
-		if _, err := bob.do("POST", path+"/cosign", map[string]any{"password": s.password}, nil); err != nil {
+		if _, err := bob.Do("POST", path+"/cosign", map[string]any{"password": s.password}, nil); err != nil {
 			return "", nil, fmt.Errorf("%s co-sign: %w", l.Name, err)
 		}
 		signed = append(signed, l.Name)
 	}
 	var final bundleView
 	if err := eventually(s.ctx, 60*time.Second, time.Second, "bundle published at "+s.lab0().Name, func() (bool, error) {
-		if _, err := s.lab0().users["alice"].do("GET", path, nil, &final); err != nil {
+		if _, err := s.lab0().users["alice"].Do("GET", path, nil, &final); err != nil {
 			return false, err
 		}
 		return final.Status == "published", nil
@@ -675,7 +676,7 @@ func (s *smoke) labViews() (string, any, error) {
 		} `json:"items"`
 	}
 	if err := eventually(s.ctx, 30*time.Second, time.Second, "relay coverage", func() (bool, error) {
-		if _, err := alice.do("GET", "/relays", nil, &relays); err != nil {
+		if _, err := alice.Do("GET", "/relays", nil, &relays); err != nil {
 			return false, err
 		}
 		n := 0
@@ -715,7 +716,7 @@ func (s *smoke) labViews() (string, any, error) {
 		if cursor != "" {
 			q += "&cursor=" + cursor
 		}
-		if _, err := alice.do("GET", q, nil, &page); err != nil {
+		if _, err := alice.Do("GET", q, nil, &page); err != nil {
 			return "", nil, err
 		}
 		if head.Root == "" {
@@ -767,7 +768,7 @@ func (s *smoke) emergencyStop() (string, any, error) {
 		Status    string `json:"status"`
 		Threshold int    `json:"threshold"`
 	}
-	if _, err := s.lab0().users["alice"].do("POST", "/emergency-stop", map[string]any{"confirm_text": "NOT-AUS", "password": s.password, "reason": "emergency_stop", "note": "Smoke-Test"}, &w, 201); err != nil {
+	if _, err := s.lab0().users["alice"].Do("POST", "/emergency-stop", map[string]any{"confirm_text": "NOT-AUS", "password": s.password, "reason": "emergency_stop", "note": "Smoke-Test"}, &w, 201); err != nil {
 		return "", nil, err
 	}
 	s.withdrawal = w.Seq
@@ -776,7 +777,7 @@ func (s *smoke) emergencyStop() (string, any, error) {
 	for _, l := range s.labs[1 : 1+s.cosigners] {
 		bob := l.users["bob"]
 		if err := eventually(s.ctx, 60*time.Second, time.Second, l.Name+" co-signs the emergency stop", func() (bool, error) {
-			code, err := bob.do("POST", path, map[string]any{"password": s.password}, nil, 200, 404)
+			code, err := bob.Do("POST", path, map[string]any{"password": s.password}, nil, 200, 404)
 			return code == 200, err
 		}); err != nil {
 			return "", nil, err
@@ -789,7 +790,7 @@ func (s *smoke) emergencyStop() (string, any, error) {
 				Status string `json:"status"`
 			} `json:"items"`
 		}
-		if _, err := s.lab0().users["alice"].do("GET", "/withdrawals", nil, &page); err != nil {
+		if _, err := s.lab0().users["alice"].Do("GET", "/withdrawals", nil, &page); err != nil {
 			return false, err
 		}
 		for _, x := range page.Items {

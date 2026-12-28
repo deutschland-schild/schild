@@ -59,6 +59,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/verify"
+	"github.com/deutschland-schild/schild/testlab/internal/dashboard_api"
 	"github.com/deutschland-schild/schild/testlab/internal/egress"
 	"github.com/deutschland-schild/schild/testlab/internal/hostcanary"
 	"github.com/deutschland-schild/schild/testlab/internal/label"
@@ -90,7 +91,7 @@ type agentEnv struct {
 	gatewayName string
 	stripper    string
 	state       string
-	api         *apiClient
+	api         *dashboard_api.Client
 	agentHC     *http.Client
 	pin         string
 }
@@ -186,8 +187,8 @@ func (e *agentEnv) init() error {
 	if pw == "" {
 		return errors.New("SMOKE_PASSWORD is not set")
 	}
-	e.api = newAPI("schild-api", e.dashboard)
-	if err := e.api.loginClient(os.Getenv("SMOKE_SETUP_CODE_API"), pw); err != nil {
+	e.api = dashboard_api.NewClient("schild-api", e.dashboard)
+	if err := e.api.LoginGateway(os.Getenv("SMOKE_SETUP_CODE_API"), pw); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(e.pinFile)
@@ -251,7 +252,7 @@ func (p pendingError) Error() string { return "pending: " + p.reason }
 
 // unsupported turns "this gateway has no MVP-11 API" into pending.
 func unsupported(err error) error {
-	var ae *apiError
+	var ae *dashboard_api.ResponseError
 	if errors.As(err, &ae) && (ae.Status == 404 || ae.Status == 405 || ae.Status == 501) {
 		return pendingError{fmt.Sprintf("gateway answers HTTP %d (MVP-11 API not built yet)", ae.Status)}
 	}
@@ -308,7 +309,7 @@ func (e *agentEnv) hosts() ([]hostSummary, error) {
 	var page struct {
 		Items []hostSummary `json:"items"`
 	}
-	_, err := e.api.do("GET", "/hosts?limit=200", nil, &page)
+	_, err := e.api.Do("GET", "/hosts?limit=200", nil, &page)
 	return page.Items, err
 }
 
@@ -379,7 +380,7 @@ func (e *agentEnv) retire(hostname string) int {
 			continue
 		}
 		var ag agentInfo
-		if _, err := e.api.do("POST", "/agents/"+a.ID+"/revoke", map[string]any{"note": "smoke re-run: earlier enrolment retired"}, &ag); err != nil {
+		if _, err := e.api.Do("POST", "/agents/"+a.ID+"/revoke", map[string]any{"note": "smoke re-run: earlier enrolment retired"}, &ag); err != nil {
 			log.Printf("agents retire %s: revoke %s: %v", hostname, a.ID, err)
 			return 1
 		}
@@ -391,7 +392,7 @@ func (e *agentEnv) retire(hostname string) int {
 
 func (e *agentEnv) host(id string) (*hostDetail, []byte, error) {
 	var raw json.RawMessage
-	if _, err := e.api.do("GET", "/hosts/"+id, nil, &raw); err != nil {
+	if _, err := e.api.Do("GET", "/hosts/"+id, nil, &raw); err != nil {
 		return nil, nil, err
 	}
 	var d hostDetail
@@ -405,7 +406,7 @@ func (e *agentEnv) agents() ([]agentInfo, error) {
 	var page struct {
 		Items []agentInfo `json:"items"`
 	}
-	_, err := e.api.do("GET", "/agents?limit=200", nil, &page)
+	_, err := e.api.Do("GET", "/agents?limit=200", nil, &page)
 	return page.Items, err
 }
 
@@ -434,7 +435,7 @@ func (e *agentEnv) enrolCode(name, lbl string) agentStep {
 		if lbl != "" {
 			body["label"] = lbl
 		}
-		if _, err := e.api.do("POST", "/agents/enrolments", body, &en, 201); err != nil {
+		if _, err := e.api.Do("POST", "/agents/enrolments", body, &en, 201); err != nil {
 			return "", nil, unsupported(err)
 		}
 		if en.GatewayName != e.gatewayName || !strings.Contains(en.Command, "--gateway-name "+e.gatewayName+" ") {
@@ -478,12 +479,12 @@ func (e *agentEnv) enrolConfirm(name, hostname, fp string) agentStep {
 		// A wrong fingerprint must be refused (409 fingerprint_mismatch).
 		wrong := "sha256:" + strings.Repeat("0", 64)
 		var prob map[string]any
-		code, err := e.api.do("POST", "/agents/"+pending.ID+"/confirm", map[string]any{"fingerprint": wrong}, &prob, 409)
+		code, err := e.api.Do("POST", "/agents/"+pending.ID+"/confirm", map[string]any{"fingerprint": wrong}, &prob, 409)
 		if err != nil {
 			return "", nil, fmt.Errorf("confirm with a wrong fingerprint: %w", err)
 		}
 		var ag agentInfo
-		if _, err := e.api.do("POST", "/agents/"+pending.ID+"/confirm", map[string]any{"fingerprint": pending.Fingerprint}, &ag); err != nil {
+		if _, err := e.api.Do("POST", "/agents/"+pending.ID+"/confirm", map[string]any{"fingerprint": pending.Fingerprint}, &ag); err != nil {
 			return "", nil, err
 		}
 		if ag.Status != "enrolled" {
@@ -551,7 +552,7 @@ func (e *agentEnv) waitReport(name, hostname, after string, timeout time.Duratio
 			}
 		}
 		var ov map[string]any
-		_, _ = e.api.do("GET", "/overview", nil, &ov)
+		_, _ = e.api.Do("GET", "/overview", nil, &ov)
 		return fmt.Sprintf("report visible in the dashboard API (%d findings, %d inventory items, %d kept)", len(d.Report.Findings), len(d.Report.Inventory), len(d.History)),
 			map[string]any{"host_id": h.ID, "status": h.Status, "counts": h.Counts, "unreadable": h.Unreadable, "received_at": h.ReceivedAt, "overview_servers": ov["servers"]}, nil
 	})
@@ -661,7 +662,7 @@ func (e *agentEnv) expectHost(name, hostname, after string, absent bool, rejecte
 					State string `json:"state"`
 				} `json:"baseline"`
 			}
-			_, _ = e.api.do("GET", "/overview", nil, &ov)
+			_, _ = e.api.Do("GET", "/overview", nil, &ov)
 			ev["silent"], ev["baseline"] = h.Silent, ov.Baseline.State
 			if !h.Silent || ov.Baseline.State != "active" {
 				return "", ev, fmt.Errorf("silent %v (want true), baseline %q (want active)", h.Silent, ov.Baseline.State)
@@ -700,7 +701,7 @@ func (e *agentEnv) revoke(name, hostname string) agentStep {
 		for _, a := range as {
 			if a.Hostname == hostname && a.Status == "enrolled" {
 				var ag agentInfo
-				if _, err := e.api.do("POST", "/agents/"+a.ID+"/revoke", map[string]any{"note": "smoke: revoked on purpose"}, &ag); err != nil {
+				if _, err := e.api.Do("POST", "/agents/"+a.ID+"/revoke", map[string]any{"note": "smoke: revoked on purpose"}, &ag); err != nil {
 					return "", nil, err
 				}
 				if ag.Status != "revoked" {
@@ -830,7 +831,7 @@ func (e *agentEnv) forged() agentStep {
 					ReportID string `json:"report_id"`
 				} `json:"history"`
 			}
-			if _, err := e.api.do("GET", "/hosts/"+h.ID, nil, &d); err != nil {
+			if _, err := e.api.Do("GET", "/hosts/"+h.ID, nil, &d); err != nil {
 				return nil
 			}
 			for _, r := range d.History {
@@ -938,7 +939,7 @@ func (e *agentEnv) traffic(n int) agentStep {
 					State string `json:"state"`
 				} `json:"baseline"`
 			}
-			_, _ = e.api.do("GET", "/overview", nil, &ov)
+			_, _ = e.api.Do("GET", "/overview", nil, &ov)
 			return ov.Baseline.State
 		}
 		run := func() ([]int, []float64, error) {
