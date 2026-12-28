@@ -138,14 +138,14 @@ async function confirm() {
       <Skeleton v-for="i in 3" :key="i" class="h-28 w-full" />
     </div>
     <template v-else>
-      <Card data-testid="scenarios-card">
-        <CardHeader>
+      <Card class="gap-4 border-0 py-0 shadow-none" data-testid="scenarios-card">
+        <CardHeader class="px-0">
           <CardTitle>Szenarien</CardTitle>
           <CardDescription>
             Muster, die erst über mehrere Anfragen sichtbar werden. Schild zählt sie nur auf diesem Server. Nichts davon verlässt ihn.
           </CardDescription>
         </CardHeader>
-        <CardContent class="space-y-3">
+        <CardContent class="px-0 space-y-3">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3" data-testid="recommendation">
             <CircleCheck v-if="!changes.length" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p class="min-w-48 flex-1 text-sm" data-testid="recommendation-text">

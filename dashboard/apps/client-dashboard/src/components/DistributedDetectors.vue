@@ -93,14 +93,14 @@ async function confirm() {
       <Skeleton v-for="i in 2" :key="i" class="h-28 w-full" />
     </div>
     <template v-else>
-      <Card data-testid="detectors-card">
-        <CardHeader>
+      <Card class="gap-4 border-0 py-0 shadow-none" data-testid="detectors-card">
+        <CardHeader class="px-0">
           <CardTitle>Erkennungen</CardTitle>
           <CardDescription>
             Sie zählen nach Ziel, Fingerabdruck und Anfrageform statt nach Adresse. So fallen auch Angriffe auf, deren Adressen ständig wechseln. Gezählt wird nur auf diesem Server.
           </CardDescription>
         </CardHeader>
-        <CardContent class="space-y-4">
+        <CardContent class="px-0 space-y-4">
           <p v-if="s.gateway_observe" class="flex items-start gap-2 rounded-lg bg-muted p-2.5 text-sm" data-testid="detectors-gateway-observe">
             <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>Das Gateway läuft im Testprofil. Die Erkennungen zeigen nur, wie sie reagiert hätten.</span>
