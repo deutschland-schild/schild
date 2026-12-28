@@ -405,7 +405,8 @@ func appendText(dst []byte, s string) []byte {
 
 // encodeBlock builds the compact answer.
 func (ans *requestsAnswer) encodeBlock() []byte {
-	out := make([]byte, 0, 256+len(ans.Rows))
+	const maxPrealloc = 16 << 20
+	out := make([]byte, 0, 256+min(len(ans.Rows), maxPrealloc))
 	out = append(out, blockMagic...)
 	out = appendText(out, ans.Epoch)
 	out = binary.AppendUvarint(out, ans.First)
