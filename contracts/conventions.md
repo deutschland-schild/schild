@@ -153,6 +153,7 @@ Every command of this repository is a [mise](https://mise.jdx.dev) task, and `mi
 | `mise run build` | the task `build` of every folder with programs, into `bin/` |
 | `mise run images` | every Docker image |
 | `mise run lab t0\|t1` | the test lab in one go: build, start, check, stop |
+| `mise run demo` | a live demo without Docker: made-up websites, visitors and attacks in front of a real `schild` |
 | `mise run check` | linter, specs, shell scripts, leaks |
 
 A new folder with a task `test` or `build` is added to `depends` of the root task. What a task needs is written in its `depends`, not in its description. `mise run //contract:test:vectors` is the MVP-01 gate and must stay green; `mise run //contract:fuzz` is the differential fuzz of the contract checkers; `mise run //contract:vectors` regenerates vectors after a contract change (initiator only after the freeze).

@@ -31,6 +31,8 @@ jobs:
           restore-keys: ${{ github.job }}-${{ runner.os }}-
       # -short: load and performance tests skip themselves (they need a dedicated machine, not a shared runner).
       - run: mise run test
+      # Every scene of the demo against the real program: about 3 minutes.
+      - run: mise run demo --play all
 
   go-fuzz:
     name: go-fuzz

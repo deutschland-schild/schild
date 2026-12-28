@@ -68,6 +68,33 @@ GoTestWAF, go-ftw CRS subset, nikto, ffuf) run as their own containers in
 carries a precomputed signed label header so the stripper records its ground
 truth. Attacks only ever target the lab's own strippers on internal networks.
 
+## Demo (`mise run demo`)
+
+Shows schild to somebody, without Docker, on macOS and Linux. One program (`traffic/cmd/demo`) serves four
+made-up websites, runs `bin/schild` in front of them with `traffic/demo/Caddyfile`, and sends about 25 requests
+a second of everyday traffic. The presenter types the number of a scene. The terminal shows the address and the
+TEST ONLY password of the dashboard. Everything listens on `127.0.0.1`, and the sender refuses any other address.
+
+| Scene | What schild does |
+| --- | --- |
+| `injection` | blocks SQL injection, XSS, path traversal and command injection (403 with incident number) |
+| `scanner` | blocks known files such as `/.env`, detects `path_probing` |
+| `bruteforce` | answers 429 from the 11th login attempt in a minute |
+| `stuffing` | detects `credential_stuffing`: every client stays below the limit |
+| `scraper` | blocks nothing, one address stands out in the dashboard |
+| `crawlers` | blocks AI crawlers once the presenter has blocked KI-Training in the dashboard |
+| `headless` | stops automated browsers once the presenter has switched on the Browser-Prüfung |
+| `slow` | blocks nothing, the response times of the API rise |
+
+- **Learning:** behaviour scenarios only detect in the first 14 days of a gateway, so `scanner` and `stuffing`
+  show what would be blocked. The state folder `/tmp/schild-demo` stays between demos, `--fresh` empties it.
+  After 14 days with the same folder they block.
+- **History:** the charts begin with the first start. Start the demo about 15 minutes before you present.
+- **Not shown:** verified crawlers (they need real addresses of their operators), countries other than DE and
+  NL (the geo fixture has no others), and what only Linux has, such as the firewall.
+- **Check:** `mise run demo --play all` plays every scene in a folder of its own and compares what schild did
+  with the expectations in `traffic/internal/demo/scene.go`. CI runs it.
+
 ## Commands
 
 ```
