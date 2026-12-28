@@ -177,3 +177,69 @@ func TestExceptionOfANamedWebsite(t *testing.T) {
 		t.Error("an exception for the website without hosts was accepted")
 	}
 }
+
+// TestPerSiteWAFInOwnCaddyfile: per-site `schild { waf { ... } }` works in an operator's
+// own Caddyfile for named websites and default, updates on reload, and refuses conflicting
+// waf blocks on the same website.
+func TestPerSiteWAFInOwnCaddyfile(t *testing.T) {
+	s := newOwnSites(t)
+	const attack = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
+	siteText := func(shopMode string) string {
+		return fmt.Sprintf(`http://shop.test:PORT {
+	schild {
+		name shop
+		waf {
+			crs %s
+		}
+	}
+	APP
+}
+http://blog.test:PORT {
+	schild
+	APP
+}
+`, shopMode)
+	}
+	s.load(siteText("detect"))
+	if code, body := s.get("shop.test", attack); code != http.StatusOK || body != "app ok" {
+		t.Fatalf("shop (detect) = %d %q, want 200 app ok", code, body)
+	}
+	if code, _ := s.get("blog.test", attack); code != http.StatusForbidden {
+		t.Fatalf("blog (default block) = %d, want 403", code)
+	}
+
+	// Reload switches shop to block without restarting the gateway.
+	s.load(siteText("block"))
+	if code, _ := s.get("shop.test", attack); code != http.StatusForbidden {
+		t.Fatalf("shop after reload (block) = %d, want 403", code)
+	}
+
+	// Two conflicting `schild { waf ... }` blocks for the same website are refused.
+	conflict := strings.NewReplacer("PORT", s.port, "OTHER", s.other, "APP", "reverse_proxy "+s.backend).Replace(`{
+	auto_https off
+	admin off
+}
+http://shop.test:PORT {
+	schild {
+		name shop
+		waf {
+			crs detect
+		}
+	}
+	APP
+}
+http://www.shop.test:OTHER {
+	schild {
+		name shop
+		waf {
+			crs block
+		}
+	}
+	APP
+}
+`)
+	cfg := adaptedCaddyfile(t, withOptions(t, conflict, s.site.dir, s.site.dataDir()))
+	if err := caddy.Load(cfg, true); err == nil || !strings.Contains(err.Error(), "two different") {
+		t.Fatalf("conflicting waf blocks = %v, want refusal naming two different", err)
+	}
+}

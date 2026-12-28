@@ -1,6 +1,7 @@
 package caddy_config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -22,7 +23,9 @@ import (
 //
 // A handler `schild` without a name in handle_errors gets the website of its site block. When
 // the block has several, the handler stays with "default", and Err of the result names the block.
-func WebsitesOfOwnSites(app *caddyhttp.App, names []string) *modules.WebsitesOfConfig {
+// Per-site settings in `schild { waf ... }` are collected into SchildBlocks by website id; two
+// handlers of the same website with conflicting settings are refused.
+func WebsitesOfOwnSites(app *caddyhttp.App, names []string) (*modules.WebsitesOfConfig, error) {
 	found := ownSites{}
 	if app != nil {
 		for _, name := range slices.Sorted(maps.Keys(app.Servers)) {
@@ -30,7 +33,12 @@ func WebsitesOfOwnSites(app *caddyhttp.App, names []string) *modules.WebsitesOfC
 		}
 	}
 	unclear := found.nameErrorPages()
+	blocks, err := found.siteBlocks()
+	if err != nil {
+		return nil, err
+	}
 	w := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
+	w.SchildBlocks = blocks
 	for _, name := range names {
 		w.Websites = append(w.Websites, websites.Website{ID: name, Label: name, Hosts: found.hostsOf(name),
 			Protection: websites.Protected, Tracked: len(w.Websites) < websites.MaxTracked})
@@ -39,7 +47,36 @@ func WebsitesOfOwnSites(app *caddyhttp.App, names []string) *modules.WebsitesOfC
 		w.Err = fmt.Errorf("handle_errors of %s: a `schild` without a name counts for the website %q, because the site block has several websites or shares the handler with others. The access lock of these websites does not hold for it. Write `schild { name ... }` there",
 			strings.Join(unclear, " and "), websites.DefaultID)
 	}
-	return w
+	return w, nil
+}
+
+// siteBlocks collects the per-site `schild { ... }` blocks by website id (mapping unnamed
+// handlers to websites.DefaultID). Two handlers of one website must not carry conflicting settings.
+func (s *ownSites) siteBlocks() (map[string][]json.RawMessage, error) {
+	seen := map[string]json.RawMessage{}
+	blocks := map[string][]json.RawMessage{}
+	for _, p := range s.places {
+		raw := p.handler.SiteBlock()
+		if len(raw) == 0 {
+			continue
+		}
+		id := p.handler.WebsiteOfSite()
+		if id == "" {
+			id = websites.DefaultID
+		}
+		if prev, ok := seen[id]; ok {
+			if !bytes.Equal(prev, raw) {
+				return nil, fmt.Errorf("caddyfile: the website %s has two different `schild { waf ... }`: a website has one, write it once or the same in all of its site blocks", id)
+			}
+			continue
+		}
+		seen[id] = raw
+		blocks[id] = []json.RawMessage{raw}
+	}
+	if len(blocks) == 0 {
+		return nil, nil
+	}
+	return blocks, nil
 }
 
 // ownSites are the places where a handler `schild` stands in the sites, in their order.
