@@ -1,6 +1,7 @@
 // Command demo is `mise run demo`: it serves the made-up websites, runs schild in front of them,
-// sends everyday traffic, and plays a scene when the presenter types its number. Everything stays
-// on this machine. With --play it plays the scenes alone and checks what the gateway did.
+// sends everyday traffic, and plays the scenes in a loop. A presenter plays one at any time by
+// typing its number, with --manual only so. Everything stays on this machine. With --play it plays
+// the scenes once and checks what the gateway did.
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,6 +28,9 @@ import (
 // TEST ONLY: the dashboard of the demo listens on this machine and shows made-up visitors.
 const dashboardPassword = "schild-demo-passwort"
 
+// Between two scenes of the loop, so that each stands out in the charts.
+const pauseBetweenScenes = 20 * time.Second
+
 type presentation struct {
 	sender     *demo.Sender
 	dashboard  *dashboard_api.Client
@@ -33,7 +38,7 @@ type presentation struct {
 	scenes     []demo.Scene
 	background demo.Tally
 	seed       int64
-	played     int64
+	played     atomic.Int64
 }
 
 func main() {
@@ -42,9 +47,10 @@ func main() {
 	logFile := flag.String("log", "", "file for what schild logs")
 	seed := flag.Int64("seed", 42, "the same seed gives the same traffic")
 	play := flag.String("play", "", "play these scenes, check what schild did, and end: all, or names with commas")
+	manual := flag.Bool("manual", false, "play a scene only when its number is typed")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, *schild, *caddyfile, *logFile, *seed, *play)
+	err := run(ctx, *schild, *caddyfile, *logFile, *seed, *play, *manual)
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "demo:", err)
@@ -52,7 +58,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, schild, caddyfile, logFile string, seed int64, play string) error {
+func run(ctx context.Context, schild, caddyfile, logFile string, seed int64, play string, manual bool) error {
 	toCheck, err := selectScenes(play)
 	if err != nil {
 		return err
@@ -83,6 +89,9 @@ func run(ctx context.Context, schild, caddyfile, logFile string, seed int64, pla
 
 	if play != "" {
 		return p.check(ctx, toCheck)
+	}
+	if !manual {
+		go p.playInLoop(ctx)
 	}
 	return p.present(ctx)
 }
@@ -146,14 +155,33 @@ func (p *presentation) present(ctx context.Context) error {
 				p.printMenu()
 				continue
 			}
-			scene := p.scenes[n-1]
-			fmt.Printf("\n%d  %s\n   %s\n", n, scene.Title, scene.Hint)
 			// Not waited for, so that the presenter can start the next one.
-			go func(seed int64) {
-				tally := p.play(ctx, scene, seed)
-				fmt.Printf("   %s: %s\n", scene.Name, tally)
-			}(p.nextSeed())
+			go p.show(ctx, n)
 		}
+	}
+}
+
+// playInLoop shows every scene in its order, again and again until ctx ends.
+func (p *presentation) playInLoop(ctx context.Context) {
+	for {
+		for i := range p.scenes {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(pauseBetweenScenes):
+			}
+			p.show(ctx, i+1)
+		}
+	}
+}
+
+// show plays the scene with this number and says in the terminal what there is to see.
+func (p *presentation) show(ctx context.Context, number int) {
+	scene := p.scenes[number-1]
+	fmt.Printf("\n%d  %s\n   %s\n", number, scene.Title, scene.Hint)
+	tally := p.play(ctx, scene, p.nextSeed())
+	if ctx.Err() == nil {
+		fmt.Printf("   %s: %s\n", scene.Name, tally)
 	}
 }
 
@@ -167,13 +195,12 @@ func (p *presentation) printMenu() {
 	for i, scene := range p.scenes {
 		fmt.Printf("%3d  %s\n", i+1, scene.Title)
 	}
-	fmt.Printf("\nVisitors are on their way. Number and Enter plays a scene, Ctrl-C ends the demo.\n")
+	fmt.Printf("\nVisitors are on their way. Number and Enter plays a scene now, Ctrl-C ends the demo.\n")
 }
 
 // nextSeed gives every scene other clients than the one before.
 func (p *presentation) nextSeed() int64 {
-	p.played++
-	return p.seed + p.played
+	return p.seed + p.played.Add(1)
 }
 
 func (p *presentation) play(ctx context.Context, scene demo.Scene, seed int64) *demo.Tally {

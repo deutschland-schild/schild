@@ -72,7 +72,8 @@ truth. Attacks only ever target the lab's own strippers on internal networks.
 
 Shows schild to somebody, without Docker, on macOS and Linux. One program (`traffic/cmd/demo`) serves four
 made-up websites, runs `bin/schild` in front of them with `traffic/demo/Caddyfile`, and sends about 25 requests
-a second of everyday traffic. The presenter types the number of a scene. The terminal shows the address and the
+a second of everyday traffic. The scenes play by themselves in a loop, and typing a number plays one at once.
+With `--manual` only the typed ones play. The terminal shows the address and the
 TEST ONLY password of the dashboard. Everything listens on `127.0.0.1`, and the sender refuses any other address.
 
 | Scene | What schild does |
