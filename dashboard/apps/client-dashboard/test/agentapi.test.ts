@@ -100,9 +100,9 @@ describe('Agent-API copy and helpers', () => {
     expect(all).not.toMatch(/\b(geschützt|sicher|gefährlich|dringend)\b/i)
     expect(all).not.toMatch(/\bSie\b(?! lauscht)|\bIhr(e|en)?\b/)
     expect(all).not.toMatch(/[—–]/)
-    expect(AGENT_API_COPY.reset).toBe('Wert aus der Konfiguration einsetzen')
-    expect(configText(true)).toBe('In der Konfiguration steht „An“.')
-    expect(configText(false)).toBe('In der Konfiguration steht „Aus“.')
+    expect(AGENT_API_COPY.reset).toBe('Änderung zurücknehmen')
+    expect(configText(true)).toBe('Ohne diese Änderung ist sie an.')
+    expect(configText(false)).toBe('Ohne diese Änderung ist sie aus.')
   })
 
   it('shows the commands of the docs and links to the setup', () => {
@@ -221,7 +221,7 @@ describe('Agent-API card on Einstellungen', () => {
     expect(byTestId('agent-api-reset')!.textContent!.trim()).toBe(AGENT_API_COPY.reset)
     expect(byTestId('agent-api-source')!.textContent).toContain('Im Dashboard eingestellt')
     expect(byTestId('agent-api-source')!.textContent).toContain('von admin')
-    expect(byTestId('agent-api-source')!.textContent).toContain('In der Konfiguration steht „An“.')
+    expect(byTestId('agent-api-source')!.textContent).toContain('Ohne diese Änderung ist sie an.')
 
     await click(byTestId('agent-api-reset'))
     await waitFor(() => mock.state.agentApi.override === null)
@@ -261,6 +261,6 @@ describe('Agent-API card on Einstellungen', () => {
   it('offers no switch when the configuration has the agent API off', () => {
     const view = agentApiView({ configEnabled: false, override: { enabled: true, updated_at: '2026-11-21T10:00:00Z', actor: 'admin' }, listen: '127.0.0.1:8789', portBusy: false, tokens: [] }, Date.now())
     expect(view).toMatchObject({ enabled: false, config_enabled: false, source: 'config', updated_at: null, listening: false })
-    expect(AGENT_API_COPY.lockedText).toContain('enabled: false beim Modul agent_api')
+    expect(AGENT_API_COPY.lockedText).toContain('agent_api off')
   })
 })

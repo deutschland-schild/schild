@@ -36,7 +36,7 @@ const STATE: Record<GroupState, { tone: StatusTone, label: string }> = {
 export function modeView(s: GroupStatus): ModeView | null {
   if (s.mode === 'single') {
     return s.state === 'no_group'
-      ? { label: 'Kein Cluster', short: 'Kein Cluster', tone: 'warning', title: 'Dieser Server läuft allein. In der Konfiguration ist ein Cluster eingeschaltet, er gehört aber zu keinem.' }
+      ? { label: 'Kein Cluster', short: 'Kein Cluster', tone: 'warning', title: 'Dieser Server läuft allein. Im Caddyfile ist ein Cluster eingerichtet, er gehört aber zu keinem.' }
       : null
   }
   const n = gateways(s).length
@@ -57,7 +57,7 @@ export function stateView(s: GroupStatus): StateView {
   const all = gateways(s)
   const away = all.filter(m => m.state === 'unreachable' || m.state === 'no_contact').map(m => m.name)
   const text: Record<GroupState, string> = {
-    no_group: 'In der Konfiguration ist cluster.enabled gesetzt, aber dieser Server gehört zu keinem Cluster. Er läuft allein. Den Grund nennt das Server-Log.',
+    no_group: 'Im Caddyfile ist ein Cluster eingerichtet, aber dieser Server gehört zu keinem Cluster. Er läuft allein. Den Grund nennt das Server-Log.',
     syncing: 'Dieser Server holt gerade den Stand des Clusters.',
     // Active says only that every other gateway is reached; whether they hold the same state is the column "Stand".
     active: all.length > 2

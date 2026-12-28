@@ -153,7 +153,7 @@ export const RULE_STATUS: Record<RuleStatus, { label: string, tone: StatusTone, 
 export const RULE_STATUS_ORDER: RuleStatus[] = ['settling', 'active', 'disabled']
 
 export const DISABLED_BY: Record<NonNullable<Rule['disabled_by']>, string> = {
-  config: 'in der Konfiguration',
+  config: 'im Caddyfile',
   dashboard: 'im Dashboard',
   agent: 'über einen Agenten',
 }

@@ -493,7 +493,7 @@ export function isIdlePreset(l: Pick<RateLimit, 'source' | 'mode' | 'recommended
 
 export const LIMIT_SOURCES: Record<'preset' | 'config' | 'dashboard', string> = {
   preset: 'Voreinstellung',
-  config: 'Konfiguration',
+  config: 'Caddyfile',
   dashboard: 'Dashboard',
 }
 

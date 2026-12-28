@@ -309,7 +309,7 @@ describe('Server section', () => {
     // Agents from the configuration cannot be revoked here.
     const cfg = all('[data-testid="agent-row"]').find(r => r.getAttribute('data-agent') === 'app-2')!
     expect(cfg.querySelector('[data-testid="agent-revoke"]')).toBeNull()
-    expect(cfg.textContent).toContain('Steht in der Konfiguration')
+    expect(cfg.textContent).toContain('Steht im Caddyfile')
     wrapper.unmount()
   })
 

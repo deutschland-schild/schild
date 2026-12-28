@@ -212,7 +212,7 @@ func (s *DashboardService) ownLimit(w http.ResponseWriter, id string) (int, bool
 		}
 	}
 	if s.findLimit(id) != nil {
-		problem(w, http.StatusConflict, "config_limit", "Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.", nil)
+		problem(w, http.StatusConflict, "config_limit", "Dieses Limit ist voreingestellt oder steht im Caddyfile (rate_limit unter schild, behaviour) und lässt sich nur dort ändern.", nil)
 		return 0, false
 	}
 	problem(w, http.StatusNotFound, "not_found", "Dieses Limit gibt es nicht.", nil)

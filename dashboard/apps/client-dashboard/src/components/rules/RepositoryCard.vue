@@ -68,7 +68,7 @@ async function setMode(mode: RuleRepositoryMode) {
 async function restoreConfig() {
   try {
     const r = await update.mutateAsync({ id: props.repo.id, body: { reset_mode: true } })
-    toast.success(`${name.value}: wieder wie in der Konfiguration`, { description: `Der Schalter steht auf „${REPOSITORY_MODES[r.mode].label}“.` })
+    toast.success(`${name.value}: wieder auf Standard`, { description: `Der Schalter steht auf „${REPOSITORY_MODES[r.mode].label}“.` })
   }
   catch (err) {
     toast.error('Das hat nicht geklappt', { description: ruleError(err) })
@@ -140,9 +140,9 @@ async function doReset() {
       </div>
 
       <div v-if="owner || repo.differs" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="repository-owner">
-        <span>{{ owner }}<template v-if="repo.differs"> In der Konfiguration steht „{{ REPOSITORY_MODES[repo.config_mode].label }}“.</template></span>
+        <span>{{ owner }}<template v-if="repo.differs"> Standard ist „{{ REPOSITORY_MODES[repo.config_mode].label }}“.</template></span>
         <Button v-if="repo.differs" size="xs" variant="outline" :disabled="update.isPending.value" data-testid="repository-restore" @click="restoreConfig">
-          Wert aus der Konfiguration wiederherstellen
+          Standard wiederherstellen
         </Button>
       </div>
 
@@ -161,7 +161,7 @@ async function doReset() {
           </dt>
           <dd data-testid="crs-level">
             Stufe {{ crs.paranoia_level }} von 4<template v-if="crsChanged.level">
-              (angepasst, in der Konfiguration: {{ crs.config_paranoia_level }})
+              (angepasst, Standard: {{ crs.config_paranoia_level }})
             </template>
           </dd>
           <dt class="text-muted-foreground">
@@ -169,7 +169,7 @@ async function doReset() {
           </dt>
           <dd data-testid="crs-threshold">
             {{ crs.inbound_anomaly_threshold }} Punkten<template v-if="crsChanged.threshold">
-              (angepasst, in der Konfiguration: {{ crs.config_inbound_anomaly_threshold }})
+              (angepasst, Standard: {{ crs.config_inbound_anomaly_threshold }})
             </template>
           </dd>
           <dt class="text-muted-foreground">

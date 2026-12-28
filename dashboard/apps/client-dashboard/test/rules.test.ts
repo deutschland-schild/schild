@@ -68,7 +68,7 @@ describe('rule copy', () => {
     expect(ownerText({ mode_source: 'agent', mode_set_by: { token_id: 'tok_000000000000', label: 'coding-agent' } })).toContain('Agent „coding-agent“')
     expect(ownerText({ mode_source: 'config' })).toBe('Steht im Caddyfile und lässt sich nur dort ändern.')
     expect(ownerText({ mode_source: 'default' })).toBeNull()
-    expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet in der Konfiguration')
+    expect(decisionText({ kind: 'disabled', by: 'config' })).toBe('Ausgeschaltet im Caddyfile')
   })
 
   it('says how the test profile holds Sperren back and how updates settle', () => {
@@ -345,7 +345,7 @@ describe('the switch of a repository', () => {
     expect(segment('Sperren').getAttribute('aria-checked')).toBe('true')
     // Set by an agent, the configuration says detect: the card says so and offers the way back.
     expect(byTestId('repository-owner')!.textContent).toContain('Agent „coding-agent“')
-    expect(byTestId('repository-owner')!.textContent).toContain('In der Konfiguration steht „Erkennen“')
+    expect(byTestId('repository-owner')!.textContent).toContain('Standard ist „Erkennen“')
     await click(segment('Aus'))
     await waitFor(() => repos().crowdsec.mode === 'off')
     expect(repos().crowdsec.mode_source).toBe('dashboard')
@@ -372,7 +372,7 @@ describe('the switch of a repository', () => {
     expect(byTestId('repository-threshold-hint')).toBeNull()
     await click(byTestId('crs-settings-open'))
     await waitFor(() => !!byTestId('crs-settings-form'))
-    expect(byTestId('crs-settings-config')!.textContent).toContain('In der Konfiguration: Stufe 1, sperrt ab 5 Punkten')
+    expect(byTestId('crs-settings-config')!.textContent).toContain('Ohne Änderung im Dashboard: Stufe 1, sperrt ab 5 Punkten')
     expect(byTestId('crs-settings-reset')).toBeNull()
     expect(byTestId('crs-settings-threshold-hint')).toBeNull()
 
@@ -390,7 +390,7 @@ describe('the switch of a repository', () => {
     await waitFor(() => repos().crs.crs!.inbound_anomaly_threshold === 12 && repos().crs.crs!.paranoia_level === 2)
     await waitFor(() => !!byTestId('crs-threshold')?.textContent?.includes('angepasst'))
     expect(byTestId('crs-level')!.textContent).toContain('Stufe 2 von 4')
-    expect(byTestId('crs-level')!.textContent).toContain('in der Konfiguration: 1')
+    expect(byTestId('crs-level')!.textContent).toContain('Standard: 1')
     expect(byTestId('repository-threshold-hint')!.textContent).toContain('Schwelle von 12 Punkten')
     expect(byTestId('repository-explain')!.textContent).toContain('Ab 12 Punkten')
 

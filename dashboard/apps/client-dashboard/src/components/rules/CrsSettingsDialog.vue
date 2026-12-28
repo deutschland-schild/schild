@@ -61,7 +61,7 @@ async function submit() {
   try {
     const r = await update.mutateAsync({ id: props.repo.id, body })
     open.value = false
-    toast.success(atConfig.value ? 'OWASP CRS: wieder wie in der Konfiguration' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
+    toast.success(atConfig.value ? 'OWASP CRS: Änderung zurückgenommen' : 'OWASP CRS: Werte geändert', { description: r.crs ? `${crsSettingsText(r.crs.paranoia_level, r.crs.inbound_anomaly_threshold)}.` : undefined })
   }
   catch (err) {
     server.value = fieldErrors(err)
@@ -129,10 +129,10 @@ async function submit() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="crs-settings-config">
-            <span class="font-medium">In der Konfiguration:</span> {{ crsSettingsText(config.level, config.threshold) }}
+            <span class="font-medium">Ohne Änderung im Dashboard:</span> {{ crsSettingsText(config.level, config.threshold) }}
           </p>
           <Button v-if="!atConfig" type="button" variant="outline" size="sm" data-testid="crs-settings-reset" @click="fillConfig">
-            Werte aus der Konfiguration einsetzen
+            Diese Werte einsetzen
           </Button>
         </div>
 

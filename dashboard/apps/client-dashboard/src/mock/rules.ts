@@ -561,7 +561,7 @@ export function ruleHandlers(t: WebsiteHandlerTools): HttpHandler[] {
       if (!r) return notFound()
       const body = await read(request)
       if (typeof body.disabled !== 'boolean') return problem(400, 'invalid', 'Ungültige Eingabe', [{ pointer: '/disabled', detail: 'required' }])
-      if (r.disabled?.by === 'config') return problem(409, 'config_limit', 'Diese Regel ist in der Konfiguration ausgeschaltet (disabled_rules beim Modul waf) und lässt sich nur dort wieder einschalten.')
+      if (r.disabled?.by === 'config') return problem(409, 'config_limit', 'Diese Regel ist im Caddyfile ausgeschaltet (disabled_rules unter schild, waf) und lässt sich nur dort wieder einschalten.')
       r.disabled = body.disabled ? { by: 'dashboard', at: t.now(), note: note(body.note) } : undefined
       return json(ruleDetail(t.state(), r))
     })),

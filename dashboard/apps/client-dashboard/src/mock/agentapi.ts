@@ -70,7 +70,7 @@ export function agentApiHandlers(t: WebsiteHandlerTools): HttpHandler[] {
         return problem(400, 'invalid', 'Entweder enabled oder reset: true.', [{ pointer: '/enabled', detail: 'genau eines von enabled und reset' }])
       const m = mock()
       if (body.enabled === true && !m.configEnabled)
-        return problem(409, 'config_limit', 'Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agent_api) und lässt sich nur dort wieder einschalten.')
+        return problem(409, 'config_limit', 'Die Agent-API ist im Caddyfile ausgeschaltet (agent_api off) und lässt sich nur dort wieder einschalten.')
       const next = reset ? m.configEnabled : body.enabled as boolean
       const was = effective(m)
       if (next && !was && m.portBusy)

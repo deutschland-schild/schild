@@ -126,7 +126,7 @@ async function submit() {
   catch (err) {
     server.value = fieldErrors(err)
     if (!Object.keys(server.value).length) {
-      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit ist voreingestellt oder steht in der Konfiguration (rate_limits beim Modul behaviour) und lässt sich nur dort ändern.' : errorMessage(err) })
+      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit ist voreingestellt oder steht im Caddyfile (rate_limit unter schild, behaviour) und lässt sich nur dort ändern.' : errorMessage(err) })
     }
   }
 }

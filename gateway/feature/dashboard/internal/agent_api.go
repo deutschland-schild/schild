@@ -68,7 +68,7 @@ func (s *DashboardService) setAgentAPI(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusConflict, "conflict", "Die Agent-API ließ sich auf "+st.Listen+" nicht öffnen. Der Port ist belegt, oder die Adresse ist außerhalb eines Containers nicht erlaubt. Der Schalter bleibt, wie er war.", nil)
 		return
 	case errors.Is(err, agent_api.ErrOffInConfig):
-		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist in der Konfiguration ausgeschaltet (enabled: false beim Modul agent_api) und lässt sich nur dort wieder einschalten.", nil)
+		problem(w, http.StatusConflict, "config_limit", "Die Agent-API ist im Caddyfile ausgeschaltet (agent_api off) und lässt sich nur dort wieder einschalten.", nil)
 		return
 	case err != nil:
 		s.internal(w, err)
