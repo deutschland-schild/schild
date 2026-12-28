@@ -26,7 +26,7 @@ The features:
 | What decides about a request | `accesslock`, `allowlist`, `behaviour` (with the blocks for all websites), `blocked_addresses` (the blocks for one website), `crawlers`, `humancheck`, `waf` |
 | What others are built on | `storage` (`schild.db`; `store`: SQLite, `retention`: what deletes old data, `diskbudget`: the space on the disk), `events` (writes what happened), `audit_log` (who changed what), `metrics` (the counters for Prometheus), `jobs` (what is done once per period, in a group by one gateway for all), `cluster` (this gateway as a node of its group) |
 | APIs on listeners of their own | `dashboard` (`/api/v0`), `agent_api` (`/agent/v0`), `integration_api` |
-| Knowledge and reports | `bots`, `certificates` (what of a Caddyfile stands in the way of a certificate), `geo`, `monitoring`, `server_check`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs) |
+| Knowledge and reports | `bots`, `certificates` (what of a Caddyfile stands in the way of a certificate), `geo`, `monitoring`, `server_check`, `export`, `released_clients` (whom the operator let in again), `dynamic_routes` (websites added while the gateway runs), `settings_introspection` (which value of a setting applies on which gateway, and where it is from) |
 | Commands only | `preflight` (`schild preflight` and the checks of `schild run`), `setup_wizard` (`schild init`), `status_command` (`schild status` and `schild health`). Their `caddymodule` registers a command, and they have no service |
 
 `waf_crowdsec` is a part of `waf` in a folder of its own, and no module yet.
@@ -206,9 +206,9 @@ asks lies in the folder of that feature, also when the hot path asks it.
   change in between waits and is not refused, and requests are answered as before.
 - *Settings that need a restart.* A factory names them with `modules.HasStartOnlySettings`, and
   the core refuses a reload that changes one.
-- *The config that came into force.* The core tells the module that implements
+- *The config that came into force.* The core tells every module that implements
   `modules.RecordsAppliedConfig` which settings and which Caddyfile run now. `audit_log`
-  writes `config.apply` from it. An error is logged, and the config runs.
+  writes `config.apply` from it, and `settings_introspection` lists the websites. An error is logged, and the config runs.
 
 ### A group and the end
 
@@ -319,6 +319,7 @@ column one module that has it.
 | `jobs.ProvidesGroupJobs` | service | Work that is done once per period, in a group by one gateway for all. Taken in `Connect`, run from `Start` on | `humancheck` |
 | `events.EventLogObserver` | service | Gets the events this gateway writes. It says so itself in `Connect`, and gets each batch once it is stored | `export` |
 | `monitoring.RequestObserver` | service | Gets the requests this gateway served. Found in `Connect`, called with every request | `export` |
+| `settings_introspection.ProvidesSettingsIntrospection` | service | Which settings people can change in the dashboard, and what they are now. For display only, when somebody opens the page of the settings | `storage` |
 | `monitoring.ProvidesOperatingSystemSource` | service | Who knows the operating system of the server. In `Connect` | `server_check` |
 | `monitoring.OperatingSystemSource` | service | The answer of the one above. From `Start` on, in the background and seldom | `server_check` |
 

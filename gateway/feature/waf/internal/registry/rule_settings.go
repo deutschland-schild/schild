@@ -141,6 +141,13 @@ func (s *ruleSettings) inForce() *settingsInForce {
 	return now
 }
 
+// SettingsWithChanges are the settings that apply now, and what people changed. A change has no
+// effect where the config sets a value.
+func (r *RuleRegistry) SettingsWithChanges() (now config.WAFConfig, changes config.WAFRuntimeConfig) {
+	s := r.settings.inForce()
+	return s.WAFConfig, *s.changes
+}
+
 // modes returns the mode of a repository in the config and the one people chose, each
 // none without one.
 func (s *settingsInForce) modes(repository rules.Repository) (base, changed rules.EnforcementMode) {

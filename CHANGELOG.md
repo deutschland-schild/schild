@@ -261,6 +261,8 @@ behaviour {
 
 ### Operation
 
+- New page "Was gilt wo" in the dashboard (`schild.settings_introspection`): every setting with its value and whether it comes from the Caddyfile, the dashboard or the default. In a cluster it compares all gateways, the differences first. A switch says on which gateway it has no effect because the Caddyfile there sets the value. For this the gateways send each other their settings, without what could be a secret (RFC-0182).
+- Cluster: the hint about a different configuration also comes when only the websites or the options of Caddy differ.
 - `schild.db` goes to schema version 6 at the first start, with a backup. From this version on the tables of each module have a version of their own. A build without a module leaves its tables alone.
 - Fixed: in a cluster a deleted account came back when another gateway, cut off at that time, changed it after the deletion. Accounts and agent tokens now stay deleted. An account created again under the same name counts as a new one. Until all gateways are updated, the deletion holds once an updated gateway has seen it.
 - Fixed: a session of a deleted user is refused, also when it reaches the gateway after the deletion.

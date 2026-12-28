@@ -8,6 +8,7 @@ import { errorMessage } from '@/api/client'
 import { useDistributedSettings, useUpdateDistributedSettings } from '@/api/distributed'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import DetectorThresholdsDialog from '@/components/DetectorThresholdsDialog.vue'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import { formatDuration } from '@/lib/behaviour'
 import { DETECTOR_ORDER, DETECTORS, detectorThresholdsChanged, detectorThresholdsText, DISTRIBUTED_MODES, effectiveNote, FINGERPRINT_KINDS, formatDay, responseText, wavesCountText } from '@/lib/distributed'
 
@@ -122,6 +123,7 @@ async function confirm() {
               <p v-if="d.fixed.includes('mode')" class="text-xs text-muted-foreground" data-testid="detector-fixed">
                 Der Schalter steht im Caddyfile und lässt sich nur dort ändern.
               </p>
+              <OtherGatewaysHint :settings="[{ path: `behaviour.distributed.detector.${d.id}.mode` }]" />
               <p v-if="effectiveNote(d, s)" class="flex items-start gap-2 text-sm" data-testid="detector-effective">
                 <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span>{{ effectiveNote(d, s) }}</span>

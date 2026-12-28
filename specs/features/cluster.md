@@ -27,6 +27,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
   - A module that comes back takes what the group holds of it before anything of it is shared. An account or a decision that was deleted meanwhile does not come back, also after its tombstone is gone and when no other gateway can be reached.
   - Same version and different modules: the dashboard names the gateway and the missing module (`cluster_modules_differ`). Different versions: an update is under way, and nothing is named.
   - Without the module `waf` a gateway answers every request with 503 while the group has a rule repository switched on, because an attacker would get past the rules there. It reads that from the records it keeps, so it also holds after a restart with no other gateway in reach. When it cannot read them, it refuses as well. Rules that only the Caddyfile of another gateway switches on are not shared, so it does not know them; a Caddyfile with a block `waf` is refused in a build without the module.
+- **Different Caddyfiles in one group (`contracts/cluster.md` section 14):** a gateway names a member whose settings, websites, options of Caddy or `rules.d` differ from its own. Which setting it is, with the value on every gateway, shows the page "Was gilt wo" ([FEAT-12](gateway-dashboard.md)). The gateways send each other their settings for that, for display only and without what could be a secret ([ADR-0019](../adr/0019-settings-travel-for-display-only.md)).
 - **Deleted accounts and agent tokens stay deleted (`contracts/cluster.md` section 3):**
   - A change of an account counts only for the account it was made on. When another gateway deleted that account, the change is dropped, also when it was made later. An account created after the deletion under the same name is a new one and counts. For everything else the later change wins.
   - A gateway that sees such a change writes the deletion again with a new clock. So gateways of earlier releases follow.
@@ -55,6 +56,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 - **AC-5:** Gateways with different modules come to rest: no difference is named and nothing is repaired because of the modules (`gateway/feature/cluster/test/modules_test.go`).
 - **AC-6:** A deleted account does not come back with the module `dashboard` (same file).
 - **AC-7:** An account deleted on one gateway and changed later on another that was cut off is deleted on both after they meet, in every order of arrival, over three gateways and next to a gateway of 0.1.0-alpha.15 (`mesh/write_again_test.go`, `test/deleted_accounts_test.go`).
+- **AC-8:** Two gateways whose Caddyfiles differ only in one website name each other as differing (`test/config_differs_test.go`).
 
 ## 5. Known Gaps & Non-Goals
 

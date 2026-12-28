@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '@/api/client'
 import { useBehaviourSettings, useUpdateBehaviourSettings } from '@/api/behaviour'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import ScenarioThresholdsDialog from '@/components/ScenarioThresholdsDialog.vue'
 import Term from '@/components/Term.vue'
 import { activeBlocksText, formatDay, isLearning, ladderText, RECOMMENDED_WHY, recommendationChanges, SCENARIO_MODES, SCENARIO_ORDER, SCENARIOS, scenarioCountsText, thresholdsChanged, thresholdsText } from '@/lib/behaviour'
@@ -202,6 +203,7 @@ async function confirm() {
                 <p v-if="sc.fixed.includes('mode')" class="text-xs text-muted-foreground" data-testid="scenario-fixed">
                   Der Schalter steht im Caddyfile und lässt sich nur dort ändern.
                 </p>
+                <OtherGatewaysHint :settings="[{ path: `behaviour.scenario.${sc.id}.mode` }]" />
                 <p v-if="RECOMMENDED_WHY[sc.id]" class="text-xs text-muted-foreground" data-testid="scenario-recommended-why">
                   Empfohlen: {{ SCENARIO_MODES[sc.recommended].label }}. {{ RECOMMENDED_WHY[sc.id] }}
                 </p>

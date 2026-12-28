@@ -17,6 +17,7 @@ import (
 	waf_config "github.com/deutschland-schild/schild/gateway/feature/waf/config"
 	"github.com/deutschland-schild/schild/gateway/internal/core/caddymodule"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/caddyfile_settings"
 )
 
 // referencePage has every setting: a Caddyfile with the defaults, and a table for each block. A
@@ -157,6 +158,40 @@ func TestReferenceExamplesAreValid(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The page "Was gilt wo" lists what caddyfile_settings.List gives of each module, and these four
+// of the gateway itself (feature/settings_introspection).
+func TestEverySettingOfTheReferenceIsListed(t *testing.T) {
+	text := uncommented(caddyfileOf(t, readReference(t)))
+	listed := [][]string{{"profile"}, {"node_name"}, {"data_dir"}, {"health"}}
+	for name, settings := range adaptedModules(t, text) {
+		module := reflect.New(reflect.TypeOf(caddymodule.Modules()["schild."+name]).Elem())
+		if err := json.Unmarshal(settings, module.Interface()); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, one := range caddyfile_settings.List(module, settings) {
+			listed = append(listed, strings.Split(name+"."+one.Path, "."))
+		}
+	}
+	for path := range pathsOf(text) {
+		if strings.HasPrefix(path, "website.") { // the handlers of the websites, tested in the module
+			continue
+		}
+		// The list has the names people chose too: behaviour.scenario.path_probing.count.
+		if !slices.ContainsFunc(listed, func(one []string) bool { return hasInOrder(one, strings.Split(path, ".")) }) {
+			t.Errorf("%s is not in the list", path)
+		}
+	}
+}
+
+func hasInOrder(all, words []string) bool {
+	for _, word := range all {
+		if len(words) > 0 && word == words[0] {
+			words = words[1:]
+		}
+	}
+	return len(words) == 0
 }
 
 // hasFreeName reports whether path lies below a setting whose names the operator chooses.

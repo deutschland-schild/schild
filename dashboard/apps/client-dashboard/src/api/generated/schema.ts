@@ -362,6 +362,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings-introspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every setting with the value that applies and where it comes from (RFC-0182), on this gateway and on each gateway of its group side by side. For display only. The other gateways are asked for this answer (at most 2 s, kept for a minute); one that does not answer or runs an earlier release has the state unknown and no values. A value that could be a secret is hidden: only whether it is the same is told. Without a group there is one gateway. */
+        get: operations["getSettingsIntrospection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -2070,6 +2087,53 @@ export interface components {
             /** @enum {string} */
             role: "gateway";
         };
+        SettingsIntrospection: {
+            /** @description This gateway first, then the others by name. */
+            gateways: {
+                /** @description The id of the member; local without a group. */
+                id: string;
+                name: string;
+                self: boolean;
+                /**
+                 * @description unknown: it did not answer in time, or runs a release that does not tell its settings.
+                 * @enum {string}
+                 */
+                state: "known" | "unknown";
+            }[];
+            settings: components["schemas"]["IntrospectedSetting"][];
+        };
+        IntrospectedSetting: {
+            /**
+             * @description The block schild of the global options, a website, the options of Caddy, or rules.d.
+             * @enum {string}
+             */
+            area: "schild" | "website" | "caddy" | "rules";
+            /** @description The hosts of the website, or the port of the listener. Absent for none. */
+            place?: string;
+            /** @description The names of the Caddyfile with dots between them, e.g. waf.crs.mode. One that ends in .* stands for all the rest of a block. */
+            path: string;
+            /**
+             * @description Between the gateways that told their settings. other_source: the same value, but only some have it in the Caddyfile, so a change in the dashboard would reach only the others.
+             * @enum {string}
+             */
+            comparison: "same" | "differs" | "other_source";
+            /** @description Every gateway has its own, as with node_name. */
+            meant_to_differ: boolean;
+            /** @description One for each gateway that told this part. */
+            values: {
+                /** @description The id in gateways. */
+                gateway: string;
+                /** @description As in the Caddyfile; empty for none and when hidden. */
+                value: string;
+                /** @description The value could be a secret and is not shown. */
+                hidden: boolean;
+                /**
+                 * @description Absent when it is not known, or the gateway does not have the setting.
+                 * @enum {string}
+                 */
+                source?: "caddyfile" | "dashboard" | "default";
+            }[];
+        };
         GroupMember: {
             id: string;
             name: string;
@@ -2091,7 +2155,7 @@ export interface components {
             /** @description The schild version the member told; absent until it did. */
             version?: string;
             /**
-             * @description Its config version against this node's; unknown until it told one, or when the last word is older than a minute.
+             * @description Its config version and the hash of its websites against those of this node; unknown until it told one, or when the last word is older than a minute.
              * @enum {string}
              */
             config?: "same" | "differs" | "unknown";
@@ -6317,6 +6381,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSettingsIntrospection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gateways and the settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsIntrospection"];
                 };
             };
             401: components["responses"]["Problem"];

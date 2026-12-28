@@ -4,6 +4,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { computed, ref, watch } from 'vue'
 import { fieldErrors } from '@/api/client'
 import { ruleError, useUpdateRuleRepositorySettings } from '@/api/rules'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import { CRS_LEVELS, CRS_SINGLE_HIT, crsSettingsText } from '@/lib/rules'
 
 /**
@@ -90,6 +91,7 @@ async function submit() {
           <p v-if="fixed.level" class="text-sm text-muted-foreground" data-testid="crs-settings-level-fixed">
             Steht im Caddyfile und lässt sich nur dort ändern.
           </p>
+          <OtherGatewaysHint :settings="[{ path: 'waf.crs.paranoia_level' }]" />
           <p v-if="errors.level" class="text-sm text-destructive" role="alert">
             {{ errors.level }}
           </p>
@@ -113,6 +115,7 @@ async function submit() {
           <p v-if="fixed.threshold" class="text-sm text-muted-foreground" data-testid="crs-settings-threshold-fixed">
             Steht im Caddyfile und lässt sich nur dort ändern.
           </p>
+          <OtherGatewaysHint :settings="[{ path: 'waf.crs.inbound_anomaly_threshold' }]" />
           <p v-if="errors.threshold" class="text-sm text-destructive" role="alert">
             {{ errors.threshold }}
           </p>

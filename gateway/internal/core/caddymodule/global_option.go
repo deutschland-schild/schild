@@ -10,8 +10,8 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 	"github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddyfile_settings"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/caddyfile_settings"
 )
 
 func init() {

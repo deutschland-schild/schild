@@ -9,7 +9,8 @@
 // # API
 //
 // [Read] reads the block the dispenser stands on and returns the JSON object for the struct.
-// [ReadLine] reads one line of a block that holds other things beside the settings.
+// [ReadLine] reads one line of a block that holds other things beside the settings. [List] is the
+// way back: every setting with its value, written as in a Caddyfile.
 //
 // # Details
 //
@@ -44,6 +45,8 @@
 //   - dashboard: people can change the setting in the dashboard. Its value can be the word
 //     dashboard, which says that it is chosen there: `mode dashboard`. It is the same as
 //     leaving the line out: the setting is not in the result.
+//   - secret: a value can be a password or a token. [List] says so, and whoever shows settings
+//     leaves the value out.
 //   - "-", alone: the setting is in the JSON only, and a Caddyfile has it elsewhere.
 //
 // A length of time has the type caddy.Duration and is written as in Caddy: 10s, 1h30m or 7d.
@@ -82,6 +85,9 @@ type setting struct {
 	// argument and onOff are for what stands behind the name of the block.
 	argument, onOff bool
 	size            bool
+	secret          bool
+	// omitZero: the zero value stands for a setting that nobody set.
+	omitZero bool
 	// json is the name in the JSON of Caddy. In the Caddyfile a setting of many has the
 	// name of one: rate_limit there, rate_limits in the JSON.
 	json string
@@ -436,11 +442,11 @@ func allFields(t reflect.Type) iter.Seq[reflect.StructField] {
 
 // settingOf reads the tags of a field. ok is false for one that is no setting.
 func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
-	name, _, _ = strings.Cut(f.Tag.Get("json"), ",")
+	name, options, _ := strings.Cut(f.Tag.Get("json"), ",")
 	if name == "" || name == "-" || !f.IsExported() || f.Tag.Get("caddyfile") == "-" {
 		return "", setting{}, false
 	}
-	s.typ, s.json = f.Type, name
+	s.typ, s.json, s.omitZero = f.Type, name, options != ""
 	for word := range strings.SplitSeq(f.Tag.Get("caddyfile"), ",") {
 		switch word {
 		case "dashboard":
@@ -451,6 +457,8 @@ func settingOf(f reflect.StructField) (name string, s setting, ok bool) {
 			s.onOff = true
 		case "size":
 			s.size = true
+		case "secret":
+			s.secret = true
 		default:
 			if one, ok := strings.CutPrefix(word, "each="); ok {
 				name, s.each = one, true

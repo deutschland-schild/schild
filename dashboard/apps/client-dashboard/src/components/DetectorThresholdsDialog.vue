@@ -5,6 +5,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { computed, ref, watch } from 'vue'
 import { errorMessage, fieldErrors } from '@/api/client'
 import { useUpdateDistributedSettings } from '@/api/distributed'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import { splitWindow, WINDOW_UNITS, windowSeconds } from '@/lib/behaviour'
 import { DETECTOR_COUNTED, DETECTORS, detectorThresholdsChanged, detectorThresholdsText } from '@/lib/distributed'
 
@@ -67,6 +68,13 @@ const errors = computed(() => {
     factor: hasFactor.value && (at('factor') || (check && !((v.factor ?? 0) >= 2 && (v.factor ?? 0) <= 1000))) ? 'Eine Zahl zwischen 2 und 1.000.' : null,
   }
 })
+
+/** The names in the Caddyfile, for what other gateways set there. */
+const hinted = computed(() => [
+  { name: 'Anzahl', path: 'count' },
+  { name: 'Zeitraum', path: 'window' },
+  ...(hasFactor.value ? [{ name: 'Vielfaches des Üblichen', path: 'factor' }] : []),
+].map(s => ({ ...s, path: `behaviour.distributed.detector.${id.value}.${s.path}` })))
 
 const update = useUpdateDistributedSettings()
 async function submit() {
@@ -132,6 +140,8 @@ async function submit() {
         <p v-if="fixed.length" class="text-sm text-muted-foreground" data-testid="detector-thresholds-fixed">
           Werte aus dem Caddyfile sind hier gesperrt. Ändern kannst du sie nur dort.
         </p>
+
+        <OtherGatewaysHint :settings="hinted" />
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="detector-thresholds-defaults">

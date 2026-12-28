@@ -1,7 +1,7 @@
 ---
 id: RFC-0182
 title: Show which value of a setting applies on which gateway
-status: accepted
+status: implemented
 tier: 3
 area: gateway
 issue: "#182"
@@ -164,13 +164,13 @@ Darf verschieden sein (1)
 
 | Part | Value |
 | --- | --- |
-| `schild { … }`, and `schild` in a website | shown, except `export.otlp.headers` |
-| hosts, listen addresses, targets of `reverse_proxy`, `trusted_proxies`, timeouts, sizes, `root`, `encode`, `redir` | shown, without the user, the password and the query values of a URL |
+| `schild { … }`, and `schild` in a website | shown, except the headers, the resource attributes and the user name of `export.otlp`; of a URL only the scheme, the host and the port |
+| hosts, listen addresses, targets of `reverse_proxy`, `trusted_proxies`, timeouts, sizes, `root`, `encode`, `redir` | shown, of a URL only the scheme, the host and the port |
 | `rules.d` and everything else | only "same" or "different" |
 
 **Between the gateways:**
 
-- They are asked only when somebody opens the page or changes a setting with the hint.
+- They are asked only when somebody opens the page, or a page with a hint while the configuration of a gateway differs.
 - One that does not answer within 2 s, or runs an earlier release, is shown as "keine Auskunft".
 - **This changes an earlier decision:** gateways never sent each other their configuration (D32). Now they do, but only to show it. A gateway never uses a value it got this way ([ADR-0019](../adr/0019-settings-travel-for-display-only.md)).
 
@@ -192,7 +192,7 @@ Darf verschieden sein (1)
 - **Hot-path impact:** None. The list is made when a config starts to apply and when the page asks.
 - **Failure mode & rollback:** Without an answer the page shows less. Blocking, rules and the sync do not depend on it. Rolling back needs no migration, because nothing is stored on disk.
 - **Threat model:**
-  - *A secret reaches the page.* Only listed fields are shown, and AC-4 tests it with one secret of every kind.
+  - *A secret reaches the page.* Only listed fields are shown, and AC-4 tests it with one secret of every kind. **Limit:** Caddy replaces `{$NAME}` before anybody sees the config. A secret that stands this way in a shown place, such as `root {$TOKEN}`, is shown. `{env.NAME}` stays a placeholder.
   - *Guessing a hidden value.* "Same" or "different" is told by a hash with the key of the cluster, so only a member could try values. A member already holds the shared logins and certificates.
   - *A hostile member sends a crafted list.* Sizes, paths and sources are bounded, the dashboard renders text only, and nothing is decided by it.
   - *Asking as a way to load a gateway.* Only members ask, and an answer is made from memory.
@@ -204,7 +204,7 @@ Darf verschieden sein (1)
   - [ ] Test with three gateways in one process, one of them with another Caddyfile
   - [ ] Dashboard checks (`mise run //dashboard:check`)
   - [ ] Independent review of the filter for secrets, by somebody who did not write it
-- **Order:** the comparison, then the page, then the hints at the controls. Each is one commit and useful alone.
+- **Order:** the comparison, then the page, then the hints at the controls.
 - **Living Feature Spec(s) to update:** `specs/features/cluster.md`, `specs/features/gateway-dashboard.md`
 - **German user docs to update:** `docs/gateway/02-betrieb.md`, `docs/gateway/03-cluster.md`
 - **ADRs created or superseded:** [ADR-0019](../adr/0019-settings-travel-for-display-only.md)

@@ -105,7 +105,9 @@ type groupVersions struct {
 	told map[string]toldVersions
 }
 
-// notComparedSettings are the settings that differ from node to node by design.
+// notComparedSettings are the settings that differ from node to node by design. The page of the
+// settings has the same list, by the names of the Caddyfile: meantToDiffer in
+// feature/settings_introspection/internal/comparison.go.
 var notComparedSettings = []string{"node_name", "data_dir", "health",
 	"modules.bots.robots_upstream", "modules.metrics.listen", "modules.cluster.listen",
 	"modules.cluster.advertise", "modules.cluster.allow_public_listen"}

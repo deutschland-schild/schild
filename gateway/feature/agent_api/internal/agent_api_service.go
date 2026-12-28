@@ -24,6 +24,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
+	"github.com/deutschland-schild/schild/gateway/feature/settings_introspection"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
@@ -228,10 +229,11 @@ func (s *AgentAPIService) prepareRoutes() {
 func (s *AgentAPIService) now() time.Time { return time.Now().UTC() }
 
 var (
-	_ modules.SchildService        = (*AgentAPIService)(nil)
-	_ agent_api.AgentAPI           = (*AgentAPIService)(nil)
-	_ cluster.ProvidesFollowedKeys = (*AgentAPIService)(nil)
-	_ modules.EndsCalls            = (*AgentAPIService)(nil)
-	_ modules.ConnectsToOthers     = (*AgentAPIService)(nil)
-	_ modules.LoadsStoredState     = (*AgentAPIService)(nil)
+	_ modules.SchildService                                = (*AgentAPIService)(nil)
+	_ agent_api.AgentAPI                                   = (*AgentAPIService)(nil)
+	_ cluster.ProvidesFollowedKeys                         = (*AgentAPIService)(nil)
+	_ modules.EndsCalls                                    = (*AgentAPIService)(nil)
+	_ modules.ConnectsToOthers                             = (*AgentAPIService)(nil)
+	_ modules.LoadsStoredState                             = (*AgentAPIService)(nil)
+	_ settings_introspection.ProvidesSettingsIntrospection = (*AgentAPIService)(nil)
 )

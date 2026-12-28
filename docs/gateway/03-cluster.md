@@ -292,7 +292,7 @@ Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er glei
 
 Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
-**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }`, deine Websites, die Optionen von Caddy und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agent_api`, `audit_log`, `dashboard`, `export`, `integration_api` und `server_check`. Auch wo Caddy seine Dateien und Logs ablegt, zählt nicht mit, ebenso die Adresse hinter `bind`. Baust du Schild in deinen eigenen Caddy ein, kennt es deine Websites nicht und vergleicht nur die Einstellungen. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }`, deine Websites, die Optionen von Caddy und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agent_api`, `audit_log`, `dashboard`, `export`, `integration_api` und `server_check`. Auch wo Caddy seine Dateien und Logs ablegt, zählt nicht mit, ebenso die Adresse hinter `bind`. Baust du Schild in deinen eigenen Caddy ein, kennt es deine Websites nicht und vergleicht nur die Einstellungen. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Welche Einstellung es ist, siehst du unter [Unterschiede finden](#unterschiede-finden). Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
 
 **Unterschiedliche Module.** Das betrifft dich nur, wenn du Schild [selbst baust](02-betrieb.md) und Module weglässt. Jedes Gateway nennt den anderen die Module, mit denen es gebaut ist. Haben zwei Server dieselbe Version, aber nicht dieselben Module, nennt das Dashboard den Server und das fehlende Modul. Bei verschiedenen Versionen steht dort nichts, denn dann läuft gerade ein Update.
 
@@ -305,6 +305,20 @@ Ein Server ohne ein Modul startet und arbeitet weiter. Was das Modul macht, mach
 Bei nur zwei Servern kann keiner wissen, wessen Uhr falsch geht. Dann bedienen beide weiter, und das Dashboard nennt den Abstand.
 
 In der Liste gesperrter Adressen steht bei jeder Sperre, welcher Server sie entschieden hat. Löschst du unter „Datenschutz“ eine Adresse, nennt das Dashboard die Server, die die Löschung schon erreicht hat. Es nennt auch die Server, bei denen sie noch aussteht.
+
+### Unterschiede finden
+
+Was du im Dashboard einstellst, gilt auf allen Servern, außer dort, wo es im Caddyfile steht. Ein Beispiel: Auf `web-2` steht `crs { mode detect }` im Caddyfile, auf `web-1` nichts. Stellst du OWASP CRS im Dashboard auf „Sperren“, sperrt nur `web-1`. `web-2` erkennt weiter nur.
+
+Die Seite „Einstellungen › Was gilt wo“ zeigt das für jede Einstellung, die Unterschiede zuerst:
+
+- **Unterschiede:** der Wert auf jedem Server und ob er aus dem Caddyfile, aus dem Dashboard oder ab Werk kommt.
+- **Darf verschieden sein:** was zu einem einzelnen Server gehört, zum Beispiel `node_name`.
+- **Überall gleich:** alles Übrige, zum Aufklappen.
+
+Auch am Schalter selbst steht es, zum Beispiel: „Gilt nicht auf web-2, dort steht ‚detect‘ im Caddyfile.“
+
+Für diese Seite fragt ein Server die anderen nach ihren Einstellungen. Er zeigt sie nur an und übernimmt nichts davon. Was ein Geheimnis sein könnte, schicken sich die Server nicht. Du siehst dann nur, ob der Wert gleich ist. Antwortet ein Server nicht oder läuft er mit einer älteren Version, steht dort „Keine Auskunft“.
 
 ## Zahlen und Diagramme im Cluster
 

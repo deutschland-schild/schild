@@ -5,6 +5,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { computed, ref, watch } from 'vue'
 import { errorMessage, fieldErrors } from '@/api/client'
 import { useUpdateBehaviourSettings } from '@/api/behaviour'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import { formatDuration, SCENARIOS, splitWindow, THRESHOLD_BOUNDS, thresholdsChanged, thresholdsText, WINDOW_UNITS, windowSeconds } from '@/lib/behaviour'
 
 /** Thresholds of one scenario (D93): how many, in which time. Saving the built-in values removes the override. */
@@ -74,6 +75,14 @@ const errors = computed(() => {
     factor: hasFactor.value && (at('baseline_factor') || (check && !((v.baseline_factor ?? 0) >= 2 && (v.baseline_factor ?? 0) <= 1000))) ? 'Eine Zahl zwischen 2 und 1.000.' : null,
   }
 })
+
+/** The names in the Caddyfile, for what other gateways set there. */
+const hinted = computed(() => [
+  { name: 'Anzahl', path: 'count' },
+  { name: 'Zeitraum', path: 'window' },
+  ...(hasSlow.value ? [{ name: 'Anzahl über längere Zeit', path: 'slow_count' }, { name: 'Längerer Zeitraum', path: 'slow_window' }] : []),
+  ...(hasFactor.value ? [{ name: 'Vielfaches des Üblichen', path: 'baseline_factor' }] : []),
+].map(s => ({ ...s, path: `behaviour.scenario.${id.value}.${s.path}` })))
 
 const update = useUpdateBehaviourSettings()
 async function submit() {
@@ -158,6 +167,8 @@ async function submit() {
         <p v-if="fixed.length" class="text-sm text-muted-foreground" data-testid="thresholds-fixed">
           Werte aus dem Caddyfile sind hier gesperrt. Ändern kannst du sie nur dort.
         </p>
+
+        <OtherGatewaysHint :settings="hinted" />
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted p-3 text-sm">
           <p data-testid="thresholds-defaults">

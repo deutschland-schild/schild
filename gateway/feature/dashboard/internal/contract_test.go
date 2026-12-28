@@ -32,6 +32,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
 	"github.com/deutschland-schild/schild/gateway/feature/server_check/server_checktest"
+	"github.com/deutschland-schild/schild/gateway/feature/settings_introspection/settings_introspectiontest"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest"
 )
 
@@ -168,6 +169,8 @@ func TestFixturesRoundTrip(t *testing.T) {
 		"setMaintenance": {"WebsiteAccess", accesslocktest.WebsiteAccess{}},
 		// FEAT-07
 		"getCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}}, "setCrawlerPolicy": {"WebsiteCrawlerPolicy", crawlers.WebsiteCrawlerPolicy{}},
+		// RFC-0182: which value applies on which gateway.
+		"getSettingsIntrospection": {"SettingsIntrospection", settings_introspectiontest.IntrospectedGateways{}},
 		// FEAT-16: the audit log.
 		"listAudit": {"AuditPage", dashboard.AuditPage{}},
 		// ADR-0017 v1_cut: browser check ("Kurze Prüfung") and Under Attack.

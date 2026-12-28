@@ -13,6 +13,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/audit_log"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour"
 	"github.com/deutschland-schild/schild/gateway/feature/behaviour/config"
+	"github.com/deutschland-schild/schild/gateway/feature/settings_introspection"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/duration_settings"
 )
@@ -268,6 +269,7 @@ func (m *BehaviourService) use(next config.BehaviourRuntimeConfig, store func(wa
 }
 
 var (
-	_ behaviour.KeepsSettings       = (*BehaviourService)(nil)
-	_ modules.ChecksChangedSettings = (*BehaviourService)(nil)
+	_ behaviour.KeepsSettings                              = (*BehaviourService)(nil)
+	_ modules.ChecksChangedSettings                        = (*BehaviourService)(nil)
+	_ settings_introspection.ProvidesSettingsIntrospection = (*BehaviourService)(nil)
 )

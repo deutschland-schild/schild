@@ -4,6 +4,7 @@ import type { RuleRepository, RuleRepositoryMode } from '@/api/types'
 import { Button, Card, CardContent, formatDuration, formatNumber, MetaLine, RelativeTime, SegmentedControl, toast } from '@schild/ui'
 import { Info, RefreshCw, RotateCcw, SlidersHorizontal } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import { ruleError, useResetRuleRepository, useSyncRuleRepository, useUpdateRuleRepository } from '@/api/rules'
 import { changeText, setText, skipText, updateText } from '@/lib/crowdsec'
 import { countFacts, CRS_SINGLE_HIT, crsSettingsChanged, effectText, LOCAL_RULES, ownerText, REPOSITORIES, REPOSITORY_MODES, modeExplain, switchedText, websiteModeLines } from '@/lib/rules'
@@ -113,6 +114,8 @@ async function doReset() {
           {{ modeExplain(repo) }}
         </p>
       </div>
+
+      <OtherGatewaysHint :settings="[{ path: `waf.${repo.id}.mode` }]" />
 
       <p v-if="effect" class="flex items-start gap-3 rounded-xl border bg-muted p-3" role="status" data-testid="repository-effect">
         <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -122,6 +122,7 @@ func TestLeaveTraffic(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	core.SettingsJSON = func() []byte { return nil }
+	core.SitesDigest = func() string { return "" }
 	core.OwnSites = true // no certificates to share
 	config, end := test_config.New(t, core)
 	defer end()
@@ -159,6 +160,7 @@ func TestLoadHoldsThePort(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	core.SettingsJSON = func() []byte { return nil }
+	core.SitesDigest = func() string { return "" }
 	load := func() (end func(), err error) {
 		config, end := test_config.New(t, core)
 		service, err := build(t, config, settings)

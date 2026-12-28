@@ -35,8 +35,8 @@ type moduleSet struct {
 	factories     map[string]modules.SchildServiceFactory
 	running       modules.BuiltModules
 	takesRequests modules.TakesRequests
-	// recordsAppliedConfig is told which config came into force.
-	recordsAppliedConfig modules.RecordsAppliedConfig
+	// recordsAppliedConfig are told which config came into force.
+	recordsAppliedConfig []modules.RecordsAppliedConfig
 	leavesTraffic        []modules.LeavesTraffic
 	// loadsSiteBlocks are those that change their site blocks while the gateway runs, by ID.
 	loadsSiteBlocks       map[string]modules.LoadsSiteBlocks
@@ -122,9 +122,7 @@ func (set *moduleSet) connect() (err error) {
 	if set.takesRequests, err = set.running.FindOrAbsent(modules.NobodyTakesRequests); err != nil {
 		return err
 	}
-	if set.recordsAppliedConfig, err = set.running.FindOrAbsent(modules.NeverRecordsAppliedConfig); err != nil {
-		return err
-	}
+	set.recordsAppliedConfig = set.running.FindAll[modules.RecordsAppliedConfig]()
 	set.comesIntoForce = set.running.FindAll[modules.ComesIntoForce]()
 	set.checksChangedSettings = set.running.FindAll[modules.ChecksChangedSettings]()
 	set.reloadsOnSignal = set.running.FindAll[modules.ReloadsOnSignal]()

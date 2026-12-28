@@ -65,14 +65,14 @@ type OTLPConfig struct {
 	Endpoint           string            `json:"endpoint" caddyfile:"argument"`
 	BearerTokenFile    string            `json:"bearer_token_file"`
 	BasicAuth          BasicAuthConfig   `json:"basic_auth"`
-	Headers            map[string]string `json:"headers"`
+	Headers            map[string]string `json:"headers" caddyfile:"secret"`
 	Timeout            caddy.Duration    `json:"timeout"`
-	ResourceAttributes map[string]string `json:"resource_attributes"`
+	ResourceAttributes map[string]string `json:"resource_attributes" caddyfile:"secret"`
 }
 
 // BasicAuthConfig holds HTTP Basic auth settings with password read from disk.
 type BasicAuthConfig struct {
-	Username     string `json:"username"`
+	Username     string `json:"username" caddyfile:"secret"`
 	PasswordFile string `json:"password_file"`
 }
 
@@ -144,7 +144,7 @@ func (o *OTLPConfig) check() error {
 	}
 	u, err := url.Parse(o.Endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return contract.Errf(contract.CodeConfig, "export.otlp.endpoint %q must be an http:// or https:// URL with a host", o.Endpoint)
+		return contract.Errf(contract.CodeConfig, "export.otlp.endpoint must be an http:// or https:// URL with a host")
 	}
 	if u.User != nil {
 		return contract.Errf(contract.CodeConfig, "export.otlp.endpoint must not carry inline credentials; use bearer_token_file or basic_auth.password_file")
@@ -169,13 +169,13 @@ func (n *NATSConfig) check() error {
 	if len(n.URLs) == 0 {
 		return contract.Errf(contract.CodeConfig, "export.nats.urls requires at least one URL when export.nats.enabled is true")
 	}
-	for _, raw := range n.URLs {
+	for i, raw := range n.URLs {
 		u, err := url.Parse(raw)
 		if err != nil || (u.Scheme != "nats" && u.Scheme != "tls") || u.Host == "" {
-			return contract.Errf(contract.CodeConfig, "export.nats.urls: %q must be a nats:// or tls:// URL with a host", raw)
+			return contract.Errf(contract.CodeConfig, "export.nats.urls: number %d must be a nats:// or tls:// URL with a host", i+1)
 		}
 		if u.User != nil {
-			return contract.Errf(contract.CodeConfig, "export.nats.urls: %q must not carry inline credentials; use creds_file, nkey_file or token_file", raw)
+			return contract.Errf(contract.CodeConfig, "export.nats.urls: number %d must not carry inline credentials; use creds_file, nkey_file or token_file", i+1)
 		}
 	}
 	authCount := 0
@@ -257,7 +257,7 @@ func (e *ExportConfig) checkLimits() error {
 	}
 	for i, u := range e.NATS.URLs {
 		if u == "" || utf8.RuneCountInString(u) > 512 || slices.Contains(e.NATS.URLs[:i], u) {
-			return invalid("nats.urls", "%q is empty, twice in the list or longer than 512 characters", u)
+			return invalid("nats.urls", "number %d is empty, twice in the list or longer than 512 characters", i+1)
 		}
 	}
 	return nil

@@ -13,17 +13,7 @@ type RecordsAppliedConfig interface {
 type AppliedConfig struct {
 	// Content is Caddy's JSON: the sites, with the files the Caddyfile imports, and in
 	// apps.schild the settings of the gateway and its modules. The sites are missing when the
-	// operator wrote them for a Caddy of his own.
+	// operator wrote them for a Caddy of his own. A Caddyfile can hold tokens and password
+	// hashes: keep what you need of it, and show nothing that is not known to be harmless.
 	Content []byte
 }
-
-// NeverRecordsAppliedConfig stands for a build where nobody notes the config.
-var NeverRecordsAppliedConfig RecordsAppliedConfig = neverRecordsAppliedConfig{}
-
-type neverRecordsAppliedConfig struct{}
-
-func (neverRecordsAppliedConfig) RecordAppliedConfig(context.Context, AppliedConfig) error {
-	return nil
-}
-
-var _ RecordsAppliedConfig = neverRecordsAppliedConfig{}

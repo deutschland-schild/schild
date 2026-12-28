@@ -32,6 +32,7 @@ import { useOverview, useSettings, useUpdateSettings } from '@/api/queries'
 import { useRuleRepositories, useRules } from '@/api/rules'
 import AgentApiCard from '@/components/AgentApiCard.vue'
 import MissingModule from '@/components/MissingModule.vue'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import LastChange from '@/components/audit/LastChange.vue'
 import ServersCard from '@/components/ServersCard.vue'
 import { versionText } from '@/lib/labels'
@@ -183,7 +184,7 @@ async function changePassword() {
 
 <template>
   <div>
-    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Alles hier steht auch in der Konfiguration und wird mit denselben Regeln geprüft." />
+    <PageHeader title="Einstellungen" description="Was Schild auf diesem Server tut und wie es eingestellt ist. Was im Caddyfile steht, änderst du nur dort." />
 
     <div class="space-y-6">
       <p v-if="o?.profile === 'test'" class="rounded-xl border border-status-warning/40 bg-status-warning-subtle p-3 text-sm" role="note">
@@ -362,6 +363,7 @@ async function changePassword() {
                 <p :class="retErrors.keep_raw_ips_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.keep_raw_ips_days ?? 'Danach gekürzt. 1 bis 30.' }}
                 </p>
+                <OtherGatewaysHint :settings="[{ path: 'storage.keep_raw_ips' }]" />
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-ev">Ereignisse (Tage)</Label>
@@ -369,6 +371,7 @@ async function changePassword() {
                 <p :class="retErrors.keep_events_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.keep_events_days ?? `Höchstens ${formatNumber(s.storage.max_size_mb)} MB. 1 bis 90.` }}
                 </p>
+                <OtherGatewaysHint :settings="[{ path: 'storage.keep_events' }]" />
               </div>
               <div class="grid gap-1.5">
                 <Label for="ret-sum">Zusammenfassungen (Tage)</Label>
@@ -376,6 +379,7 @@ async function changePassword() {
                 <p :class="retErrors.keep_summaries_days ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'">
                   {{ retErrors.keep_summaries_days ?? 'Ohne IP-Adressen. 1 bis 730.' }}
                 </p>
+                <OtherGatewaysHint :settings="[{ path: 'storage.keep_summaries' }]" />
               </div>
               <div v-if="storage" class="grid gap-1 rounded-lg border bg-muted/40 p-3 text-sm sm:col-span-3" data-testid="storage-figures">
                 <p>

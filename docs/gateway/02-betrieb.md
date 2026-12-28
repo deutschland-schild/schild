@@ -123,6 +123,14 @@ Willst du im Caddyfile festhalten, dass eine Einstellung im Dashboard gemacht wi
 
 Hier wählst du im Dashboard, ob das Core Rule Set sperrt, die Strenge steht fest. Nimmst du eine Zeile wieder aus der Datei, gilt der Wert, der zuletzt im Dashboard eingestellt war, sonst der Standard.
 
+### Nachsehen, was gilt
+
+Unter „Einstellungen › Was gilt wo“ zeigt das Dashboard jede Einstellung mit ihrem Wert und woher er kommt: aus dem Caddyfile, aus dem Dashboard oder als Standard ab Werk. Dort stehen auch deine Websites und die Optionen von Caddy.
+
+Im Caddyfile können Geheimnisse stehen, zum Beispiel ein Token für DNS. Deshalb zeigt Schild außerhalb von `schild { … }` nur bekannte Angaben wie Hosts, Ports, Ziele von `reverse_proxy` und Zeiten. Bei allem anderen steht „Wert verborgen“. Von einer URL siehst du nur Protokoll, Host und Port. Eine Umgebungsvariable als `{$NAME}` hat Caddy an dieser Stelle schon durch ihren Wert ersetzt. Für Geheimnisse nimmst du besser `{env.NAME}`, wo die Einstellung das kann.
+
+Im Cluster vergleicht die Seite alle Server: [Unterschiede im Cluster finden](03-cluster.md#unterschiede-finden).
+
 ### Einstellungen der Module
 
 Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Module. Jedes hat einen eigenen Block in `schild { … }`. Reichen dir die Werte ab Werk, lässt du den Block weg: Das Modul läuft trotzdem. Jede einzelne Einstellung mit Bedeutung und Wert ab Werk findest du unter [Alle Einstellungen im Caddyfile](05-caddyfile.md).

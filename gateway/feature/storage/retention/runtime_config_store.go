@@ -84,6 +84,9 @@ func (s *RuntimeConfigStore) EffectiveConfig(file RetentionConfig) RetentionInFo
 	return file.with(*s.current.Load())
 }
 
+// Changes are what people changed. A value that the config of a gateway sets has no effect here.
+func (s *RuntimeConfigStore) Changes() RetentionRuntimeConfig { return *s.current.Load() }
+
 // Change stores the fields that change sets, with the entry of the audit log in the
 // same transaction. After an error everything is as before. ErrSetInConfig: file sets
 // another value for one of them.

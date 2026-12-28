@@ -11,6 +11,7 @@ export const MODULES = {
   events: 'Ereignisse',
   humancheck: 'Browser-Prüfung',
   server_check: 'Server-Check',
+  settings_introspection: 'Was gilt wo',
   waf: 'Regeln',
 } as const
 export type ModuleName = keyof typeof MODULES

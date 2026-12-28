@@ -28,6 +28,7 @@ import { hostHandlers } from './hosts'
 import { monitoringHandlers } from './monitoring'
 import { requestHandlers } from './requests'
 import { ruleHandlers } from './rules'
+import { settingsIntrospectionOf } from './settings-introspection'
 import { websiteHandlers } from './websites'
 
 export interface HandlerOptions {
@@ -460,6 +461,9 @@ export function createHandlers(st: MockState, opts: HandlerOptions = {}): HttpHa
 
     // ---------------------------------------------------------------- MVP-27: alone or a node of a group
     http.get(`${base}/group`, guard('read', () => json(st.group.mode === 'group' ? { ...st.group, generated_at: iso(now()) } : st.group))),
+
+    // ---------------------------------------------------------------- RFC-0182: which value applies where
+    http.get(`${base}/settings-introspection`, guard('read', () => json(settingsIntrospectionOf(st.group)))),
 
     // ---------------------------------------------------------------- v0.3 hosts and agents (mock/hosts.ts)
     ...hostHandlers({ base, hosts: () => st.hosts, scenario: () => st.scenario, now, hex: n => st.rand.hex(n), uuid: () => st.rand.uuid(), guard, problem, page, read }),

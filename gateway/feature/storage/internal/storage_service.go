@@ -10,6 +10,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/cluster"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/monitoring"
+	"github.com/deutschland-schild/schild/gateway/feature/settings_introspection"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	storage_config "github.com/deutschland-schild/schild/gateway/feature/storage/config"
 	"github.com/deutschland-schild/schild/gateway/feature/storage/internal/diskbudget"
@@ -91,9 +92,10 @@ func (s *StorageService) Stop() {
 }
 
 var (
-	_ modules.SchildService        = (*StorageService)(nil)
-	_ modules.ConnectsToOthers     = (*StorageService)(nil)
-	_ storage.Storage              = (*StorageService)(nil)
-	_ cluster.ProvidesSharedValues = (*StorageService)(nil)
-	_ cluster.ProvidesSharedTables = (*StorageService)(nil)
+	_ modules.SchildService                                = (*StorageService)(nil)
+	_ modules.ConnectsToOthers                             = (*StorageService)(nil)
+	_ storage.Storage                                      = (*StorageService)(nil)
+	_ cluster.ProvidesSharedValues                         = (*StorageService)(nil)
+	_ cluster.ProvidesSharedTables                         = (*StorageService)(nil)
+	_ settings_introspection.ProvidesSettingsIntrospection = (*StorageService)(nil)
 )

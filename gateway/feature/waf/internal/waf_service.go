@@ -12,6 +12,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
 	"github.com/deutschland-schild/schild/gateway/feature/released_clients"
+	"github.com/deutschland-schild/schild/gateway/feature/settings_introspection"
 	"github.com/deutschland-schild/schild/gateway/feature/storage"
 	"github.com/deutschland-schild/schild/gateway/feature/waf"
 	"github.com/deutschland-schild/schild/gateway/feature/waf/config"
@@ -104,19 +105,20 @@ func (s *WAFService) Stop() {
 }
 
 var (
-	_ modules.SchildService          = (*WAFService)(nil)
-	_ modules.ConnectsToOthers       = (*WAFService)(nil)
-	_ modules.LoadsStoredState       = (*WAFService)(nil)
-	_ modules.ReloadsOnSignal        = (*WAFService)(nil)
-	_ waf.Rules                      = (*WAFService)(nil)
-	_ waf.Inspections                = (*WAFService)(nil)
-	_ waf.CalledFromHotPath          = (*WAFService)(nil)
-	_ hot_path.ProvidesFinishedStage = (*WAFService)(nil)
-	_ cluster.ProvidesGroupExchanges = (*WAFService)(nil)
-	_ cluster.ProvidesFollowedKeys   = (*WAFService)(nil)
-	_ cluster.ProvidesSharedTables   = (*WAFService)(nil)
-	_ cluster.ProvidesSharedValues   = (*WAFService)(nil)
-	_ cluster.ProvidesLocalRulesText = (*WAFService)(nil)
-	_ ruleset.RuleRepositories       = (*WAFService)(nil)
-	_ ruleset.RuleExceptions         = (*WAFService)(nil)
+	_ modules.SchildService                                = (*WAFService)(nil)
+	_ modules.ConnectsToOthers                             = (*WAFService)(nil)
+	_ modules.LoadsStoredState                             = (*WAFService)(nil)
+	_ modules.ReloadsOnSignal                              = (*WAFService)(nil)
+	_ waf.Rules                                            = (*WAFService)(nil)
+	_ waf.Inspections                                      = (*WAFService)(nil)
+	_ waf.CalledFromHotPath                                = (*WAFService)(nil)
+	_ hot_path.ProvidesFinishedStage                       = (*WAFService)(nil)
+	_ cluster.ProvidesGroupExchanges                       = (*WAFService)(nil)
+	_ cluster.ProvidesFollowedKeys                         = (*WAFService)(nil)
+	_ cluster.ProvidesSharedTables                         = (*WAFService)(nil)
+	_ cluster.ProvidesSharedValues                         = (*WAFService)(nil)
+	_ cluster.ProvidesLocalRulesText                       = (*WAFService)(nil)
+	_ ruleset.RuleRepositories                             = (*WAFService)(nil)
+	_ ruleset.RuleExceptions                               = (*WAFService)(nil)
+	_ settings_introspection.ProvidesSettingsIntrospection = (*WAFService)(nil)
 )

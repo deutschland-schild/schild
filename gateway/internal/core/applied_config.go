@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/deutschland-schild/schild/gateway/core/modules"
@@ -24,7 +25,9 @@ func (gw *Gateway) recordAppliedConfig(ctx context.Context, n *caddy_config.Chec
 	}
 	content, err := gw.settingsOf(set).With(sites)
 	if err == nil {
-		err = set.recordsAppliedConfig.RecordAppliedConfig(ctx, modules.AppliedConfig{Content: content})
+		for _, m := range set.recordsAppliedConfig {
+			err = errors.Join(err, m.RecordAppliedConfig(ctx, modules.AppliedConfig{Content: content}))
+		}
 	}
 	if err != nil {
 		gw.log.Error("the applied configuration is not recorded", "err", err)

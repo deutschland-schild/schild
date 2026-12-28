@@ -10,7 +10,7 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
 
-	"github.com/deutschland-schild/schild/gateway/internal/core/caddyfile_settings"
+	"github.com/deutschland-schild/schild/gateway/internal/lib/caddyfile_settings"
 )
 
 // state reads itself from one word, as the state of a rule repository does.

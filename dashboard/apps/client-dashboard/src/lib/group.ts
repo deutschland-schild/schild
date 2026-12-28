@@ -4,7 +4,7 @@ import type { GroupMember, GroupState, GroupStatus } from '@/api/group'
 import { formatDuration, formatNumber } from '@schild/ui'
 import { plural } from './summary'
 
-const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`
+export const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`
 
 /** Gateways that are members, this node included. */
 export const gateways = (s: GroupStatus): GroupMember[] => (s.members ?? []).filter(m => m.state !== 'removed')
