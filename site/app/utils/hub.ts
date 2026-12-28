@@ -1,6 +1,9 @@
 // Documentation hub (/doku): the Company-as-Code knowledge base rendered from docs/.
 // Shared by nuxt.config.ts / content.config.ts (build time) and the hub pages – keep it free of Nuxt imports.
 
+// The page with every setting (CaddyfileReference.vue). It takes the full width of the window.
+export const REFERENCE_PATH = '/doku/gateway/05-caddyfile'
+
 export type DocCollection = 'gateway' | 'concept' | 'brand' | 'stories'
 
 // Source folder and public route base per collection. Routes mirror the files, sections only group them.
@@ -71,7 +74,7 @@ export const HUB_SECTIONS: HubSectionDef[] = [
     label: 'Gateway',
     status: 'live',
     intro: 'Das Programm auf deinem Server: prüft jede Anfrage, bevor sie deine Website erreicht, mit Dashboard und Server-Check. Braucht keine Labs und kein Konto.',
-    docs: ['gateway/00-installieren', 'gateway/01-funktionen', 'gateway/02-betrieb', 'gateway/03-cluster', 'gateway/04-integration-api'],
+    docs: ['gateway/00-installieren', 'gateway/01-funktionen', 'gateway/02-betrieb', 'gateway/03-cluster', 'gateway/04-integration-api', 'gateway/05-caddyfile'],
     links: [
       { to: '/doku/gateway/00-installieren', label: 'Gateway installieren', description: 'Installieren, 14 Tage beobachten, einschalten. Auch auf alten Servern.' },
     ],

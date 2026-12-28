@@ -125,7 +125,7 @@ Hier wählst du im Dashboard, ob das Core Rule Set sperrt, die Strenge steht fes
 
 ### Einstellungen der Module
 
-Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Module. Jedes hat einen eigenen Block in `schild { … }`. Reichen dir die Werte ab Werk, lässt du den Block weg: Das Modul läuft trotzdem.
+Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Module. Jedes hat einen eigenen Block in `schild { … }`. Reichen dir die Werte ab Werk, lässt du den Block weg: Das Modul läuft trotzdem. Jede einzelne Einstellung mit Bedeutung und Wert ab Werk findest du unter [Alle Einstellungen im Caddyfile](05-caddyfile.md).
 
 | Block | Was du dort einstellst | Eine Änderung gilt nach |
 | --- | --- | --- |

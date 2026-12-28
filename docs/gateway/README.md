@@ -9,6 +9,7 @@ Die Doku zum Schild Gateway, dem Teil von Deutschland-Schild, den es heute schon
 | [02-betrieb.md](02-betrieb.md) | Einbauen, Konfiguration und Dashboard, Websites im Caddyfile, Reload und offene Verbindungen, aktualisieren, Agent-API einrichten, was sperrt, Regeln einstellen, Server-Check einrichten, Ausfall und Rückbau, Daten, Befehle, bekannte Grenzen |
 | [04-integration-api.md](04-integration-api.md) | Integration-API für Portale von Hostern und Agenturen: Portal-Schlüssel, Sitzungen für eine Website, Traffic und Ereignisse lesen, Regel-Ausnahmen setzen, jeder Schritt als curl |
 | [03-cluster.md](03-cluster.md) | Mehrere Gateways als Cluster betreiben: was sie teilen, einrichten, was der Loadbalancer braucht, Ausfall und Rückkehr eines Servers, Grenzen, Befehle |
+| [05-caddyfile.md](05-caddyfile.md) | Alle Einstellungen in einem Caddyfile, mit Bedeutung, erlaubten Werten und dem Wert ab Werk. Die Website macht daraus eine Ansicht zum Anklicken |
 
 **Regeln für diese Dateien:**
 
