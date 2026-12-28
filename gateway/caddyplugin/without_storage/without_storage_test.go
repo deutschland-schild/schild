@@ -29,7 +29,12 @@ func TestABuildWithoutTheStorageIsRefused(t *testing.T) {
 	if ids := slices.Sorted(maps.Keys(caddymodule.Modules())); !slices.Equal(ids, []string{"schild.events", "schild.limits"}) {
 		t.Fatalf("the build has %v, want the event log and the hot path alone", ids)
 	}
-	dir := t.TempDir()
+	// Use a short temp dir so caddy-admin.sock stays within macOS's 104-byte sun_path limit.
+	dir, err := os.MkdirTemp("", "ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv("SCHILD_DATA_DIR", dir)
 	site := fmt.Sprintf("{\n\tauto_https off\n}\nhttp://%s {\n\tschild\n\treverse_proxy 127.0.0.1:9\n}\n", testport.Free(t))
 	path := filepath.Join(dir, "Caddyfile")
