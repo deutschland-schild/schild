@@ -6,7 +6,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -154,26 +153,11 @@ func send(p plan.Plan, targets map[string]req.Target, secret []byte, rps float64
 }
 
 func sendOne(client *http.Client, t req.Target, r req.Request, secret []byte) error {
-	url := strings.TrimRight(t.BaseURL, "/") + r.Path
-	if r.Query != "" {
-		url += "?" + r.Query
-	}
-	var body io.Reader
-	if len(r.Body) > 0 {
-		body = bytes.NewReader(r.Body)
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), client.Timeout)
 	defer cancel()
-	httpReq, err := http.NewRequestWithContext(ctx, r.Method, url, body)
+	httpReq, err := r.HTTPRequest(ctx, t)
 	if err != nil {
 		return err
-	}
-	host := t.Host
-	if host != "" {
-		httpReq.Host = host
-	}
-	for k, v := range r.Headers {
-		httpReq.Header.Set(k, v)
 	}
 	if r.SrcIP != "" {
 		// Recorded for ground truth / botnet simulation. Real per-request
