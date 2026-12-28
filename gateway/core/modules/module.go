@@ -98,6 +98,10 @@ type SchildCore struct {
 	// SettingsJSON are the settings of the config that runs, of the gateway and all modules:
 	// apps.schild without the Caddyfile. The same settings give the same text.
 	SettingsJSON func() []byte
+	// SitesDigest is a hash of the rest of the config that runs: the sites and the options of
+	// Caddy, without what belongs to the one server. It tells whether two gateways have the same,
+	// and shows none of it. "" with OwnSites, and before the first config runs.
+	SitesDigest func() string
 	// NoListeners: a module opens none of its own (tests).
 	NoListeners bool
 	Log         *slog.Logger

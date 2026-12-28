@@ -34,6 +34,8 @@ type GroupNode struct {
 	MoreSettings map[string]string
 	// without leaves a module out of this node (apptest.Options).
 	Without string
+	// Caddyfile of this node (apptest.Options), "" for a node that does not know its sites.
+	Caddyfile string
 	// beforeLoops runs on the gateway of the next start before its loops run.
 	BeforeLoops func(gw *core.Gateway)
 }
@@ -62,7 +64,7 @@ func (g *GroupNode) ClusterJSON() string {
 
 func (g *GroupNode) Start(t *testing.T) {
 	t.Helper()
-	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, NodeName: g.Name, ModuleSettings: g.ModuleSettings(), Without: g.Without, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
+	g.H = apptest.New(t, apptest.Options{Dir: g.Dir, NodeName: g.Name, ModuleSettings: g.ModuleSettings(), Without: g.Without, Caddyfile: g.Caddyfile, Mode: g.Mode, BeforeLoops: g.BeforeLoops})
 	if NodeOf(g.H) == nil {
 		t.Fatalf("%s: no cluster node", g.Name)
 	}

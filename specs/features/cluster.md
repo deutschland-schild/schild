@@ -59,7 +59,7 @@ Allows running 2 to 16 gateways behind a load balancer for high availability and
 ## 5. Known Gaps & Non-Goals
 
 - The Caddyfile with the settings of Schild and `rules.d` remain deployment-managed per server (only declarative `/api/v0/routes` replicate through the mesh).
-- Event/request lists do not yet support a `node` filter, and `cluster_config_drift` does not yet compare Caddyfile/ruleset/geo-DB versions across nodes.
+- Event/request lists do not yet support a `node` filter, and `cluster_config_drift` does not yet compare the versions of the hub rules and the geo database across nodes.
 - A deletion known only to gateways of an earlier release can still be lost to a later change. The rule covers accounts and agent tokens, not the tables of modules of third parties.
 - Dashboard 24 h overview sparklines remain per-node; per-block host-firewall status stays node-local.
 

@@ -1,7 +1,7 @@
 ---
 id: RFC-0175
 title: Show which setting is in force on which gateway
-status: draft
+status: accepted
 tier: 3
 area: gateway
 issue: ""
@@ -86,7 +86,7 @@ Caddy's part can hold secrets anywhere: a token of a DNS provider, a password ha
 
 A gateway asks the others only when somebody opens the page or changes a setting that has the hint: `POST /mesh/v0/ask`, kind `settings`, over the mutually authenticated mesh. The answer is at most 512 KiB. The asker checks it like all input from outside, keeps it in memory for a minute and stores nothing. A gateway that does not answer within 2 s is shown as "nicht erreichbar", and one of an earlier release as "unbekannt".
 
-**This replaces a decision.** `contracts/cluster.md` section 14 says "No configuration travels (D32)". From now on the settings travel for display. No gateway takes one over, and nothing is decided by them. An ADR records the change.
+**This narrows a decision.** `contracts/cluster.md` section 14 said "No configuration travels (D32)". From now on the settings travel for display. No gateway takes one over, and nothing is decided by them ([ADR-0019](../adr/0019-settings-travel-for-display-only.md)).
 
 ### 3.4 What it looks like
 
@@ -112,7 +112,8 @@ A new module `schild.settings_in_force` owns the list, the exchange and the endp
 
 | What | Who sees it | Narrowest alternative |
 | --- | --- | --- |
-| The core tells every service that is a `modules.RecordsAppliedConfig`, not only one. | The new module and `cluster` get the whole config of Caddy, secrets included. Today only `audit_log` does. | `cluster` gets a hash alone. The new module needs the config itself. |
+| The core tells every service that is a `modules.RecordsAppliedConfig`, not only one. | The new module gets the whole config of Caddy, secrets included. Today only `audit_log` does. | None: the new module needs the config itself. |
+| `modules.SchildCore` gets `SitesDigest`, a hash of the sites and the options of Caddy. | every module; `cluster` compares with it | This is the narrow one: `cluster` never gets the config. |
 | `modules.AppliedConfig` gets `WithDefaults`: the settings of the modules with their defaults. | the same three | Leave it out: the page then says "Vorgabe" without a value. |
 | A new interface `settings_in_force.ProvidesSettings`: a module names its values that people can change while the gateway runs, each with its source. | `waf`, `behaviour`, `storage` and `agent_api` implement it. | None: only the module knows which of its values is in force. |
 
@@ -151,4 +152,4 @@ The new module filters the config when it arrives. It keeps the filtered list an
 - **Order:** the comparison (3.1), then the page, then the hints at the controls. Each is one commit and useful alone.
 - **Living Feature Spec(s) to update:** `specs/features/cluster.md`, `specs/features/gateway-dashboard.md`
 - **German user docs to update:** `docs/gateway/02-betrieb.md`, `docs/gateway/03-cluster.md`
-- **ADRs created or superseded:** one new ADR: settings travel between gateways for display, secrets never do
+- **ADRs created or superseded:** [ADR-0019](../adr/0019-settings-travel-for-display-only.md)

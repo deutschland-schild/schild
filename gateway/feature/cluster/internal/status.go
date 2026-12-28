@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -41,7 +42,11 @@ const (
 // of its configuration and of its build. A hint for the operator; nothing
 // is decided by it and no configuration travels.
 type nodeVersions struct {
-	Config  string `json:"config"`
+	Config string `json:"config"`
+	// Sites is a keyed hash of the websites and the options of Caddy (ownSitesVersion). Absent
+	// from a node of an older build and from one that does not know its sites: nothing is
+	// concluded then.
+	Sites   string `json:"sites,omitempty"`
 	Version string `json:"version"`
 	// Vitals: how the node is doing right now, for the page of the group.
 	// Absent from a node of an older build.
@@ -59,6 +64,12 @@ type nodeVersions struct {
 	// Modules: the modules of its build (status_modules.go). Absent from a node of an older
 	// build, and from a word that would be too long with them.
 	Modules []string `json:"modules,omitempty"`
+}
+
+// sameConfig reports whether two gateways run the same settings and the same sites. When one of
+// them does not say what its sites are, only the settings count.
+func (v nodeVersions) sameConfig(own nodeVersions) bool {
+	return v.Config == own.Config && (v.Sites == own.Sites || v.Sites == "" || own.Sites == "")
 }
 
 type toldVersions struct {
@@ -154,6 +165,9 @@ func (s *ClusterState) startGroupVersions(ctx context.Context) {
 		if len(body) > maxConfigWord || json.Unmarshal(body, &v) != nil || !hexText(v.Config, 64) || len(v.Version) > maxVersionText {
 			return
 		}
+		if !hexText(v.Sites, 2*sitesVersionBytes) {
+			v.Sites = ""
+		}
 		v.Vitals = cleanVitals(v.Vitals, time.Now())
 		v.State = cleanState(v.State)
 		v.StateAt = cleanStatePoints(v.StateAt)
@@ -242,7 +256,7 @@ func hexText(s string, n int) bool {
 
 func (s *ClusterState) ownVersions() nodeVersions {
 	now := time.Now()
-	v := nodeVersions{Version: buildinfo.String(), Config: s.ownConfigVersion(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano),
+	v := nodeVersions{Version: buildinfo.String(), Config: s.ownConfigVersion(), Sites: s.ownSitesVersion(), Vitals: s.ownVitals(now), Now: now.UTC().Format(time.RFC3339Nano),
 		Modules: s.modulesOfBuild()}
 	s.stateWatch.mu.Lock()
 	if own := s.stateWatch.own; own != nil {
@@ -405,7 +419,7 @@ func (s *ClusterState) fillMemberTold(row *group.GroupMember, id string, own nod
 	row.Config = "unknown"
 	if now.Sub(v.at) < configFresh && own.Config != "" {
 		row.Config = "same"
-		if v.Config != own.Config {
+		if !v.sameConfig(own) {
 			row.Config = "differs"
 			return true
 		}
@@ -527,6 +541,22 @@ func (s *ClusterState) Reasons() []string {
 // it, and nothing of the files leaves this gateway.
 func (s *ClusterState) ownConfigVersion() string {
 	return groupConfigVersion(s.core.SettingsJSON(), s.connected.Load().localRules.LocalRulesText())
+}
+
+// sitesVersionBytes is how much of the hash a gateway tells.
+const sitesVersionBytes = 8
+
+// ownSitesVersion is a hash of the websites and the options of Caddy, "" when schild does not
+// know them. They can hold a password that is easy to guess, so the hash has the key of the
+// group.
+func (s *ClusterState) ownSitesVersion() string {
+	digest := s.core.SitesDigest()
+	if digest == "" || s.identity.HashKey == nil {
+		return ""
+	}
+	h := hmac.New(sha256.New, s.identity.HashKey[:])
+	h.Write([]byte("sites\x00" + digest))
+	return hex.EncodeToString(h.Sum(nil)[:sitesVersionBytes])
 }
 
 // stamp writes a time as the dashboard API does; stampPtr is nil for the zero time.

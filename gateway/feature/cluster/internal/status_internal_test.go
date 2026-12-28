@@ -25,3 +25,13 @@ func TestConfigVersionCoversTheSettingsOfTheGroup(t *testing.T) {
 		t.Error("other peers do not show")
 	}
 }
+
+// A gateway of an earlier release says nothing about its sites. That is no difference.
+func TestSameConfig(t *testing.T) {
+	own := nodeVersions{Config: "a", Sites: "x"}
+	for told, want := range map[[2]string]bool{{"a", "x"}: true, {"a", "y"}: false, {"b", "x"}: false, {"a", ""}: true, {"b", ""}: false} {
+		if got := (nodeVersions{Config: told[0], Sites: told[1]}).sameConfig(own); got != want {
+			t.Errorf("%v against %v: %v", told, own, got)
+		}
+	}
+}

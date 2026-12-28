@@ -23,6 +23,7 @@ type InForce struct {
 	Text                []byte
 	SiteBlocksOfModules SiteBlocksOfModules
 	SHA                 string // SHA-256 of both, hex
+	SitesDigest         string // of JSON, for a comparison with other gateways
 }
 
 // Now is what runs now.
@@ -36,7 +37,8 @@ func (r *RunningConfig) Now() InForce {
 func (r *RunningConfig) Set(n *CheckedCaddyfile) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.cur = InForce{JSON: n.Ingress.JSON, Storage: n.Ingress.StorageRoot, Text: n.Text, SiteBlocksOfModules: n.SiteBlocksOfModules, SHA: textSHA(n.SiteBlocksOfModules.Behind(n.Text))}
+	r.cur = InForce{JSON: n.Ingress.JSON, Storage: n.Ingress.StorageRoot, Text: n.Text, SiteBlocksOfModules: n.SiteBlocksOfModules, SHA: textSHA(n.SiteBlocksOfModules.Behind(n.Text)),
+		SitesDigest: sitesDigest(n.Ingress.JSON)}
 }
 
 // Stop refuses every later load.

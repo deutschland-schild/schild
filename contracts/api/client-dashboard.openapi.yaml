@@ -2997,7 +2997,7 @@ components:
         last_in: { $ref: "#/components/schemas/Timestamp", description: "Last call of the member to this node." }
         behind: { type: integer, minimum: 0, description: "Records the member has that this node lacks, at the last call." }
         version: { type: string, maxLength: 128, description: "The schild version the member told; absent until it did." }
-        config: { type: string, enum: [same, differs, unknown], description: "Its config version against this node's; unknown until it told one, or when the last word is older than a minute." }
+        config: { type: string, enum: [same, differs, unknown], description: "Its config version and the hash of its websites against those of this node; unknown until it told one, or when the last word is older than a minute." }
         error: { type: string, maxLength: 300, description: "Why the last call failed, in one line." }
         vitals: { $ref: "#/components/schemas/GroupVitals" }
         shared_state:
