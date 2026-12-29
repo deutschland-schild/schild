@@ -152,7 +152,7 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 | `monitoring` | Kennzahlen und die Liste der Anfragen | Neustart |
 | `server_check` | [Server-Check](#server-check-einrichten) | Reload |
 | `storage` | wie lange Ereignisse bleiben | Reload, `keep_raw_ips` und `keep_events` Neustart |
-| `waf` | [Regeln](#regeln-einstellen) | Neustart |
+| `waf` | [Regeln](#regeln-einstellen) | Neustart, `mode` zwischen `detect` und `block` Reload |
 
 Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { … }`. Sie gelten nach einem Neustart:
 

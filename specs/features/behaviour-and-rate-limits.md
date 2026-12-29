@@ -19,7 +19,7 @@ Catches abuse patterns that look harmless in isolation (brute-force logins, cred
 - **Five fixed scenarios (sliding two-window counters, 5-min cooldown per hit):**
   - `login_bruteforce` (default `block` after the learning period): 5 failed logins / 1 min or 30 / 1 h.
   - `credential_stuffing` (default `block` after the learning period): 10 distinct usernames / 10 min per client (50 site-wide observed). Uses a keyed in-memory `userSketch` (16-bit hash digests for the first 32 names per window; plain usernames are never stored).
-  - `path_probing` (default `block` after the learning period): 20 distinct 404/403 paths / 1 min (known scanner paths `.env`, `.git/`, `phpmyadmin`, etc. weigh 5; static files excluded).
+  - `path_probing` (default `block` after the learning period): 20 distinct 404/403 paths / 1 min (known scanner paths `.env`, `.git/`, `phpmyadmin`, etc. weigh 5, including when stopped by the WAF before reaching the app; static files excluded).
   - `aggressive_crawl` (default `detect`): 120 non-static GET/HEAD / 1 min and 10× the site's per-client baseline.
   - `waf_repeat` (default `block` after the learning period): 2 distinct blocking-intent WAF rules across ≥2 requests / 1 min.
 - **Six CMS presets (`behaviour.presets`, default all):** WordPress, Joomla, Drupal, Nextcloud, TYPO3, Laravel (plus generic). Preset rate limits act **immediately** (no learning period): `login` (10/min), `password-reset` (3/10 min), and `xmlrpc` (10/min) default to **`block`**; `search` (30/min), `contact` (5/10 min), and `api-write` (60/min, burst 120) default to `detect`.
