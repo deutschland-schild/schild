@@ -183,6 +183,20 @@ type observeFlags struct {
 	waf         bool
 }
 
+// isProbing reports whether a request counts towards path_probing: the app
+// answered 404 or 403, or the WAF stopped a known scanner path before the app
+// saw it (the CRS blocks /.env and /.git/ itself). Other paths the WAF stops
+// count for waf_repeat only.
+func isProbing(r *Request, o Outcome) bool {
+	if isStatic(r.Path) {
+		return false
+	}
+	if o.Forwarded {
+		return o.Response.Status == 404 || o.Response.Status == 403
+	}
+	return len(o.WAFRules) > 0 && isProbePath(r.Path)
+}
+
 // observeFlagsOf says what one request means to the scenarios: a failed
 // login (of an enabled preset), a probe, a crawl request or a WAF hit.
 func observeFlagsOf(r *Request, o Outcome, c *compiled) (f observeFlags) {
@@ -190,7 +204,7 @@ func observeFlagsOf(r *Request, o Outcome, c *compiled) (f observeFlags) {
 		f.login = c.loginOf(r)
 	}
 	f.loginFailed = f.login != nil && f.login.Failed(o.Response)
-	f.probing = o.Forwarded && (o.Response.Status == 404 || o.Response.Status == 403) && !isStatic(r.Path)
+	f.probing = isProbing(r, o)
 	f.crawl = (r.Method == "GET" || r.Method == "HEAD") && !isStatic(r.Path)
 	f.waf = len(o.WAFRules) > 0
 	return f

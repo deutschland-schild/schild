@@ -149,7 +149,7 @@ Schild achtet darauf, wie sich ein Absender über mehrere Anfragen verhält. Pas
 | --- | --- |
 | Passwort-Raten | 5 Fehlversuche in 1 Minute oder 30 in 1 Stunde |
 | Ausprobieren von Zugangsdaten | 10 verschiedene Benutzernamen in 10 Minuten von einem Absender |
-| Suche nach Schwachstellen | 20 verschiedene Pfade mit 404/403 in 1 Minute; bekannte Scanner-Pfade wie `.env` oder `.git/` zählen fünffach |
+| Suche nach Schwachstellen | 20 verschiedene Pfade mit 404/403 in 1 Minute; bekannte Scanner-Pfade wie `.env` oder `.git/` zählen fünffach, auch wenn die WAF sie schon stoppt |
 | Aggressives Abrufen | 120 Seitenaufrufe pro Minute und das Zehnfache des Üblichen auf dieser Website |
 | Wiederholte Angriffsversuche | 2 verschiedene WAF-Regeln in 1 Minute |
 
