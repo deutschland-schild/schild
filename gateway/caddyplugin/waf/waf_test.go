@@ -44,6 +44,8 @@ func TestMinimalWAFProfileAndStockPerSiteWAF(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("XDG_DATA_HOME", dir)
 
 	addr := testport.Free(t)
 	_, port, _ := net.SplitHostPort(addr)

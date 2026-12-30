@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -263,14 +264,20 @@ func auditState(c config.WAFConfig, repository rules.Repository) map[string]any 
 	return m
 }
 
-// UseConfig takes over the settings of a new config. ChangedSettings names none, so no
-// rule has to be built again.
-func (r *RuleRegistry) UseConfig(base config.WAFConfig) {
+// UseConfig takes over the settings of a new config. If a concurrent dashboard or agent
+// switch crossed effective off between CheckChangedSettings and ComeIntoForce, UseConfig
+// keeps the previous base and returns an error so the effective mode never disagrees with
+// the compiled rule engine.
+func (r *RuleRegistry) UseConfig(base config.WAFConfig) error {
 	r.writeLock.Lock()
 	defer r.writeLock.Unlock()
 	r.settings.changeLock.Lock()
 	defer r.settings.changeLock.Unlock()
+	if changed := changedSettingsLocked(*r.settings.base.Load(), *r.settings.changes.Load(), base); len(changed) > 0 {
+		return fmt.Errorf("concurrent mode switch invalidated reload (%s)", strings.Join(changed, ", "))
+	}
 	r.settings.base.Store(&base)
+	return nil
 }
 
 // ChangedSettings names the settings that are others with the config next, sorted. A
@@ -284,7 +291,10 @@ func (r *RuleRegistry) ChangedSettings(next config.WAFConfig) []string {
 	changes := *r.settings.changes.Load()
 	r.settings.changeLock.Unlock()
 	r.writeLock.Unlock()
+	return changedSettingsLocked(base, changes, next)
+}
 
+func changedSettingsLocked(base config.WAFConfig, changes config.WAFRuntimeConfig, next config.WAFConfig) []string {
 	none := config.WAFRuntimeConfig{}
 	now, then := flatSettings(base.With(none)), flatSettings(next.With(none))
 	beforeEff := base.With(changes)

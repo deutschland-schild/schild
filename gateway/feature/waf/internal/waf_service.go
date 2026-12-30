@@ -105,7 +105,11 @@ func (s *WAFService) checkSettings() error {
 // requests take over and before the applied config is recorded.
 func (s *WAFService) ComeIntoForce(context.Context) {
 	if s.RuleRegistry != nil {
-		s.UseConfig(s.settings)
+		if err := s.UseConfig(s.settings); err != nil {
+			// A concurrent dashboard/agent switch crossed off between CheckChangedSettings
+			// and here. Keep the previous config base so the compiled engine stays in sync.
+			s.core.Log.Error("a change of the waf settings is not applied", "err", err)
+		}
 	}
 }
 

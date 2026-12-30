@@ -66,7 +66,7 @@ func (s *ownSites) siteBlocks() (map[string][]json.RawMessage, error) {
 		}
 		if prev, ok := seen[id]; ok {
 			if !bytes.Equal(prev, raw) {
-				return nil, fmt.Errorf("caddyfile: the website %s has two different `schild { waf ... }`: a website has one, write it once or the same in all of its site blocks", id)
+				return nil, fmt.Errorf("caddyfile: the website %s has two different `schild { ... }` blocks: a website has one, write it once or the same in all of its site blocks", id)
 			}
 			continue
 		}

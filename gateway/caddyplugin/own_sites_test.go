@@ -184,7 +184,7 @@ func TestExceptionOfANamedWebsite(t *testing.T) {
 func TestPerSiteWAFInOwnCaddyfile(t *testing.T) {
 	s := newOwnSites(t)
 	const attack = "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"
-	siteText := func(shopMode string) string {
+	siteText := func(shopMode, defaultMode string) string {
 		return fmt.Sprintf(`http://shop.test:PORT {
 	schild {
 		name shop
@@ -195,12 +195,16 @@ func TestPerSiteWAFInOwnCaddyfile(t *testing.T) {
 	APP
 }
 http://blog.test:PORT {
-	schild
+	schild {
+		waf {
+			crs %s
+		}
+	}
 	APP
 }
-`, shopMode)
+`, shopMode, defaultMode)
 	}
-	s.load(siteText("detect"))
+	s.load(siteText("detect", "block"))
 	if code, body := s.get("shop.test", attack); code != http.StatusOK || body != "app ok" {
 		t.Fatalf("shop (detect) = %d %q, want 200 app ok", code, body)
 	}
@@ -208,10 +212,13 @@ http://blog.test:PORT {
 		t.Fatalf("blog (default block) = %d, want 403", code)
 	}
 
-	// Reload switches shop to block without restarting the gateway.
-	s.load(siteText("block"))
+	// Reload switches shop to block and unnamed default site to detect without restarting.
+	s.load(siteText("block", "detect"))
 	if code, _ := s.get("shop.test", attack); code != http.StatusForbidden {
 		t.Fatalf("shop after reload (block) = %d, want 403", code)
+	}
+	if code, body := s.get("blog.test", attack); code != http.StatusOK || body != "app ok" {
+		t.Fatalf("blog after reload (default detect) = %d %q, want 200 app ok", code, body)
 	}
 
 	// Two conflicting `schild { waf ... }` blocks for the same website are refused.
