@@ -31,16 +31,40 @@ whole_gateway_tests() {
   fi
 }
 
+# has_flag FLAG [ARGS...]: reports whether FLAG appears in ARGS.
+has_flag() {
+  local want=$1 arg
+  shift
+  for arg in "$@"; do
+    if [ "$arg" = "$want" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# go_test_gateway_packages [FLAGS...]: runs every non-whole-gateway package of the module.
+go_test_gateway_packages() {
+  local packages
+  packages=$(packages_without_whole_gateway)
+  if has_flag -race "$@"; then
+    # from_outside shells out to `CGO_ENABLED=0 go build` for ~30 external Caddy binaries,
+    # so running it under -race adds no race coverage while contending with parallel -race
+    # whole-gateway tests on the 4-core runner. The `go` job runs it in full.
+    packages=$(grep -vE '/caddyplugin/from_outside$' <<<"$packages")
+  fi
+  # shellcheck disable=SC2086 # a list of packages
+  go test -timeout "$package_timeout" "$@" $packages
+}
+
 # go_test_gateway [FLAGS...]: every test of the module. All parts run to their end, also when one fails.
 #   1. The parallel tests of whole gateways next to all other packages.
 #   2. The sequential ones after both: some measure time and fail when others take the CPU.
 go_test_gateway() {
-  local others=0 parallel=0 sequential=0 pid packages
-  packages=$(packages_without_whole_gateway)
+  local others=0 parallel=0 sequential=0 pid
   whole_gateway_tests parallel "$@" &
   pid=$!
-  # shellcheck disable=SC2086 # a list of packages
-  go test -timeout "$package_timeout" "$@" $packages || others=$?
+  go_test_gateway_packages "$@" || others=$?
   wait "$pid" || parallel=$?
   whole_gateway_tests sequential "$@" || sequential=$?
   if [ "$others" != 0 ]; then

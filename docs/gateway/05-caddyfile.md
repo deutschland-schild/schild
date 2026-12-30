@@ -329,7 +329,7 @@ Eine Änderung gilt nach einem Reload. Mehr dazu: [Dashboard von außen erreiche
 
 ## `waf`
 
-Eine Änderung gilt nach einem Neustart. Mehr dazu: [Regeln einstellen](02-betrieb.md#regeln-einstellen).
+Eine Änderung gilt nach einem Neustart, bei `mode` zwischen `detect` und `block` nach einem Reload. Mehr dazu: [Regeln einstellen](02-betrieb.md#regeln-einstellen).
 
 | Einstellung | Bedeutung | Werte | Im Dashboard |
 | --- | --- | --- | --- |

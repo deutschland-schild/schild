@@ -3,6 +3,7 @@ package caddymodule
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -78,6 +79,18 @@ func (h *Handler) WebsiteOfSite() string {
 // CountFor names the website of a handler in handle_errors (caddy_config.WebsitesOfOwnSites).
 func (h *Handler) CountFor(website string) { h.countsFor.Store(&website) }
 
+// SiteBlock returns the per-site settings in `schild { ... }` as JSON for
+// WebsitesOfConfig.SchildBlocks, or nil when none are set.
+func (h *Handler) SiteBlock() json.RawMessage {
+	if h.WAF.IsZero() {
+		return nil
+	}
+	raw, _ := json.Marshal(struct {
+		WAF rules.WebsiteEnforcementModes `json:"waf"`
+	}{WAF: h.WAF})
+	return raw
+}
+
 // CaddyModule gives the handler a name below http.handlers, where Caddy looks for it.
 func (*Handler) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "http.handlers.schild", New: func() caddy.Module { return new(Handler) }}
@@ -93,9 +106,6 @@ func (h *Handler) Provision(ctx caddy.Context) (err error) {
 		if err := h.gateway.NameWebsite(h.Website); err != nil {
 			return fmt.Errorf("schild: %w", err)
 		}
-	}
-	if !h.WAF.IsZero() && h.gateway.OwnSites {
-		return errors.New("schild: `waf` in a site block is for a Caddyfile that schild loads itself (schild run). In a Caddy built with gateway/caddyplugin set waf in the global option, it holds for all websites")
 	}
 	return nil
 }

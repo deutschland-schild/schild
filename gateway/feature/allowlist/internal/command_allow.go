@@ -19,19 +19,26 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
+const allowUsage = `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
+  schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
+  schild allow list | rm ID
+      show or remove local allowlist entries`
+
 // AllowCommand is `schild allow`.
 var AllowCommand = command_line.Command{
 	Name:  "allow",
 	Short: "Shows and changes the local allowlist",
-	Long: `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
-  schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
-  schild allow list | rm ID
-      show or remove local allowlist entries`,
-	Run: runAllowCommand,
+	Long:  allowUsage,
+	Run:   runAllowCommand,
 }
 
 func runAllowCommand(args []string) error {
 	fs := flag.NewFlagSet("allow", flag.ExitOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), allowUsage)
+		fmt.Fprintln(fs.Output())
+		fs.PrintDefaults()
+	}
 	cfgPath := fs.String("config", "", "Caddyfile of schild (default $SCHILD_CONFIG or /etc/schild/Caddyfile)")
 	data := fs.String("data", "", "data directory (default data_dir, else $SCHILD_DATA_DIR)")
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")

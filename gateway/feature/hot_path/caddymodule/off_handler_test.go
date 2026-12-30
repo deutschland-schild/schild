@@ -10,6 +10,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/deutschland-schild/schild/contract/rules"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/embedded_caddy"
 	"github.com/deutschland-schild/schild/gateway/internal/apptest/testport"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
@@ -86,5 +87,30 @@ func TestHandlerNamesItsWebsite(t *testing.T) {
 	}
 	if got := g.NamedWebsites(); !slices.Equal(got, []string{"intranet", "shop"}) {
 		t.Errorf("the websites %v", got)
+	}
+}
+
+// TestHandlerSiteBlock: a handler with `waf` exposes its JSON block for own Caddyfiles
+// and provisions without error under OwnSites; one without `waf` returns nil.
+func TestHandlerSiteBlock(t *testing.T) {
+	g := &gateway_of_config.Gateway{OwnSites: true}
+	defer g.UseAsStandIn()()
+	var detect rules.WebsiteEnforcementModes
+	detect.Set(rules.RepoCRS, rules.EnforcementDetect)
+
+	plain := &Handler{Website: "shop"}
+	if err := plain.Provision(caddy.Context{}); err != nil {
+		t.Fatalf("plain Provision: %v", err)
+	}
+	if got := plain.SiteBlock(); got != nil {
+		t.Fatalf("plain.SiteBlock() = %s, want nil", got)
+	}
+
+	withWAF := &Handler{Website: "shop", WAF: detect}
+	if err := withWAF.Provision(caddy.Context{}); err != nil {
+		t.Fatalf("withWAF Provision: %v", err)
+	}
+	if got := string(withWAF.SiteBlock()); got != `{"waf":{"crs":"detect"}}` {
+		t.Fatalf("withWAF.SiteBlock() = %s, want {\"waf\":{\"crs\":\"detect\"}}", got)
 	}
 }

@@ -1,7 +1,8 @@
 // Package config is what an operator can set for the rule repositories, and what people
 // change of it while the gateway runs:
 //
-//   - WAFConfig: the JSON of the Caddy module schild.waf. A change needs a restart.
+//   - WAFConfig: the JSON of the Caddy module schild.waf. Repository modes switch
+//     between detect and block on reload; other changes need a restart.
 //   - WAFRuntimeConfig: the changes made in the dashboard or over the agent API
 //
 // WAFConfig.With puts both together. The package imports nothing of the feature, so the

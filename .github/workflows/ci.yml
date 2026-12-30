@@ -60,13 +60,18 @@ jobs:
         run: |
           git ls-files --others -- '*/testdata/fuzz/*' | while read -r f; do echo "== $f"; cat "$f"; done
 
-  go-race:
-    name: go-race
+  go-race-part:
+    name: go-race (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    # The tests of the group of gateways start several gateways per test, so this job takes longer than
-    # on main (11 minutes in its last run). One run did not end within 45 minutes and left no log; the
-    # limit is short enough to show that again soon. The limit per package is in gateway/mise/lib/go-test.sh.
-    timeout-minutes: 30
+    # Split into 3 parallel shards (unit/caddyplugin packages, parallel whole-gateway tests,
+    # sequential whole-gateway tests) so -race completes in ~10-15m wall-clock instead of
+    # timing out on a single 4-core runner. The `go-race` job below aggregates them under the
+    # required ruleset check name.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [packages, parallel, sequential]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,10 +82,26 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
-          restore-keys: ${{ github.job }}-${{ runner.os }}-
+          key: go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('go.work', 'go.work.sum', '**/go.sum') }}
+          restore-keys: |
+            go-race-${{ matrix.part }}-${{ runner.os }}-
+            go-race-${{ runner.os }}-
       # The gateway under the race detector (needs cgo), short mode as in the go job.
-      - run: mise run //gateway:test:race
+      - env:
+          PART: ${{ matrix.part }}
+        run: mise run //gateway:test:race "$PART"
+
+  go-race:
+    name: go-race
+    needs: [go-race-part]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all go-race shards to pass
+        env:
+          RESULT: ${{ needs.go-race-part.result }}
+        run: test "$RESULT" = "success"
 
   image:
     name: image

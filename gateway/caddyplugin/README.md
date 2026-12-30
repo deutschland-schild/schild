@@ -11,10 +11,16 @@ Caddy app module (`schild`) that owns the Schild instance when no
 
 ```sh
 go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+# Full Schild Gateway bundle (all modules):
 xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
+# Minimal WAF-only profile (core + schild.limits + schild.storage + schild.waf):
+xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/waf
 ```
 
 `caddyplugin/standard` is the core with all modules, as in the `schild` binary.
+`caddyplugin/waf` is the minimal WAF profile (`schild.limits`, `schild.storage`, `schild.waf`:
+OWASP CRS, CrowdSec Hub and local rules) without dashboard, cluster or other optional modules;
+combine it with individual `--with .../feature/<name>/caddymodule` modules as needed.
 `caddyplugin` alone is the core. It needs the modules `schild.limits`, which is the way
 of a request, and `schild.storage`, which keeps `schild.db`, and refuses to start without
 them. With these two it passes requests on, but nothing inspects them. A build without one
@@ -118,8 +124,11 @@ shop.example.com {
   its pages, and reading its `robots.txt`, need one. A host that a site of another website
   answers too, on another port for example, does not count, because the exception would hold
   there as well. A site block without a host has none. `default` never lists hosts.
-- `waf` in a site block is refused. The `waf` of the global option holds for all websites.
-- With `--adapter schild` Schild reads the sites itself, and none of these limits apply.
+- `waf` in a site block (`schild { waf { crs detect } }`) overrides global repository modes
+  (`off` / `detect` / `block`) for that website (or `default` when unnamed). Two handlers of
+  the same website must not set conflicting `waf` blocks. A site block cannot enable a
+  repository that is `off` globally.
+- With `--adapter schild` Schild reads the sites itself, and none of the host/error-page limits apply.
 
 Proxies in front of Caddy are Caddy's own options, `trusted_proxies` and
 `client_ip_headers` in `servers`. schild takes the client address from Caddy. With
@@ -193,8 +202,10 @@ directory. Every Caddy config that uses the directory holds one reference:
 - `caddy reload` **keeps** the running instance: same gate, no reset of
   counters, no second SQLite handle. Changed settings are
   taken over into it.
-- For now, some settings are only read at a start (limits, the modules
-  `cluster`, `monitoring` and `waf`, which modules run, and others). A reload that changes one of them is refused
+- Repository modes (`waf.crs.mode`, `waf.crowdsec.mode`, `waf.local.mode`) switch
+  live between `detect` and `block` on `caddy reload`. Other settings are only read at
+  a start (limits, `cluster`, `monitoring`, WAF paranoia level or switching a repository
+  across `off`, which modules run, and others). A reload that changes one of them is refused
   and names it: restart Caddy to apply it.
 - While an access lock or the maintenance mode is on, `caddy reload` is
   refused: schild cannot tell whether your Caddyfile still serves the website

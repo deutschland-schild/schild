@@ -815,6 +815,34 @@ func TestHLLEstimate(t *testing.T) {
 	}
 }
 
+// The CRS stops /.env and the like before the app answers; they count all the
+// same, and always under one rule, so waf_repeat does not see them.
+func TestPathProbingBlockedByWAF(t *testing.T) {
+	e, r, c := newEngine(modes(map[string]string{config.ScenarioPathProbing: config.BehaviourBlock}))
+	stopped := func(ip, p string, rules ...int) {
+		rq := req(c, ip, netclass.Hosting, "GET", p)
+		e.Check(rq)
+		e.Observe(rq, Outcome{WAFRules: rules})
+	}
+	for i := range 30 {
+		stopped("203.0.113.47", fmt.Sprintf("/page-%d", i), 942100) // an ordinary path is no probe
+		stopped("203.0.113.48", "/.env", 930130)                    // repeats count once
+		stopped("203.0.113.49", fmt.Sprintf("/%d/.env", i))         // stopped, but not by a rule
+	}
+	if h := r.triggered(); len(h) != 0 {
+		t.Fatalf("triggered: %+v", h)
+	}
+	for i, p := range []string{"/.env", "/.git/config", "/.aws/credentials", "/.svn/entries"} {
+		if len(r.triggered()) != 0 {
+			t.Fatalf("triggered after %d paths", i)
+		}
+		stopped("203.0.113.50", p, 930130)
+	}
+	if h := r.triggered(); len(h) != 1 || h[0].Scenario != config.ScenarioPathProbing || h[0].Count != 20 || h[0].Action != actionBlock {
+		t.Fatalf("probing: %+v", h)
+	}
+}
+
 func TestWAFRepeat(t *testing.T) {
 	e, r, c := newEngine(modes(map[string]string{config.ScenarioWAFRepeat: config.BehaviourBlock}))
 	rq := req(c, "203.0.113.9", netclass.Hosting, "GET", "/index.php")

@@ -5,6 +5,7 @@
 package gateway_of_config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -59,6 +60,9 @@ type SiteHandler interface {
 	WebsiteOfSite() string
 	// CountFor has the requests count for website from now on. For a handler without a name.
 	CountFor(website string)
+	// SiteBlock returns the per-site settings in `schild { ... }` (other than name) as JSON
+	// for WebsitesOfConfig.SchildBlocks, or nil when none are set.
+	SiteBlock() json.RawMessage
 }
 
 // GatewayProvider is implemented by the app module `schild` of gateway/caddyplugin,

@@ -152,7 +152,7 @@ Dashboard, Regeln, Agent-API, Cluster und viele andere Teile von Schild sind Mod
 | `monitoring` | Kennzahlen und die Liste der Anfragen | Neustart |
 | `server_check` | [Server-Check](#server-check-einrichten) | Reload |
 | `storage` | wie lange Ereignisse bleiben | Reload, `keep_raw_ips` und `keep_events` Neustart |
-| `waf` | [Regeln](#regeln-einstellen) | Neustart |
+| `waf` | [Regeln](#regeln-einstellen) | Neustart, `mode` zwischen `detect` und `block` Reload |
 
 Vier Einstellungen gehören dem Gateway selbst und stehen direkt in `schild { … }`. Sie gelten nach einem Neustart:
 
@@ -614,12 +614,12 @@ Die übrigen Befehle auf dem Server behalten ihre Namen und Schalter. In der Anl
 
 **Schild als Plugin in deinem eigenen Caddy (`xcaddy`).** Der Start bleibt gleich. Das ändert sich:
 
-- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. Der bisherige Pfad ohne `/standard` baut nur den Kern. Er startet nicht, denn ihm fehlen der Weg einer Anfrage (Modul `schild.limits`) und der Speicher für `schild.db` (Modul `schild.storage`). Außerdem fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API.
+- Gebaut wird es jetzt mit `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard` (alle Module) oder mit `…/gateway/caddyplugin/waf` für ein minimales WAF-Profil (`schild.limits`, `schild.storage`, `schild.waf`). Der bisherige Pfad ohne `/standard` baut nur den Kern. Er startet nicht, denn ihm fehlen der Weg einer Anfrage (Modul `schild.limits`) und der Speicher für `schild.db` (Modul `schild.storage`). Außerdem fehlen zum Beispiel die WAF-Regeln, die Verhaltensregeln mit Rate-Limits und Sperren, die Zugangssperre, die Auslastungsanzeige mit der Liste der Anfragen und die Integrations-API.
 - Die Einstellungen stehen im Block `schild` der globalen Optionen deines Caddyfiles. Die Angabe `config` mit dem Pfad einer `schild.yaml` gibt es nicht mehr.
 - Geänderte Einstellungen übernimmt das laufende Schild bei `caddy reload`. Bisher startete dafür eine neue Instanz. Was nur ein Start liest, lehnt der Reload ab und nennt es.
 - Steht dein Caddy hinter einem Proxy, brauchst du in `servers` neben `trusted_proxies` auch `trusted_proxies_strict`. Sonst nimmt Schild die Adresse des Proxys.
 - Schild schreibt sein Log nach den `log`-Optionen deines Caddyfiles. `SCHILD_LOG_LEVEL` und `SCHILD_LOG_FORMAT` wirken nicht mehr.
-- Gib deinen Websites Namen, dann führt Schild sie einzeln: `schild { name shop }` im Block der Website. Alle Blöcke ohne Namen zählen zusammen als eine Website, `default`. Eine Fehlerseite (`handle_errors`) gehört zur Website ihres Blocks. Ist das nicht eindeutig, steht ein Hinweis im Dashboard. Eigene Regeln je Website (`schild { rules … }`) lehnt Schild hier noch ab.
+- Gib deinen Websites Namen, dann führt Schild sie einzeln: `schild { name shop }` im Block der Website. Alle Blöcke ohne Namen zählen zusammen als eine Website, `default`. Eine Fehlerseite (`handle_errors`) gehört zur Website ihres Blocks. Ist das nicht eindeutig, steht ein Hinweis im Dashboard. Eigene Regel-Modi je Website (`schild { waf { … } }`) gelten für die benannte Website (oder für `default`, wenn kein Name steht); widersprüchliche Blöcke derselben Website lehnt Schild ab.
 - Die 5 Minuten für offene WebSockets und die 30 Sekunden beim Stoppen setzt Schild hier nicht. Trag `stream_close_delay` und `grace_period` selbst ein, wenn du sie brauchst.
 - Dein Caddy bringt die Befehle der eingebauten Module mit, zum Beispiel `caddy lock` oder `caddy allow`. `caddy help` listet sie auf.
 - Befehle wie `caddy lock` erreichen das laufende Plugin nur, wenn Caddys Admin-API auf einem Unix-Socket liegt. Trag dafür in die globalen Optionen `admin unix//pfad/zu/admin.sock|0600` ein. Auf einem Netzwerk-Port, auch auf Caddys Standard `localhost:2019`, lehnt Schild sie ab.
@@ -799,7 +799,7 @@ waf {
 - `dir` ist der Ordner mit deinen eigenen Regeln. Schild liest `*.conf` in der Reihenfolge der Dateinamen.
 - `disabled_rules` schaltet in jedem Repository einzelne Regeln aus. Es nimmt Nummern wie `942100`, beim CrowdSec Hub Namen wie `crowdsecurity/vpatch-CVE-2026-1207`, mehrere in einer Zeile.
 
-Eine Änderung hier gilt nach einem Neustart.
+Eine Änderung hier gilt nach einem Neustart, bei `mode` zwischen `detect` und `block` nach einem Reload.
 
 Lässt du den Schalter eines Repositorys weg, stellst du ihn im Dashboard unter „Regeln“ oder über die Agent-API. Das gilt sofort, bis du den Wert zurücksetzt. Einzelne Regeln schaltest du dort ebenfalls aus. Strenge und Schwelle des Core Rule Sets stellst du auch im Dashboard ein, wenn sie nicht im Caddyfile stehen, unter „Regeln › OWASP CRS“ mit „Strenge und Schwelle anpassen“; die Agent-API liest beide Werte nur. Eine Regel in `disabled_rules` bleibt aus, egal was dort eingestellt wird. Mit `waf.crowdsec.pin` (ein Commit des Hubs, 40 Zeichen) nagelst du die CrowdSec-Regeln auf einen Stand fest; dann holt Schild genau diesen einen Stand und keine Updates mehr.
 

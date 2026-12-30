@@ -7,11 +7,27 @@ import (
 )
 
 func TestFree(t *testing.T) {
-	seen := map[string]bool{}
-	for range size {
+	// Prime the block, then count how many ports in it are actually unused on this host
+	// so a port held by an unrelated process does not force an early wrap-around flake.
+	firstAddr := Free(t)
+	mu.Lock()
+	base := first + own*size
+	mu.Unlock()
+	avail := 1 // firstAddr is already held for this test
+	for i := range size {
+		p := strconv.Itoa(base + i)
+		if net.JoinHostPort("127.0.0.1", p) != firstAddr && unused(p) {
+			avail++
+		}
+	}
+	if avail < size/2 {
+		t.Fatalf("only %d of %d ports unused in block %d-%d", avail, size, base, base+size-1)
+	}
+	seen := map[string]bool{firstAddr: true}
+	for range avail - 1 {
 		addr := Free(t)
 		if seen[addr] {
-			t.Fatalf("%s handed out twice within one round", addr)
+			t.Fatalf("%s handed out twice within one round (%d/%d)", addr, len(seen), avail)
 		}
 		seen[addr] = true
 		_, p, _ := net.SplitHostPort(addr)

@@ -127,7 +127,9 @@ func (a *App) checkWebsites() error {
 		return err
 	}
 	if a.gateway.OwnSites {
-		a.ownWebsites = caddy_config.WebsitesOfOwnSites(app.(*caddyhttp.App), a.gateway.NamedWebsites())
+		if a.ownWebsites, err = caddy_config.WebsitesOfOwnSites(app.(*caddyhttp.App), a.gateway.NamedWebsites()); err != nil {
+			return err
+		}
 	}
 	return caddy_config.CheckWebsitesOfCaddy(app.(*caddyhttp.App), a.modules.Factories)
 }

@@ -43,6 +43,9 @@ type ConfigChange struct {
 // nothing. Until Apply or Discard the changes of the services stay paused, such as those of an
 // access lock. After an error they are not.
 func (gw *Gateway) CheckLoad(ctx context.Context, settings gateway_settings.GatewaySettings, file *caddy_config.Caddyfile, loaded LoadedModules) (checked *ConfigChange, err error) {
+	if err := gw.checkSameModules(loaded.Factories); err != nil {
+		return nil, err
+	}
 	if err := gw.checkStartOnly(settings, loaded.Factories); err != nil {
 		return nil, err
 	}
@@ -75,6 +78,26 @@ func (gw *Gateway) CheckLoad(ctx context.Context, settings gateway_settings.Gate
 		return nil, err
 	}
 	return c, nil
+}
+
+// checkSameModules refuses a reload that adds or removes a module. Routes, database
+// tables and shared state are collected at startup, so the loaded module set is fixed
+// for the lifetime of a gateway process (RFC-0153).
+func (gw *Gateway) checkSameModules(loaded map[string]modules.SchildServiceFactory) error {
+	cur := gw.modules.Load().factories
+	if len(cur) == len(loaded) {
+		same := true
+		for id := range cur {
+			if _, ok := loaded[id]; !ok {
+				same = false
+				break
+			}
+		}
+		if same {
+			return nil
+		}
+	}
+	return errors.New("a reload cannot change the loaded modules: restart schild to apply it")
 }
 
 // checkStartOnly refuses a reload that changes a setting that is read at the start only: every
