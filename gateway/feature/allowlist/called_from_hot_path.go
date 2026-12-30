@@ -22,4 +22,6 @@ type OwnAddress struct {
 	Level allow.Level
 	// OfWebsite: it is an own address of the website alone, not of the operator.
 	OfWebsite bool
+	// Quiet: skip request monitoring and request lists (only set on operator bypass_waf entries).
+	Quiet bool
 }

@@ -88,8 +88,8 @@ func userVersion(t *testing.T, path string) int {
 }
 
 var testMigrations = []migration{
-	{7, "kv_note", `ALTER TABLE kv ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
-	{8, "upgrade_marks", `CREATE TABLE upgrade_marks (id INTEGER PRIMARY KEY, mark TEXT NOT NULL); INSERT INTO upgrade_marks(mark) SELECT k FROM kv;`},
+	{8, "kv_note", `ALTER TABLE kv ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
+	{9, "upgrade_marks", `CREATE TABLE upgrade_marks (id INTEGER PRIMARY KEY, mark TEXT NOT NULL); INSERT INTO upgrade_marks(mark) SELECT k FROM kv;`},
 }
 
 // The production list is in order.
@@ -120,8 +120,8 @@ func TestMigrateFromBaseline(t *testing.T) {
 			}
 			defer s.Close()
 			ctx := context.Background()
-			if v := userVersion(t, path); v != 8 {
-				t.Fatalf("user_version %d, want 8", v)
+			if v := userVersion(t, path); v != 9 {
+				t.Fatalf("user_version %d, want 9", v)
 			}
 			var versions string
 			rows, err := s.DB().Query(`SELECT version, name FROM schema_migrations ORDER BY version`)
@@ -135,7 +135,7 @@ func TestMigrateFromBaseline(t *testing.T) {
 				versions += fmt.Sprintf("%d:%s ", v, n)
 			}
 			rows.Close()
-			if versions != "1:baseline 2:cluster_outbox 4:dynamic_routes 6:tables_of_features 7:kv_note 8:upgrade_marks " {
+			if versions != "1:baseline 2:cluster_outbox 4:dynamic_routes 6:tables_of_features 7:allowlist_quiet 8:kv_note 9:upgrade_marks " {
 				t.Fatalf("history %q", versions)
 			}
 			// Data of the old version is still there and the migrations saw it.
@@ -194,11 +194,11 @@ func TestMigrateNewFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if v := userVersion(t, path); v != 8 {
+	if v := userVersion(t, path); v != 9 {
 		t.Fatalf("user_version %d", v)
 	}
 	var n int
-	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 6 {
+	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 7 {
 		t.Fatalf("history rows %d (%v)", n, err)
 	}
 	if m, _ := filepath.Glob(path + ".backup*"); len(m) != 0 {
@@ -232,13 +232,13 @@ func TestOpenDoesNotMigrate(t *testing.T) {
 func TestMigrateFailureRollsBack(t *testing.T) {
 	path := baselineDB(t, true)
 	before := schemaOf(t, path)
-	withLaterMigrations(t, testMigrations[0], migration{8, "broken", `CREATE TABLE half (id INTEGER); INSERT INTO no_such_table VALUES(1);`})
+	withLaterMigrations(t, testMigrations[0], migration{9, "broken", `CREATE TABLE half (id INTEGER); INSERT INTO no_such_table VALUES(1);`})
 	s, err := OpenMigrate(path, nil)
 	if err == nil {
 		s.Close()
 		t.Fatal("opened after a failed migration")
 	}
-	for _, want := range []string{"schema version 8", "broken", "unchanged", backupPath(path, 1)} {
+	for _, want := range []string{"schema version 9", "broken", "unchanged", backupPath(path, 1)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
@@ -281,10 +281,10 @@ func TestNewerDatabaseRefused(t *testing.T) {
 			t.Fatalf("migrate %v: a newer database opened", migrate)
 		}
 		if errors.Is(err, ErrNeedsUpgrade) || !strings.Contains(err.Error(), "newer schild") || !strings.Contains(err.Error(), path) ||
-			!strings.Contains(err.Error(), "schema version 8") {
+			!strings.Contains(err.Error(), "schema version 9") {
 			t.Fatalf("migrate %v: %v", migrate, err)
 		}
-		if v := userVersion(t, path); v != 8 {
+		if v := userVersion(t, path); v != 9 {
 			t.Fatalf("user_version %d", v)
 		}
 	}
@@ -332,7 +332,7 @@ func TestMigrateKeepsOneBackup(t *testing.T) {
 	}
 	s.Close()
 	m, _ := filepath.Glob(path + ".backup*")
-	if len(m) != 1 || m[0] != backupPath(path, 7) {
-		t.Fatalf("backups %v, want only %s", m, backupPath(path, 7))
+	if len(m) != 1 || m[0] != backupPath(path, 8) {
+		t.Fatalf("backups %v, want only %s", m, backupPath(path, 8))
 	}
 }

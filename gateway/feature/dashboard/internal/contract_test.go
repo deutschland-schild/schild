@@ -503,6 +503,11 @@ func TestAPIContract(t *testing.T) {
 	expect(t, h, "POST", "/allowlist/mine", map[string]any{"label": "Büro", "ttl": "1y"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf"}, 400, "Problem")
 	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.200", "label": "Monitoring", "level": "bypass_waf", "confirm_bypass": true, "ttl": "30d"}, 201, "AllowlistEntry")
+	expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.201", "label": "Health", "level": "no_block", "quiet": true}, 400, "Problem")
+	quietEntry := decode[allowlisttest.AllowlistEntry](t, expect(t, h, "POST", "/allowlist", map[string]any{"ip": "198.51.100.201", "label": "Health", "level": "bypass_waf", "confirm_bypass": true, "quiet": true, "ttl": "30d"}, 201, "AllowlistEntry"))
+	if !quietEntry.Quiet {
+		t.Fatalf("expected quiet allowlist entry, got %+v", quietEntry)
+	}
 	expect(t, h, "POST", "/allowlist", map[string]any{"host": "home.dyndns.example", "label": "Zuhause", "level": "no_block"}, 201, "AllowlistEntry")
 	expect(t, h, "DELETE", "/allowlist/"+mine.ID, nil, 204, "")
 	expect(t, h, "DELETE", "/allowlist/"+mine.ID, nil, 404, "Problem")

@@ -24,9 +24,9 @@ func TestValid(t *testing.T) {
 	a, err := check(t, `{"entries": [
 		{"address": "203.0.113.42", "label": "Office", "level": "no_block", "expires": "never"},
 		{"address": "198.51.100.0/24", "label": "Agency", "level": "no_block", "expires": "2026-11-30T00:00:00Z"},
-		{"address": "home.example.net", "label": "Home office", "level": "bypass_waf", "expires": "2026-11-02T00:00:00Z"},
+		{"address": "home.example.net", "label": "Home office", "level": "bypass_waf", "quiet": true, "expires": "2026-11-02T00:00:00Z"},
 		{"address": "2001:db8::1", "label": "Admin IPv6", "level": "no_block", "expires": "never"}]}`)
-	if err != nil || len(a.Entries) != 4 || a.Entries[2].Address != "home.example.net" || a.Entries[2].Level != allow.BypassWAF {
+	if err != nil || len(a.Entries) != 4 || a.Entries[2].Address != "home.example.net" || a.Entries[2].Level != allow.BypassWAF || !a.Entries[2].Quiet {
 		t.Errorf("%v, %+v", err, a)
 	}
 	if a, err := check(t, `{}`); err != nil || len(a.Entries) != 0 {
@@ -47,6 +47,7 @@ func TestRefused(t *testing.T) {
 		{"label too long", `{"address": "203.0.113.42", "label": "` + strings.Repeat("ü", 65) + `", "level": "no_block", "expires": "never"}`, "allowlist.entry 203.0.113.42.label:"},
 		{"no level", `{"address": "203.0.113.42", "label": "x", "expires": "never"}`, "allowlist.entry 203.0.113.42.level:"},
 		{"unknown level", `{"address": "203.0.113.42", "label": "x", "level": "allow", "expires": "never"}`, "allowlist.entry 203.0.113.42.level:"},
+		{"quiet without bypass_waf", `{"address": "203.0.113.42", "label": "x", "level": "no_block", "quiet": true, "expires": "never"}`, "allowlist.entry 203.0.113.42.quiet:"},
 		{"no expiry", `{"address": "203.0.113.42", "label": "x", "level": "no_block"}`, "allowlist.entry 203.0.113.42.expires:"},
 		{"expiry not in UTC", `{"address": "203.0.113.42", "label": "x", "level": "no_block", "expires": "2026-11-30T00:00:00+01:00"}`, "allowlist.entry 203.0.113.42.expires:"},
 		{"expiry is a duration", `{"address": "203.0.113.42", "label": "x", "level": "no_block", "expires": "7d"}`, "allowlist.entry 203.0.113.42.expires:"},

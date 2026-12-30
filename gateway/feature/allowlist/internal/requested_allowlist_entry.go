@@ -14,6 +14,7 @@ import (
 type RequestedAllowlistEntry struct {
 	IP, CIDR, Host, Label string
 	Level                 allow.Level
+	Quiet                 bool
 	TTL                   allow.TTL
 }
 
@@ -35,7 +36,7 @@ func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map
 	if given != 1 {
 		errs["ip"] = "exactly one of ip, cidr or host"
 	}
-	e := &store.AllowEntry{Label: r.Label, Level: r.Level, Expires: r.TTL.From(now), CreatedAt: now}
+	e := &store.AllowEntry{Label: r.Label, Level: r.Level, Quiet: r.Quiet, Expires: r.TTL.From(now), CreatedAt: now}
 	if r.IP != "" {
 		address, err := netip.ParseAddr(r.IP)
 		if err != nil {
@@ -67,6 +68,9 @@ func (r RequestedAllowlistEntry) Validate(now time.Time) (*store.AllowEntry, map
 	}
 	if !r.Level.Known() {
 		errs["level"] = "no_block or bypass_waf"
+	}
+	if r.Quiet && r.Level != allow.BypassWAF {
+		errs["quiet"] = "only allowed with bypass_waf"
 	}
 	if len(errs) > 0 {
 		return nil, errs

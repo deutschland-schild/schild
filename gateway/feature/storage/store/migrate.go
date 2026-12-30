@@ -41,7 +41,12 @@ var migrations = []migration{
 	{version: 2, name: "cluster_outbox", sql: outboxMigration},
 	{version: 4, name: "dynamic_routes", sql: dynamicRoutesMigration},
 	{version: firstVersionWithFeatures, name: "tables_of_features", sql: tablesOfFeaturesMigration},
+	{version: 7, name: "allowlist_quiet", sql: allowlistQuietMigration},
 }
+
+const allowlistQuietMigration = `
+ALTER TABLE allowlist ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0;
+`
 
 const migrationsSchema = `
 CREATE TABLE IF NOT EXISTS schema_migrations (

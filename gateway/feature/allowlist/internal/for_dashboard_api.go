@@ -23,6 +23,7 @@ type AllowlistEntry struct {
 	Resolved  []string     `json:"resolved,omitempty"`
 	Label     string       `json:"label"`
 	Level     allow.Level  `json:"level"`
+	Quiet     bool         `json:"quiet,omitempty"`
 	Expires   allow.Expiry `json:"expires"`
 	Expired   bool         `json:"expired"`
 	CreatedAt string       `json:"created_at"`
@@ -40,6 +41,7 @@ type allowlistInput struct {
 	Host          string `json:"host"`
 	Label         string `json:"label"`
 	Level         string `json:"level"`
+	Quiet         bool   `json:"quiet"`
 	TTL           string `json:"ttl"`
 	ConfirmBypass bool   `json:"confirm_bypass"`
 }
@@ -113,7 +115,7 @@ func (s *AllowlistService) addForDashboard(w http.ResponseWriter, r *http.Reques
 	}
 	ttl, notOne := allow.ParseTTL(cmp.Or(in.TTL, "never"))
 	level, _ := allow.ParseLevel(in.Level) // Validate names the field
-	entry, errs := RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: level, TTL: ttl}.Validate(time.Now().UTC())
+	entry, errs := RequestedAllowlistEntry{IP: in.IP, CIDR: in.CIDR, Host: in.Host, Label: in.Label, Level: level, Quiet: in.Quiet, TTL: ttl}.Validate(time.Now().UTC())
 	if errs == nil {
 		errs = map[string]string{}
 	}
@@ -181,7 +183,7 @@ func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Req
 }
 
 func dashboardEntryOf(e EntryInForce) AllowlistEntry {
-	view := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Expires: e.Expires,
+	view := AllowlistEntry{ID: e.ID, IP: e.IP, CIDR: e.CIDR, Host: e.Host, Label: e.Label, Level: e.Level, Quiet: e.Quiet, Expires: e.Expires,
 		Expired: e.Expired, CreatedAt: e.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"), Source: e.Source}
 	for _, address := range e.Resolved {
 		view.Resolved = append(view.Resolved, address.String())

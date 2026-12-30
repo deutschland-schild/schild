@@ -87,6 +87,9 @@ func compileEntry(e store.AllowEntry) (*CompiledAllowlistEntry, error) {
 	if !e.Level.Known() {
 		return nil, fmt.Errorf("level %q", e.Level)
 	}
+	if e.Quiet && e.Level != allow.BypassWAF {
+		return nil, errors.New("quiet requires level bypass_waf")
+	}
 	if e.Expires.Unreadable() {
 		return nil, fmt.Errorf("expires: %q", e.Expires)
 	}
@@ -130,9 +133,13 @@ func (l *AllowlistState) MatchFor(addr netip.Addr, website string, now time.Time
 		}
 		if e.Website == "" {
 			if e.Level == allow.BypassWAF {
-				return allow.BypassWAF, e, false
+				if e.Quiet {
+					return allow.BypassWAF, e, false
+				}
+				operatorLevel, operatorMatch = allow.BypassWAF, e
+			} else if operatorLevel != allow.BypassWAF {
+				operatorLevel, operatorMatch = allow.NoBlock, e
 			}
-			operatorLevel, operatorMatch = allow.NoBlock, e
 		} else if websiteMatch == nil {
 			websiteMatch = e
 		}

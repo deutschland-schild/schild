@@ -1924,6 +1924,8 @@ export interface components {
             label: string;
             /** @enum {string} */
             level: "no_block" | "bypass_waf";
+            /** @description Only with bypass_waf: skip request monitoring, traffic lists (dashboard and Integration API) and request exports (RFC-0187). */
+            quiet?: boolean;
             expires: "never" | components["schemas"]["Timestamp"];
             expired?: boolean;
             created_at: components["schemas"]["Timestamp"];
@@ -1941,6 +1943,11 @@ export interface components {
             label: string;
             /** @enum {string} */
             level: "no_block" | "bypass_waf";
+            /**
+             * @description Only allowed with bypass_waf: skip request monitoring, traffic lists and request exports (RFC-0187).
+             * @default false
+             */
+            quiet: boolean;
             /**
              * @default never
              * @enum {string}
