@@ -12,6 +12,7 @@ const gateway = {
     'Bots & crawlers': feature('bots-and-crawlers'),
     'Order of checks': contract('ingress-order'),
     'Limits & waiting page': feature('hard-limits-and-waiting-page'),
+    'xcaddy profiles': sourceUrl('gateway/caddyplugin/README.md'),
     'Go packages & layers': sourceUrl('gateway/ARCHITECTURE.md'),
   },
 }
@@ -136,7 +137,13 @@ const components = [
   {
     name: 'Caddy', sync: 'Routes', icon: 'relay', area: 'Caddy → Gate',
     description: 'The Schild handler sends the request to the gate before a rewrite can change the input under inspection.',
-    links: { 'Ingress': feature('ingress-and-proxy'), 'Handler order': contract('ingress-order'), 'Caddy module': code('feature/hot_path/caddymodule/handler') },
+    links: {
+      'Ingress': feature('ingress-and-proxy'),
+      'Handler order': contract('ingress-order'),
+      'Caddy module': code('feature/hot_path/caddymodule/handler'),
+      'xcaddy standard profile': code('caddyplugin/standard/standard'),
+      'xcaddy minimal WAF': code('caddyplugin/waf/waf'),
+    },
   },
   {
     name: 'Access', sync: 'Settings', icon: 'log', area: 'Gate ↔ Access checks',

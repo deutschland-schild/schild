@@ -18,13 +18,13 @@ function scan(root: string) {
       files.push(name)
       const source = readFileSync(join(dir, name), 'utf8')
       for (const [block] of source.matchAll(/^import\s+(?:\([^)]*\)|[^\n]+)/gm)) {
-        const spec = /"github\.com\/deutschland-schild\/schild\/gateway\/((?:core|feature|internal)\/[^"]+)"/g
+        const spec = /"github\.com\/deutschland-schild\/schild\/gateway\/((?:caddyplugin|core|feature|internal)(?:\/[^"]+)?)"/g
         for (const match of block.matchAll(spec)) imports.add(match[1]!)
       }
     }
     if (files.length) packages.push({ path, files: files.sort(), imports: [...imports].sort() })
   }
-  for (const folder of ['core', 'feature', 'internal']) walk(folder)
+  for (const folder of ['caddyplugin', 'core', 'feature', 'internal']) walk(folder)
   return packages.sort((a, b) => a.path.localeCompare(b.path, 'en'))
 }
 

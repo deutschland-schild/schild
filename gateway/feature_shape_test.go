@@ -357,7 +357,7 @@ func TestNoPackageNamedAfterAPattern(t *testing.T) {
 }
 
 // TestPackageNotesAreComplete: the package browser of the website has a line for
-// every package of codeFolders.
+// every package of codeFolders and caddyplugin (site/modules/gateway-packages.ts).
 func TestPackageNotesAreComplete(t *testing.T) {
 	const notes = "../site/app/utils/packageNotes.ts"
 	text, err := os.ReadFile(notes)
@@ -371,9 +371,10 @@ func TestPackageNotesAreComplete(t *testing.T) {
 	for _, match := range regexp.MustCompile(`(?m)^  '?([a-z0-9_/]+)'?: '`).FindAllStringSubmatch(string(text), -1) {
 		noted[match[1]] = true
 	}
+	browserFolders := slices.Concat(codeFolders, []string{"caddyplugin"})
 	packages := map[string]bool{}
 	for _, file := range parseGateway(t).files {
-		if root, _, _ := strings.Cut(file.folder, "/"); slices.Contains(codeFolders, root) && !file.isTest {
+		if root, _, _ := strings.Cut(file.folder, "/"); slices.Contains(browserFolders, root) && !file.isTest {
 			packages[file.folder] = true
 		}
 	}
