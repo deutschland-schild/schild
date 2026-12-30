@@ -380,12 +380,13 @@ export function createHandlers(st: MockState, opts: HandlerOptions = {}): HttpHa
       if (body.host && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(body.host)) errors.push({ pointer: '/host', detail: 'not a host name' })
       if (!body.label?.trim()) errors.push({ pointer: '/label', detail: 'required' })
       if (body.level === 'bypass_waf' && body.confirm_bypass !== true) errors.push({ pointer: '/confirm_bypass', detail: 'required for bypass_waf' })
+      if (body.quiet && body.level !== 'bypass_waf') errors.push({ pointer: '/quiet', detail: 'only allowed with bypass_waf' })
       if (errors.length) return problem(400, 'invalid', 'Ungültige Eingabe', errors)
       const t = now()
       const entry: AllowlistEntry = {
         id: `al-${st.rand.hex(6)}`, ...(body.ip ? { ip: body.ip } : {}), ...(body.cidr ? { cidr: body.cidr } : {}),
         ...(body.host ? { host: body.host, resolved: ['192.0.2.55'] } : {}),
-        label: body.label.trim(), level: body.level, expires: ttlToExpires(body.ttl, t), expired: false, created_at: iso(t), source: 'dashboard',
+        label: body.label.trim(), level: body.level, ...(body.quiet ? { quiet: true } : {}), expires: ttlToExpires(body.ttl, t), expired: false, created_at: iso(t), source: 'dashboard',
       }
       st.allowlist.unshift(entry)
       return json(entry, 201)

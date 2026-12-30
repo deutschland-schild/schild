@@ -3,7 +3,7 @@ id: FEAT-11
 title: Traffic Monitoring, Request Ring, Geo & Disk Budget
 domain: platform
 status: live
-updated: 2026-12-24
+updated: 2026-12-30
 summary: Records fixed-size time-series metrics (metrics.db), a bounded local request ring (up to 14 days by default), local GeoIP enrichment, Prometheus metrics, and disk-fill projections.
 ---
 
@@ -16,7 +16,7 @@ Provides real-time and historical traffic/server visibility without external APM
 ## 2. Behavior & Rules
 
 - **Fixed-size metric rings (`metrics.db`, layout 3, `gateway/feature/monitoring/internal`):**
-  - Records every request at its end, as a listener of the hot path (`internal/for_hot_path.go`; ~0.55 µs, 0 allocations on common path) into three fixed rings (`10 s`, `1 min`, `10 min` slots: defaults `2160 + 2880 + 2016`), plus 10-second `/proc` & `/sys` host metrics (CPU, RAM, disk, network, bounded socket sampling). Reads over the 10-minute ring take the running bucket from its finished minutes, so KPIs, breakdowns and series show a stopped request after about a minute; the running bucket alone is no gap. Lists that exist only per website in the 10-minute ring (a filtered top list) still wait for the end of the bucket.
+  - Records every request at its end, as a listener of the hot path (`internal/for_hot_path.go`; ~0.55 µs, 0 allocations on common path) into three fixed rings (`10 s`, `1 min`, `10 min` slots: defaults `2160 + 2880 + 2016`), plus 10-second `/proc` & `/sys` host metrics (CPU, RAM, disk, network, bounded socket sampling). Requests matched by an operator `bypass_waf` allowlist entry with `quiet` set skip `Monitor.Finished` completely (excluded from summaries, dashboard/Integration API request lists, and request exports; [`RFC-0187`](../rfcs/0187-allowlist-quiet-bypass.md)). Reads over the 10-minute ring take the running bucket from its finished minutes, so KPIs, breakdowns and series show a stopped request after about a minute; the running bucket alone is no gap. Lists that exist only per website in the 10-minute ring (a filtered top list) still wait for the end of the bucket.
   - Tracks up to `monitoring.websites.max_tracked` websites individually (default `32`, configurable `1..4096`, overflow under `_other`). A website keeps its place through every reload, and one that is gone keeps it until the next start. A new website takes a free place, or counts under `_other` when none is left. Unique visitors use HyperLogLog (~±3.3% standard error) and 7-day in-memory Bloom filters. Top-K lists (`K = 64`) report maximum overcount `error` and truncate keys at 64 bytes.
   - File size stops growing once every ring slot is filled (`MetricsBoundBytes` formula: ~157 MiB with 0 websites, ~573 MiB worst-case with 32 websites).
 - **Local request ring (`gateway/feature/monitoring/internal/request_ring`):**

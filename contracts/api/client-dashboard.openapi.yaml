@@ -2790,6 +2790,7 @@ components:
         resolved: { type: array, items: { type: string }, description: Current addresses of a DynDNS host. }
         label: { type: string }
         level: { type: string, enum: [no_block, bypass_waf] }
+        quiet: { type: boolean, description: "Only with bypass_waf: skip request monitoring, traffic lists (dashboard and Integration API) and request exports (RFC-0187)." }
         expires: { oneOf: [{ const: never }, { $ref: "#/components/schemas/Timestamp" }] }
         expired: { type: boolean }
         created_at: { $ref: "#/components/schemas/Timestamp" }
@@ -2811,6 +2812,7 @@ components:
         host: { type: string }
         label: { type: string, minLength: 1, maxLength: 64 }
         level: { type: string, enum: [no_block, bypass_waf] }
+        quiet: { type: boolean, default: false, description: "Only allowed with bypass_waf: skip request monitoring, traffic lists and request exports (RFC-0187)." }
         ttl: { type: string, enum: [24h, 7d, 30d, never], default: never }
         confirm_bypass: { type: boolean, description: Required for bypass_waf (the WAF is skipped completely for this sender). }
       oneOf:

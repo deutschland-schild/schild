@@ -207,7 +207,7 @@ allowlist {
 
 - Hinter `entry` steht eine IP-Adresse, ein Netz oder ein DynDNS-Name.
 - `label`, `level` und `expires` sind Pflicht. `expires` ist `never` oder eine Zeit in UTC.
-- `no_block` prüft weiter und sperrt nie. Mit `bypass_waf` prüft Schild Anfragen von dieser Adresse gar nicht.
+- `no_block` prüft weiter und sperrt nie. Mit `bypass_waf` prüft Schild Anfragen von dieser Adresse gar nicht. Zusammen mit `bypass_waf` blendet `quiet on` diese Adresse zusätzlich aus der Anfragen-Liste (Dashboard und Integration-API) und den Traffic-Zahlen aus, etwa für Monitoring-Pings.
 - Die Einträge gelten für alle Websites, zusätzlich zu denen aus dem Dashboard und von `schild allow`. Möglich sind höchstens 1024.
 
 ### Geodatenbank wählen

@@ -36,6 +36,7 @@ const labelText = ref('')
 const level = ref<'no_block' | 'bypass_waf'>('no_block')
 const ttlValue = ref<Ttl>('7d')
 const confirmBypass = ref(false)
+const quiet = ref(false)
 const touched = ref(false)
 const serverErrors = ref<Record<string, string>>({})
 const uid = useId()
@@ -48,6 +49,7 @@ watch(open, (v) => {
   ttlValue.value = props.ttl
   level.value = 'no_block'
   confirmBypass.value = false
+  quiet.value = false
   touched.value = false
   serverErrors.value = {}
 })
@@ -85,7 +87,7 @@ async function submit() {
     label: labelText.value.trim(),
     level: level.value,
     ttl: ttlValue.value,
-    ...(level.value === 'bypass_waf' ? { confirm_bypass: true } : {}),
+    ...(level.value === 'bypass_waf' ? { confirm_bypass: true, ...(quiet.value ? { quiet: true } : {}) } : {}),
   } as AllowlistInput
   try {
     const entry = await add.mutateAsync(body)
@@ -183,14 +185,25 @@ async function submit() {
               </span>
             </Label>
           </RadioGroup>
-          <div v-if="level === 'bypass_waf'" class="mt-1 grid gap-1 rounded-md border border-status-warning/40 bg-status-warning-subtle p-3">
-            <Label class="flex items-start gap-2 leading-snug font-normal">
-              <Checkbox v-model="confirmBypass" class="mt-0.5" data-testid="allow-bypass-confirm" />
-              Ich verstehe: Für diese Absender prüft Schild gar nichts mehr. Wird so ein Rechner übernommen, kommt jeder Angriff von dort durch.
-            </Label>
-            <p v-if="bypassError" class="text-sm text-destructive" role="alert">
-              {{ bypassError }}
-            </p>
+          <div v-if="level === 'bypass_waf'" class="mt-1 grid gap-3">
+            <div class="grid gap-1 rounded-md border border-status-warning/40 bg-status-warning-subtle p-3">
+              <Label class="flex items-start gap-2 leading-snug font-normal">
+                <Checkbox v-model="confirmBypass" class="mt-0.5" data-testid="allow-bypass-confirm" />
+                Ich verstehe: Für diese Absender prüft Schild gar nichts mehr. Wird so ein Rechner übernommen, kommt jeder Angriff von dort durch.
+              </Label>
+              <p v-if="bypassError" class="text-sm text-destructive" role="alert">
+                {{ bypassError }}
+              </p>
+            </div>
+            <div class="grid gap-1 rounded-md border p-3">
+              <Label class="flex items-start gap-2 leading-snug font-normal">
+                <Checkbox v-model="quiet" class="mt-0.5" data-testid="allow-quiet" />
+                <span class="grid gap-0.5">
+                  <span class="font-medium">Nicht in Anfragen &amp; Traffic erfassen</span>
+                  <span class="text-sm text-muted-foreground">Anfragen dieser Adresse erscheinen weder in der Anfragen-Liste (Dashboard und Integration-API) noch in den Traffic-Zahlen. Sinnvoll für Monitoring-Pings.</span>
+                </span>
+              </Label>
+            </div>
           </div>
         </fieldset>
 

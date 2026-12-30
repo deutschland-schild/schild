@@ -140,7 +140,7 @@ func (s *AllowlistService) Reload(ctx context.Context) error {
 	for i, e := range s.entriesOfConfig {
 		ip, cidr, host := e.Parts()
 		entries = append(entries, store.AllowEntry{ID: fmt.Sprintf("%s%d", configEntryPrefix, i+1), IP: ip, CIDR: cidr, Host: host, Label: e.Label,
-			Level: e.Level, Expires: e.Expires, CreatedAt: s.core.Started, Source: author.Config})
+			Level: e.Level, Quiet: e.Quiet, Expires: e.Expires, CreatedAt: s.core.Started, Source: author.Config})
 	}
 	stored, err := s.store.ListAllow(ctx)
 	if err != nil {

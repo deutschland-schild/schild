@@ -2,12 +2,19 @@ package internal
 
 import (
 	"fmt"
+	"net/http"
+	"net/netip"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/internal/request_ring"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/reqring"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -97,5 +104,49 @@ func TestFinishedRequestHasWhatMonitoringNeeds(t *testing.T) {
 				at = next.Type
 			}
 		}
+	}
+}
+
+func TestMonitorFinishedSkipsQuietAllowlist(t *testing.T) {
+	now := time.Now().UTC()
+	ring, err := request_ring.NewRequestRing(request_ring.RequestRingConfig{StoragePath: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ring.Close() })
+	m, err := NewMonitor(MonitorConfig{StoragePath: t.TempDir(), RequestRing: ring}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+
+	makeReq := func(path string, own allowlist.OwnAddress) hot_path.FinishedRequest {
+		r, _ := http.NewRequest(http.MethodGet, "http://shop.example"+path, nil)
+		return hot_path.FinishedRequest{
+			Request:   r,
+			Outcome:   decide.Passed,
+			Forwarded: true,
+			Status:    http.StatusOK,
+			Facts: hot_path.RequestFacts{
+				Website:   "shop.example",
+				Client:    netip.MustParseAddr("198.51.100.10"),
+				Start:     now,
+				Allowlist: own,
+			},
+		}
+	}
+
+	// Quiet bypass_waf must not enter traffic counters or the request ring.
+	m.Finished(makeReq("/healthz", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}))
+	// Non-quiet bypass_waf is recorded as before.
+	m.Finished(makeReq("/visible", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: false}))
+	m.flushWrites()
+
+	page, err := ring.Query(t.Context(), reqring.QueryParams{From: now.Add(-time.Minute), To: now.Add(time.Minute), Limit: 10, Filter: reqring.AnyFilter()}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].Path != "/visible" {
+		t.Fatalf("request ring items = %+v, want only /visible", page.Items)
 	}
 }

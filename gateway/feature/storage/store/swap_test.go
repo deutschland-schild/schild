@@ -96,3 +96,32 @@ func TestSwapSharedKeepsARowWrittenSinceTheDump(t *testing.T) {
 		t.Fatalf("the table holds %d rows after the swap, want none", len(rows))
 	}
 }
+
+func TestAllowlistQuietRoundTripAndSharedSync(t *testing.T) {
+	src := open(t)
+	dst := open(t)
+	ctx := context.Background()
+	at := time.UnixMilli(1_700_000_000_000)
+	if err := src.AddAllow(ctx, &AllowEntry{ID: "al_q", IP: "198.51.100.10", Label: "Monitoring", Level: allow.BypassWAF, Quiet: true, Expires: allow.Never, CreatedAt: at, Source: author.Dashboard}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := src.GetAllow(ctx, "al_q")
+	if err != nil || !got.Quiet {
+		t.Fatalf("GetAllow = %+v (%v), want Quiet=true", got, err)
+	}
+	dump, err := src.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := dst.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.SwapShared(ctx, "allowlist", old, dump); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := dst.ListAllow(ctx)
+	if err != nil || len(rows) != 1 || !rows[0].Quiet || rows[0].Level != allow.BypassWAF {
+		t.Fatalf("dst ListAllow = %+v (%v), want 1 quiet bypass_waf entry", rows, err)
+	}
+}

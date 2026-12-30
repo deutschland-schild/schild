@@ -18,8 +18,14 @@ func (m *MonitoringService) FinishedStage() hot_path.FinishedStage {
 	return m.state.monitor
 }
 
-// Finished waits for no disk and keeps nothing of request.
-func (m *Monitor) Finished(request hot_path.FinishedRequest) { m.record(countedRequestOf(&request)) }
+// Finished waits for no disk and keeps nothing of request. Requests matched by
+// an operator bypass_waf entry with quiet set are skipped completely (RFC-0187).
+func (m *Monitor) Finished(request hot_path.FinishedRequest) {
+	if request.Facts.Allowlist.Quiet {
+		return
+	}
+	m.record(countedRequestOf(&request))
+}
 
 // countedRequestOf is what the monitoring wants to know of a request. It allocates only for
 // one with a detection.

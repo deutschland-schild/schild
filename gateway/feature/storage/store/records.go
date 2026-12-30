@@ -62,6 +62,7 @@ type AllowEntry struct {
 	Host      string
 	Label     string
 	Level     allow.Level
+	Quiet     bool
 	Expires   allow.Expiry
 	CreatedAt time.Time
 	Source    author.Kind // config | dashboard | cli | integration
@@ -71,6 +72,9 @@ type AllowEntry struct {
 // allowlist.remove).
 func (e *AllowEntry) AuditState() map[string]any {
 	m := map[string]any{"label": e.Label, "level": e.Level, "expires": e.Expires}
+	if e.Quiet {
+		m["quiet"] = true
+	}
 	for k, v := range map[string]string{"ip": e.IP, "cidr": e.CIDR, "host": e.Host} {
 		if v != "" {
 			m[k] = v
@@ -102,7 +106,7 @@ func (s *Store) AllowVersion(ctx context.Context) int64 {
 
 // ListAllow returns all stored entries, oldest first.
 func (s *Store) ListAllow(ctx context.Context) ([]AllowEntry, error) {
-	rows, err := s.q(ctx).QueryContext(ctx, "SELECT id, ip, cidr, host, label, level, expires, created_ms, source FROM allowlist ORDER BY created_ms, id")
+	rows, err := s.q(ctx).QueryContext(ctx, "SELECT id, ip, cidr, host, label, level, expires, created_ms, source, quiet FROM allowlist ORDER BY created_ms, id")
 	if err != nil {
 		return nil, err
 	}
@@ -111,10 +115,12 @@ func (s *Store) ListAllow(ctx context.Context) ([]AllowEntry, error) {
 	for rows.Next() {
 		var e AllowEntry
 		var c int64
-		if err := rows.Scan(&e.ID, &e.IP, &e.CIDR, &e.Host, &e.Label, &e.Level, &e.Expires, &c, &e.Source); err != nil {
+		var quiet int
+		if err := rows.Scan(&e.ID, &e.IP, &e.CIDR, &e.Host, &e.Label, &e.Level, &e.Expires, &c, &e.Source, &quiet); err != nil {
 			return nil, err
 		}
 		e.CreatedAt = FromMillis(c)
+		e.Quiet = quiet != 0
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -124,8 +130,9 @@ func (s *Store) ListAllow(ctx context.Context) ([]AllowEntry, error) {
 func (s *Store) GetAllow(ctx context.Context, id string) (*AllowEntry, error) {
 	var e AllowEntry
 	var created int64
-	err := s.q(ctx).QueryRowContext(ctx, "SELECT id, ip, cidr, host, label, level, expires, created_ms, source FROM allowlist WHERE id = ?", id).
-		Scan(&e.ID, &e.IP, &e.CIDR, &e.Host, &e.Label, &e.Level, &e.Expires, &created, &e.Source)
+	var quiet int
+	err := s.q(ctx).QueryRowContext(ctx, "SELECT id, ip, cidr, host, label, level, expires, created_ms, source, quiet FROM allowlist WHERE id = ?", id).
+		Scan(&e.ID, &e.IP, &e.CIDR, &e.Host, &e.Label, &e.Level, &e.Expires, &created, &e.Source, &quiet)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -133,6 +140,7 @@ func (s *Store) GetAllow(ctx context.Context, id string) (*AllowEntry, error) {
 		return nil, err
 	}
 	e.CreatedAt = FromMillis(created)
+	e.Quiet = quiet != 0
 	return &e, nil
 }
 
@@ -146,8 +154,12 @@ func (s *Store) AddAllow(ctx context.Context, e *AllowEntry) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "INSERT INTO allowlist(id, ip, cidr, host, label, level, expires, created_ms, source) VALUES(?,?,?,?,?,?,?,?,?)",
-		e.ID, e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, Millis(e.CreatedAt), e.Source); err != nil {
+	quiet := 0
+	if e.Quiet {
+		quiet = 1
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO allowlist(id, ip, cidr, host, label, level, expires, created_ms, source, quiet) VALUES(?,?,?,?,?,?,?,?,?,?)",
+		e.ID, e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, Millis(e.CreatedAt), e.Source, quiet); err != nil {
 		return err
 	}
 	if err := bumpAllowVersion(ctx, tx); err != nil {

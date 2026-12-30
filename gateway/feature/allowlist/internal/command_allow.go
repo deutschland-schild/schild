@@ -19,7 +19,7 @@ import (
 	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 )
 
-const allowUsage = `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf]
+const allowUsage = `  schild allow IP|CIDR|HOST [--ttl 24h|7d|30d|never] [--label TEXT] [--level no_block|bypass_waf] [--quiet]
   schild allow --mine [--ttl ...] [--label TEXT] allow the address of the current SSH session (SSH_CONNECTION)
   schild allow list | rm ID
       show or remove local allowlist entries`
@@ -44,6 +44,7 @@ func runAllowCommand(args []string) error {
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
 	level := fs.String("level", allow.NoBlock.String(), "no_block or bypass_waf")
+	quiet := fs.Bool("quiet", false, "skip request monitoring and traffic lists (requires --level bypass_waf)")
 	mine := fs.Bool("mine", false, "allow the address of the current SSH session (SSH_CONNECTION or SSH_CLIENT)")
 	if len(args) == 0 {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")
@@ -89,7 +90,7 @@ func runAllowCommand(args []string) error {
 	case "rm":
 		return removeFromAllowlist(ctx, st, al, pos)
 	}
-	return addToAllowlist(ctx, st, al, target, RequestedAllowlistEntry{Label: *label, Level: spares, TTL: lasts})
+	return addToAllowlist(ctx, st, al, target, RequestedAllowlistEntry{Label: *label, Level: spares, Quiet: *quiet, TTL: lasts})
 }
 
 func listAllowlist(ctx context.Context, st *store.Store) error {
@@ -100,7 +101,11 @@ func listAllowlist(ctx context.Context, st *store.Store) error {
 	tw := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(tw, "ID\tADDRESS\tLEVEL\tEXPIRES\tSOURCE\tLABEL")
 	for _, e := range es {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", e.ID, e.IP+e.CIDR+e.Host, e.Level, e.Expires, e.Source, e.Label)
+		lvl := e.Level.String()
+		if e.Quiet {
+			lvl += " (quiet)"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", e.ID, e.IP+e.CIDR+e.Host, lvl, e.Expires, e.Source, e.Label)
 	}
 	return tw.Flush()
 }

@@ -20,7 +20,7 @@ type sharedTable struct {
 // sharedTablesOfStorage are the shared ones among the tables of the storage. Those of the
 // features come from their descriptions (sharedTableOf).
 var sharedTablesOfStorage = map[string]sharedTable{
-	"allowlist": {"allowlist", []string{"id", "ip", "cidr", "host", "label", "level", "expires", "created_ms", "source"}, "id"},
+	"allowlist": {"allowlist", []string{"id", "ip", "cidr", "host", "label", "level", "expires", "created_ms", "source", "quiet"}, "id"},
 	// Without the id: two nodes number their rows alone, and a row is the
 	// same exception on every node by what it says.
 	"ip_exceptions": {"exceptions", []string{"ip", "sources", "expires_ms", "incident"}, "ip, sources, expires_ms, incident"},

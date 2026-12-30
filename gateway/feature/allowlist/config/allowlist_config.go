@@ -32,8 +32,9 @@ type EntryConfig struct {
 	// Address is an IP address, a network such as 198.51.100.0/24, or a DynDNS name.
 	Address string       `json:"address" caddyfile:"argument"`
 	Label   string       `json:"label"`
-	Level   allow.Level  `json:"level"`   // no_block, or bypass_waf: requests are not checked at all
-	Expires allow.Expiry `json:"expires"` // never, or a time in UTC such as 2026-11-30T00:00:00Z
+	Level   allow.Level  `json:"level"`             // no_block, or bypass_waf: requests are not checked at all
+	Quiet   bool         `json:"quiet,omitempty"`   // bypass_waf only: skip request monitoring and request lists
+	Expires allow.Expiry `json:"expires"`           // never, or a time in UTC such as 2026-11-30T00:00:00Z
 }
 
 const maxEntries = 1024
@@ -78,6 +79,9 @@ func (e *EntryConfig) check() error {
 	}
 	if !e.Level.Known() {
 		return invalid("level", "%q is not no_block or bypass_waf", e.Level)
+	}
+	if e.Quiet && e.Level != allow.BypassWAF {
+		return invalid("quiet", "requires level bypass_waf")
 	}
 	if !e.Expires.WellFormed() {
 		return invalid("expires", "%q is not never or a time such as 2026-11-30T00:00:00Z", e.Expires)

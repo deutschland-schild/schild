@@ -167,6 +167,7 @@ Schreib in dein eigenes Caddyfile nur, was anders sein soll. Was dort steht, kan
 		# 	entry 203.0.113.42 {  # IP, Netz oder DynDNS-Name
 		# 		label "Büro"  # Name im Dashboard
 		# 		level no_block  # prüfen, aber nie sperren
+		# 		quiet off  # nur mit bypass_waf: nicht in Anfragen und Traffic erfassen
 		# 		expires never  # oder eine Zeit in UTC
 		# 	}
 		# }
@@ -438,6 +439,7 @@ Eine Änderung gilt nach einem Reload. Einträge aus dem Dashboard kommen dazu. 
 | `allowlist.entry` | Eine eigene Adresse. `label`, `level` und `expires` gehören immer dazu. | eine IP-Adresse, ein Netz wie `198.51.100.0/24` oder ein DynDNS-Name | nein |
 | `allowlist.entry.label` | Name des Eintrags im Dashboard. | 1 bis 64 Zeichen | nein |
 | `allowlist.entry.level` | Mit `no_block` prüft Schild weiter und sperrt nie. Mit `bypass_waf` prüft es Anfragen von dort gar nicht. | `no_block` oder `bypass_waf` | nein |
+| `allowlist.entry.quiet` | Nur mit `bypass_waf`: Anfragen dieser Adresse erscheinen weder in der Anfragen-Liste (Dashboard und Integration-API) noch in den Traffic-Zahlen. Sinnvoll für Monitoring-Pings. | `on` oder `off` (ab Werk `off`) | nein |
 | `allowlist.entry.expires` | Bis wann der Eintrag gilt. | `never` oder eine Zeit in UTC wie `2027-03-31T00:00:00Z` | nein |
 
 ## `bots`
