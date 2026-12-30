@@ -65,3 +65,91 @@ reason = "Test fixture of the host check, never installed or run."
 [[IgnoredVulns]]
 id = "GHSA-jh5r-qr3c-85q8"
 reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-559m-v249-7qw2"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-5xc4-gpwg-p8wq"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-6pxv-c29g-cc5h"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-6rv8-qj5v-p8ch"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-8h64-cpq2-9h2g"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-9966-43cq-4mpr"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-c25c-x5r7-2v5m"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-cgwv-q695-mj8g"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-ch34-gjmh-c4hp"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-cq3g-fj94-c8p3"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-cvfq-f547-rv2g"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-f3ph-5p6j-34xr"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-gvpq-g4gw-8p4x"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-h2hg-mfj4-rg7q"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-h84h-g58v-xg2h"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-hmj2-jgmw-v4m4"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-hv67-wfqj-w9xv"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-hxc4-wvjf-r59p"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-v5ch-g375-82r6"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-vfxr-r8f8-gfmp"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-ww2c-pqp9-rvrq"
+reason = "Test fixture of the host check, never installed or run."
+
+[[IgnoredVulns]]
+id = "GHSA-wwq3-m3j5-wv66"
+reason = "Test fixture of the host check, never installed or run."

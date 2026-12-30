@@ -27,3 +27,11 @@ reason = "go-jose v3 via Caddy PKI, no fixed v3; reached only by acme_server, wh
 id = "GHSA-6mp9-8xrw-74r4"
 ignoreUntil = 2027-02-20T00:00:00Z
 reason = "go-jose v3 via Caddy PKI, no fixed v3; reached only by acme_server, which schild refuses."
+
+# Fixed in OTLP exporters v1.48.0 / otlplog v0.24.0 (used). The OSV record also carries an open range
+# ("introduced 1.0.0-RC1", database_specific last_known_affected_version_range "< 1.3.0") on
+# go.opentelemetry.io/otel/exporters/otlp/otlptrace with no end event, so OSV matches v1.48.0 anyway.
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-03-30T00:00:00Z
+reason = "Fixed in OTLP exporters v1.48.0 / otlplog v0.24.0 (used); open < 1.3.0 otlptrace range in OSV matches v1.48.0 anyway."
