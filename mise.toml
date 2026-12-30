@@ -1,7 +1,7 @@
 # The commands and the tool versions of this repository. `mise tasks` lists the commands of the
 # folder you are in, `mise tasks --all` every one, `mise run TASK --help` explains one.
 # Each command is a script in <folder>/mise/tasks/, the file name is its name.
-min_version = "2026.12.6"
+min_version = "2026.12.2" # Netlify's noble-new-builds image bundles mise 2026.12.2
 monorepo_root = true
 
 [monorepo]

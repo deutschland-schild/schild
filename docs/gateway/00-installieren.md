@@ -1,6 +1,6 @@
 ---
 short: Installieren
-description: "Schild Gateway installieren: als Caddy-Distribution oder hinter nginx, Apache oder einem Load Balancer, mit Docker, als Paket für Debian und Ubuntu, als Binary mit systemd oder mit Docker Compose. Dazu die ersten Schritte bis zum Dashboard und der Weg wieder heraus."
+description: "Schild Gateway installieren: als Caddy-Distribution, als Modul im eigenen Caddy (xcaddy) oder hinter nginx, Apache oder einem Load Balancer, mit Docker, als Paket für Debian und Ubuntu, als Binary mit systemd oder mit Docker Compose. Dazu die ersten Schritte bis zum Dashboard und der Weg wieder heraus."
 ---
 
 # Schild Gateway installieren
@@ -10,7 +10,7 @@ description: "Schild Gateway installieren: als Caddy-Distribution oder hinter ng
 **Kurz:**
 
 - Schild ist eine Caddy-Distribution: Caddy mit eingebautem WAF-Modul. Nutzt du Caddy, wechselst du darauf: gleiches Caddyfile, gleiche Zertifikate, gleiche Ports. Das ist der Standardweg. Hinter nginx, Apache oder einem Load Balancer läuft Schild als Proxy auf Port 8080.
-- Vier Wege für beide Fälle: Docker, Paket für Debian und Ubuntu, Binary mit systemd, Docker Compose. Aktuell ist die Alpha `0.1.0-alpha.18`.
+- Fünf Wege: Docker, Paket für Debian und Ubuntu, Binary mit systemd, Docker Compose oder als Modul im eigenen Caddy (`xcaddy`). Aktuell ist die Alpha `0.1.0-alpha.18`.
 - Nach der Installation sperrt das Core Rule Set bekannte Angriffe. Die Limits für Login, Passwort vergessen und `xmlrpc.php` begrenzen sofort. Vier der fünf Szenarien sperren nach 14 Tagen Lernzeit. Die übrigen Limits und die Regeln aus dem CrowdSec Hub zählen erst nur mit. Als Caddy-Distribution trägt Schild sofort deinen ganzen Traffic.
 - Das Dashboard hört nur auf dem Server selbst. Du erreichst es über einen SSH-Tunnel.
 - Der Weg zurück dauert eine Minute. An deiner Anwendung und an Caddys Zertifikaten ändert Schild nichts.
@@ -31,6 +31,7 @@ Quellcode und Releases liegen auf GitHub: [github.com/deutschland-schild/schild]
 | **Paket (apt)** | Debian 12 und 13, Ubuntu 22.04 und 24.04, ohne Docker | das Paket `schild` aus dem Repository `pkg.deutschland-schild.de`: dasselbe Binary, die systemd-Units und die Geodaten. Updates kommen über apt |
 | **Binary mit systemd** | andere Linux-Server ohne Docker | ein Archiv mit dem Binary `schild`, den systemd-Units `schild.service` und `schild-firewall.service`, den Geodaten für die Länderanzeige (`geo/`), einer kurzen `README.txt` und den Lizenztexten (`LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES`) |
 | **Docker Compose** | Entwicklungsrechner und Setups, die schon mit Compose laufen | zwei Dateien aus `gateway/deploy/quickstart/`: `compose.yaml` und `Caddyfile`. Die Fassung für den Wechsel von Caddy liegt in `gateway/deploy/quickstart/caddy/` |
+| **Eigenes Caddy-Binary (`xcaddy`)** | eigene Caddy-Builds mit weiteren Plugins (etwa anderen DNS-Providern) oder gezielte Auswahl einzelner Schild-Module | fertige Profile `caddyplugin/standard` (alle Module) und `caddyplugin/waf` (nur WAF) sowie einzelne Module unter `gateway/feature/<name>/caddymodule` |
 
 Das Image ist mit cosign signiert und bringt eine Stückliste (SBOM) mit. Für die Archive und Pakete hängen die Prüfsummen am Release (`checksums.txt`, SHA-256), mit cosign signiert (`checksums.txt.sigstore.json`). Das apt-Repository ist signiert, apt prüft das bei jedem Abruf. Zu Image, Archiven und Paketen gibt es einen signierten Herkunftsnachweis, den `gh attestation verify` prüft. Wie du Signatur und Nachweis prüfst, steht in den Hinweisen zum [Release](https://github.com/deutschland-schild/schild/releases).
 
@@ -285,6 +286,83 @@ docker compose exec schild schild dashboard setup-code
 Die Kopie entsteht einmal, beim ersten dieser Befehle, und wird danach nicht mehr überschrieben. Lass deshalb zwischen Prüfung und Wechsel keine Tage vergehen: Ein Zertifikat, das Caddy in der Zwischenzeit erneuert, käme bei Schild nicht mehr an. Schild würde es dann selbst erneuern.
 
 Nennt dein Caddyfile andere Container beim Namen, trägst du deren Netz in `compose.yaml` ein. Die Stelle ist dort vorbereitet und auskommentiert.
+
+### Als Modul im eigenen Caddy (`xcaddy`)
+
+Wenn dein Caddy bereits eigene Plugins mitbringt (zum Beispiel einen anderen DNS-Provider als Hetzner) oder du nur ausgewählte Teile von Schild einbauen willst, baust du Schild mit [xcaddy](https://github.com/caddyserver/xcaddy) direkt in dein eigenes `caddy`-Binary ein. Anders als das fertige Binary `schild` registriert `gateway/caddyplugin` absichtlich keinen Hetzner-DNS-Provider (`dns.providers.hetzner`), damit du beliebige `--with github.com/caddy-dns/...`-Plugins ohne Konflikt dazubauen kannst.
+
+**Fertige Profile bauen:**
+
+```bash
+go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+
+# Alle Module (identisch zum fertigen Binary schild):
+xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard
+
+# Minimales WAF-Profil (Core + schild.limits + schild.storage + schild.waf):
+xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/waf
+```
+
+- `caddyplugin/standard` enthält den Kern und alle Schild-Module.
+- `caddyplugin/waf` enthält nur den Kern, `schild.limits`, `schild.storage` und `schild.waf` (OWASP CRS, CrowdSec Hub und eigene Regeln) ohne Dashboard, Cluster oder weitere optionale Module. Du kannst weitere Module per `--with` ergänzen.
+
+**Einzelne Module selbst zusammenstellen:**
+
+Der Kern (`gateway/caddyplugin`) allein startet nicht: Er verlangt immer `feature/hot_path/caddymodule` (`schild.limits`, der Anfragepfad) und `feature/storage/caddymodule` (`schild.storage` für `schild.db`). Nur mit diesen beiden Modulen reicht Caddy Anfragen durch, prüft sie aber noch nicht. Weitere Module nimmst du aus `gateway/feature/<name>/caddymodule` dazu (`caddy list-modules` zeigt, was im fertigen Binary steckt):
+
+```bash
+schild=github.com/deutschland-schild/schild/gateway
+xcaddy build \
+  --with $schild/caddyplugin \
+  --with $schild/feature/storage/caddymodule \
+  --with $schild/feature/hot_path/caddymodule \
+  --with $schild/feature/waf/caddymodule
+```
+
+| Modulpfad (`gateway/feature/…/caddymodule`) | Modul-ID | Aufgabe |
+| --- | --- | --- |
+| `hot_path`, `storage` | `schild.limits`, `schild.storage` | **Pflicht:** Anfragepfad mit harten Grenzen (`http.handlers.schild`) und SQLite-Speicher (`schild.db`) |
+| `waf` | `schild.waf` | WAF-Prüfung (OWASP CRS, CrowdSec Hub, eigene Regeln) |
+| `behaviour`, `blocked_addresses`, `released_clients`, `jobs` | `schild.behaviour`, `schild.blocked_addresses`, … | Verhaltens-Szenarien, Rate-Limits, Wellen-Erkennung und Sperren |
+| `allowlist`, `accesslock`, `humancheck` | `schild.allowlist`, `schild.accesslock`, `schild.humancheck` | Eigene IPs, Zugangsschutz / Wartungsmodus, Browser-Prüfung & Under Attack |
+| `crawlers`, `bots`, `geo` | `schild.crawlers`, `schild.bots`, `schild.geo` | KI-Crawler-Steuerung, Bot-Katalog und Länderzuordnung (GeoIP) |
+| `dashboard`, `settings_introspection` | `schild.dashboard`, `schild.settings_introspection` | Lokales Dashboard und Ansicht „Was gilt wo“ |
+| `monitoring`, `events`, `metrics`, `audit_log` | `schild.monitoring`, `schild.events`, `schild.metrics`, `schild.audit_log` | Traffic-Zahlen, Ereignisse, `/metrics` (Prometheus) und Änderungsprotokoll |
+| `agent_api`, `integration_api`, `export` | `schild.agent_api`, `schild.integration_api`, `schild.export` | Agent-API, Integration-API und Event-/Request-Export (OTLP/HTTP, NATS) |
+| `cluster`, `certificates`, `server_check`, `dynamic_routes` | `schild.cluster`, `schild.certificates`, `schild.server_check`, `schild.dynamic_routes` | Cluster-Betrieb (braucht `--adapter schild`), Zertifikatsprüfungen, Server-Check, dynamische Routen |
+
+Ein Build ohne ein Modul führt dessen Prüfungen nicht aus und warnt davor nicht (ohne `schild.accesslock` greift zum Beispiel eine gespeicherte Zugangssperre nicht). Einstellungen im Caddyfile für ein nicht eingebautes Modul lehnt Schild beim Start ab und nennt das Modul.
+
+**Caddyfile und Betrieb:**
+
+Die Schild-Einstellungen gehören in den globalen Block `schild { … }`, und jeder Site-Block mit Backend bekommt die Direktive `schild` (optional mit eigenem `name` und eigenen `waf`-Modi pro Website):
+
+```caddyfile
+{
+	email you@example.org
+	admin unix//var/lib/schild/caddy-admin.sock|0600
+	schild {
+		node_name web-1
+		data_dir /var/lib/schild
+	}
+}
+
+shop.example.org {
+	schild {
+		name shop
+		waf {
+			crs detect
+		}
+	}
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+- **Eigenes Caddyfile vs. `--adapter schild`:** Startest du normal mit `caddy run --config /etc/caddy/Caddyfile`, zählen alle Sites ohne `name` gemeinsam als `default`, benannte Sites bekommen eigene Zahlen, Regeln und Sperren. Startest du mit `caddy run --config /etc/caddy/Caddyfile --adapter schild`, prüft Schild wie bei `schild run` zusätzlich, dass jedes Backend hinter `schild` liegt, erkennt Websites automatisch, legt Zertifikate ins Datenverzeichnis und setzt den Admin-Socket selbst. Das Datenverzeichnis muss vor dem ersten Start mit `--adapter schild` existieren. Für `schild.cluster` ist `--adapter schild` Pflicht.
+- **Hinter einem Proxy:** Setz in `servers` neben `trusted_proxies` auch `trusted_proxies_strict`, sonst übernimmt Caddy die erste vom Client gesendete Adresse aus dem Header.
+- **Host-Befehle und Reload:** Jedes eingebaute Modul bringt seine Befehle auch ins eigene `caddy`-Binary mit (`caddy allow`, `caddy lock`, `caddy token`, `caddy rules`, `caddy dashboard`, …). Sie sprechen die laufende Instanz über Caddys Admin-API an. Die Admin-API nimmt solche Aufrufe nur über einen Unix-Socket an (`admin unix//pfad/caddy-admin.sock|0600`), nie über den TCP-Standardport `localhost:2019`. Ein `caddy reload` übernimmt geänderte Einstellungen inklusive WAF-Moduswechsel zwischen `detect` und `block` ohne Neustart; ein Wechsel der aktiven Module oder neustartpflichtiger Einstellungen wird abgelehnt.
+
+Ausführliche Details, Tests und ein Beispiel für eigene Go-Module stehen in [gateway/caddyplugin/README.md](../../gateway/caddyplugin/README.md).
 
 ### Was sich mit dem Wechsel ändert
 
