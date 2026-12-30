@@ -604,10 +604,10 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	lim := apptest.InspectorOf(b.Gateway).EvalLimits()
 	lim.QueueWait = time.Minute
 	apptest.InspectorOf(b.Gateway).SetEvalLimits(lim)
-	client := func(host string, kept, h2 bool) func() (string, error) {
+	client := func(host string, kept, h2 bool, timeout time.Duration) func() (string, error) {
 		tr := &http.Transport{DisableKeepAlives: !kept, ForceAttemptHTTP2: h2,
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ServerName: host}} //nolint:gosec // the test's own CA
-		c := &http.Client{Transport: tr, Timeout: 30 * time.Second}
+		c := &http.Client{Transport: tr, Timeout: timeout}
 		return func() (string, error) {
 			req, _ := http.NewRequest("GET", scheme+"://"+b.IngressAddr+"/", nil)
 			req.Host = host
@@ -624,7 +624,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 		}
 	}
 	// The certificate of tls internal comes a moment after the start.
-	first := client("shop.example", false, false)
+	first := client("shop.example", false, false, 30*time.Second)
 	for i := 0; ; i++ {
 		s, err := first()
 		if s == "app ok" {
@@ -636,7 +636,9 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	slowDone := make(chan string, 1)
-	get := client("slow.example", true, scheme == "https")
+	// Held open across all 20 reloads; under -race in CI those reloads can
+	// take longer than 30 s, so the slow client must not time out first.
+	get := client("slow.example", true, scheme == "https", 3*time.Minute)
 	go func() {
 		for i := 0; ; i++ {
 			s, err := get()
@@ -669,7 +671,7 @@ func reloadUnderLoad(t *testing.T, scheme string) {
 	var wg sync.WaitGroup
 	for i := range 6 {
 		h2 := scheme == "https" && i < 2
-		get := client("shop.example", i%2 == 0, h2)
+		get := client("shop.example", i%2 == 0, h2, 30*time.Second)
 		wg.Go(func() {
 			for ctx.Err() == nil {
 				s, err := get()
