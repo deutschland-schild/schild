@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // MVP-11: browser check of the "Server" section against the real backend of a
-// running t1 stack with the agents overlay (after `make smoke PROFILE=t1`, so
+// running t1 stack with the agents overlay (after `mise run //tests/testlab:smoke t1`, so
 // app-vm is enrolled and reporting and app-revoked is revoked). Logs into the
 // client dashboard of schild-api through the gateway, opens the Server views,
 // runs "Jetzt prüfen" end to end (dashboard -> request file -> gw-host-check

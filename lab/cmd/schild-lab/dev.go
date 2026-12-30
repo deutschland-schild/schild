@@ -32,6 +32,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/auth"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 	"github.com/deutschland-schild/schild/contract/transport"
 	"github.com/deutschland-schild/schild/contract/verify"
@@ -136,7 +137,7 @@ func devSend(args []string) error {
 		s := msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(now, 5), ActionSig: *action,
 			RequestSig: msg.RequestSig(msg.RequestShape{Method: "POST", PathTemplate: fmt.Sprintf("/api/items/{n}/%d", i), ParamNames: []string{"id"}, ContentType: "application/json", RuleIDs: []int{942100}}),
 			WAFRules:   []int{942100}, Score: 80, Category: "sqli",
-			Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: "hosting", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
+			Origin: msg.Origin{Country: "NL", ASN: 64500, NetClass: netclass.Hosting, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "python-requests", Major: 2}}
 		payload, err := jsonx.Marshal(&s)
 		if err != nil {
 			return err

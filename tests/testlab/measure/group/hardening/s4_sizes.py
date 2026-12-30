@@ -71,13 +71,13 @@ def size(lab, n, idx0, tag, lose):
     out["block_s"] = {"p50": times[len(times) // 2] if times else None, "p95": p95, "max": times[-1] if times else None, "missed": missed}
     # settings, allowlist, limit
     k = rng.randrange(n)
-    ds[k].call("PATCH", "/settings", {"retention": {"events_days": 40 + n}})
+    ds[k].call("PATCH", "/settings", {"storage": {"keep_events_days": 40 + n}})
     ds[(k + 1) % n].call("POST", "/allowlist", {"ip": "192.0.2.%d" % (100 + n), "label": "size", "level": "no_block"})
-    st, _ = ds[(k + 2) % n].call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "per": "1m", "burst": 60, "mode": "block", "label": "size-limit"})
+    st, _ = ds[(k + 2) % n].call("POST", "/behaviour/rate-limits", {"route": "/rl/**", "limit": 60, "window_s": 60, "burst": 60, "mode": "block", "label": "size-limit"})
     t, snaps = wait_same(ds, 20)
     s0 = snaps[0]
     lab.check(tag + ".state", "a setting, an allowlist entry and a rate limit made on three different nodes are on all %d" % n,
-              t is not None and (s0["retention"] or {}).get("events_days") == 40 + n and "192.0.2.%d" % (100 + n) in s0["allowlist"] and "size-limit" in s0["limits"],
+              t is not None and (s0["storage"] or {}).get("keep_events_days") == 40 + n and "192.0.2.%d" % (100 + n) in s0["allowlist"] and "size-limit" in s0["limits"],
               "same after %s s; %s" % (t and round(t, 2), diff_snaps(names, snaps)))
     metric(lab, "state_converged", t, "s", nodes=n)
     time.sleep(1.5)

@@ -975,7 +975,7 @@ export interface components {
             status: number;
             detail?: string;
             instance?: string;
-            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while monitoring.enabled is false, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
+            /** @description Machine readable reason: unauthenticated, csrf, forbidden, not_found, conflict, invalid, rate_limited, internal, monitoring_off (a monitoring operation while the monitoring is off, 409), too_many_points (an explicit resolution yields more than 1000 points, 400), requests_off (a requests operation while the request ring is off, 409), filter_unavailable (a filtered or combined per-website query that neither the rings nor the request ring can answer, 409), or a contract error code (seclang, evidence, ...). */
             code?: string;
             /** @description Field errors for invalid input (RFC 9457 extension member), so forms can mark the field. */
             errors?: {
@@ -995,6 +995,8 @@ export interface components {
             expires_at?: components["schemas"]["Timestamp"];
             /** @enum {string} */
             via?: "localhost" | "password";
+            /** @description With a session only: the names of the modules of this build, without `schild.`. The operations of a module that is not in it do not exist or change nothing, and what was stored for it has no effect. Absent on an earlier release: nothing is concluded. */
+            modules?: string[];
         };
         SetupRequest: {
             /** @description One-time code from the server log (after a reset: printed by schild dashboard reset-password). Required, also from localhost. */

@@ -16,10 +16,12 @@ import {
   SheetHeader,
   SheetTitle,
   Skeleton,
+  SplitPane,
   Tabs,
   TabsList,
   TabsTrigger,
 } from '@schild/ui'
+import type { FunctionalComponent } from 'vue'
 import { computed, h, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ruleError, useRuleExceptions, useRuleRepository, useRules } from '@/api/rules'
@@ -126,71 +128,77 @@ const emptyText = computed(() => {
   if (id.value === 'local') return { title: 'Noch keine eigenen Regeln', description: `Leg eine Datei mit der Endung .conf in ${repo.value?.local?.dir ?? 'rules.d'} an und lade oben neu. Für einen Fehlalarm brauchst du keine Datei: Leg im Reiter Ausnahmen eine Ausnahme an.` }
   return { title: 'Keine Regeln', description: 'Sobald Regeln geladen sind, stehen sie hier.' }
 })
+/** Tabs and what they show share one panel. Without tabs the content stands on the page itself. */
+const Frame: FunctionalComponent = (_, { slots }) => local.value ? h(SplitPane, null, { tabs: slots.tabs, default: slots.default }) : slots.default?.()
 </script>
 
 <template>
   <div>
     <PageHeader :title="meta.name" :description="meta.lead" />
 
-    <Tabs v-if="local" v-model="tabModel" class="mb-5">
-      <TabsList variant="line" aria-label="Ansicht">
-        <TabsTrigger value="rules" data-testid="tab-rules">
-          {{ LOCAL_RULES }}
-        </TabsTrigger>
-        <TabsTrigger value="exceptions" data-testid="tab-exceptions">
-          Ausnahmen<template v-if="exceptionCount">
-            ({{ formatNumber(exceptionCount) }})
+    <Frame>
+      <template #tabs>
+        <Tabs v-model="tabModel">
+          <TabsList variant="line" aria-label="Ansicht">
+            <TabsTrigger value="rules" data-testid="tab-rules">
+              {{ LOCAL_RULES }}
+            </TabsTrigger>
+            <TabsTrigger value="exceptions" data-testid="tab-exceptions">
+              Ausnahmen<template v-if="exceptionCount">
+                ({{ formatNumber(exceptionCount) }})
+              </template>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </template>
+
+      <template v-if="showExceptions">
+        <RuleExceptions ref="exceptions" class="mb-4" always />
+        <FalsePositiveHints @add="preset => exceptions?.create(preset)" />
+      </template>
+      <template v-else>
+        <Skeleton v-if="repoQ.isPending.value" class="mb-4 h-40 w-full rounded-xl" />
+        <ErrorState v-else-if="repoQ.isError.value && !repo" class="mb-4" title="Der Stand dieser Regeln lässt sich gerade nicht laden" :description="ruleError(repoQ.error.value)" @retry="repoQ.refetch()" />
+        <RepositoryCard v-else-if="repo" :repo="repo" />
+
+        <ErrorState v-if="rulesQ.isError.value && !items.length" title="Die Regeln lassen sich gerade nicht laden" :description="ruleError(rulesQ.error.value)" @retry="rulesQ.refetch()" />
+        <DataTable
+          v-else
+          :columns="columns"
+          :data="items"
+          :label="`Regeln: ${local ? LOCAL_RULES : meta.name}`"
+          :loading="rulesQ.isPending.value"
+          :get-row-id="(r: Rule) => r.id"
+          cursor
+          :has-more="rulesQ.hasNextPage.value"
+          :loading-more="rulesQ.isFetchingNextPage.value"
+          :estimate-row-height="64"
+          :empty-title="emptyText.title"
+          :empty-description="emptyText.description"
+          data-testid="rule-table"
+          @row-click="(r: Rule) => setQuery({ rule: r.id })"
+          @load-more="rulesQ.fetchNextPage()"
+        >
+          <template #toolbar>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="mr-auto font-bold">
+                Regeln
+              </p>
+              <NativeSelect v-model="statusModel" aria-label="Status" data-testid="rule-status-filter">
+                <NativeSelectOption value="">
+                  Jeder Status
+                </NativeSelectOption>
+                <NativeSelectOption v-for="key in RULE_STATUS_ORDER" :key="key" :value="key">
+                  {{ RULE_STATUS[key].label }}
+                </NativeSelectOption>
+              </NativeSelect>
+            </div>
           </template>
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
+        </DataTable>
 
-    <template v-if="showExceptions">
-      <RuleExceptions ref="exceptions" class="mb-4" always />
-      <FalsePositiveHints @add="preset => exceptions?.create(preset)" />
-    </template>
-    <template v-else>
-      <Skeleton v-if="repoQ.isPending.value" class="mb-4 h-40 w-full rounded-xl" />
-      <ErrorState v-else-if="repoQ.isError.value && !repo" class="mb-4" title="Der Stand dieser Regeln lässt sich gerade nicht laden" :description="ruleError(repoQ.error.value)" @retry="repoQ.refetch()" />
-      <RepositoryCard v-else-if="repo" :repo="repo" />
-
-      <ErrorState v-if="rulesQ.isError.value && !items.length" title="Die Regeln lassen sich gerade nicht laden" :description="ruleError(rulesQ.error.value)" @retry="rulesQ.refetch()" />
-      <DataTable
-        v-else
-        :columns="columns"
-        :data="items"
-        :label="`Regeln: ${local ? LOCAL_RULES : meta.name}`"
-        :loading="rulesQ.isPending.value"
-        :get-row-id="(r: Rule) => r.id"
-        cursor
-        :has-more="rulesQ.hasNextPage.value"
-        :loading-more="rulesQ.isFetchingNextPage.value"
-        :estimate-row-height="64"
-        :empty-title="emptyText.title"
-        :empty-description="emptyText.description"
-        data-testid="rule-table"
-        @row-click="(r: Rule) => setQuery({ rule: r.id })"
-        @load-more="rulesQ.fetchNextPage()"
-      >
-        <template #toolbar>
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="mr-auto font-bold">
-              Regeln
-            </p>
-            <NativeSelect v-model="statusModel" aria-label="Status" data-testid="rule-status-filter">
-              <NativeSelectOption value="">
-                Jeder Status
-              </NativeSelectOption>
-              <NativeSelectOption v-for="key in RULE_STATUS_ORDER" :key="key" :value="key">
-                {{ RULE_STATUS[key].label }}
-              </NativeSelectOption>
-            </NativeSelect>
-          </div>
-        </template>
-      </DataTable>
-
-      <RuleExceptions v-if="!local" class="mt-4" :repository="id === 'local' ? undefined : id" />
-    </template>
+        <RuleExceptions v-if="!local" class="mt-4" :repository="id === 'local' ? undefined : id" />
+      </template>
+    </Frame>
 
     <Sheet v-model:open="detailOpen">
       <SheetContent class="w-full gap-0 overflow-y-auto sm:max-w-2xl xl:max-w-3xl" data-testid="rule-sheet">

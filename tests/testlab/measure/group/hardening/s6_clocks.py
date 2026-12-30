@@ -77,13 +77,13 @@ def run(lab):
     lab.check("k.plus30", "a block set on k3 (clock ahead) and lifted on k1 two seconds later stays lifted everywhere", st_u == 200 and all(v == 200 for v in still.values()),
               "unblock %s; passes after %s s; 3 s later %s" % (st_u, lifted, still))
     # the same setting: k3 first, k1 later in real time
-    d3.call("PATCH", "/settings", {"retention": {"raw_ip_days": 5}})
+    d3.call("PATCH", "/settings", {"storage": {"keep_raw_ips_days": 5}})
     time.sleep(2.0)
-    st1, _ = d1.call("PATCH", "/settings", {"retention": {"raw_ip_days": 6}})
+    st1, _ = d1.call("PATCH", "/settings", {"storage": {"keep_raw_ips_days": 6}})
     time.sleep(3.0)
-    vals = [(d.call("GET", "/settings")[1].get("retention") or {}).get("raw_ip_days") for d in ds]
+    vals = [(d.call("GET", "/settings")[1].get("storage") or {}).get("keep_raw_ips_days") for d in ds]
     lab.check("k.plus30", "the same setting changed on k3 (clock 30 s ahead) and 2 s later on k1: the later change in real time stands", vals == [6, 6, 6],
-              "PATCH on k1 answered %s; raw_ip_days on k1, k2, k3 three seconds later: %s (5 was set on k3 first, 6 on k1 after it)" % (st1, vals))
+              "PATCH on k1 answered %s; keep_raw_ips_days on k1, k2, k3 three seconds later: %s (5 was set on k3 first, 6 on k1 after it)" % (st1, vals))
     out["plus30_setting"] = vals
     rc, txt = n1.cli("cluster", "status")
     lab.check("k.plus30", "`schild cluster status` reports a skew over 5 s (spec, merge)", bool(re.search(r"(?i)skew|clock|uhr", txt.split("Since the start")[0])),

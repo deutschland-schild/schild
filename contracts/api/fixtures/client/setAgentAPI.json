@@ -1,7 +1,7 @@
 {
   "enabled": false,
   "config_enabled": true,
-  "state_source": "dashboard",
+  "source": "dashboard",
   "listen": "localhost:8789",
   "listening": false,
   "active_tokens": 2,

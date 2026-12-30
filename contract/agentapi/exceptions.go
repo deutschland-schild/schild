@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/deutschland-schild/schild/contract"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
@@ -97,16 +98,6 @@ func ValidRuleList(ids []string) bool {
 	return true
 }
 
-// Who set an exception (D84): an agent with its token, or the operator in the
-// dashboard, where token_id and token_label are empty.
-const (
-	SetByAgent     = "agent"
-	SetByDashboard = "dashboard"
-	// SetByIntegration: set through the integration API (MVP-35). TokenID
-	// is the id of the portal key, TokenLabel its label.
-	SetByIntegration = "integration"
-)
-
 // ExceptionKey is the id of a rule exception (D115), the key of what it
 // holds for: SHA-256, in
 // lower-case hex, over what the exception holds for: the website, the path,
@@ -139,18 +130,18 @@ func ValidExceptionKey(s string) bool { return exceptionKeyRe.MatchString(s) }
 // rules for the same value at the same moment both keep theirs.
 type ExceptionGrant struct {
 	// Key is the id of the exception the grant belongs to (ExceptionKey).
-	Key        string   `json:"exception"`
-	Rule       string   `json:"rule"`
-	Website    string   `json:"website"`
-	Hosts      []string `json:"hosts"`
-	Path       string   `json:"path"`
-	Target     string   `json:"target"`
-	Repository string   `json:"repository"`
-	Reason     string   `json:"reason"`
-	SetBy      string   `json:"set_by"` // agent | dashboard | integration
-	TokenID    string   `json:"token_id"`
-	TokenLabel string   `json:"token_label"`
-	Created    string   `json:"created"`
+	Key        string      `json:"exception"`
+	Rule       string      `json:"rule"`
+	Website    string      `json:"website"`
+	Hosts      []string    `json:"hosts"`
+	Path       string      `json:"path"`
+	Target     string      `json:"target"`
+	Repository string      `json:"repository"`
+	Reason     string      `json:"reason"`
+	SetBy      author.Kind `json:"set_by"` // agent | dashboard | integration
+	TokenID    string      `json:"token_id"`
+	TokenLabel string      `json:"token_label"`
+	Created    string      `json:"created"`
 }
 
 var grantCreatedRe = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
@@ -163,7 +154,7 @@ func ValidGrant(g ExceptionGrant) bool {
 	if !ValidException(req) || len(g.Hosts) == 0 || !grantCreatedRe.MatchString(g.Created) {
 		return false
 	}
-	if g.SetBy != SetByAgent && g.SetBy != SetByDashboard && g.SetBy != SetByIntegration {
+	if g.SetBy != author.Agent && g.SetBy != author.Dashboard && g.SetBy != author.Integration {
 		return false
 	}
 	return g.Key == ExceptionKey(g.Website, g.Path, g.Target, g.Repository)
@@ -191,18 +182,18 @@ type RuleException struct {
 	// RuleNumber is the SecRule id of the rule the answering gateway generated
 	// for it. Each gateway numbers on its own: the number differs between
 	// the gateways of a group and says nothing on another one.
-	RuleNumber int      `json:"rule_number"`
-	Website    string   `json:"website"`
-	Hosts      []string `json:"hosts"`
-	Path       string   `json:"path"`
-	Target     string   `json:"target"`
-	Repository string   `json:"repository"`
-	Rules      []string `json:"rules"`
-	Reason     string   `json:"reason"`
-	SetBy      string   `json:"set_by"` // agent | dashboard | integration
-	TokenID    string   `json:"token_id"`
-	TokenLabel string   `json:"token_label"`
-	Created    string   `json:"created"`
+	RuleNumber int         `json:"rule_number"`
+	Website    string      `json:"website"`
+	Hosts      []string    `json:"hosts"`
+	Path       string      `json:"path"`
+	Target     string      `json:"target"`
+	Repository string      `json:"repository"`
+	Rules      []string    `json:"rules"`
+	Reason     string      `json:"reason"`
+	SetBy      author.Kind `json:"set_by"` // agent | dashboard | integration
+	TokenID    string      `json:"token_id"`
+	TokenLabel string      `json:"token_label"`
+	Created    string      `json:"created"`
 	// Grants names for every rule who took it off, why and when, the
 	// oldest first. Reason, SetBy, TokenID, TokenLabel and Created above
 	// are those of the first.
@@ -211,12 +202,12 @@ type RuleException struct {
 
 // RuleGrant is one rule of a RuleException with its author.
 type RuleGrant struct {
-	Rule       string `json:"rule"`
-	Reason     string `json:"reason"`
-	SetBy      string `json:"set_by"`
-	TokenID    string `json:"token_id"`
-	TokenLabel string `json:"token_label"`
-	Created    string `json:"created"`
+	Rule       string      `json:"rule"`
+	Reason     string      `json:"reason"`
+	SetBy      author.Kind `json:"set_by"`
+	TokenID    string      `json:"token_id"`
+	TokenLabel string      `json:"token_label"`
+	Created    string      `json:"created"`
 }
 
 // ExceptionsOf reads grants as exceptions, one per key, the oldest first

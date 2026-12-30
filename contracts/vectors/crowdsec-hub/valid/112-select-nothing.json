@@ -4,15 +4,15 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"image\":{\"present\":false,\"valid\":false},\"now\":\"2026-10-26T12:00:00Z\",\"op\":\"select\",\"state\":\"block\",\"stored\":{\"present\":true,\"valid\":false}}",
+  "input_raw": "{\"image\":{\"present\":false,\"valid\":false},\"mode\":\"block\",\"now\":\"2026-10-26T12:00:00Z\",\"op\":\"select\",\"stored\":{\"present\":true,\"valid\":false}}",
   "input_decoded": {
     "image": {
       "present": false,
       "valid": false
     },
+    "mode": "block",
     "now": "2026-10-26T12:00:00Z",
     "op": "select",
-    "state": "block",
     "stored": {
       "present": true,
       "valid": false

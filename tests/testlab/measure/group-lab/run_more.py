@@ -177,7 +177,7 @@ def s9(lab):
           "block_to_lift_before": d1.block(lifted_before)[0], "block_to_lift_during": d1.block(lift_during)[0],
           "block_erased_before": d1.block(e_before)[0], "block_erased_during": d2.block(e_during)[0],
           "allow_n3": d3.allow(al1)[0],
-          "setting_n2": d2.call("PATCH", "/settings", {"retention": {"events_days": 41}})[0]}
+          "setting_n2": d2.call("PATCH", "/settings", {"storage": {"keep_events_days": 41}})[0]}
     time.sleep(2)
     st["lift_before_on_n2"] = d2.unblock(incident_of(d2, lifted_before))[0]
     held_before = {"e_before": [x.call("GET", "/privacy/search?ip=" + e_before)[1].get("events") for x in d],
@@ -186,12 +186,12 @@ def s9(lab):
     st["erase_before_on_n1"] = st_er
     time.sleep(2)
     edge_drops_before = wait_until(lambda: not tcp_open(lb.ip, 443, bind=b1), 8, 0.1)
-    pre = {"blocks": {x.node.name: x.blocks() for x in d}, "events_days": [((x.call("GET", "/settings")[1] or {}).get("retention") or {}).get("events_days") for x in d]}
+    pre = {"blocks": {x.node.name: x.blocks() for x in d}, "keep_events_days": [((x.call("GET", "/settings")[1] or {}).get("storage") or {}).get("keep_events_days") for x in d]}
     R.check(S, "9.02", "before the change: blocks on three nodes, a lift, an allowlist entry, a setting, an erased address, a login, an edge that drops a blocked address",
             all(v in (200, 201) for v in st.values()) and rc_join == 0 and edge_drops_before is not None
             and all(set([b1, b2, b3, lift_during, e_during]) <= set(b or []) and lifted_before not in (b or []) and e_before not in (b or []) for b in pre["blocks"].values()),
             {"statuses": st, "edge_join_exit": rc_join, "edge_drops_a_blocked_address": edge_drops_before is not None, "blocks_per_node": {k: len(v or []) for k, v in pre["blocks"].items()},
-             "events_days": pre["events_days"], "events_held_of_the_two_addresses_before_erasing": held_before,
+             "keep_events_days": pre["keep_events_days"], "events_held_of_the_two_addresses_before_erasing": held_before,
              "erasure_nodes": (js_er or {}).get("nodes") if isinstance(js_er, dict) else None})
     orders0, issued0 = tls.placed(), tls.issued()
 
@@ -229,7 +229,7 @@ def s9(lab):
             st_e2, js_e2 = d3.erase(e_during)
             during["erase_on_n3_old_group"] = st_e2
             during["allow_on_n2_old_group"] = d2.allow(al2)[0]
-            during["setting_on_n3_old_group"] = d3.call("PATCH", "/settings", {"retention": {"events_days": 42}})[0]
+            during["setting_on_n3_old_group"] = d3.call("PATCH", "/settings", {"storage": {"keep_events_days": 42}})[0]
             # and one on the new side
             during["block_on_n1_new_group"] = x1.block(b_new_side)[0]
             time.sleep(2)
@@ -263,9 +263,9 @@ def s9(lab):
             {"answers": served, "still_listed_on": {a: [k for k, b in blocks.items() if a in b] for a in served}},
             "guide: 'Eine Freigabe schlägt die ältere Sperre'")
     als = [x.allowlist() or [] for x in d]
-    days = [((x.call("GET", "/settings")[1] or {}).get("retention") or {}).get("events_days") for x in d]
+    days = [((x.call("GET", "/settings")[1] or {}).get("storage") or {}).get("keep_events_days") for x in d]
     R.check(S, "9.07", "settings and own addresses survive: both allowlist entries on every node, and the setting changed last (on the old side during the change) on every node",
-            all(al1 in a and al2 in a for a in als) and days == [42, 42, 42], {"allowlist_entries_per_node": [len(a) for a in als], "events_days": days,
+            all(al1 in a and al2 in a for a in als) and days == [42, 42, 42], {"allowlist_entries_per_node": [len(a) for a in als], "keep_events_days": days,
                                                                                  "first_entry_on": sum(1 for a in als if al1 in a), "second_entry_on": sum(1 for a in als if al2 in a)})
     sess = [x.session()[1].get("authenticated") is True for x in d]
     fresh = Dash(n3)
@@ -328,7 +328,7 @@ def s10(lab):
     hosts = {n.name: n.hostname() for n in nodes}
     ids = {n.name: d1.member(n.ip).get("id") for n in nodes}
     names = {x.node.name: sorted(m.get("name") for m in x.group().get("members", [])) for x in d}
-    R.check(S, "10.01", "GET /group on every node names the three gateways by their host names (name_from_host, one node_name in the one file)",
+    R.check(S, "10.01", "GET /group on every node names the three gateways by their host names (no node_name in the one file)",
             all(v == sorted(hosts.values()) for v in names.values()) and len(set(hosts.values())) == 3, {"host_names": hosts, "names_per_node": names})
     time.sleep(22)                       # a quiet stretch, so the window of the counters starts on empty buckets
 

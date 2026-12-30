@@ -25,9 +25,14 @@ Small and medium operators frequently deploy **two** gateways behind a cloud loa
 
 - **Positive:** Trivial 2-node HA setup with a single shared secret file; survives network partitions and single-node failures without losing availability.
 - **Trade-offs:** Eventually consistent (~1 s propagation for blocks and counters); clock skew >60 s causes record deferral and self-eviction safeguards, so nodes must run NTP.
-- **Enforcement:** `cluster-record` golden vectors (Go + Python), `contract/cluster`, and multi-node convergence/partition tests in `gateway/internal/app` (`cluster_*_test.go`).
+- **Enforcement:** `cluster-record` golden vectors (Go + Python), `contract/cluster`, and multi-node convergence/partition tests in `gateway/internal/core` (`cluster_*_test.go`).
 
 ## Alternatives Considered
 
 - **External Valkey / Redis control store:** Rejected because operators would have to deploy, secure, back up, and make highly available a second stateful system just to run two gateways.
 - **Embedded Raft consensus:** Rejected because Raft requires at least 3 nodes for fault tolerance and stalls writes during single-node maintenance in a 2-node setup.
+
+## Notes
+
+- **2026-12-26:** The gateways of a group may have different modules, during an update and otherwise ([RFC-0153](../rfcs/0153-schild-core-caddy-module.md), section 3). A gateway shares what the modules of its own build share, keeps the records of everything else unread and hands them on. So unknown *things* in the classes `settings`, `access` and `logins` are now kept too, not only unknown classes and versions. A module that comes back takes the group's state from these records before it shares anything. The decision above stands: no store, no quorum, and no gateway refuses to start or to talk because of the modules of another one.
+- **2026-12-26:** Deleted accounts and agent tokens stay deleted. "The later change wins" brought an account back when a gateway that was cut off changed it after another one had deleted it. Now a row that was created before its deletion stays deleted. The winner of two records is still the one with the later clock, on every gateway; a gateway that finds the wrong one winning writes the other again (`contracts/cluster.md` section 3). A changed rule for the winner was rejected: gateways of two releases would hold different records during an update, and never settle. So was a new field in the records, because earlier releases refuse data with a field they do not know. The two times the rule needs were in the records already. The rule names `users` and `agent_tokens` in the contract, not in the declaration of a shared table: a gateway without the module `dashboard` has to apply it too, and it knows only the records.

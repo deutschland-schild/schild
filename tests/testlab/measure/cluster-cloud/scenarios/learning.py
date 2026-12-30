@@ -4,8 +4,8 @@
     learning.py status    `learning_until` of every gateway (GET /behaviour/settings) and the members it sees
     learning.py end       sets the stored first start of every gateway back by 15 days
 
-Scenarios block only 14 days after the first start of a gateway (`behaviour.distributed.learning_days`, at least
-14). The released binary has no switch that ends the period earlier. The first start is the value of the key
+Scenarios block only 14 days after the first start of a gateway (`behaviour.distributed.learning`, at least
+14 days). The released binary has no switch that ends the period earlier. The first start is the value of the key
 `installed_at_v1` in the table `kv` of /var/lib/schild/schild.db (SQLite), a time as RFC 3339 text, kept per
 gateway and never shared with the cluster. `end` stops schild on every gateway, writes that one value as the user
 of the service, and starts schild again. No clock of a server is moved: the cluster takes a gateway with a wrong

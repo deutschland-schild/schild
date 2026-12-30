@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="No secrets in the tree"
+#MISE tools={gitleaks="8.30.1"}
+set -euo pipefail
+
+# Only what git tracks: a checkout also holds build output, private notes and other worktrees.
+tree=$(mktemp -d)
+trap 'rm -rf "$tree"' EXIT
+git checkout-index --all --prefix="$tree/"
+(cd "$tree" && gitleaks dir . --no-banner --redact)
+scripts/key-guard.sh --tracked

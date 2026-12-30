@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/crowdsec-set.schema.json",
   "title": "CrowdSec Hub rule set (v0.5, D39)",
-  "description": "A set of the CrowdSec Hub source as the gateway keeps it: the image snapshot (make crowdsec-snapshot) and the stored last good set (schild.db key crowdsec_hub_set_v1) have this one format. It holds the selected hub items as they came, not the converted SecLang: every load converts them again, so a new contract version applies to old sets, and skipped rules stay listed with their current reason. Licence: MIT, the NOTICE ships with it (crowdsec-hub.md section 7).",
+  "description": "A set of the CrowdSec Hub source as the gateway keeps it: the image snapshot (mise run //gateway:snapshot:crowdsec) and the stored last good set (schild.db key crowdsec_hub_set_v1) have this one format. It holds the selected hub items as they came, not the converted SecLang: every load converts them again, so a new contract version applies to old sets, and skipped rules stay listed with their current reason. Licence: MIT, the NOTICE ships with it (crowdsec-hub.md section 7).",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "index_sha256", "fetched_at", "not_selected", "rules"],
@@ -11,7 +11,7 @@
     "schema": { "const": "schild.crowdsec_set/0.1" },
     "index_sha256": { "description": "SHA-256 of the downloaded .index.json: the identity of the set.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "hub_commit": { "description": "The git commit, when known: a pin, or the image snapshot. The index of the master branch names none.", "type": "string", "pattern": "^[0-9a-f]{40}$" },
-    "hub_commit_at": { "description": "Commit time of hub_commit, when known. make crowdsec-snapshot always sets it. Set.Time compares sets with it: this, else fetched_at for a set of the master branch, else no date.", "$ref": "common.schema.json#/$defs/timestamp" },
+    "hub_commit_at": { "description": "Commit time of hub_commit, when known. mise run //gateway:snapshot:crowdsec always sets it. Set.Time compares sets with it: this, else fetched_at for a set of the master branch, else no date.", "$ref": "common.schema.json#/$defs/timestamp" },
     "fetched_at": { "$ref": "common.schema.json#/$defs/timestamp" },
     "not_selected": { "description": "Items of the index outside the virtual patching collection.", "type": "integer", "minimum": 0 },
     "rules": {

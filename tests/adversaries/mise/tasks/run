@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Attack scenarios against the real code, result in tests/results/"
+#USAGE arg "[scenario]" default="all" help="T06, T07, T08, T10, T11, T24, K6 or all"
+#USAGE flag "--seed <seed>" default="42" help="The same seed gives the same run"
+#USAGE flag "--profile <profile>" default="t0" help="Profile named in the result" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+set -euo pipefail
+
+go run ./cmd/adversary -scenario "$usage_scenario" -profile "$usage_profile" -seed "$usage_seed" -out ../results

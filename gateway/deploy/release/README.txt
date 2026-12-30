@@ -45,9 +45,9 @@ using your certificates. The OWASP CRS blocks known attacks from the start,
 and schild is your web server from then on: while schild is down, your sites
 are down.
 
-  sudo /usr/local/bin/schild init -caddyfile /etc/caddy/Caddyfile
+  sudo /usr/local/bin/schild init --caddyfile /etc/caddy/Caddyfile
 
-init writes /etc/schild/schild.yaml and prints what is left to do. It never
+init writes /etc/schild/Caddyfile, which imports yours, and prints what is left to do. It never
 changes your Caddyfile:
 
   1. Add the lines it lists to the Caddyfile: the snippet
@@ -97,7 +97,7 @@ Step 3 checks it and names the commands:
 B. You run nginx, Apache or a load balancer: schild behind it
 -------------------------------------------------------------
 
-  sudo /usr/local/bin/schild init -upstream http://127.0.0.1:3000
+  sudo /usr/local/bin/schild init --upstream http://127.0.0.1:3000
   sudo systemctl enable --now schild
 
 schild listens on port 8080 and passes requests on to the upstream. Nothing
@@ -108,7 +108,7 @@ sudo systemctl disable --now schild.
 Dashboard
 ---------
 
-The user "schild" must be able to read /etc/schild/schild.yaml. The
+The user "schild" must be able to read /etc/schild/Caddyfile. The
 dashboard listens on 127.0.0.1:8788 only; from your own machine reach it
 through a tunnel:
 
@@ -134,8 +134,8 @@ and runs the first check:
 
   sudo /usr/local/bin/schild check install
 
-"schild init" has put host_check into schild.yaml already. Restart schild
-afterwards (sudo systemctl restart schild). To remove the units again:
+Restart schild afterwards (sudo systemctl restart schild). To remove the
+units again:
 sudo /usr/local/bin/schild check uninstall.
 
 Check and stop
@@ -143,6 +143,7 @@ Check and stop
 
   schild version
   systemctl status schild
+  sudo systemctl reload schild     (applies a changed Caddyfile)
   sudo systemctl disable --now schild
 
 Verify the download

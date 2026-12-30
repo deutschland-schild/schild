@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="All programs into bin/"
+#MISE depends=['//contract:build', '//gateway:build {% if usage.release %}--release{% endif %}', '//lab:build {% if usage.release %}--release{% endif %}', '//relay:build {% if usage.release %}--release{% endif %}', '//tests/testlab:build', '//tests/adversaries:build']
+#USAGE flag "--release" help="Release build of schild, schild-agent, schild-lab and schild-relay: test keys are refused"
+set -euo pipefail
+
+ls bin

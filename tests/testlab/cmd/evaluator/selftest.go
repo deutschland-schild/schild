@@ -10,7 +10,7 @@ import (
 )
 
 // emitSynthetic evaluates a clean synthetic run and writes results/<spec>.json.
-// It lets `make eval SPEC=MVP-05` produce a valid, reproducible artifact
+// It lets `mise run //tests/testlab:eval MVP-05` produce a valid, reproducible artifact
 // without a live stack; a real run passes -events/-ground-truth instead.
 func emitSynthetic(spec, outDir, profile string, seed uint64) int {
 	rep := eval.BuildSynthetic(int64(seed), 60, eval.FaultNone).Report()

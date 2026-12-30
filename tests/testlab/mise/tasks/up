@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Build the images and start the test lab"
+#MISE depends=['//gateway:image:build --agent', '//lab:image:build', '//relay:image:build', ':image:build']
+#USAGE arg "[profile]" default="t0" help="t0: one site. t1: two sites and the agents" {
+#USAGE   choices "t0" "t1"
+#USAGE }
+set -euo pipefail
+
+scripts/up.sh "$usage_profile"

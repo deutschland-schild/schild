@@ -1,6 +1,6 @@
 {
   "contract": "body-limits",
-  "description": "D44: the gateway at max_waiting_bytes: 503 body_busy for a client within its share.",
+  "description": "D44: the gateway at max_waiting_size: 503 body_busy for a client within its share.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

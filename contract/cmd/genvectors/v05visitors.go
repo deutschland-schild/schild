@@ -67,10 +67,10 @@ func genWebsiteDeriveOwnHosts(g *gen) {
 	in := map[string]any{"mode": "ingress", "blocks": []any{
 		blk(true, true, "shop.example.org", "www.shop.example.org"),
 		blk(true, true, "*.kunden.example.org"),
-		blk(false, true, "legacy.example.org"),
+		off("legacy.example.org"),
 		blk(true, true, "verein.example"),
 		blk(true, true, ":8080"),
-	}, "unprotected_sites": []string{"legacy.example.org"}}
+	}}
 	in["own_hosts"] = []string{"verein.example", "WWW.Shop.Example.ORG.", "shop.example.org:8443", "a.kunden.example.org", "kunden.example.org",
 		"legacy.example.org", "example.org", "blog.verein.example", "", "*.kunden.example.org", "bad host"}
 	ok("own-hosts-ingress", "D36 amendment: a Referer host of any website of the gateway is _intern - exact hosts (case, trailing dot and port ignored), wildcard hosts (one label), unprotected websites too; the parent domain, other subdomains, the host-less catch-all, an empty, wildcard or malformed host are not own.",

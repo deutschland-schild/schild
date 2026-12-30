@@ -4,14 +4,14 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"default\":[],\"gateway_file\":[\"941100\"],\"op\":\"value\",\"path\":\"rules.crs.disabled_rules\",\"website_file\":[\"920350\",\"942100\"],\"website_runtime\":[\"942100\"]}",
+  "input_raw": "{\"default\":[],\"gateway_file\":[\"941100\"],\"op\":\"value\",\"path\":\"waf.crs.disabled_rules\",\"website_file\":[\"920350\",\"942100\"],\"website_runtime\":[\"942100\"]}",
   "input_decoded": {
     "default": [],
     "gateway_file": [
       "941100"
     ],
     "op": "value",
-    "path": "rules.crs.disabled_rules",
+    "path": "waf.crs.disabled_rules",
     "website_file": [
       "920350",
       "942100"

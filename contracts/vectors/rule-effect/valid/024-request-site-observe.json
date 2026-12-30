@@ -4,14 +4,14 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"mode\":\"autoblock\",\"now\":1000000,\"op\":\"request\",\"origin\":\"release\",\"site_mode\":\"observe\",\"state\":\"block\"}",
+  "input_raw": "{\"enforcement_mode\":\"block\",\"mode\":\"autoblock\",\"now\":1000000,\"op\":\"request\",\"origin\":\"release\",\"site_mode\":\"observe\"}",
   "input_decoded": {
+    "enforcement_mode": "block",
     "mode": "autoblock",
     "now": 1000000,
     "op": "request",
     "origin": "release",
-    "site_mode": "observe",
-    "state": "block"
+    "site_mode": "observe"
   },
   "expect": {
     "valid": true,

@@ -1,6 +1,6 @@
 {
   "contract": "body-limits",
-  "description": "D41: a low request_body_limit_bytes stays the limit: min of both.",
+  "description": "D41: a low request_body_limit stays the limit: min of both.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

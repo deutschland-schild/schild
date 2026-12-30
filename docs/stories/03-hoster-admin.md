@@ -1,7 +1,7 @@
 ---
 short: Hoster-Admin
 group: Personas
-description: "Katrin, Admin bei einem kleinen Hoster mit vielen Servern und Plesk, will Schild per schild.yaml ausrollen und für ihre Kund:innen bürgen."
+description: "Katrin, Admin bei einem kleinen Hoster mit vielen Servern und Plesk, will Schild per Caddyfile ausrollen und für ihre Kund:innen bürgen."
 role: "Katrin, Admin bei einem kleinen Hoster · betreibt ein Schild Lab"
 quote: "Ich wünsche mir weniger gehackte Kundenseiten. Jede davon landet bei mir als Abuse-Ticket und kostet Stunden."
 ---
@@ -24,7 +24,7 @@ Als Hoster-Admin möchte ich Schild über Paketquellen und eine zentrale Vorlage
 
 - **Gegeben** Debian-, Ubuntu- und AlmaLinux-Server. **Wenn** Katrin die Paketquelle mit Ansible einträgt. **Dann** prüfen `apt` und `dnf` die Paketsignatur mit dem veröffentlichten Schlüssel.
 - **Gegeben** ein Server mit CentOS 7. **Wenn** Katrin Schild installiert. **Dann** läuft das statische Binary ohne zusätzliche Bibliotheken.
-- **Gegeben** eine `schild.yaml`-Vorlage mit Platz für Ergänzungen pro Server. **Wenn** Ansible sie verteilt. **Dann** prüft `schild validate` jede Datei vor dem Neuladen und bricht bei Fehlern ab, ohne die laufende Konfiguration zu ändern.
+- **Gegeben** eine Caddyfile-Vorlage mit Platz für Ergänzungen pro Server. **Wenn** Ansible sie verteilt. **Dann** prüft `schild validate` jede Datei vor dem Neuladen und bricht bei Fehlern ab, ohne die laufende Konfiguration zu ändern.
 - **Gegeben** die Pakete sind installiert. **Wenn** der Dienst angelegt wird. **Dann** startet er im Modus `observe`, nicht im Sperrmodus.
 
 Bezug: [Technik kompakt](../concept/13-technik-kompakt.md)

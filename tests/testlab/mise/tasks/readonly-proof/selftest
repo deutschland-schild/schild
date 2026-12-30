@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="That proof finds a check that writes"
+#MISE depends=[':image:build']
+set -euo pipefail
+
+scripts/readonly-proof-selftest.sh

@@ -16,8 +16,8 @@ for v in good bad; do cat > "$fakes/$v/schild" <<'FAKE'
 #!/bin/sh
 # TEST ONLY fake `schild` for the read-only proof self-test.
 case "$1" in
-  help) echo "schild check ..." ;;
   check)
+    if [ "$2" = --help ]; then echo "--dir: report directory"; exit 0; fi
     dir=$3; id=$(sed 's/.*"report_id":"\([^"]*\)".*/\1/' /opt/schild/report.json)
     umask 027; cp /opt/schild/report.json "$dir/20261027T000000Z-$id.json"
     if [ -f /opt/schild/BAD ]; then apt list --upgradable >/dev/null 2>&1; touch /etc/schild-bad 2>/dev/null; fi; true ;;

@@ -1,14 +1,14 @@
 {
   "id": "crs",
   "name": "OWASP CRS",
-  "state": "detect",
-  "config_state": "block",
-  "state_source": "dashboard",
+  "mode": "detect",
+  "config_mode": "block",
+  "mode_source": "dashboard",
   "differs": true,
   "effect": "detect",
   "origin": "built_in",
   "counts": {
-    "rules": 219,
+    "rules": 162,
     "disabled": 1,
     "settling": 0,
     "skipped": 0
@@ -20,8 +20,10 @@
     "inbound_anomaly_threshold": 5,
     "config_paranoia_level": 1,
     "config_inbound_anomaly_threshold": 5,
+    "fixed": [],
     "livewire_exception": true,
-    "version": "4.20.0"
+    "version": "4.20.0",
+    "rules_per_level": [162, 246, 280, 289]
   },
-  "state_set_at": "2026-11-06T10:00:00Z"
+  "mode_set_at": "2026-11-06T10:00:00Z"
 }

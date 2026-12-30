@@ -61,8 +61,8 @@ const (
 // Protection of a website.
 const (
 	Protected   = "protected"   // every block of it runs schild
-	Partial     = "partial"     // some blocks run schild, others are listed unprotected
-	Unprotected = "unprotected" // listed in ingress.unprotected_sites only: schild sees none of its requests
+	Partial     = "partial"     // some blocks run schild, others say `schild off`
+	Unprotected = "unprotected" // every block of it says `schild off`: schild sees none of its requests
 )
 
 // Block is one Caddyfile site block (ingress mode).
@@ -72,13 +72,18 @@ type Block struct {
 	Schild bool
 	// Proxies: the block reaches a backend (reverse_proxy, php_fastcgi).
 	Proxies bool
+	// Off: the block says `schild off`, so it reaches its backend without
+	// schild on purpose. Never with Schild or Name.
+	Off bool
+	// Name is the name of the website in `schild { name ... }`, "" without
+	// one: then the website has the name of its first host. See CheckName.
+	Name string
 }
 
 // Input of Derive.
 type Input struct {
-	Mode             string
-	Blocks           []Block
-	UnprotectedSites []string
+	Mode   string
+	Blocks []Block
 	// SiteHosts is upstream.site_hosts (proxy mode).
 	SiteHosts []string
 	// MaxTracked overrides the default MaxTracked (32) when > 0.
@@ -95,13 +100,19 @@ type Website struct {
 }
 
 // Set is the result of Derive: the websites in order and the host index
-// Resolve uses.
+// Resolve uses. A host in site blocks of several websites (blocks with a name
+// may share one) is in the index with the earliest of them.
 type Set struct {
 	Mode     string
 	Websites []Website
 	exact    map[string]int
 	wild     []wildHost
 	any      int
+	// ofUnnamed is the website of each host of a block without a name, by the
+	// key of the host. A host is in the blocks of one such website only.
+	ofUnnamed map[string]int
+	// anyHost are the websites with a block without a host, by index.
+	anyHost map[int]bool
 }
 
 type wildHost struct {
@@ -340,46 +351,49 @@ func normaliseName(host string, allowWildcard bool) (Host, error) {
 	return Host{Key: key, kind: kindName}, nil
 }
 
-// listed reports whether host is covered by ingress.unprotected_sites: an
-// exact name or "*.suffix" for one more label (caddymod.HostListed).
-func listed(h string, list []string) bool {
-	for _, e := range list {
-		e = asciiLower(e)
-		if e == h {
-			return true
-		}
-		if suffix, ok := strings.CutPrefix(e, "*"); ok && strings.HasPrefix(suffix, ".") && strings.HasSuffix(h, suffix) {
-			label := strings.TrimSuffix(h, suffix)
-			if label != "" && !strings.Contains(label, ".") {
-				return true
-			}
+// CheckName checks a name of `schild { name ... }`: labels of lower-case
+// letters, digits and hyphens with dots between them, like a host in lower
+// case. So a name fits wherever a website id does. The ids schild gives itself
+// are refused.
+func CheckName(name string) error {
+	if name == DefaultID {
+		return schemaErr("website name %q: reserved", name)
+	}
+	if len(name) > MaxHostLen {
+		return schemaErr("website name: longer than %d bytes", MaxHostLen)
+	}
+	for _, label := range strings.Split(name, ".") {
+		if !validLDH(label) {
+			return schemaErr("website name %q: use lower-case letters, digits, hyphens and dots", name)
 		}
 	}
-	return false
+	return nil
 }
 
 type group struct {
-	first     int // index of the earliest block
+	id, label string
 	hosts     []Host
+	ofUnnamed []string // keys of the hosts of its blocks without a name
 	protected int
-	listed    int
+	off       int
 }
 
 // Derive returns the websites of a gateway.
 //
-// Ingress: every site block that runs schild, or that proxies and is listed
-// in ingress.unprotected_sites (all of its hosts), counts; a block that
-// proxies without schild and is not listed is a config error (the MVP-19
-// validator refuses it); other blocks (redirects, static files, probes)
-// are no websites. Counting blocks that share a normalised host (scheme,
-// port and path ignored) are one website. The id is derived from the first
-// host of the earliest block. Websites are in the order of their earliest
-// block; the first MaxTracked websites that schild sees are tracked.
+// Ingress: every site block that runs schild, or that says `schild off` and
+// proxies, counts; a block that proxies and does neither is a config error, and
+// so is one that does both; other blocks (redirects, static files, probes) are
+// no websites. A website is its name: that of its blocks, or for blocks without
+// one the id derived from the first host of the earliest of them. Counting
+// blocks without a name that share a normalised host (scheme, port and path
+// ignored) are one website; a block with a name belongs to that name only,
+// whatever its hosts are. Websites are in the order of their earliest block;
+// the first MaxTracked websites that schild sees are tracked.
 //
 // Proxy: one website; with upstream.site_hosts its id is derived from the
 // first of them, else DefaultID.
 func Derive(in Input) (*Set, error) {
-	s := &Set{Mode: in.Mode, exact: map[string]int{}, any: -1}
+	s := &Set{Mode: in.Mode, exact: map[string]int{}, any: -1, ofUnnamed: map[string]int{}, anyHost: map[int]bool{}}
 	switch in.Mode {
 	case ModeProxy:
 		w := Website{ID: DefaultID, Label: DefaultID, Hosts: []string{}, Protection: Protected, Tracked: true}
@@ -396,9 +410,11 @@ func Derive(in Input) (*Set, error) {
 				seen[h.Key] = true
 				w.Hosts = append(w.Hosts, h.Key)
 				s.index(h.Key, 0)
+				s.ofUnnamed[h.Key] = 0
 			}
 		}
 		s.Websites = []Website{w}
+		s.anyHost[0] = true
 		return s, nil
 	case ModeIngress:
 	default:
@@ -416,7 +432,8 @@ func Derive(in Input) (*Set, error) {
 			parsed[i] = append(parsed[i], h)
 		}
 	}
-	// Counting blocks; blocks that share a host are joined (union-find).
+	// Counting blocks; blocks without a name that share a host are joined
+	// (union-find).
 	counting := make([]bool, len(in.Blocks))
 	parent := make([]int, len(in.Blocks))
 	for i := range parent {
@@ -431,21 +448,25 @@ func Derive(in Input) (*Set, error) {
 	}
 	owner := map[string]int{}
 	for i, b := range in.Blocks {
-		isListed := true
-		for _, h := range parsed[i] {
-			if h.kind == kindAny || !listed(h.Key, in.UnprotectedSites) {
-				isListed = false
+		if b.Name != "" {
+			if err := CheckName(b.Name); err != nil {
+				return nil, err
 			}
 		}
 		switch {
+		case b.Off && (b.Schild || b.Name != ""):
+			return nil, configErr("block %d has schild and schild off", i+1)
 		case b.Schild:
-		case b.Proxies && isListed:
+		case b.Proxies && b.Off:
 		case b.Proxies:
-			return nil, configErr("block %d reaches a backend without schild and is not in ingress.unprotected_sites", i+1)
+			return nil, configErr("block %d reaches a backend and has neither schild nor schild off", i+1)
 		default:
 			continue // no website: redirects, static files, probe blocks
 		}
 		counting[i] = true
+		if b.Name != "" {
+			continue
+		}
 		for _, h := range parsed[i] {
 			if j, ok := owner[h.Key]; ok {
 				a, b := find(i), find(j)
@@ -458,26 +479,42 @@ func Derive(in Input) (*Set, error) {
 			}
 		}
 	}
-	groups := map[int]*group{}
+	// The id of blocks without a name needs all their hosts.
+	unnamed := map[int][]Host{}
+	for i, b := range in.Blocks {
+		if counting[i] && b.Name == "" {
+			for _, h := range parsed[i] {
+				unnamed[find(i)] = appendHost(unnamed[find(i)], h)
+			}
+		}
+	}
+	groups := map[string]*group{}
 	var order []*group
-	for i := range in.Blocks {
+	for i, b := range in.Blocks {
 		if !counting[i] {
 			continue
 		}
-		r := find(i)
-		g := groups[r]
+		id, label := b.Name, b.Name
+		if b.Name == "" {
+			first := firstHost(unnamed[find(i)])
+			id, label = first.ID(), first.Label()
+		}
+		g := groups[id]
 		if g == nil {
-			g = &group{first: r}
-			groups[r] = g
+			g = &group{id: id, label: label}
+			groups[id] = g
 			order = append(order, g)
 		}
 		for _, h := range parsed[i] {
 			g.hosts = appendHost(g.hosts, h)
+			if b.Name == "" && h.kind != kindAny {
+				g.ofUnnamed = append(g.ofUnnamed, h.Key)
+			}
 		}
-		if in.Blocks[i].Schild {
+		if b.Schild {
 			g.protected++
 		} else {
-			g.listed++
+			g.off++
 		}
 	}
 	maxTracked := in.MaxTracked
@@ -486,20 +523,11 @@ func Derive(in Input) (*Set, error) {
 	}
 	tracked := 0
 	for _, g := range order {
-		// Named by its first host; host-less addresses name it only when it
-		// has no host at all.
-		name := Host{kind: kindAny}
-		for _, h := range g.hosts {
-			if h.kind != kindAny {
-				name = h
-				break
-			}
-		}
-		w := Website{ID: name.ID(), Label: name.Label(), Hosts: []string{}, Protection: Protected}
+		w := Website{ID: g.id, Label: g.label, Hosts: []string{}, Protection: Protected}
 		switch {
 		case g.protected == 0:
 			w.Protection = Unprotected
-		case g.listed > 0:
+		case g.off > 0:
 			w.Protection = Partial
 		}
 		if w.Protection != Unprotected && tracked < maxTracked {
@@ -509,24 +537,44 @@ func Derive(in Input) (*Set, error) {
 		idx := len(s.Websites)
 		for _, h := range g.hosts {
 			if h.kind == kindAny {
-				s.any = idx
+				s.anyHost[idx] = true
+				if s.any < 0 {
+					s.any = idx
+				}
 				continue
 			}
 			w.Hosts = append(w.Hosts, h.Key)
 			s.index(h.Key, idx)
+		}
+		for _, key := range g.ofUnnamed {
+			s.ofUnnamed[key] = idx
 		}
 		s.Websites = append(s.Websites, w)
 	}
 	return s, nil
 }
 
-// index adds a normalised host of website idx to the lookup tables.
+// firstHost names blocks without a name: an address without a host names them
+// only when they have no host at all.
+func firstHost(hosts []Host) Host {
+	for _, h := range hosts {
+		if h.kind != kindAny {
+			return h
+		}
+	}
+	return Host{kind: kindAny}
+}
+
+// index adds a normalised host of website idx to the lookup tables. A host
+// that an earlier website has stays with that one.
 func (s *Set) index(key string, idx int) {
 	if strings.Contains(key, "*") {
 		s.wild = append(s.wild, wildHost{labels: strings.Split(key, "."), site: idx, stars: strings.Count(key, "*")})
 		return
 	}
-	s.exact[key] = idx
+	if _, taken := s.exact[key]; !taken {
+		s.exact[key] = idx
+	}
 }
 
 // appendHost appends h unless hs has it (order of first appearance in the
@@ -598,10 +646,32 @@ func foldHost(h string) string {
 	return asciiLower(h)
 }
 
+// Website returns a website by its id.
+func (s *Set) Website(id string) (Website, bool) {
+	for _, w := range s.Websites {
+		if w.ID == id {
+			return w, true
+		}
+	}
+	return Website{}, false
+}
+
+// AnyHost reports whether a website serves names it does not list in Hosts: it
+// has a site block without a host, or it is the one of proxy mode.
+func (s *Set) AnyHost(id string) bool {
+	for i, w := range s.Websites {
+		if w.ID == id {
+			return s.anyHost[i]
+		}
+	}
+	return false
+}
+
 // RouteWebsite returns the website of a Caddy route whose host matchers list
 // hosts (as the adapted config writes them), "" when they name no website
-// or more than one. In ingress mode the gate decides a request by the
-// website of the route Caddy chose (D69), not by its Host header.
+// or more than one. It is for the routes of site blocks without a name: a block
+// with one has the name in its route already. In ingress mode the gate decides a
+// request by the website of the route Caddy chose (D69), not by its Host header.
 func (s *Set) RouteWebsite(hosts []string) string {
 	id := ""
 	for _, h := range hosts {
@@ -614,8 +684,8 @@ func (s *Set) RouteWebsite(hosts []string) string {
 	return id
 }
 
-// owner returns the website that lists host (an exact or a wildcard site
-// address, not a request host).
+// owner returns the website of the blocks without a name that list host (an
+// exact or a wildcard site address, not a request host).
 func (s *Set) owner(host string) (int, bool) {
 	key := ""
 	if a, err := netip.ParseAddr(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")); err == nil && a.Is6() {
@@ -625,15 +695,8 @@ func (s *Set) owner(host string) (int, bool) {
 	} else {
 		return -1, false
 	}
-	if i, ok := s.exact[key]; ok {
-		return i, true
-	}
-	for _, w := range s.wild {
-		if strings.Join(w.labels, ".") == key {
-			return w.site, true
-		}
-	}
-	return -1, false
+	i, ok := s.ofUnnamed[key]
+	return i, ok
 }
 
 // match returns the website whose exact host, else whose wildcard host with
@@ -713,12 +776,13 @@ func RunDeriveVector(raw []byte) (DeriveResult, error) {
 	for _, x := range arr(v["blocks"]) {
 		b := x.(map[string]any)
 		blk := Block{Schild: b["schild"].(bool), Proxies: b["proxies"].(bool)}
+		blk.Off, _ = b["off"].(bool)
+		blk.Name, _ = b["name"].(string)
 		for _, a := range arr(b["addresses"]) {
 			blk.Addresses = append(blk.Addresses, a.(string))
 		}
 		in.Blocks = append(in.Blocks, blk)
 	}
-	in.UnprotectedSites = strs(v["unprotected_sites"])
 	in.SiteHosts = strs(v["site_hosts"])
 	set, err := Derive(in)
 	if err != nil {

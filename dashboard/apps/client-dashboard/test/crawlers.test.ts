@@ -33,7 +33,7 @@ const fixture = getFixture.policy as CrawlerPolicy
 describe('KI-Crawler copy and helpers', () => {
   it('says when the impersonator check cannot work', () => {
     const r = (stale: boolean) => ({ id: 'googlebot', operator: 'Google', fetched_at: '2026-10-29T19:20:29Z', stale, source: 'release' as const })
-    const v = (ranges: boolean) => ({ ranges, fcrdns: false, ranges_fetch: false })
+    const v = (ranges: boolean) => ({ ranges, fcrdns: false, auto_update: false })
     expect(rangesNote(undefined)).toBeNull()
     expect(rangesNote({ verification: v(true), ranges: [r(false), r(true)] })).toBeNull()
     expect(rangesNote({ verification: v(true), ranges: [r(true), r(true)] })).toBe(CRAWLERS_COPY.rangesStale)

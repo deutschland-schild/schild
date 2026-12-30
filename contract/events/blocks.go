@@ -1,5 +1,11 @@
 package events
 
+import (
+	"github.com/deutschland-schild/schild/contract/decisions"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
+)
+
 // Behaviour block ladder per net class (D29 amendment, initiator
 // 2026-10-29; events.schema.json behaviourTriggered enforces the same
 // steps). Data-centre addresses (net_class hosting) may be blocked up to 7
@@ -26,8 +32,8 @@ const (
 )
 
 // Ladder returns the ladder of a net class.
-func Ladder(netClass string) []int {
-	if netClass == "hosting" {
+func Ladder(netClass netclass.Class) []int {
+	if netClass == netclass.Hosting {
 		return LadderHosting
 	}
 	return LadderDefault
@@ -35,7 +41,7 @@ func Ladder(netClass string) []int {
 
 // BlockDurationS returns the block duration of a level (1-based) for a net
 // class.
-func BlockDurationS(netClass string, level int) int {
+func BlockDurationS(netClass netclass.Class, level int) int {
 	l := Ladder(netClass)
 	if level < 1 {
 		level = 1
@@ -53,13 +59,13 @@ func BlockDurationS(netClass string, level int) int {
 // an address on the operator's allowlist is never blocked (the row is
 // dropped at load and at every allowlist change).
 type ActiveBlock struct {
-	ClientKey string `json:"client_key"` // IPv4 address or IPv6 /64 (local only)
-	KeyBits   int    `json:"key_bits"`   // 32 or 64
-	NetClass  string `json:"net_class"`
-	Source    string `json:"source"` // behaviour:<scenario> or, D42, agent:<token id>
-	Level     int    `json:"level"`
-	DurationS int    `json:"duration_s"`
-	Since     string `json:"since"`
-	Until     string `json:"until"`
-	Incident  string `json:"incident"`
+	ClientKey string             `json:"client_key"` // IPv4 address or IPv6 /64 (local only)
+	KeyBits   int                `json:"key_bits"`   // 32 or 64
+	NetClass  netclass.Class     `json:"net_class"`
+	Source    decisions.Source   `json:"source"`
+	Level     int                `json:"level"`
+	DurationS int                `json:"duration_s"`
+	Since     string             `json:"since"`
+	Until     string             `json:"until"`
+	Incident  decisions.Incident `json:"incident"`
 }

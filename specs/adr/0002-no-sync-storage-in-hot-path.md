@@ -30,3 +30,7 @@ Schild runs inline in front of websites (Caddy ingress or reverse proxy) with em
 
 - **Synchronous SQLite writes with WAL mode:** Rejected because WAL checkpoints and fsyncs still introduce multi-millisecond p99 spikes and lock contention under concurrent attack bursts.
 - **External Redis/Postgres dependency:** Rejected because Schild must run as a single self-contained static binary with zero operational dependencies.
+
+## Notes
+
+- **2026-12-24:** The code moved with [RFC-0174](../rfcs/0174-minimal-core-hot-path-module.md); the decision stands. `gateway/internal/gate` is `gateway/feature/hot_path/internal/request_path`. The hot path asks each feature through its interface `CalledFromHotPath`. The background workers are `gateway/feature/events`, `gateway/feature/monitoring/internal` and its `request_ring`.

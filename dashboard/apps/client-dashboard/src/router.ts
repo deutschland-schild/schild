@@ -1,5 +1,6 @@
 import type { Router, RouteRecordRaw, RouterHistory } from 'vue-router'
 import type { RuleRepositoryId } from './api/types'
+import type { ModuleName } from './lib/modules'
 import { syncDocumentTitle, unwrap } from '@schild/app-kit'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { api, session, setUnauthorizedHandler } from './api/client'
@@ -16,6 +17,8 @@ declare module 'vue-router' {
     website?: boolean
     /** The page of one rule repository (/settings/rules/<id>, D73). */
     repository?: RuleRepositoryId
+    /** The page needs this module: without it App.vue shows what is missing. */
+    module?: ModuleName
   }
 }
 
@@ -42,12 +45,12 @@ export const routes: RouteRecordRaw[] = [
   // ---------------------------------------------------------------- start page, cluster and server
   { path: '/', name: 'websites', component: view.websites, meta: { title: 'Alle Websites' } },
   { path: '/cluster', name: 'cluster', component: view.group, meta: { title: 'Cluster' } },
-  { path: '/cluster/checks', name: 'cluster-checks', component: view.clusterChecks, meta: { title: 'Server-Checks' } },
+  { path: '/cluster/checks', name: 'cluster-checks', component: view.clusterChecks, meta: { title: 'Server-Checks', module: 'server_check' } },
   { path: '/server/load', name: 'server-load', component: view.load, meta: { title: 'Auslastung' } },
-  { path: '/server/check', name: 'server-check', component: view.check, meta: { title: 'Server-Check' } },
+  { path: '/server/check', name: 'server-check', component: view.check, meta: { title: 'Server-Check', module: 'server_check' } },
   { path: '/server/group', name: 'server-group', redirect: '/cluster' },
   { path: '/server/:node/load', name: 'server-node-load', component: view.load, meta: { title: 'Auslastung' } },
-  { path: '/server/:node/check', name: 'server-node-check', component: view.check, meta: { title: 'Server-Check' } },
+  { path: '/server/:node/check', name: 'server-node-check', component: view.check, meta: { title: 'Server-Check', module: 'server_check' } },
   { path: '/server/:node', name: 'server-node', component: view.server, meta: { title: 'Server' } },
   { path: '/server', name: 'server', component: view.server, meta: { title: 'Server' } },
 
@@ -55,19 +58,19 @@ export const routes: RouteRecordRaw[] = [
   // D68: two pages per website. Zugriffe is its start page (with what was Überblick), Ereignisse holds what
   // was Alarme and the event list of the website.
   { path: '/w/:site', name: 'website', component: view.requests, meta: { title: 'Zugriffe', website: true } },
-  { path: '/w/:site/events', name: 'website-events', component: view.events, meta: { title: 'Ereignisse', website: true } },
+  { path: '/w/:site/events', name: 'website-events', component: view.events, meta: { title: 'Ereignisse', website: true, module: 'events' } },
   // The exceptions of all websites are one list, under Regeln (D84).
   { path: '/w/:site/exceptions', redirect: { path: '/settings/rules/local', query: { view: 'exceptions' } } },
   { path: '/w/:site/charts', name: 'website-charts', component: view.charts, meta: { title: 'Diagramme', website: true } },
   { path: '/w/:site/access', name: 'website-access', component: view.access, meta: { title: 'Zugriffsschutz', website: true } },
-  { path: '/w/:site/ai-crawlers', name: 'website-crawlers', component: view.crawlers, meta: { title: 'KI-Crawler', website: true } },
+  { path: '/w/:site/ai-crawlers', name: 'website-crawlers', component: view.crawlers, meta: { title: 'KI-Crawler', website: true, module: 'crawlers' } },
 
   // ---------------------------------------------------------------- events and incidents (all websites, filter website=)
   {
     path: '/events',
     name: 'events',
     component: () => import('./views/EventsView.vue'),
-    meta: { title: 'Ereignisse' },
+    meta: { title: 'Ereignisse', module: 'events' },
     // The events of one website live on its own Ereignisse page (D68): a website filter opens it.
     beforeEnter: (to) => {
       const { website, ...query } = to.query
@@ -76,7 +79,7 @@ export const routes: RouteRecordRaw[] = [
   },
   // The list of incidents is the tab "Gestoppte Anfragen" of Sperren (2026-11-18); one incident keeps its page.
   { path: '/incidents', redirect: to => ({ path: '/blocks', query: { ...to.query, view: 'requests' } }) },
-  { path: '/incidents/:incident', name: 'incident', component: () => import('./views/IncidentsView.vue'), meta: { title: 'Vorfälle' } },
+  { path: '/incidents/:incident', name: 'incident', component: () => import('./views/IncidentsView.vue'), meta: { title: 'Vorfälle', module: 'events' } },
 
   // ---------------------------------------------------------------- Einstellungen
   { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { title: 'Einstellungen' } },
@@ -103,14 +106,15 @@ export const routes: RouteRecordRaw[] = [
       return { path: '/blocks', query: { ...to.query, view: 'hits' } }
     },
   },
-  { path: '/own-ips', name: 'own-ips', component: () => import('./views/OwnIpsView.vue'), meta: { title: 'Eigene IPs' } },
+  { path: '/own-ips', name: 'own-ips', component: () => import('./views/OwnIpsView.vue'), meta: { title: 'Eigene IPs', module: 'allowlist' } },
   // MVP-36: the audit log, Einstellungen > Protokoll. Filters and the open entry live in the URL.
-  { path: '/settings/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { title: 'Protokoll' } },
+  { path: '/settings/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { title: 'Protokoll', module: 'audit_log' } },
+  { path: '/settings/introspection', name: 'settings-introspection', component: () => import('./views/SettingsIntrospectionView.vue'), meta: { title: 'Was gilt wo', module: 'settings_introspection' } },
   { path: '/privacy', name: 'privacy', component: () => import('./views/PrivacyView.vue'), meta: { title: 'Datenschutz' } },
   // D62, D73: Regeln lists its sources, each one is a page of its own with the repository id as segment.
   { path: '/settings/rules', name: 'rules', component: () => import('./views/RulesView.vue'), meta: { title: 'Regeln' } },
-  { path: '/settings/rules/behaviour', name: 'rules-behaviour', component: () => import('./views/BehaviourView.vue'), meta: { title: 'Szenarien und Limits', part: 'rules' } },
-  ...REPOSITORY_IDS.map(id => ({ path: `/settings/rules/${id}`, name: `rules-${id}`, component: () => import('./views/RuleRepositoryView.vue'), meta: { title: REPOSITORIES[id].name, repository: id } })),
+  { path: '/settings/rules/behaviour', name: 'rules-behaviour', component: () => import('./views/BehaviourView.vue'), meta: { title: 'Szenarien und Limits', part: 'rules', module: 'behaviour' } },
+  ...REPOSITORY_IDS.map(id => ({ path: `/settings/rules/${id}`, name: `rules-${id}`, component: () => import('./views/RuleRepositoryView.vue'), meta: { title: REPOSITORIES[id].name, repository: id, module: 'waf' as const } })),
 
   // The styleguide is a development page: only in development and mock builds (never in the build the
   // gateway serves), and behind the login like every other page (D36 re-measurement D: /#/styleguide

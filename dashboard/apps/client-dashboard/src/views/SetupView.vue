@@ -7,6 +7,7 @@ import { useRouter } from 'vue-router'
 import { api, errorMessage, fieldErrors, session } from '@/api/client'
 import { useAllowMyIp, useMyIp, useSettings } from '@/api/queries'
 import AuthLayout from '@/components/AuthLayout.vue'
+import { hasModule } from '@/lib/modules'
 
 /**
  * First run: 1. set password, 2. allow your own IP (protect yourself from lock-out). There is no mode to
@@ -49,6 +50,8 @@ async function savePassword() {
   pending.value = true
   try {
     session.value = await unwrap(api.POST('/auth/setup', { body: { password: password.value, setup_code: code.value.trim() } }))
+    // Without the module there is no own IP to allow, and step 2 is only that.
+    if (!hasModule('allowlist')) return void await router.replace('/')
     step.value = 1
   }
   catch (err) {

@@ -34,7 +34,7 @@ const notYet = computed(() => (ringQ.isSuccess.value && ringQ.data.value === fal
     </CardHeader>
     <CardContent>
       <p v-if="notYet" class="text-sm text-muted-foreground">
-        Mögliche Fehlalarme erkennt Schild mit dem Zugriffsprotokoll, und das ist ausgeschaltet (monitoring.requests.enabled in schild.yaml). Bis dahin hilft die Vorfallnummer: Unter „Sperren“ hebst du eine Sperre auf und meldest einen Fehlalarm.
+        Mögliche Fehlalarme erkennt Schild mit dem Zugriffsprotokoll, und das ist ausgeschaltet (monitoring.requests.enabled). Bis dahin hilft die Vorfallnummer: Unter „Sperren“ hebst du eine Sperre auf und meldest einen Fehlalarm.
       </p>
       <Skeleton v-else-if="hintsQ.isPending.value" class="h-24 w-full" />
       <p v-else-if="!hints.length" class="text-sm text-muted-foreground">

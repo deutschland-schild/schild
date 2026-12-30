@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Python environment of the cross-check (.venv)"
+#MISE hide=true
+#MISE sources=["python-requirements.txt"]
+#MISE outputs=["../.venv/installed"]
+set -euo pipefail
+
+python3 -m venv --clear ../.venv
+../.venv/bin/python -m pip install --quiet -r python-requirements.txt
+touch ../.venv/installed

@@ -24,7 +24,7 @@ Hosters and agencies protect hundreds of customer websites on shared gateways an
 
 - **Positive:** Keeps the firewall binary small and auditable while letting hosters use their existing authentication, branding, and customer support workflows.
 - **Trade-offs:** Agencies without their own portal cannot hand customers direct logins to the gateway dashboard.
-- **Enforcement:** `contracts/api/integration.openapi.yaml`, `contract/integration`, and cross-website isolation tests in `gateway/internal/app`.
+- **Enforcement:** `contracts/api/integration.openapi.yaml`, `contract/integration`, and cross-website isolation tests in `gateway/internal/core`.
 
 ## Alternatives Considered
 

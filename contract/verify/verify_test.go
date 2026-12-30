@@ -11,6 +11,7 @@ import (
 	"github.com/deutschland-schild/schild/contract/jsonx"
 	"github.com/deutschland-schild/schild/contract/keys"
 	"github.com/deutschland-schild/schild/contract/msg"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/testkeys"
 )
 
@@ -81,7 +82,7 @@ func TestRollbackStateAndSkip(t *testing.T) {
 func TestReplayAndSeen(t *testing.T) {
 	p, _ := jsonx.Marshal(msg.Signal{Schema: msg.SchemaSignal, ID: "0d6f3c5e-8a51-4c47-9a0e-2f1b7c9d4e10", Kind: "tip", TimeBucket: msg.TimeBucket(now, 5),
 		ActionSig: "scan/env-file", RequestSig: msg.RequestSig(msg.RequestShape{Method: "GET", PathTemplate: "/.env"}), WAFRules: []int{930130},
-		Score: 50, Category: "scanner", Origin: msg.Origin{Country: "ZZ", ASN: 0, NetClass: "unknown", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "other", Major: 0}})
+		Score: 50, Category: "scanner", Origin: msg.Origin{Country: "ZZ", ASN: 0, NetClass: netclass.Unknown, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "other", Major: 0}})
 	raw := signedBy(contract.KindSignal, p, "site-c")
 	seen := map[string]bool{}
 	ctx := &Context{Now: now, Trust: testkeys.TrustStore("site-c"), Seen: func(id string) bool { return seen[id] }}
@@ -131,7 +132,7 @@ func TestCheckForbidden(t *testing.T) {
 func BenchmarkVerifySignal(b *testing.B) {
 	p, _ := jsonx.Marshal(msg.Signal{Schema: msg.SchemaSignal, ID: msg.NewID(), Kind: "tip", TimeBucket: msg.TimeBucket(now, 5),
 		ActionSig: "scan/env-file", RequestSig: msg.RequestSig(msg.RequestShape{Method: "GET", PathTemplate: "/.env"}), WAFRules: []int{930130},
-		Score: 50, Category: "scanner", Origin: msg.Origin{Country: "ZZ", NetClass: "unknown", Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "other"}})
+		Score: 50, Category: "scanner", Origin: msg.Origin{Country: "ZZ", NetClass: netclass.Unknown, Attribution: "tcp_peer"}, Agent: msg.Agent{Family: "other"}})
 	raw := signedBy(contract.KindSignal, p, "site-a")
 	ctx := &Context{Now: now, Trust: testkeys.TrustStore("site-a")}
 	b.ReportAllocs()

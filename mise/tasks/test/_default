@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="All tests, as in CI"
+#MISE depends=['//contract:test {% if usage.full %}--full{% endif %}', '//gateway:test {% if usage.full %}--full{% endif %}', '//lab:test {% if usage.full %}--full{% endif %}', '//relay:test {% if usage.full %}--full{% endif %}', '//tests/testlab:test {% if usage.full %}--full{% endif %}', '//tests/adversaries:test {% if usage.full %}--full{% endif %}']
+#USAGE flag "--full" help="Also the load and performance tests. They need a quiet machine"
+set -euo pipefail
+
+echo "test: OK"

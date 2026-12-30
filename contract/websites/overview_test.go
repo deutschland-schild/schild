@@ -10,6 +10,8 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/deutschland-schild/schild/contract/config"
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/schema"
 )
 
@@ -83,15 +85,15 @@ func TestOverviewWireTypes(t *testing.T) {
 			Points: []RealtimePoint{{T: "2026-10-29T11:31:00Z", Requests: 160, Visitors: i(6)}, {T: "2026-10-29T12:00:00Z", Requests: 80, Partial: true}}}, Realtime{}},
 		{"AnnotationList", AnnotationList{Site: "verein.example", From: "2026-10-28T12:00:00Z", To: "2026-10-29T12:00:00Z", Items: []Annotation{
 			{T: "2026-10-28T13:10:00Z", Until: "2026-10-28T13:40:00Z", Kind: AnnWaveDetected, Ref: "0c1a5c6e-8f0b-4e6a-9d55-2f6d7c1e4b11", Detector: "route_wave", Count: 380},
-			{T: "2026-10-28T14:02:11Z", Kind: AnnBlockLong, Ref: "K7QM-4XWD", NetClass: "hosting", DurationS: 604800},
+			{T: "2026-10-28T14:02:11Z", Kind: AnnBlockLong, Ref: "K7QM-4XWD", NetClass: netclass.Hosting, DurationS: 604800},
 			{T: "2026-10-29T08:00:00Z", Kind: AnnConfigChanged, ConfigSHA256: "4f2c9a1b7e3d5f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f0a2b4c6d8e0f1a"},
 			{T: "2026-10-29T08:00:02Z", Kind: AnnModeChanged, ModeFrom: "observe", ModeTo: "autoblock"},
 			{T: "2026-10-29T09:00:00Z", Until: "2026-10-29T09:03:00Z", Kind: AnnMonitoringGap}}}, AnnotationList{}},
 		{"AlertFeed", AlertFeed{Site: "verein.example", Filters: []string{"net_class:hosting"}, Items: []AlertItem{
 			{T: "2026-10-29T11:59:58Z", EventID: "f2064730-835b-4d96-b173-d92534ccd620", Kind: "waf", Outcome: "blocked", Category: RuleCategory("930120"), Rules: []string{"930120"},
-				Path: "/wp-login.php", Country: "NL", NetClass: "hosting", ClientPseudonym: "p1-0011223344556677", Incident: "K7QM-4XWD"},
+				Path: "/wp-login.php", Country: "NL", NetClass: netclass.Hosting, ClientPseudonym: "p1-0011223344556677", Incident: decisions.IncidentOfRecord("K7QM-4XWD")},
 			{T: "2026-10-29T11:58:00Z", EventID: "0c1a5c6e-8f0b-4e6a-9d55-2f6d7c1e4b11", Kind: "behaviour", Outcome: "would_block", Category: "behaviour", Scenario: "login_bruteforce",
-				Path: "/wp-login.php", Country: "DE", NetClass: "residential"}}}, AlertFeed{}},
+				Path: "/wp-login.php", Country: "DE", NetClass: netclass.Residential}}}, AlertFeed{}},
 	} {
 		sch, err := c.Compile(schema.BaseURL + "api/client-dashboard.openapi.yaml#/components/schemas/" + c0.name)
 		if err != nil {

@@ -16,6 +16,8 @@ import (
 	"net/netip"
 	"regexp"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // Outcomes of a request (RequestOutcome), the classes of TrafficCounters.
@@ -40,7 +42,7 @@ var Patterns = []string{"alert_only", "in_session", "no_alert"}
 
 // Caps of the ring and its queries.
 const (
-	MaxKeepHours        = 30 * 24 // D66: as long as retention.raw_ip_days may keep an address
+	MaxKeepHours        = 30 * 24 // D66: as long as storage.keep_raw_ips may keep an address
 	SampleBudgetHours   = 48      // D66: a 10 min segment may use 1/(48 x 6) of max_size_mb before it samples
 	DefaultMaxSizeMB    = 512
 	SegmentStep         = 10 * time.Minute
@@ -84,33 +86,33 @@ func ValidVisitorKey(s string) bool { return visitorRe.MatchString(s) }
 
 // Record is one request of the ring (RequestRecord).
 type Record struct {
-	T            string   `json:"t"`
-	IP           string   `json:"ip,omitempty"`
-	UserAgent    string   `json:"user_agent,omitempty"`
-	Site         string   `json:"site"`
-	Host         string   `json:"host"`
-	Path         string   `json:"path"`
-	PathKind     string   `json:"path_kind"` // template | redacted
-	Method       string   `json:"method"`
-	Status       int      `json:"status"`
-	Outcome      string   `json:"outcome"`
-	AnomalyScore int      `json:"anomaly_score"`
-	Rules        []string `json:"rules,omitempty"`
-	EventID      string   `json:"event_id,omitempty"`
-	Country      string   `json:"country"`
-	ASN          uint32   `json:"asn"`
-	NetClass     string   `json:"net_class,omitempty"`
-	Browser      string   `json:"browser"`
-	OS           string   `json:"os"`
-	Device       string   `json:"device"`
-	Bot          string   `json:"bot,omitempty"`
-	BotCategory  string   `json:"bot_category"`
-	Verification string   `json:"verification,omitempty"`
-	Referrer     string   `json:"referrer"`
-	DurationMS   float64  `json:"duration_ms"`
-	BytesOut     uint32   `json:"bytes_out"`
-	PageView     bool     `json:"page_view"`
-	Visitor      string   `json:"visitor"`
+	T            string         `json:"t"`
+	IP           string         `json:"ip,omitempty"`
+	UserAgent    string         `json:"user_agent,omitempty"`
+	Site         string         `json:"site"`
+	Host         string         `json:"host"`
+	Path         string         `json:"path"`
+	PathKind     string         `json:"path_kind"` // template | redacted
+	Method       string         `json:"method"`
+	Status       int            `json:"status"`
+	Outcome      string         `json:"outcome"`
+	AnomalyScore int            `json:"anomaly_score"`
+	Rules        []string       `json:"rules,omitempty"`
+	EventID      string         `json:"event_id,omitempty"`
+	Country      string         `json:"country"`
+	ASN          uint32         `json:"asn"`
+	NetClass     netclass.Class `json:"net_class,omitzero"`
+	Browser      string         `json:"browser"`
+	OS           string         `json:"os"`
+	Device       string         `json:"device"`
+	Bot          string         `json:"bot,omitempty"`
+	BotCategory  string         `json:"bot_category"`
+	Verification string         `json:"verification,omitempty"`
+	Referrer     string         `json:"referrer"`
+	DurationMS   float64        `json:"duration_ms"`
+	BytesOut     uint32         `json:"bytes_out"`
+	PageView     bool           `json:"page_view"`
+	Visitor      string         `json:"visitor"`
 }
 
 // Page is the answer of queryRequests.
@@ -219,9 +221,9 @@ type RangeInfo struct {
 
 // VerificationSettings are the bots switches as running.
 type VerificationSettings struct {
-	Ranges      bool `json:"ranges"`
-	FCrDNS      bool `json:"fcrdns"`
-	RangesFetch bool `json:"ranges_fetch"`
+	Ranges     bool `json:"ranges"`
+	FCrDNS     bool `json:"fcrdns"`
+	AutoUpdate bool `json:"auto_update"`
 }
 
 // BotOverview is the answer of getBotOverview.
@@ -291,18 +293,18 @@ type RuleCount struct {
 
 // PageAlert is one page of getPageAlerts.
 type PageAlert struct {
-	Path                 string         `json:"path"`
-	Requests             int64          `json:"requests"`
-	Detections           int64          `json:"detections"`
-	Rate                 float64        `json:"rate"`
-	Blocked              int64          `json:"blocked"`
-	WouldBlock           int64          `json:"would_block"`
-	Error                int64          `json:"error"`
-	Status               *StatusClasses `json:"status,omitempty"`
-	LatencyP95MS         *float64       `json:"latency_p95_ms,omitempty"`
-	ObserveFollowedBy2xx *int64         `json:"observe_followed_by_2xx,omitempty"`
-	Rules                []RuleCount    `json:"rules,omitempty"`
-	Review               bool           `json:"review"`
+	Path                string         `json:"path"`
+	Requests            int64          `json:"requests"`
+	Detections          int64          `json:"detections"`
+	Rate                float64        `json:"rate"`
+	Blocked             int64          `json:"blocked"`
+	WouldBlock          int64          `json:"would_block"`
+	Error               int64          `json:"error"`
+	Status              *StatusClasses `json:"status,omitempty"`
+	LatencyP95MS        *float64       `json:"latency_p95_ms,omitempty"`
+	DetectFollowedBy2xx *int64         `json:"detect_followed_by_2xx,omitempty"`
+	Rules               []RuleCount    `json:"rules,omitempty"`
+	Review              bool           `json:"review"`
 }
 
 // PageAlerts is the answer of getPageAlerts.

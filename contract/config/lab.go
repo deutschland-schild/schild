@@ -27,7 +27,12 @@ type LabConfig struct {
 	Peers         []Peer       `json:"peers"`
 	Storage       Storage      `json:"storage"`
 	Retention     LabRetention `json:"retention"`
-	Dashboard     Dashboard    `json:"dashboard"`
+	Dashboard     LabDashboard `json:"dashboard"`
+}
+
+// Storage is where the lab keeps its data.
+type Storage struct {
+	Path string `json:"path"`
 }
 
 type Identity struct {
@@ -90,6 +95,12 @@ type Publish struct {
 	CheckpointIntervalS  int   `json:"checkpoint_interval_s"`
 	CheckpointTTLS       int   `json:"checkpoint_ttl_s"`
 	RequireHumanApproval *bool `json:"require_human_approval"`
+}
+
+// LabDashboard is the dashboard of a lab.
+type LabDashboard struct {
+	Enabled           *bool `json:"enabled"`
+	SessionTTLMinutes int   `json:"session_ttl_minutes"`
 }
 
 type Peer struct {

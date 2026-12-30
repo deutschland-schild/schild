@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Checksums of a DB-IP Lite month for the Dockerfile"
+#USAGE arg "<month>" help="YYYY-MM"
+set -euo pipefail
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for kind in country asn; do
+  curl -fsSL -o "$tmp/$kind.mmdb.gz" "https://download.db-ip.com/free/dbip-$kind-lite-$usage_month.mmdb.gz"
+  gunzip "$tmp/$kind.mmdb.gz"
+done
+echo "ARG GEO_MONTH=$usage_month"
+echo "ARG GEO_COUNTRY_SHA256=$(shasum -a 256 "$tmp/country.mmdb" | cut -d' ' -f1)"
+echo "ARG GEO_ASN_SHA256=$(shasum -a 256 "$tmp/asn.mmdb" | cut -d' ' -f1)"

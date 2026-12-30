@@ -4,11 +4,11 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"default\":1,\"op\":\"value\",\"path\":\"rules.crs.paranoia_level\",\"website_runtime\":2}",
+  "input_raw": "{\"default\":1,\"op\":\"value\",\"path\":\"waf.crs.paranoia_level\",\"website_runtime\":2}",
   "input_decoded": {
     "default": 1,
     "op": "value",
-    "path": "rules.crs.paranoia_level",
+    "path": "waf.crs.paranoia_level",
     "website_runtime": 2
   },
   "expect": {

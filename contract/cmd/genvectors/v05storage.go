@@ -83,7 +83,7 @@ func genStorageBounds(g *gen) {
 	ok("value-order", "D38: deletion by value, not by age: sampled requests, then logged, then would_block, then blocked, then incidents, then records last, each class oldest first. The blocked request is the oldest row and still goes after every cheaper class.",
 		capPass(10, 0, 0, 0,
 			req("blocked-old", "blocked", t0, 2*mib, false),
-			ev("wave", "schild.distributed.detected.v1", t0+1, 2*mib, "action", "observe"),
+			ev("wave", "schild.distributed.detected.v1", t0+1, 2*mib, "action", "detect"),
 			row("incident-1", "incident", t0+2, 2*mib),
 			ev("rule-change", "schild.rule.repository_updated.v1", t0+3, 2*mib),
 			req("would-1", "would_block", t0+4, 2*mib, false),
@@ -115,10 +115,10 @@ func genStorageBounds(g *gen) {
 	ok("agent-calls-half-then-events", "D38: the call log loses at most half per pass (5 of 10); then the samples go, then logged requests.", capPass(10, 0, 0, 0, calls2...))
 	ok("wal-counts", "D38: the WAL left after the starting checkpoint counts against the cap (journal_size_limit bounds it at 64 MiB).",
 		capPass(10, 6*mib, 3*mib, 0, req("s-1", "passed", t0, 1*mib, true), req("s-2", "passed", t0+1, 1*mib, true), req("l-1", "logged", t0+2, 1*mib, false)))
-	ok("behaviour-observe-before-enforced", "D38: a behaviour or rate-limit event that only observed (action observe) is would_block class and goes before an enforced one; a flagged session is logged class.",
+	ok("behaviour-detect-before-enforced", "D38: a behaviour or rate-limit event that only observed (action detect) is would_block class and goes before an enforced one; a flagged session is logged class.",
 		capPass(10, 0, 0, 0,
 			ev("ratelimit-block", "schild.ratelimit.exceeded.v1", t0, 4*mib, "action", "block"),
-			ev("behaviour-observe", "schild.behaviour.triggered.v1", t0+1, 4*mib, "action", "observe"),
+			ev("behaviour-detect", "schild.behaviour.triggered.v1", t0+1, 4*mib, "action", "detect"),
 			ev("session", "schild.session.flagged.v1", t0+2, 4*mib),
 			ev("reset", "schild.dashboard.access_reset.v1", t0+3, 4*mib)))
 	ok("same-time-by-id", "D38: rows of one class written in the same millisecond go in id order (byte order).",
@@ -133,7 +133,7 @@ func genStorageBounds(g *gen) {
 	}
 	ok("budget-default-fits", "D38: defaults (100 MB cap, metrics.db bound 79 MiB without websites, request ring 512 MB) on a 40 GiB disk with 30 GiB free: ok.", budget(100, 79*mib, 512, 40*gib, 30*gib, 50*mib))
 	ok("budget-hint", "D38: a 10 GB cap on a 20 GiB disk with 9 GiB free: growing to the caps would leave less than the 1 GiB reserve: hint storage_budget.", budget(10000, 79*mib, 512, 20*gib, 9*gib, 1*gib))
-	ok("budget-error", "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /retention/max_size_mb).", budget(100000, 79*mib, 512, 20*gib, 15*gib, 0))
+	ok("budget-error", "D38: max_size_mb 100000 on a 20 GiB disk: the caps alone exceed the file system; preflight refuses to start (config, /storage/max_size).", budget(100000, 79*mib, 512, 20*gib, 15*gib, 0))
 	ok("budget-reserve-percent", "D38: on a 100 GiB file system the reserve is 5 % (5 GiB), not 1 GiB.", budget(20000, 374*mib, 4096, 100*gib, 30*gib, 2*gib))
 	ok("budget-already-used", "D38: files that already use their caps need nothing more: the free space only has to cover the rest.", budget(1000, 79*mib, 0, 10*gib, 2*gib, 1300*mib))
 
@@ -209,7 +209,7 @@ func genStorageBounds(g *gen) {
 	// Invalid inputs.
 	bad("unknown-op", "D38: op is one of check_due, cap_pass, disk_budget, incident_aggregate, disk_projection.", M{"op": "vacuum", "max_size_mb": 100})
 	bad("check-due-missing-elapsed", "D38: check_due needs elapsed_s.", M{"op": "check_due", "max_size_mb": 100, "written_bytes": 0})
-	bad("cap-below-minimum", "D38: max_size_mb is at least 10 as in schild.yaml.", due(9, 0, 0))
+	bad("cap-below-minimum", "D38: max_size_mb is at least 10 as in the settings.", due(9, 0, 0))
 	m := capPass(10, 0, 0, 0, req("dup", "passed", t0, 1, true), req("dup", "logged", t0+1, 1, false))
 	g.add(c, "cap-duplicate-row-id", false, contract.CodeSchema, "D38: row ids are unique.", ctx, mustJSON(m), m)
 	r := row("i-1", "incident", t0, 1)
@@ -217,7 +217,7 @@ func genStorageBounds(g *gen) {
 	bad("cap-incident-with-type", "D38: only event rows carry type, outcome, action and sampled.", capPass(10, 0, 0, 0, r))
 	bad("cap-event-without-type", "D38: an event row names its type.", capPass(10, 0, 0, 0, row("e-1", "event", t0, 1)))
 	bad("cap-unknown-outcome", "D38: outcomes are those of events.schema.json.", capPass(10, 0, 0, 0, req("e-1", "denied", t0, 1, false)))
-	bad("budget-ring-too-large", "D38: requests_max_size_mb is at most 4096 as in schild.yaml (0 = ring off).", budget(100, 0, 5000, 20*gib, 10*gib, 0))
+	bad("budget-ring-too-large", "D38: requests_max_size_mb is at most 4096 as in the settings (0 = ring off).", budget(100, 0, 5000, 20*gib, 10*gib, 0))
 	both := breq("c1", sqli, "", t0, draws[0])
 	both["limit"] = "body_size"
 	bad("aggregate-rules-and-limit", "D38: a block has rules or a limit code, not both.", agg(1, both))

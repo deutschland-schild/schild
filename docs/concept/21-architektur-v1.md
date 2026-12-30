@@ -93,7 +93,7 @@ Ed25519-Schlüsselpaar je Client, `client_id` aus dem öffentlichen Schlüssel. 
 Jedes Lab hat eine kryptografische Identität und eine **Betreiber-ID**. Peers trägt der Betreiber ausdrücklich ein (Discovery optional), mit `accept_from`, `share_with`, `trust_weight` und `observe_only`. Empfangen heißt **nicht** übernehmen. Website und Lab entscheiden getrennt, in zwei Dateien:
 
 ```yaml
-# schild.yaml (website) – which labs score my events
+# settings of the gateway (website, sketch) – which labs score my events
 scoring:
   labs:
     - id: lab-a

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="egress-check, evaluator, gateway, groundtruth, healthcheck, hostreport-check, hostrouter, label-stripper, measure, site-api and smoke into bin/"
+set -euo pipefail
+
+# Always a dev build: these tools use the TEST ONLY keys, which a release build leaves out.
+mkdir -p ../../bin
+go build -trimpath -o "$(cd ../../bin && pwd)/" ./cmd/...

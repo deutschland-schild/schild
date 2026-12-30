@@ -42,6 +42,6 @@ func TestKeysFileInSync(t *testing.T) {
 	ab, _ := json.Marshal(a)
 	cb, _ := json.Marshal(c)
 	if !bytes.Equal(ab, cb) {
-		t.Fatal("contracts/testkeys/keys.json out of sync: run make contracts-vectors")
+		t.Fatal("contracts/testkeys/keys.json out of sync: mise run //contract:vectors")
 	}
 }

@@ -2,7 +2,7 @@
 
 Everything that flows between Schild components — schemas, OpenAPI 3.1 documents, golden test vectors, and cross-language verification rules ([ADR-0001](../specs/adr/0001-contracts-first-dual-crosscheck.md), [VERSION](VERSION)).
 
-Gate: `make contracts-test` (from the repository root) validates every golden vector with the Go reference implementation (`contract/`) and with an independent Python implementation (`tools/crosscheck.py`) and fails on any difference.
+Gate: `mise run //contract:test:vectors` (from the repository root) validates every golden vector with the Go reference implementation (`contract/`) and with an independent Python implementation (`tools/crosscheck.py`) and fails on any difference.
 
 | Contract | Schema | Docs & Specs | Go |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Gate: `make contracts-test` (from the repository root) validates every golden ve
 | Checkpoint (freshness) | [checkpoint.schema.json](checkpoint.schema.json) | [stream.md](stream.md) | `contract/verify`, `contract/stream` |
 | Relay stream events (SSE) | [stream.schema.json](stream.schema.json) | [stream.md](stream.md), [ADR-0016](../specs/adr/0016-federated-trust-chain-and-untrusted-relays.md) | `contract/stream` |
 | Local events `schild.<thing>.<verb>.v1` | [events.schema.json](events.schema.json) | [FEAT-05](../specs/features/behaviour-and-rate-limits.md), [FEAT-06](../specs/features/distributed-waves.md) | `contract/events` |
-| `schild.yaml` configuration | [config/schild.schema.json](config/schild.schema.json) | [config/examples/](config/examples/), [FEAT-01](../specs/features/ingress-and-proxy.md) | `contract/config` |
+| Settings of the gateway and their scope | [config/settings.schema.json](config/settings.schema.json) | [website-scope.md](website-scope.md), [FEAT-01](../specs/features/ingress-and-proxy.md) | `contract/websites` |
 | Bot catalogue, matching & verification | [bot-catalogue.schema.json](bot-catalogue.schema.json), [bot-match.schema.json](bot-match.schema.json) | [FEAT-07](../specs/features/bots-and-crawlers.md) | `contract/bots` |
 | Geo field mapping | [geo-map.schema.json](geo-map.schema.json) | [FEAT-07](../specs/features/bots-and-crawlers.md) | `contract/geo` |
 | Websites: derivation, host resolution, status, scoped exceptions | [website-derive.schema.json](website-derive.schema.json), [website-status.schema.json](website-status.schema.json), [website-exception.schema.json](website-exception.schema.json), [website-visitor.schema.json](website-visitor.schema.json) | [FEAT-04](../specs/features/websites-and-scope.md) | `contract/websites`, `contract/monitoring` |
@@ -64,4 +64,4 @@ if err != nil { log(contract.CodeOf(err)) }      // stable error code
 bundle := res.Value.(*msg.Bundle)
 ```
 
-Regenerate vectors after changing a schema or a check: `make contracts-sync contracts-vectors contracts-test`.
+Regenerate vectors after changing a schema or a check: `mise run //contract:sync && mise run //contract:vectors && mise run //contract:test:vectors`.

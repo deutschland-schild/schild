@@ -1,0 +1,175 @@
+package request_path
+
+import (
+	"net/netip"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/gateway/core/modules"
+	"github.com/deutschland-schild/schild/gateway/feature/behaviour/behaviourtest"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
+	bots_contract "github.com/deutschland-schild/schild/gateway/feature/bots"
+	"github.com/deutschland-schild/schild/gateway/feature/bots/botstest"
+	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/humancheck/humanchecktest"
+	"github.com/deutschland-schild/schild/gateway/feature/monitoring/monitoringtest"
+	"github.com/deutschland-schild/schild/gateway/feature/released_clients/released_clientstest"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest/enginetest"
+	"github.com/deutschland-schild/schild/gateway/internal/apptest/test_config"
+)
+
+// testWAF is the module schild.waf without its repositories: crs and local
+// block in their mode and a crowdsec rule only detects.
+type testWAF struct {
+	enginetest.WAFEngine
+	*enginetest.Inspector
+	released *released_clientstest.ReleasedClientsState
+	repos    interface { // nil: as above
+		Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule
+	}
+}
+
+var _ waf.CalledFromHotPath = (*testWAF)(nil)
+
+func newTestWAF() *testWAF {
+	w := &testWAF{released: released_clientstest.NewReleasedClientsState()}
+	w.Inspector = enginetest.NewInspector(w)
+	return w
+}
+
+// wafOf is the module schild.waf of g.
+func wafOf(g *Gate) *testWAF { return g.mods.Load().WAF.(*testWAF) }
+
+// releasedOf are the clients that the rules of g let pass, none in a build without them.
+func releasedOf(g *Gate) *released_clientstest.ReleasedClientsState {
+	if w, ok := g.mods.Load().WAF.(*testWAF); ok {
+		return w.released
+	}
+	return released_clientstest.NewReleasedClientsState()
+}
+
+func (w *testWAF) Released(client netip.Addr, source decisions.Source, now time.Time) bool {
+	return w.released.Has(client, source, now)
+}
+
+func (w *testWAF) Instance() waf.Instance {
+	if inst := w.Current(); inst != nil {
+		return inst
+	}
+	return nil
+}
+
+func (w *testWAF) Effect(website string, repository rules.Repository, id int, mode string, now time.Time) rules.Rule {
+	if w.repos != nil {
+		return w.repos.Effect(website, repository, id, mode, now)
+	}
+	in := rules.Input{Mode: mode, EnforcementMode: rules.EnforcementBlock, Origin: rules.OriginRelease, Now: now.Unix()}
+	if repository == rules.RepoCrowdsec {
+		in.EnforcementMode = rules.EnforcementDetect
+	}
+	return rules.Compute(in)
+}
+
+// useEngine has g inspect with inst from the next request on.
+func useEngine(g *Gate, inst *enginetest.WAFInstance) {
+	m := *g.mods.Load()
+	if w, ok := m.WAF.(*testWAF); ok {
+		w.Swap(inst)
+		return
+	}
+	w := newTestWAF()
+	w.Swap(inst)
+	m.WAF = w
+	g.UseModules(m)
+}
+
+// alsoUse is UseModules that keeps the modules most tests need: the WAF, the
+// allowlist, the geo lookup and the events of g, unless m has its own, and every listener.
+func alsoUse(g *Gate, m Modules) {
+	now := g.mods.Load()
+	m.WAF = now.WAF
+	if m.Behaviour == nil {
+		m.Behaviour = now.Behaviour
+	}
+	if m.Allowlist == nil {
+		m.Allowlist = now.Allowlist
+	}
+	if m.Geo == nil {
+		m.Geo = now.Geo
+	}
+	if m.AccessLock == nil {
+		m.AccessLock = NoModules().AccessLock
+	}
+	if m.Crawlers == nil {
+		m.Crawlers = NoModules().Crawlers
+	}
+	if m.BlockedAddresses == nil {
+		m.BlockedAddresses = now.BlockedAddresses
+	}
+	if m.HumanCheck == nil {
+		m.HumanCheck = NoModules().HumanCheck
+	}
+	if m.Events == nil {
+		m.Events = now.Events
+	}
+	m.Finished = slices.Concat(now.Finished, m.Finished)
+	if m.Group == nil {
+		m.Group = now.Group
+	}
+	g.UseModules(m)
+}
+
+// humanCheckService is schild.humancheck next to a module with the bot
+// catalogue, nil without one.
+func humanCheckService(t *testing.T, state *humanchecktest.HumanCheckState, catalogue *botstest.BotDetector) *humanchecktest.HumanCheckService {
+	t.Helper()
+	service := humanchecktest.NewHumanCheckService(modules.SchildCore{}, state)
+	builtModules := modules.BuiltModules{test_config.Storage(nil)}
+	if catalogue != nil {
+		builtModules = append(builtModules, &botstest.BotsService{BotDetector: catalogue})
+	}
+	if err := service.Connect(builtModules); err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
+// withoutMonitoring is g with monitoring off.
+func withoutMonitoring(g *Gate) {
+	m := *g.mods.Load()
+	m.Finished = slices.DeleteFunc(slices.Clone(m.Finished), func(stage hot_path.FinishedStage) bool {
+		_, counts := stage.(*monitoringtest.Monitor)
+		return counts
+	})
+	g.UseModules(m)
+}
+
+// useBehaviour puts the module schild.behaviour on e, or takes it away (nil).
+func useBehaviour(g *Gate, e *behaviourtest.BehaviourEngine) {
+	if e == nil {
+		m := *g.mods.Load()
+		m.Behaviour = NoModules().Behaviour
+		g.UseModules(m)
+		return
+	}
+	useBehaviourWithBots(g, e, nil)
+}
+
+// useBehaviourWithBots puts the module schild.behaviour on e, next to a module with the bot
+// catalogue.
+func useBehaviourWithBots(g *Gate, e *behaviourtest.BehaviourEngine, catalogue bots_contract.BotMatcher) {
+	m := *g.mods.Load()
+	m.Behaviour = &behaviourtest.EngineForHotPath{Engine: e, Released: releasedOf(g), Bots: catalogue}
+	g.UseModules(m)
+}
+
+// blockForWebsite puts the module schild.blocked_addresses with these blocks on g.
+func blockForWebsite(g *Gate, blocks ...blocked_addressestest.BlockedAddress) {
+	state := blocked_addressestest.NewBlockedAddressesState()
+	state.PutInForce(blocks)
+	alsoUse(g, Modules{BlockedAddresses: state})
+}

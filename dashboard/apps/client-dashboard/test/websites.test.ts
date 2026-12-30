@@ -136,7 +136,7 @@ describe('website pages', () => {
   })
 
   it('Alle Websites names the websites that have the baseline protection off or restricted for themselves', async () => {
-    mock.state.ruleRepos.repositories.crs.websites = [{ website: 'shop.example', state: 'off' }]
+    mock.state.ruleRepos.repositories.crs.websites = [{ website: 'shop.example', mode: 'off' }]
     await mountApp('/')
     await waitFor(() => !!byTestId('protection-websites'))
     expect(byTestId('protection-websites')!.textContent).toContain('Für eine Website ist der Grundschutz aus: shop.example')

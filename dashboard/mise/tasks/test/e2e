@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Browser tests of the gateway dashboard"
+#MISE depends=[':install']
+set -euo pipefail
+
+pnpm --filter @schild/client-dashboard exec playwright install ${CI:+--with-deps} chromium
+pnpm --filter @schild/client-dashboard test:e2e

@@ -40,7 +40,7 @@ func selectTests(ctx context.Context, pkg goPackage, bin string, o options) ([]s
 	if err != nil {
 		return nil, nil, err
 	}
-	callers, err := parallelTests(pkg)
+	callers, err := pkg.parallelTests()
 	if err != nil {
 		return nil, nil, err
 	}

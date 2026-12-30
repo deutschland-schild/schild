@@ -455,7 +455,7 @@ export function botOverview(st: MockState, from: number, to: number, site: strin
   return {
     from: isoS(from), to: isoS(to), ...(site ? { site } : {}),
     catalogue_version: '2026-10-20.1',
-    verification: { ranges: true, fcrdns: false, ranges_fetch: false },
+    verification: { ranges: true, fcrdns: false, auto_update: false },
     ranges: rangeSnapshots(now),
     categories,
     bots,
@@ -526,7 +526,7 @@ export function pageAlerts(st: MockState, from: number, to: number, site: string
         ? {
             status: { s1xx: 0, s2xx: Math.max(0, requests - s3 - s4 - s5), s3xx: s3, s4xx: s4, s5xx: s5 },
             latency_p95_ms: Math.round(p95 * 10) / 10,
-            observe_followed_by_2xx: followed,
+            detect_followed_by_2xx: followed,
             rules: rules.filter((_, i) => (i + k) % 4 === 0).slice(0, detections ? 3 : 0).map(([rule_id, , sh]) => ({ rule_id, detections: Math.round(detections * sh * 2) }))
               .concat(hint ? [{ rule_id: hint.rule_id, detections: hint.detections }] : [])
               .filter(r => r.detections > 0).slice(0, 5),

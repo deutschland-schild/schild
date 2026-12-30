@@ -4,7 +4,7 @@
 Takes the signed golden vectors, mutates their payloads structurally
 (changed values, removed fields, forbidden or unknown fields), re-signs them
 with the original TEST ONLY keys and writes them as a vector set into
---out. `make contracts-fuzz` then runs the Go checker and crosscheck.py on
+--out. `mise run //contract:fuzz` then runs the Go checker and crosscheck.py on
 that set and fails on any disagreement (expectations are ignored there).
 
     python3 -I vector_fuzz.py --contracts .. --seed 42 --n 2000 --out ../.check/fuzz

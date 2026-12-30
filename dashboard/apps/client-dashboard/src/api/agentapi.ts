@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, csrf, errorMessage, problemOf } from './client'
 
 type S = components['schemas']
-export type AgentAPIState = S['AgentAPIState']
+export type AgentAPISwitch = S['AgentAPISwitch']
 export type AgentAPIInput = S['AgentAPIInput']
 export type AgentTokenInfo = S['AgentTokenInfo']
 export type AgentTokenScope = AgentTokenInfo['scope']
@@ -39,7 +39,7 @@ export function useAgentAPI() {
   })
 }
 
-/** Switch on or off, or give the switch back to schild.yaml. In force when the answer is there. */
+/** Switch on or off, or give the switch back to the configuration. In force when the answer is there. */
 export function useSetAgentAPI() {
   const qc = useQueryClient()
   return useMutation({

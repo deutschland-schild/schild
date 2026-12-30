@@ -1,6 +1,6 @@
 import type { GroupStatus } from '../src/api/group'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { blockNodeText, clockText, configHint, stateText, erasureNodesText, groupTotals, loadTone, modeView, nodeView, stateView } from '../src/lib/group'
+import { blockNodeText, clockText, configHint, modulesHint, stateText, erasureNodesText, groupTotals, loadTone, modeView, nodeView, stateView } from '../src/lib/group'
 import groupFixture from '../../../../contracts/api/fixtures/client/getGroupStatus.json'
 import noGroupFixture from '../../../../contracts/api/fixtures/client/getGroupStatus.no-group.json'
 import { bodyText, byTestId, cleanup, mockServer, mountApp, waitFor } from './helpers'
@@ -89,6 +89,11 @@ describe('words for the mode and the group (MVP-27)', () => {
     expect(configHint(group)).toContain('Die Konfiguration von web-2 weicht von diesem Server ab')
     expect(configHint({ ...group, config: { version: '5d41402abc4b', differing: [] } })).toBeNull()
     expect(configHint({ mode: 'single' })).toBeNull()
+    expect(modulesHint(group)).toContain('Auf web-2 fehlt das Modul waf.')
+    const lacks = (names: string[]) => ({ ...group, members: group.members!.map(m => m.name === 'web-1' ? { ...m, modules_missing: names } : { ...m, modules_missing: undefined }) })
+    expect(modulesHint(lacks(['geo', 'waf']))).toContain('Auf web-1 fehlen die Module geo und waf.')
+    expect(modulesHint(lacks([]))).toBeNull()
+    expect(modulesHint({ mode: 'single' })).toBeNull()
     expect(blockNodeText({ node: 'web-2', node_self: false })).toBe('Von web-2 entschieden')
     expect(blockNodeText({ node: 'web-1', node_self: true })).toBe('Auf diesem Server entschieden')
     expect(blockNodeText({})).toBe('')
@@ -109,7 +114,7 @@ describe('a single gateway', () => {
     expect(byTestId('group-state')).toBeNull()
   })
 
-  it('says so when a group is switched on in schild.yaml but the server belongs to none', async () => {
+  it('says so when a group is switched on in the configuration but the server belongs to none', async () => {
     mock.state.group = noGroupFixture as GroupStatus
     await mountApp('/server')
     await waitFor(() => !!byTestId('group-state'))

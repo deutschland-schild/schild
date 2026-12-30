@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Run schild locally: :8080 to 127.0.0.1:8081, dashboard on 127.0.0.1:8788"
+#MISE raw=true
+set -euo pipefail
+
+dir=/tmp/schild-dev # deploy/Caddyfile.dev names it
+mkdir -p "$dir/geo" "$dir/rules.d" "$dir/data"
+chmod 700 "$dir/data"
+cp deploy/rules.d/*.conf "$dir/rules.d/"
+go run ./cmd/schild geo-fixture -out "$dir/geo/geo.mmdb"
+exec go run ./cmd/schild run --config deploy/Caddyfile.dev

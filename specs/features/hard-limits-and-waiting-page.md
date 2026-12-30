@@ -3,7 +3,7 @@ id: FEAT-03
 title: Hard Limits, Resource Bounds & Waiting Page
 domain: core
 status: live
-updated: 2026-12-19
+updated: 2026-12-24
 summary: Enforces unconditional request/body/connection limits, bounded WAF concurrency slots, memory-pressure protection, and a pre-rendered fail-closed 503 waiting page.
 ---
 
@@ -15,27 +15,27 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 2. Behavior & Rules
 
-- **Always-on request shape limits (reject regardless of repository states):**
-  - Body > `waf.request_body_limit_bytes` (default `12.5 MiB`) or raw non-text/non-multipart body > `waf.raw_body_limit_bytes` (`128 KiB`) → `413`.
+- **Always-on request shape limits (reject regardless of repository modes).** They belong to the module `schild.limits` and hold in a build without `schild.waf` too:
+  - Body > `limits.request_body_limit` (default `12.5 MiB`) or raw non-text/non-multipart body > `limits.raw_body_limit` (`128 KiB`) → `413`.
   - Compressed request body (`Content-Encoding` != identity) → `415`.
   - >1,000 arguments, JSON depth >64, broken JSON, >32 KiB query, >100 header values, >64 KiB headers, >150 cookies → `400`.
   - Path + query >40 KiB → `414`.
-- **WAF concurrency & cost slots (`EvalLimits`):**
-  - Total slots = `waf.max_concurrent_evals` (default `max(GOMAXPROCS, 2)`), queue wait `waf.queue_wait_ms` (default `100 ms`).
+- **WAF concurrency & cost slots (`EvalLimits`, of the module `schild.waf`):**
+  - Total slots = `waf.max_concurrent_evals` (default `max(GOMAXPROCS, 2)`), queue wait `waf.queue_wait` (default `100 ms`).
   - Expensive phases (>64 args, >4 KiB target+Host, >32 KiB text body) use at most half the slots and 2 per client (4× for CGNAT/mobile), plus a memory budget (~96 KiB/arg, half of `GOMEMLIMIT`).
-  - Timeout (`waf.eval_timeout_ms`, default `1000 ms`, plus 4 ms/KiB text body up to 10 s) cancels Coraza between rules and returns `503` — never passes uninspected.
+  - Timeout (`waf.eval_timeout`, default `1000 ms`, plus 4 ms/KiB text body up to 10 s) cancels Coraza between rules and returns `503` — never passes uninspected.
 - **Body, waiting-request & connection budgets (`contract/bodylimit`):**
-  - Bodies >128 KiB spool to `<storage.path>/tmp`; stalled bodies below minimum rate abort with `400`.
-  - Memory-derived defaults: `waf.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `waf.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
-  - Pre-TLS connection limits (`gateway/internal/hotpath/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
+  - Bodies >128 KiB spool to `<data_dir>/tmp`; stalled bodies below minimum rate abort with `400`.
+  - Memory-derived defaults: `limits.requests.max_waiting` = quarter of memory at 128 KiB (`4096` at 2 GiB); `limits.connections.max_open` = quarter of memory at 64 KiB (`8192` at 2 GiB).
+  - Pre-TLS connection limits (`gateway/feature/hot_path/internal/admission/connlimit`): evicts oldest idle (>5 s) connection before closing new connections.
   - `GOMEMLIMIT` auto-set at startup to `min(80% total, total - 256 MiB)` (half below 512 MiB) unless explicitly set in env.
-- **Calm waiting page (`waiting_page.enabled`, default `true`):**
+- **Calm waiting page (`limits.waiting_page`, default `true`):**
   - Served on `503` caused by `waf_busy`, `waf_timeout`, or `body_busy` for document navigations (`GET`/`HEAD`/`POST` with `Sec-Fetch-Dest: document` or `Accept` preferring HTML).
   - Pre-rendered in memory at startup; returns `503`, jittered `Retry-After` (`5–8 s`), `Schild-Waiting: 1` (stripped from upstream answers), meta refresh + CSS countdown (no refresh on `POST`), German/English by `Accept-Language`, no incident number. Non-document requests get `503` RFC 9457 problem details (`code: waiting`).
 
 ## 3. Interfaces & Configuration
 
-- **Config (`schild.yaml`):** `waf.request_body_limit_bytes`, `waf.raw_body_limit_bytes`, `waf.eval_timeout_ms`, `waf.max_concurrent_evals`, `waf.queue_wait_ms`, `waf.body.*`, `waf.requests.*`, `waf.connections.*`, `waiting_page.enabled`.
+- **Config (`schild { limits { … } }` and `schild { waf { … } }` in the Caddyfile):** `limits.request_body_limit`, `limits.raw_body_limit`, `waf.eval_timeout`, `waf.max_concurrent_evals`, `waf.queue_wait`, `limits.body.*`, `limits.requests.*`, `limits.connections.*`, `limits.waiting_page`. A reload that changes a limit is refused and names it (`limits.body.max_per_client`); `limits.waiting_page` changes with a reload.
 - **CLI:** `schild logcheck` (dry-checks existing web server access logs against hard limits before install).
 - **Contracts:** [`contracts/body-limits.md`](../../contracts/body-limits.md), [`contracts/waiting-page.md`](../../contracts/waiting-page.md).
 
@@ -52,7 +52,7 @@ Protects the gateway and backend applications from resource exhaustion (body flo
 
 ## 6. Code & Verification Map
 
-- **Implementation:** `gateway/internal/gate/bodyguard.go`, `gateway/internal/gate/evaluate.go`, `gateway/internal/hotpath/connlimit/`, `gateway/internal/hotpath/waitpage/`, `gateway/internal/platform/memlimit/`, `gateway/internal/logcheck/`
+- **Implementation:** `gateway/feature/hot_path/hard_limits/` (what no request may be over), `gateway/feature/hot_path/internal/{request_limits,connection_limits,memory_watch,body_memory}.go` (the limits from the config and the memory), `gateway/feature/hot_path/internal/admission/` (the count of requests and bodies, the guard of a body), `gateway/feature/hot_path/internal/request_path/admission_answers.go`, `gateway/feature/waf/internal/request_inspection/{evaluation_slots,evaluation_cost}.go` (the slots of the rules), `gateway/feature/waf/internal/evaluation_limits.go`, `gateway/feature/hot_path/internal/admission/connlimit/`, `gateway/feature/hot_path/internal/admission/waitpage/`, `gateway/feature/hot_path/internal/admission/memlimit/`, `gateway/internal/host/logcheck/`
 - **Contracts:** `contract/bodylimit/`, `contract/waitingpage/`
-- **Tests:** `gateway/internal/gate/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/internal/hotpath/connlimit/*_test.go`
+- **Tests:** `gateway/feature/hot_path/internal/*_test.go`, `gateway/feature/hot_path/internal/request_path/{bodyguard,bodywait,cost,requestwait,waiting,argslimit}_test.go`, `gateway/feature/waf/internal/request_inspection/*_test.go`, `gateway/feature/hot_path/internal/admission/*_test.go`, `gateway/feature/hot_path/internal/admission/connlimit/*_test.go`
 - **Related ADRs:** [`ADR-0002`](../adr/0002-no-sync-storage-in-hot-path.md), [`ADR-0003`](../adr/0003-bounded-waf-and-fail-closed.md)

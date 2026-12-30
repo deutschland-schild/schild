@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Every module compiles, linter, specs, shell scripts and secrets"
+#MISE depends=['//:check:vet', '//:check:lint', '//:check:specs', '//:check:shell', '//:check:leaks']
+set -euo pipefail
+
+echo "check: OK"

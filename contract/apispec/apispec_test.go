@@ -634,7 +634,7 @@ func TestAgentBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(b, agentapi.OpenAPI) {
-		t.Fatal("contract/agentapi/openapi.json is stale: make contracts-sync")
+		t.Fatal("contract/agentapi/openapi.json is stale: mise run //contract:sync")
 	}
 	var d map[string]any
 	if err := json.Unmarshal(b, &d); err != nil {
@@ -668,7 +668,7 @@ func TestIntegrationBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(b, integration.OpenAPI) {
-		t.Fatal("contract/integration/openapi.json is stale: make contracts-sync")
+		t.Fatal("contract/integration/openapi.json is stale: mise run //contract:sync")
 	}
 	raw, _ := os.ReadFile(filepath.Join("..", "..", "contracts", "api", IntegrationDoc))
 	if bytes.Contains(raw, []byte(".openapi.yaml#")) {

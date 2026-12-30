@@ -9,80 +9,11 @@ import (
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
-// v0.5 (MVP-22, D35): request ring, bots and geo in schild.yaml; the bot
+// v0.5 (MVP-22, D35): request ring and bots in the settings; the bot
 // catalogue, bot matching and verification, and the geo field mapping.
 // Appended after every v0.4 vector so earlier vectors keep their numbers.
 // Addresses are documentation ranges (RFC 5737, RFC 3849) only; the
 // catalogue below is TEST ONLY data, not the shipped catalogue.
-
-func genSiteConfigV05(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, m map[string]any) {
-		g.add(c, name, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	with := func(base func() map[string]any, key string, v any) map[string]any {
-		m := base()
-		m[key] = v
-		return m
-	}
-	req := func(r map[string]any) map[string]any { return map[string]any{"requests": r} }
-
-	add(true, "", "requests-defaults", "v0.5 MVP-22: empty request ring section: on with monitoring, kept as long as retention.raw_ip_days (D66), 512 MB.", with(siteConfig, "monitoring", req(map[string]any{})))
-	add(true, "", "requests-full", "v0.5 MVP-22: 24 h, 1 GB (D63: raw_paths removed, real paths always).", with(standaloneConfig, "monitoring", req(map[string]any{
-		"enabled": true, "keep_hours": 24, "max_size_mb": 1024})))
-	add(true, "", "requests-off", "v0.5 MVP-22: monitoring on, request ring off.", with(siteConfig, "monitoring", req(map[string]any{"enabled": false})))
-	add(true, "", "requests-monitoring-off", "v0.5 MVP-22: monitoring off turns the ring off; its other keys may stay.", with(standaloneConfig, "monitoring", map[string]any{
-		"enabled": false, "requests": map[string]any{"keep_hours": 12}}))
-	add(true, "", "bots-defaults", "v0.5 MVP-22: empty bots section: ranges checked, no FCrDNS, daily direct range fetch (D67).", with(siteConfig, "bots", map[string]any{}))
-	add(true, "", "bots-full", "v0.5 MVP-22: FCrDNS and the direct range fetch switched on by the operator.", with(standaloneConfig, "bots", map[string]any{
-		"verify": map[string]any{"ranges": true, "fcrdns": true}, "ranges_fetch": true}))
-	add(true, "", "geo-ipinfo", "v0.5 MVP-22: IPinfo with the operator's own token from a file; IPinfo Lite, daily.", with(siteConfig, "geo", map[string]any{
-		"provider": "ipinfo", "token_file": "/etc/schild/ipinfo.token"}))
-	add(true, "", "geo-ipinfo-env", "v0.5 MVP-22: IPinfo with the token from SCHILD_GEO_TOKEN, every 12 h, gateway without the network.", with(standaloneConfig, "geo", map[string]any{
-		"provider": "ipinfo", "refresh_hours": 12}))
-	add(true, "", "geo-maxmind-paid", "v0.5 MVP-22: MaxMind paid databases incl. anonymous IP, every 3 days.", with(siteConfig, "geo", map[string]any{
-		"provider": "maxmind", "token_file": "/etc/schild/maxmind.token", "database": []string{"GeoIP2-Country", "GeoIP2-ISP", "GeoIP2-Anonymous-IP"}, "refresh_hours": 72}))
-	add(true, "", "geo-dbip-explicit", "v0.5 MVP-22: the bundled DB-IP Lite named explicitly (the default).", with(siteConfig, "geo", map[string]any{
-		"provider": "dbip", "db_path": "/var/lib/schild/geo/geo.mmdb"}))
-
-	for _, f := range []struct {
-		name string
-		code contract.Code
-		key  string
-		v    any
-		desc string
-	}{
-		{"requests-keep-too-long", contract.CodeSchema, "monitoring", req(map[string]any{"keep_hours": 721}), "D66: single requests are kept at most 720 h (30 days)."},
-		{"requests-keep-zero", contract.CodeSchema, "monitoring", req(map[string]any{"keep_hours": 0}), "v0.5 MVP-22: keep_hours at least 1."},
-		{"requests-size-too-small", contract.CodeSchema, "monitoring", req(map[string]any{"max_size_mb": 15}), "v0.5 MVP-22: max_size_mb at least 16."},
-		{"requests-size-too-large", contract.CodeSchema, "monitoring", req(map[string]any{"max_size_mb": 4097}), "v0.5 MVP-22: max_size_mb at most 4096."},
-		{"requests-raw-paths-duplicate", contract.CodeSchema, "monitoring", req(map[string]any{"raw_paths": []string{"verein.example", "verein.example"}}), "D63: raw_paths is gone, every record keeps the real path."},
-		{"requests-raw-paths-path", contract.CodeSchema, "monitoring", req(map[string]any{"raw_paths": []string{"/blog"}}), "D63: raw_paths is gone, also with a path in it."},
-		{"requests-store-ip", contract.CodeSchema, "monitoring", req(map[string]any{"store_ip": true}), "v0.5 MVP-22: no switch stores addresses in the ring."},
-		{"requests-query-strings", contract.CodeSchema, "monitoring", req(map[string]any{"query_strings": true}), "v0.5 MVP-22: query strings are never stored."},
-		{"requests-without-monitoring", contract.CodeConfig, "monitoring", map[string]any{"enabled": false, "requests": map[string]any{"enabled": true}}, "v0.5 MVP-22: the ring needs the monitoring counters (semantic check)."},
-		{"bots-fcrdns-string", contract.CodeSchema, "bots", map[string]any{"verify": map[string]any{"fcrdns": "on"}}, "v0.5 MVP-22: fcrdns is a boolean."},
-		{"bots-block-ai", contract.CodeSchema, "bots", map[string]any{"block_ai_crawlers": true}, "v0.5 MVP-22: no blocking or charging of AI crawlers (decided 2026-10-29: not now)."},
-		{"bots-robots-enforce", contract.CodeSchema, "bots", map[string]any{"robots_txt": map[string]any{"enforce": true}}, "v0.5 MVP-22: robots.txt is observed, never enforced."},
-		{"bots-verify-unknown", contract.CodeSchema, "bots", map[string]any{"verify": map[string]any{"whois": true}}, "v0.5 MVP-22: only ranges and FCrDNS; no lookups at third parties."},
-		{"geo-token-inline", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "token": "TEST-ONLY-NOT-A-TOKEN"}, "v0.5 MVP-22: the token never lives in schild.yaml (token_file or SCHILD_GEO_TOKEN)."},
-		{"geo-license-key-inline", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "license_key": "TEST-ONLY-NOT-A-KEY"}, "v0.5 MVP-22: no licence key in schild.yaml either."},
-		{"geo-unknown-provider", contract.CodeSchema, "geo", map[string]any{"provider": "ip2location"}, "v0.5 MVP-22: dbip, ipinfo or maxmind."},
-		{"geo-live-api", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "lookup": "api"}, "v0.5 MVP-22: no live lookups per request (they would send visitor addresses out)."},
-		{"geo-token-file-relative", contract.CodeSchema, "geo", map[string]any{"provider": "ipinfo", "token_file": "ipinfo.token"}, "v0.5 MVP-22: token_file is an absolute path."},
-		{"geo-token-file-dbip", contract.CodeSchema, "geo", map[string]any{"provider": "dbip", "token_file": "/etc/schild/ipinfo.token"}, "v0.5 MVP-22: the bundled database needs no token."},
-		{"geo-token-file-default-provider", contract.CodeSchema, "geo", map[string]any{"token_file": "/etc/schild/ipinfo.token"}, "v0.5 MVP-22: without provider (dbip) no token_file."},
-		{"geo-database-dbip", contract.CodeSchema, "geo", map[string]any{"provider": "dbip", "database": []string{"dbip-city-lite"}}, "v0.5 MVP-22: the bundled database is not chosen by name."},
-		{"geo-refresh-dbip", contract.CodeSchema, "geo", map[string]any{"refresh_hours": 24}, "v0.5 MVP-22: nothing is downloaded for dbip."},
-		{"geo-refresh-zero", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "refresh_hours": 0}, "v0.5 MVP-22: refresh_hours at least 1."},
-		{"geo-refresh-too-long", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "refresh_hours": 169}, "v0.5 MVP-22: refresh_hours at most 168."},
-		{"geo-database-duplicate", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"GeoLite2-ASN", "GeoLite2-ASN"}}, "v0.5 MVP-22: each database once."},
-		{"geo-database-path", contract.CodeSchema, "geo", map[string]any{"provider": "maxmind", "database": []string{"../GeoLite2-ASN"}}, "v0.5 MVP-22: database ids, never paths."},
-	} {
-		add(false, f.code, f.name, f.desc, with(siteConfig, f.key, f.v))
-	}
-}
 
 // testCatalogue is the TEST ONLY catalogue of the bot vectors (not the
 // shipped one): three range sets with documentation prefixes, one stale

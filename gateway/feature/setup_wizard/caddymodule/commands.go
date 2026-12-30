@@ -1,0 +1,11 @@
+// Package caddymodule registers `schild init`. There is no Caddy module schild.setup_wizard.
+package caddymodule
+
+import (
+	"github.com/deutschland-schild/schild/gateway/core/command_line"
+	"github.com/deutschland-schild/schild/gateway/feature/setup_wizard/internal"
+)
+
+func init() {
+	command_line.Register(internal.InitCommand)
+}

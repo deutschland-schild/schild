@@ -119,14 +119,14 @@ def faults(lab, n, idx0, tag):
     _, ms["block_b"] = timed(lambda: block(lab, dl, B1))
     (sa, _), ms["allow_a"] = timed(lambda: d1.call("POST", "/allowlist", {"ip": A2, "label": "side a", "level": "no_block"}))
     (sb, _), ms["allow_b"] = timed(lambda: dl.call("POST", "/allowlist", {"ip": B2, "label": "side b", "level": "no_block"}))
-    (la, _), ms["limit_a"] = timed(lambda: d1.call("POST", "/behaviour/rate-limits", {"route": "/cut-a-%s/**" % tag, "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "%s-side-a" % tag}))
-    (lb, _), ms["limit_b"] = timed(lambda: dl.call("POST", "/behaviour/rate-limits", {"route": "/cut-b-%s/**" % tag, "limit": 100, "per": "1m", "burst": 100, "mode": "block", "label": "%s-side-b" % tag}))
-    (ta, _), ms["setting_a"] = timed(lambda: d1.call("PATCH", "/settings", {"retention": {"events_days": 21}}))
-    (tb, _), ms["setting_b"] = timed(lambda: dl.call("PATCH", "/settings", {"retention": {"summaries_days": 111}}))
+    (la, _), ms["limit_a"] = timed(lambda: d1.call("POST", "/behaviour/rate-limits", {"route": "/cut-a-%s/**" % tag, "limit": 100, "window_s": 60, "burst": 100, "mode": "block", "label": "%s-side-a" % tag}))
+    (lb, _), ms["limit_b"] = timed(lambda: dl.call("POST", "/behaviour/rate-limits", {"route": "/cut-b-%s/**" % tag, "limit": 100, "window_s": 60, "burst": 100, "mode": "block", "label": "%s-side-b" % tag}))
+    (ta, _), ms["setting_a"] = timed(lambda: d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 21}}))
+    (tb, _), ms["setting_b"] = timed(lambda: dl.call("PATCH", "/settings", {"storage": {"keep_summaries_days": 111}}))
     # the very same entry on both sides: the later clock stands
-    d1.call("PATCH", "/settings", {"retention": {"raw_ip_days": 7}})
+    d1.call("PATCH", "/settings", {"storage": {"keep_raw_ips_days": 7}})
     time.sleep(1.5)
-    dl.call("PATCH", "/settings", {"retention": {"raw_ip_days": 9}})
+    dl.call("PATCH", "/settings", {"storage": {"keep_raw_ips_days": 9}})
     # a lift on side A of a block from before the cut, a login on each side, an erasure on side B
     (ua, _), ms["lift_a"] = timed(lambda: d1.unblock(inc_p1))
     sess_a, sess_b = Dash(first), Dash(last)
@@ -159,12 +159,12 @@ def faults(lab, n, idx0, tag):
     want = {"blocks have A1 and B1": A1 in s0["blocks"] and B1 in s0["blocks"], "lifted P1 stays lifted": P1 not in s0["blocks"],
             "allowlist has A2 and B2": A2 in s0["allowlist"] and B2 in s0["allowlist"],
             "limits of both sides": "%s-side-a" % tag in s0["limits"] and "%s-side-b" % tag in s0["limits"],
-            "events_days 21 (side A)": (s0["retention"] or {}).get("events_days") == 21,
-            "summaries_days 111 (side B)": (s0["retention"] or {}).get("summaries_days") == 111}
+            "keep_events_days 21 (side A)": (s0["storage"] or {}).get("keep_events_days") == 21,
+            "keep_summaries_days 111 (side B)": (s0["storage"] or {}).get("keep_summaries_days") == 111}
     lab.check(tag + ".heal", "both sides keep their own changes to different entries", all(want.values()),
-              "%s; retention %s" % ({k: v for k, v in want.items()}, s0["retention"]), kill="weakens")
+              "%s; retention %s" % ({k: v for k, v in want.items()}, s0["storage"]), kill="weakens")
     lab.check(tag + ".heal", "the same entry changed on both sides: the later change stands on every node",
-              all((s["retention"] or {}).get("raw_ip_days") == 9 for s in snaps), "raw_ip_days %s (7 on side A, 1.5 s later 9 on side B)" % [(s["retention"] or {}).get("raw_ip_days") for s in snaps])
+              all((s["storage"] or {}).get("keep_raw_ips_days") == 9 for s in snaps), "keep_raw_ips_days %s (7 on side A, 1.5 s later 9 on side B)" % [(s["storage"] or {}).get("keep_raw_ips_days") for s in snaps])
     sess = {}
     for nd in nodes:
         sess[nd.name] = (bool(Dash(nd, sess_a).session()[1].get("authenticated")), bool(Dash(nd, sess_b).session()[1].get("authenticated")))

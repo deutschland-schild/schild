@@ -1,20 +1,20 @@
 # Rule repository crowdsec: CrowdSec Hub virtual patches (contracts v0.5, D39, MVP-26; v0.6, D73)
 
-The public virtual patches of the CrowdSec Hub run in the gateway as the rule repository `crowdsec`, next to `crs` (OWASP CRS) and `local` (the operator's rules.d), with automatic updates. What every repository shares (state, effect, approval, disabling, API, events) is D73 and `contract/rules`; this document is what only this repository has. No account, no Central API, no Console, no IP lists, no data to CrowdSec, and the CrowdSec engine does not run: the gateway fetches one public file and converts the rules itself.
+The public virtual patches of the CrowdSec Hub run in the gateway as the rule repository `crowdsec`, next to `crs` (OWASP CRS) and `local` (the operator's rules.d), with automatic updates. What every repository shares (mode, effect, approval, disabling, API, events) is D73 and `contract/rules`; this document is what only this repository has. No account, no Central API, no Console, no IP lists, no data to CrowdSec, and the CrowdSec engine does not run: the gateway fetches one public file and converts the rules itself.
 
 Go: `contract/crowdsec`, the hub profile of `contract/seclang`. Python: `contracts/tools/crosscheck.py`. Vectors: `crowdsec-hub` (input [crowdsec-hub.schema.json](crowdsec-hub.schema.json), four ops; the effect, the state switch and the scope checks are `rule-effect` vectors since D73), `crowdsec-set` ([crowdsec-set.schema.json](crowdsec-set.schema.json)), appended to `config-schild`, `events` and `seclang`. Hub content is data: nothing in it is executed, and no hub text reaches a rule except an operator argument or a selector, both checked here.
 
-## 1. The state
+## 1. The mode
 
-One state for the whole repository, in `schild.yaml` as `rules.crowdsec.state`, in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
+One mode for the whole repository, in the settings of the module `waf` as `crowdsec.mode` (the block `waf` of the global option `schild`), in the dashboard with one click and through the agent API, the same as for `crs` and `local` (D73). No per-rule work is needed to use it.
 
-| State | UI | Rules | Fetch | A match |
+| Mode | UI | Rules | Fetch | A match |
 | --- | --- | --- | --- | --- |
 | `off` | aus | none | none | - |
 | `detect` (default) | Erkannt | run | yes | the request passes, outcome `would_block` (`would_block_reason: source_detect`, D90) |
-| `block` | sperren | run | yes | blocks as section 8 says: rules of the image snapshot at once, rules received from the hub after `settling_s` |
+| `block` | sperren | run | yes | blocks as section 8 says: rules of the image snapshot at once, rules received from the hub after `settling` |
 
-**Change:** `PATCH /rule-repositories/crowdsec` in the dashboard (`updateRuleRepository`, session and CSRF header, no password on any transition) and in the agent API (`updateAgentRuleRepository`, scope `rules:write`), body `state` or `reset_state`. Written to the settings overlay, which wins over `schild.yaml` until `reset_state`; `state_source` (`default`, `config`, `dashboard`, `agent`) and with `agent` `state_set_by` say who set it. Who set it lives in the store row `rules_state_by_v1`, one entry per repository. Every change of the effective state writes `schild.rule.repository_switched.v1` and the annotation `rule_repository_changed`. Op `switch` of `rule-effect` fixes `changed` and `rebuild`.
+**Change:** `PATCH /rule-repositories/crowdsec` in the dashboard (`updateRuleRepository`, session and CSRF header, no password on any transition) and in the agent API (`updateAgentRuleRepository`, scope `rules:write`), body `mode` or `reset_mode`. Stored in `schild.db` until `reset_mode`. A mode in the Caddyfile is fixed, and the call answers 409 `config_limit`; `mode_source` (`default`, `config`, `dashboard`, `agent`) and with `agent` `mode_set_by` say who set it. Who set it lives in the store row `rules_mode_by_v1`, one entry per repository. Every change of the effective mode writes `schild.rule.repository_switched.v1` and the annotation `rule_repository_changed`. Op `switch` of `rule-effect` fixes `changed` and `rebuild`.
 
 **`off` and the stored set (D43):** `off` unloads the rules and stops the fetch, and that is all. The stored set stays in its row, with its history, and a switch back loads what the start would load (section 6), so it needs no download. `off` is no way back from a bad set: the same set returns. That way back is the reset in section 6.
 
@@ -40,7 +40,7 @@ Go and Python gave the same result field by field on all 201 rules, and all 201 
 
 Checked against CrowdSec's own compiler: `pkg/appsec/appsec_rule/modsecurity.go` and `appsec_rule.go` of `crowdsecurity/crowdsec`, commit `f4b4d9d43fb3`. Every hub construct has a line here; anything else is refused (section 4).
 
-**Parsing.** One YAML document with the rules of `schild.yaml`: no anchors, aliases, explicit tags, merge keys or duplicate keys. A scalar stays the text it was written as: `value: false` is the string `false` and `value: 1` the string `1`, as yaml.v3 decodes them into the compiler's `string` field. A plain `null`, `~` or empty value is absent.
+**Parsing.** One YAML document: no anchors, aliases, explicit tags, merge keys or duplicate keys. A scalar stays the text it was written as: `value: false` is the string `false` and `value: 1` the string `1`, as yaml.v3 decodes them into the compiler's `string` field. A plain `null`, `~` or empty value is absent.
 
 **Zones** (`zones`, in the order given; `variables` as selectors, zone by variable, as in the compiler):
 
@@ -72,7 +72,7 @@ SecRule <vars> "<op>" "id:<id>,phase:2,pass,t:none[,t:...],severity:CRITICAL,msg
 SecRule <vars> "<op>" "t:none[,t:...][,chain]"
 ```
 
-Always `pass`: Coraza runs in DetectionOnly and the source state decides (section 8), so no hub rule text can block. The compiler's `deny` and `severity:'emergency'` are not taken over. `msg` holds the checked name; description and labels go to the read fields only.
+Always `pass`: Coraza runs in DetectionOnly and the mode of the source decides (section 8), so no hub rule text can block. The compiler's `deny` and `severity:'emergency'` are not taken over. `msg` holds the checked name; description and labels go to the read fields only.
 
 ## 4. Refusal of one rule
 
@@ -129,7 +129,7 @@ Every generated group passes [seclang-subset.md](seclang-subset.md) with `max_ac
 
 ## 6. Updates
 
-**Fetch.** One `GET` with `If-None-Match`; HTTPS with the system roots; no redirect away from `raw.githubusercontent.com`; no cookies, no authentication; `User-Agent: schild` with no version and no node name. The host learns the address of the server, nothing else. Connect 10 s, whole request 60 s. `interval_s` with +-10 % jitter; the first check after the start is delayed by a random 0 to 60 s, so it never holds up a start; a failure waits for the next interval. Never on a request path. With `pin`, the file of that commit is fetched until its set runs, then never again. The URL is not configurable: nothing needs it, and a mirror would be a second trust root. `SCHILD_CROWDSEC_HUB_URL` exists for the test lab only and is ignored in release builds.
+**Fetch.** One `GET` with `If-None-Match`; HTTPS with the system roots; no redirect away from `raw.githubusercontent.com`; no cookies, no authentication; `User-Agent: schild` with no version and no node name. The host learns the address of the server, nothing else. Connect 10 s, whole request 60 s. `auto_update_interval_s` with +-10 % jitter; the first check after the start is delayed by a random 0 to 60 s, so it never holds up a start; a failure waits for the next interval. Never on a request path. With `pin`, the file of that commit is fetched until its set runs, then never again. The URL is not configurable: nothing needs it, and a mirror would be a second trust root. `SCHILD_CROWDSEC_HUB_URL` exists for the test lab only and is ignored in release builds.
 
 **Bounds of a set.** A breach refuses the whole update; the running set stays, nothing else changes.
 
@@ -164,7 +164,7 @@ Every generated group passes [seclang-subset.md](seclang-subset.md) with `max_ac
 
 **Set format.** [crowdsec-set.schema.json](crowdsec-set.schema.json): the image snapshot and the stored last good set have one format, the selected hub items as they came, at most 8 MiB. Not the SecLang: every load converts again, so a tampered file cannot bring rule text past the converter and a newer contract applies to an old set. Stored in `schild.db` under `crowdsec_hub_set_v1`, one row, replaced on every swap, with the ETag and `cost_checked` beside it. Not subject to retention.
 
-**Reset (D43, D73).** The operator's way back: `POST /rule-repositories/crowdsec/reset` (`resetRuleRepository` in the dashboard, session and CSRF, no password; `resetAgentRuleRepository` with scope `rules:write`) or `schild rules reset crowdsec` on the host (through the control path, or directly in the store while schild is stopped). It drops the stored row and runs the image snapshot without a restart, also with `auto_update: false` and without network. The switch keeps its state. In state `off` only the row goes. Without a valid snapshot it answers 409 and nothing changes. It writes `schild.rule.repository_updated.v1` with outcome `reset` (not in the direct path, where no gateway runs). Updates go on afterwards and pass every check; who wants to stay on the image sets `auto_update: false` or a pin. `POST /rule-repositories/crowdsec/sync` runs a check at once.
+**Reset (D43, D73).** The operator's way back: `POST /rule-repositories/crowdsec/reset` (`resetRuleRepository` in the dashboard, session and CSRF, no password; `resetAgentRuleRepository` with scope `rules:write`) or `schild rules reset crowdsec` on the host (through the control path, or directly in the store while schild is stopped). It drops the stored row and runs the image snapshot without a restart, also with `auto_update: false` and without network. The switch keeps its mode. In mode `off` only the row goes. Without a valid snapshot it answers 409 and nothing changes. It writes `schild.rule.repository_updated.v1` with outcome `reset` (not in the direct path, where no gateway runs). Updates go on afterwards and pass every check; who wants to stay on the image sets `auto_update: false` or a pin. `POST /rule-repositories/crowdsec/sync` runs a check at once.
 
 **Which set loads at start** (op `select`, D39 amendment), in this order:
 
@@ -174,7 +174,7 @@ Every generated group passes [seclang-subset.md](seclang-subset.md) with `max_ac
 4. Of two valid sets **the newer runs**, whatever `auto_update` says.
 5. With no valid set: none. **A start never fails because of this source.** Without outgoing network the image snapshot runs and `update_state` says `unreachable`, calmly.
 
-"Newer" compares `Set.Time()`, never a file time: `hub_commit_at` when the set has it (`make crowdsec-snapshot` always sets it, from the commit it fetched); else `fetched_at` for a set of the master branch, because that index was the head at that moment, so a master fetch and a commit date order correctly against each other; else no date, because a pinned set whose commit time is unknown may be old however recently it came.
+"Newer" compares `Set.Time()`, never a file time: `hub_commit_at` when the set has it (`mise run //gateway:snapshot:crowdsec` always sets it, from the commit it fetched); else `fetched_at` for a set of the master branch, because that index was the head at that moment, so a master fetch and a commit date order correctly against each other; else no date, because a pinned set whose commit time is unknown may be old however recently it came.
 
 | Case | Result |
 | --- | --- |
@@ -195,11 +195,11 @@ When the image wins, the stored row stays until the next accepted update replace
 | Events (`rules[]`) | `repository: crowdsec`, `id` = SecRule id of the group, `crowdsec {name, version, label, cves}`; required with that repository and forbidden with any other |
 | Incidents, decision sources | `crowdsec:<base id>` beside `crs`, `local`, `limit` |
 | Rules (`listRules`, `getRule`, both APIs) | `repository: crowdsec`, `id` = base id as a string (stable), `name` = hub name, `version`, `origin` (`release` when name and version are in the image snapshot, else `update`), `status`, `effect`, `crowdsec`: name, version, licence, label, description, cves, cwes, attack, notes, first_seen, changed_at, settling_until; `getRule` adds the SecLang of every group |
-| Repository (`getRuleRepository`) | the shared fields of D73 and `crowdsec`: `update_state`, `auto_update`, `interval_s`, `pin`, `settling_s`, `set_source`, `skipped` (with reasons), `index_sha256`, `hub_commit`, `last_check_at`, `last_change`, `last_refusal`, `snapshot_at`, `snapshot_age_days` |
+| Repository (`getRuleRepository`) | the shared fields of D73 and `crowdsec`: `update_state`, `auto_update`, `auto_update_interval_s`, `pin`, `settling_s`, `set_source`, `skipped` (with reasons), `index_sha256`, `hub_commit`, `last_check_at`, `last_change`, `last_refusal`, `snapshot_at`, `snapshot_age_days` |
 
 Label and description are third-party text: cleaned of control characters, capped at 128 and 512 characters, rendered as text, never interpreted.
 
-**Disabling one rule** works as for every repository (D73): `rules.crowdsec.disabled_rules` in `schild.yaml` takes hub names; `PATCH /rules/crowdsec/{base id}` with `disabled` in the dashboard or through the agent API (scope `rules:write`) writes the table of rule decisions in `schild.db`. A rule is disabled when either says so; enabling a rule disabled in `schild.yaml` answers 409 `config_limit`. A disabled crowdsec rule stays in the WAF and stops at once, without a rebuild. Unknown names are no error: a rule may have left the hub.
+**Disabling one rule** works as for every repository (D73): `crowdsec.disabled_rules` in the settings of the module takes hub names; `PATCH /rules/crowdsec/{base id}` with `disabled` in the dashboard or through the agent API (scope `rules:write`) writes the table of rule decisions in `schild.db`. A rule is disabled when either says so; enabling a rule disabled in the Caddyfile answers 409 `config_limit`. A disabled crowdsec rule stays in the WAF and stops at once, without a rebuild. Unknown names are no error: a rule may have left the hub.
 
 **Licence.** The hub is MIT. The MIT text and the copyright line ship with the rules (`gateway/NOTICE`), each rule carries source, version and `licence: MIT` in its read field. UI label "Regel aus dem CrowdSec Hub, MIT", no logo, nothing that looks like a partnership. Test data derived from the hub carries [vectors/crowdsec-hub/NOTICE](vectors/crowdsec-hub/NOTICE).
 
@@ -207,19 +207,20 @@ Label and description are third-party text: cleaned of control characters, cappe
 
 `contract/rules` (ops `effect` and `request` of the `rule-effect` vectors) decides, the same for every repository. For this repository:
 
-| Rule | State `block` | Test profile |
+| Rule | Mode `block` | Test profile |
 | --- | --- | --- |
 | in the image snapshot (origin `release`) | `block` | `would_block` |
-| received from the hub (origin `update`) | `settling`: detect until `changed_at + settling_s`, then `block` | `would_block` |
+| received from the hub (origin `update`) | `settling`: detect until `changed_at + settling`, then `block` | `would_block` |
 
-There is no protection mode and no approval of single updates (D89; this replaces the modes `review` and `autoblock` of D73). With state `detect` every rule detects (`repository_detect`), with `off` none runs. Then per request: `bypass_waf` passes, an unblock excepts, and an allowlist `no_block` entry turns a block into `would_block`.
+There is no protection mode and no approval of single updates (D89; this replaces the modes `review` and `autoblock` of D73). With mode `detect` every rule detects (`repository_detect`), with `off` none runs. Then per request: `bypass_waf` passes, an unblock excepts, and an allowlist `no_block` entry turns a block into `would_block`.
 
 **Never adds to the CRS anomaly score.** The rules carry no `setvar`, `waf.Analyze` recomputes the CRS score from CRS rules only, and a hub match gives no points, does not raise `Score` and does not set `LocalBlock`. **With `detect` it never blocks, directly or indirectly:** `counts_as_hit` is true only for a real block, so nothing else feeds `waf_repeat`, request shapes or any other behaviour counter. The source is not part of the lab network: hub ids are outside the network range and nothing of a hub match leaves the gateway.
 
-**Settling.** It counts from `changed_at`. A rule of the first set the gateway ever ran counts from when that set was made, so an image snapshot older than `settling_s` does not settle again when the operator switches to `block`. Settling applies to every update outside the test profile; nothing ends it early, a rule that should not block is disabled. There is no automatic brake on match share in this version; with `detect` as the default there is nothing to brake. The initiator decides it together with the move to `block`.
+**Settling.** It counts from `changed_at`. A rule of the first set the gateway ever ran counts from when that set was made, so an image snapshot older than `settling` does not settle again when the operator switches to `block`. Settling applies to every update outside the test profile; nothing ends it early, a rule that should not block is disabled. There is no automatic brake on match share in this version; with `detect` as the default there is nothing to brake. The initiator decides it together with the move to `block`.
 
 ## 9. Known limits
 
+- `tests/testlab/measure/crowdsec-compare` compares the rules in schild with a real CrowdSec engine, request by request. It is run by hand.
 - The hub signs nothing. HTTPS, the digests in the index (same channel), the bounds, the measured cost check, the converter that passes no raw text, `shrink` and settling are the protection. Whether that is enough is open in the spec.
 - `catch_all` is a heuristic, as in the subset: a broad hub rule can pass it, and a sharp one can fail it. A hub rule that matches too much in `block` is what settling and disabling are for.
 - `raw_body_partial`: see section 3.

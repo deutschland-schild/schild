@@ -57,10 +57,10 @@ const meta = computed(() => {
 // ---------------------------------------------------------------- why nothing was blocked
 const settings = useBehaviourSettings()
 const updateSettings = useUpdateBehaviourSettings()
-/** The scenario only counted because its own switch stood on "Beobachten"; every other case has its reason line. */
+/** The scenario only counted because its own switch stood on "Erkennen"; every other case has its reason line. */
 const observed = computed(() => {
   const h = hit.value
-  if (!h || h.kind !== 'scenario' || !h.scenario || h.mode !== 'observe' || h.action !== 'observe' || h.reason || h.released) return null
+  if (!h || h.kind !== 'scenario' || !h.scenario || h.mode !== 'detect' || h.action !== 'detect' || h.reason || h.released) return null
   return { id: h.scenario, name: SCENARIOS[h.scenario].name, now: settings.data.value?.scenarios.find(sc => sc.id === h.scenario)?.mode }
 })
 const blockOpen = ref(false)
@@ -194,9 +194,9 @@ async function confirm() {
           Warum wurde hier nichts gesperrt?
         </h3>
         <p>
-          Das Szenario „{{ observed.name }}“ stand auf „Beobachten“. Schild hat gezählt und gezeigt, was es gesperrt hätte. Jedes Szenario hat seinen eigenen Schalter.
+          Das Szenario „{{ observed.name }}“ stand auf „Erkennen“. Schild hat gezählt und gezeigt, was es gesperrt hätte. Jedes Szenario hat seinen eigenen Schalter.
         </p>
-        <p v-if="observed.now && observed.now !== 'observe'" class="text-muted-foreground" data-testid="hit-observed-now">
+        <p v-if="observed.now && observed.now !== 'detect'" class="text-muted-foreground" data-testid="hit-observed-now">
           Inzwischen steht es auf „{{ SCENARIO_MODES[observed.now].label }}“.
         </p>
         <Button v-if="observed.now && observed.now !== 'block'" variant="outline" size="sm" data-testid="hit-observed-block" @click="blockOpen = true">

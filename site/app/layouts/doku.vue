@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { REFERENCE_PATH } from '~/utils/hub'
+
 // Docs layout for /doku: slim header, sticky section navigation left (drawer on mobile), content right.
 // Pages add their own "on this page" column.
 const navOpen = useState('doku-nav-open', () => false)
 const searchOpen = useState('doku-search-open', () => false)
 const route = useRoute()
+const width = computed(() => route.path.replace(/\/$/, '') === REFERENCE_PATH ? 'max-w-none' : 'max-w-[90rem]')
 watch(() => route.fullPath, () => (navOpen.value = false))
 onKeyStroke('Escape', () => (navOpen.value = false))
 
@@ -38,7 +41,7 @@ watch(() => route.path, () => nextTick(revealActive))
     <a href="#inhalt" class="skip-link">Zum Inhalt springen</a>
 
     <header ref="header" class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-      <div class="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8" :class="width">
         <button
           class="-ml-2 rounded-lg p-2 text-ink lg:hidden" :aria-expanded="navOpen" aria-controls="doku-drawer"
           aria-label="Kapitel anzeigen" @click="navOpen = !navOpen"
@@ -70,7 +73,7 @@ watch(() => route.path, () => nextTick(revealActive))
       </div>
     </header>
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-10 px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto flex w-full flex-1 gap-10 px-4 sm:px-6 lg:px-8" :class="width">
       <aside class="hidden w-64 shrink-0 lg:block">
         <div ref="sidebar" class="sticky top-[var(--doku-header,3.5rem)] h-[calc(100vh-var(--doku-header,3.5rem))] overflow-y-auto overscroll-contain py-8 pr-3">
           <DokuNav />
@@ -80,7 +83,7 @@ watch(() => route.path, () => nextTick(revealActive))
     </div>
 
     <footer class="border-t border-line text-sm text-slate">
-      <div class="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 sm:px-6 lg:px-8">
+      <div class="mx-auto flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 sm:px-6 lg:px-8" :class="width">
         <span>Deutschland-Schild · Dokumentation</span>
         <NuxtLink to="/impressum" class="ml-auto hover:text-ink">Impressum</NuxtLink>
         <NuxtLink to="/datenschutz" class="hover:text-ink">Datenschutz</NuxtLink>

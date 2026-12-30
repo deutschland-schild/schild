@@ -4,7 +4,7 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"blocks\":[{\"addresses\":[\"shop.example.org\",\"www.shop.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"*.kunden.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"legacy.example.org\"],\"proxies\":true,\"schild\":false},{\"addresses\":[\"verein.example\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\":8080\"],\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\",\"own_hosts\":[\"verein.example\",\"WWW.Shop.Example.ORG.\",\"shop.example.org:8443\",\"a.kunden.example.org\",\"kunden.example.org\",\"legacy.example.org\",\"example.org\",\"blog.verein.example\",\"\",\"*.kunden.example.org\",\"bad host\"],\"unprotected_sites\":[\"legacy.example.org\"]}",
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"shop.example.org\",\"www.shop.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"*.kunden.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"legacy.example.org\"],\"off\":true,\"proxies\":true,\"schild\":false},{\"addresses\":[\"verein.example\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\":8080\"],\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\",\"own_hosts\":[\"verein.example\",\"WWW.Shop.Example.ORG.\",\"shop.example.org:8443\",\"a.kunden.example.org\",\"kunden.example.org\",\"legacy.example.org\",\"example.org\",\"blog.verein.example\",\"\",\"*.kunden.example.org\",\"bad host\"]}",
   "input_decoded": {
     "blocks": [
       {
@@ -26,6 +26,7 @@
         "addresses": [
           "legacy.example.org"
         ],
+        "off": true,
         "proxies": true,
         "schild": false
       },
@@ -57,9 +58,6 @@
       "",
       "*.kunden.example.org",
       "bad host"
-    ],
-    "unprotected_sites": [
-      "legacy.example.org"
     ]
   },
   "expect": {

@@ -14,7 +14,24 @@ summary: One-sentence summary of the proposed change.
 
 ## 1. Problem & Goal
 
-Describe the concrete user or operator problem this change solves and why now (3–5 sentences). Link relevant issues or user stories (`US-*`).
+Start with a small example, usually a Caddyfile, and what goes wrong with it. Describe the concrete user or operator problem this change solves and why now (3–5 sentences). Link relevant issues or user stories (`US-*`).
+
+## In the code
+
+Where everything lies, the folder tree first ([how to write one](README.md#how-to-write-one)):
+
+```text
+gateway/feature/<name>/
+  <name>.go      the public API
+  caddymodule/
+  internal/      ...
+```
+
+- **Who calls whom:** a small diagram or a list.
+- **APIs:** each as a short sketch in code, with why it is needed and whether it exists or is new.
+- **What gets public:** each new name, who uses it, and what is missing without it.
+- **Outside of the module:** each part, and why it cannot lie inside.
+- **Alternatives and costs:** which existing module could do it, and where the design deviates from the rest of the repository.
 
 ## 2. Scope & Non-Goals
 
@@ -45,8 +62,8 @@ Each criterion maps 1:1 to at least one automated test in the implementation PR.
 ## 6. Verification & Documentation Plan
 
 - **Test levels:**
-  - [ ] Contract golden vectors (`make contracts-test`)
-  - [ ] Go unit + race tests (`make test`, `make gateway-race`)
+  - [ ] Contract golden vectors (`mise run //contract:test:vectors`)
+  - [ ] Go unit + race tests (`mise run test`, `mise run //gateway:test:race`)
   - [ ] Dashboard checks / Playwright E2E (`cd dashboard && pnpm check`)
   - [ ] System / load test (`tests/testlab/`)
 - **Living Feature Spec(s) to update:** `specs/features/...`

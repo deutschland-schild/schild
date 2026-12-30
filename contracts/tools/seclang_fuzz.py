@@ -4,7 +4,7 @@
 Generates random @rx patterns and mutated rules from the golden SecLang
 vectors, judges each with the Python validator of crosscheck.py and writes
 a JSON corpus. The Go test contract/seclang TestDifferential reads it and
-fails on any disagreement (make contracts-fuzz).
+fails on any disagreement (mise run //contract:fuzz).
 
     python3 -I seclang_fuzz.py --contracts .. --seed 42 --n 100000 --out corpus.json
 """

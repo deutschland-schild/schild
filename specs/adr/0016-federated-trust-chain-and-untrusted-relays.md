@@ -26,7 +26,7 @@ In Schild's federated network design (`lab/` and `relay/`), a compromised single
 
 - **Positive:** Survives compromise of any single Lab operator or any number of Relays; every cryptographic check is dual-verified in Go and Python ([ADR-0001](0001-contracts-first-dual-crosscheck.md)) and attacked continuously by `tests/adversaries/`.
 - **Trade-offs:** Higher operational coordination for federated releases — which is why standalone gateways ship without federated features ([ADR-0004](0004-unified-rule-repositories.md)) until the Lab network matures.
-- **Enforcement:** Verified by `make contracts-test` (`contract/dsse`, `contract/verify`, `contract/logtree`) and `make adversaries-test`.
+- **Enforcement:** Verified by `mise run //contract:test:vectors` (`contract/dsse`, `contract/verify`, `contract/logtree`) and `mise run //tests/adversaries:test`.
 
 ## Alternatives Considered
 

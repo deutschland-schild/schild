@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="contracts-check, genagentspec, genvectors and testkeyfile into bin/"
+set -euo pipefail
+
+mkdir -p ../bin
+go build -trimpath -o "$(cd ../bin && pwd)/" ./cmd/...

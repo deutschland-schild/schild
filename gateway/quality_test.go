@@ -43,13 +43,13 @@ type qualitySnapshot struct {
 	TotalFuncs     int
 }
 
-func collectQualitySnapshot(t *testing.T, root string) qualitySnapshot {
+func collectQualitySnapshot(t *testing.T) qualitySnapshot {
 	t.Helper()
 	fset := token.NewFileSet()
 	pkgImports := map[string]map[string]bool{}
 	var snap qualitySnapshot
 
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+	inspect := func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -68,8 +68,8 @@ func collectQualitySnapshot(t *testing.T, root string) qualitySnapshot {
 		}
 		for _, imp := range file.Imports {
 			p, err := strconv.Unquote(imp.Path.Value)
-			if err == nil && strings.HasPrefix(p, internalPrefix) {
-				pkgImports[pkgRel][strings.TrimPrefix(p, internalPrefix)] = true
+			if err == nil && strings.HasPrefix(p, modulePrefix) {
+				pkgImports[pkgRel][strings.TrimPrefix(p, modulePrefix)] = true
 			}
 		}
 
@@ -112,9 +112,11 @@ func collectQualitySnapshot(t *testing.T, root string) qualitySnapshot {
 			}
 		}
 		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
+	}
+	for _, root := range codeFolders {
+		if err := filepath.WalkDir(root, inspect); err != nil {
+			t.Fatalf("walk %s: %v", root, err)
+		}
 	}
 
 	for pkg, imps := range pkgImports {
@@ -177,11 +179,11 @@ func recvTypeName(expr ast.Expr) string {
 }
 
 // TestCodeQualityReport prints a PHP-Mess-Detector-style scorecard for
-// gateway/internal (run with `go test -v -run TestCodeQualityReport .`).
+// the codeFolders (run with `go test -v -run TestCodeQualityReport .`).
 func TestCodeQualityReport(t *testing.T) {
-	snap := collectQualitySnapshot(t, "internal")
+	snap := collectQualitySnapshot(t)
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n=== Gateway Code Quality Scorecard (internal/) ===\n")
+	fmt.Fprintf(&b, "\n=== Gateway Code Quality Scorecard (core/, feature/, internal/) ===\n")
 	fmt.Fprintf(&b, "Production files: %d | Functions: %d | Total LOC: %d\n", len(snap.Files), snap.TotalFuncs, snap.TotalLOC)
 	fmt.Fprintf(&b, "Hotspots: LargeFiles(>700 LOC)=%d | LargeFuncs(>150 LOC)=%d | HighComplexity(CC>25)=%d\n",
 		snap.LargeFiles, snap.LargeFuncs, snap.HighComplexity)
@@ -206,19 +208,19 @@ func TestCodeQualityReport(t *testing.T) {
 }
 
 // TestCodeQualityRatchet prevents code-quality regressions (new god files,
-// overly complex functions, or bloated new verdict packages). Lower these
+// overly complex functions, or bloated contracts between modules). Lower these
 // budgets as legacy hotspots are refactored.
 func TestCodeQualityRatchet(t *testing.T) {
-	snap := collectQualitySnapshot(t, "internal")
+	snap := collectQualitySnapshot(t)
 
 	// Strict budgets for newly designed foundation packages.
 	for _, f := range snap.Funcs {
-		if strings.HasPrefix(f.File, "internal/verdict/") {
+		if strings.HasPrefix(f.File, contractsPackage+"/") {
 			if f.Complexity > 15 {
-				t.Errorf("%s:%d %s: complexity %d exceeds strict verdict limit 15", f.File, f.Line, f.Name, f.Complexity)
+				t.Errorf("%s:%d %s: complexity %d exceeds the strict limit 15", f.File, f.Line, f.Name, f.Complexity)
 			}
 			if f.Lines > 80 {
-				t.Errorf("%s:%d %s: length %d LOC exceeds strict verdict limit 80", f.File, f.Line, f.Name, f.Lines)
+				t.Errorf("%s:%d %s: length %d LOC exceeds the strict limit 80", f.File, f.Line, f.Name, f.Lines)
 			}
 		}
 	}

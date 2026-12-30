@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Packages of the dashboards"
+#MISE hide=true
+set -euo pipefail
+
+pnpm install --frozen-lockfile

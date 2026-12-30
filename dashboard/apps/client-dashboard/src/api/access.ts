@@ -12,7 +12,7 @@ import { api, csrf } from './client'
 
 type S = components['schemas']
 export type AccessProtection = S['AccessProtection']
-export type AccessProtectionState = S['AccessProtectionState']
+export type WebsiteAccess = S['WebsiteAccess']
 export type AccessProtectionInput = S['AccessProtectionInput']
 export type MaintenanceMode = S['MaintenanceMode']
 export type MaintenanceInput = S['MaintenanceInput']
@@ -42,7 +42,7 @@ export function useRemoveAccessProtection(site: MaybeRefOrGetter<string>) {
   return useMutation({
     mutationFn: () => unwrap(api.DELETE('/websites/{website}/access', { params: { path: { website: toValue(site) }, header: csrf() } })),
     // The maintenance mode is a switch of its own (D98): removing the protection leaves it as it is.
-    onSuccess: () => qc.setQueryData<AccessProtectionState>(accessKey(toValue(site)), old => ({ website: toValue(site), protection: null, maintenance: old?.maintenance ?? { on: false, message: '' } })),
+    onSuccess: () => qc.setQueryData<WebsiteAccess>(accessKey(toValue(site)), old => ({ website: toValue(site), protection: null, maintenance: old?.maintenance ?? { on: false, message: '' } })),
   })
 }
 

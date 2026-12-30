@@ -20,7 +20,7 @@ import type {
   WouldBlockReason,
 } from '@/api/types'
 import type { AccessProtection } from '@/api/access'
-import type { CrawlerPolicyState } from '@/api/crawlers'
+import type { WebsiteCrawlerPolicy } from '@/api/crawlers'
 import type { GroupStatus } from '@/api/group'
 import allowlistFixture from '../../../../../contracts/api/fixtures/client/listAllowlist.json'
 import eventDetailFixture from '../../../../../contracts/api/fixtures/client/getEvent.json'
@@ -213,7 +213,7 @@ export interface MockState {
   /** Maintenance mode by website (D98); absent = off. */
   maintenance: Record<string, { message: string, updated_at: string }>
   /** D57: KI-Crawler by website id (policy, last change). */
-  crawlers: Record<string, Pick<CrawlerPolicyState, 'policy' | 'updated_at' | 'actor'>>
+  crawlers: Record<string, Pick<WebsiteCrawlerPolicy, 'policy' | 'updated_at' | 'actor'>>
   allowlist: AllowlistEntry[]
   myIp: MyIP
   settings: Settings
@@ -363,7 +363,7 @@ export function websiteFor(st: Partial<Pick<MockState, 'monitoring'>>, id: strin
 }
 
 const SHARED_NETS = new Set(['cgnat', 'mobile', 'tor'])
-const OTHER_REASONS: WouldBlockReason[] = ['allowlist', 'site_observe', 'scenario_observe', 'learning']
+const OTHER_REASONS: WouldBlockReason[] = ['allowlist', 'site_observe', 'scenario_detect', 'learning']
 
 /**
  * would_block_reason of a mock event (contracts v0.5, D36 open items): the gateway mode first, then

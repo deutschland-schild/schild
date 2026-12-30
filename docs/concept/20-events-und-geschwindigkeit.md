@@ -258,7 +258,7 @@ So braucht der Rückzug keine eigene Berechtigung, keinen eigenen Code-Pfad und 
 
 ### 4.6 Relay-Verzeichnis: Labs bürgen für Relays (ENTWURF, 27.10.2026)
 
-**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF** (D27 in [ADRs](../../specs/adr/README.md)). **Im Prototyp bleibt es bei der festen Relay-Liste** in `schild.yaml` (mindestens zwei Relays, D15).
+**Die Richtung hat der Initiator am 27.10.2026 entschieden, Status ENTWURF** (D27 in [ADRs](../../specs/adr/README.md)). **Im Prototyp bleibt es bei der festen Relay-Liste** in der Konfiguration (mindestens zwei Relays, D15).
 
 Bei vielen Gateways kann niemand Relay-Listen von Hand pflegen, und eine offene Suche nach Relays wäre angreifbar. Deshalb: **Du wählst nur Labs. Die Labs sagen dir, welchen Relays sie trauen.**
 
@@ -277,7 +277,7 @@ Bei vielen Gateways kann niemand Relay-Listen von Hand pflegen, und eine offene 
 | Lokaler Vertrauensanker | Die Wahl der Labs und fest eingetragener Relays ändert sich nur lokal (Datei oder lokales Dashboard), **nie** über ein Schild Dashboard mit mehreren Gateways (`MVP-13`). |
 
 ```yaml
-# schild.yaml – sketch for v1, not in contracts v0
+# settings of the gateway – sketch for v1, not in contracts v0
 labs: [...]                    # local trust root, never changed by any dashboard
 relays:
   directory: labs              # use the signed relay lists of my labs

@@ -42,7 +42,7 @@ This RFC establishes a clean, zero-legacy engineering documentation system with 
 - **AC-1:** Given `specs/features/*.md`, `specs/adr/*.md`, and `specs/rfcs/*.md`, when `python3 scripts/check-specs.py` runs, then all 17 Feature Specs, 12 ADRs, and RFCs validate with exit code `0`, and missing frontmatter, duplicate IDs, or missing required headings fail non-zero.
 - **AC-2:** Given `cd site && npm run generate`, when the static build finishes, then every Feature Spec, ADR, and RFC route exists as static HTML under `site/.output/public/specs/**`, carries `<html lang="en">` and `<meta name="robots" content="noindex, nofollow">`, and is excluded from `sitemap.xml`.
 - **AC-3:** Given the repository tree, no legacy `tests/specs/MVP-*.yaml`, `contracts/DECISIONS.md`, `contracts/CHANGELOG.md`, `docs/archive/`, or historical `tests/results/MVP-*` dumps remain in HEAD.
-- **AC-4:** Given `make contracts-test` and Go unit tests, all contract golden vectors (Go + Python) and gateway regression tests pass without regressions.
+- **AC-4:** Given `mise run //contract:test:vectors` and Go unit tests, all contract golden vectors (Go + Python) and gateway regression tests pass without regressions.
 
 ## 5. Security, Privacy & Operations
 
@@ -54,7 +54,7 @@ This RFC establishes a clean, zero-legacy engineering documentation system with 
 
 - **Test levels:**
   - [x] Spec, ADR, and RFC validator (`python3 scripts/check-specs.py`)
-  - [x] Contract golden vectors (`make contracts-test`)
+  - [x] Contract golden vectors (`mise run //contract:test:vectors`)
   - [x] Go unit & regression tests (`go test -short ...`)
   - [x] Static site build & `/specs` HTML/sitemap verification (`cd site && npm run generate && npm run diagrams -- --check`)
 - **Living Feature Specs created:** [`FEAT-01`](../features/ingress-and-proxy.md) through [`FEAT-17`](../features/federated-network-prototype.md)

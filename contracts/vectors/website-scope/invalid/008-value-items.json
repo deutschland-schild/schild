@@ -1,13 +1,13 @@
 {
   "contract": "website-scope",
-  "description": "Own IPs are items that name their website, not a value of a website.",
+  "description": "Rate limits are items that name their website, not a value of a website.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"op\":\"value\",\"path\":\"allowlist\",\"website_file\":[]}",
+  "input_raw": "{\"op\":\"value\",\"path\":\"behaviour.rate_limits\",\"website_file\":[]}",
   "input_decoded": {
     "op": "value",
-    "path": "allowlist",
+    "path": "behaviour.rate_limits",
     "website_file": []
   },
   "expect": {

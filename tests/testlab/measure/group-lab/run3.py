@@ -11,7 +11,7 @@ s23 a rolling upgrade from the earlier build to the current one under load
 s17 tasks once per cluster: the rotation of the browser check's keys with the keeper killed
 s18 throughput on three nodes with the Go load client
 
-Loaded by run.py; uses its results, its lab and its helpers. Black box: the binary, schild.yaml, the Caddyfile, the
+Loaded by run.py; uses its results, its lab and its helpers. Black box: the binary, its config, the Caddyfile, the
 listeners, the command line and the documented APIs.
 """
 import datetime
@@ -30,7 +30,7 @@ from lab import (Conn, Dash, Load, MESH_PORT, PASSWORD, SITE, api, get, now, pct
                  wait_until)
 from run import CLIENT_NET, R, first_login, fresh_group, members_ok, mesh_rules
 
-AGENT = 'agent_api:\n  enabled: true\n  listen: "127.0.0.1:8789"'
+AGENT = {"agent_api": {"enabled": True, "listen": "127.0.0.1:8789"}}
 QUICK = bool(os.environ.get("SG27_QUICK"))   # a short form for trying a scenario out; never for results
 OLD = "schild-old"                 # the earlier build in the image (run.sh, OLD_REV)
 
@@ -67,7 +67,7 @@ def req(ip, method="GET", path="/", claim=None, bind=None, body=b"", headers=Non
 
 
 def agent(node, token, method, path, body=None):
-    """One call of the agent API on the node's loopback listener (schild.yaml agent_api.listen), as an agent on the
+    """One call of the agent API on the node's loopback listener (agent_api.listen), as an agent on the
     host makes it. Answers (status, decoded body)."""
     cmd = ("curl -s -m 10 -o /tmp/sg27-agent.out -w '%%{http_code}' -X %s -H 'Authorization: Bearer %s' "
            "-H 'Content-Type: application/json' %s http://127.0.0.1:8789/agent/v0%s; echo; cat /tmp/sg27-agent.out"
@@ -96,8 +96,8 @@ def each_seconds(others, seen, timeout=8.0, pause=0.1):
     return {d.node.name: out.get(d.node.name) for d in others}
 
 
-def group_ready(lab, nodes, extra="", haproxy=False, names=None):
-    ready = fresh_group(lab, nodes, extra=extra, names=names)
+def group_ready(lab, nodes, modules=None, haproxy=False, names=None):
+    ready = fresh_group(lab, nodes, modules=modules, names=names)
     D = first_login(nodes)
     wait_until(lambda: all(members_ok(d, len(nodes)) for d in D), 20, 0.3)
     if haproxy:
@@ -123,7 +123,7 @@ def s12(lab):
     R.check(S, "12.01", "three nodes behind the balancer form a group", all(ready.values()) and all(members_ok(d, 3) for d in D),
             {"ready_s": {k: rnd(v) for k, v in ready.items()}, "balancer": lab.lb_state()})
     LIMIT = 60
-    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": "/lab-limit", "methods": ["GET"], "limit": LIMIT, "per": "24h",
+    st, js = D[0].call("POST", "/behaviour/rate-limits", {"route": "/lab-limit", "methods": ["GET"], "limit": LIMIT, "window_s": 86400,
                                                          "burst": LIMIT, "mode": "block", "label": "MVP-27 lab"})
     lid = js.get("id") if isinstance(js, dict) else None
     seen = each_seconds(D[1:], lambda d: any(i["id"] == lid for i in d.call("GET", "/behaviour/rate-limits")[1]["items"]))
@@ -470,7 +470,7 @@ def s14(lab):
     # A site on :443, so that a route of the route API (a host without a scheme, so HTTPS) changes no listen address.
     labmod.CADDY_MORE = "https://tls.%s {\n\ttls internal\n\trespond 204\n}\n" % SITE
     try:
-        D, ready = group_ready(lab, N, extra=AGENT)
+        D, ready = group_ready(lab, N, modules=AGENT)
     finally:
         labmod.CADDY_MORE = ""
     W = SITE
@@ -524,21 +524,21 @@ def s14(lab):
         return [req(n.ip, method, path, claim=CLIENT_NET + "77", headers=headers)[0] for n in N]
 
     # --- settings of the dashboard
-    op("14.01", "updateSettings (retention.events_days 33)", lambda a: a.call("PATCH", "/settings", {"retention": {"events_days": 33}}),
-       lambda d, i: J(d, "/settings").get("retention", {}).get("events_days") == 33)
-    op("14.02", "updateBehaviourSettings (scenario path_probing to observe)",
-       lambda a: a.call("PATCH", "/behaviour/settings", {"scenarios": {"path_probing": "observe"}}),
-       lambda d, i: scen(d, "path_probing")["mode"] == "observe")
+    op("14.01", "updateSettings (storage.keep_events_days 33)", lambda a: a.call("PATCH", "/settings", {"storage": {"keep_events_days": 33}}),
+       lambda d, i: J(d, "/settings").get("storage", {}).get("keep_events_days") == 33)
+    op("14.02", "updateBehaviourSettings (scenario path_probing to detect)",
+       lambda a: a.call("PATCH", "/behaviour/settings", {"scenarios": {"path_probing": "detect"}}),
+       lambda d, i: scen(d, "path_probing")["mode"] == "detect")
     op("14.03", "updateBehaviourSettings (threshold login_bruteforce.count 7)",
        lambda a: a.call("PATCH", "/behaviour/settings", {"thresholds": {"login_bruteforce": {"count": 7}}}),
        lambda d, i: scen(d, "login_bruteforce")["thresholds"]["count"] == 7)
     rl = op("14.04", "createRateLimit (GET /lab-rl, 3 per 24 h, block)",
-            lambda a: a.call("POST", "/behaviour/rate-limits", {"route": "/lab-rl", "methods": ["GET"], "limit": 3, "per": "24h", "burst": 3,
+            lambda a: a.call("POST", "/behaviour/rate-limits", {"route": "/lab-rl", "methods": ["GET"], "limit": 3, "window_s": 86400, "burst": 3,
                                                                 "mode": "block", "label": "lab 14"}),
             lambda d, i: i["id"] in limits(d))
     lid = (rl or {}).get("id", "none")
     op("14.05", "updateRateLimit (limit 3 to 4)",
-       lambda a: a.call("PATCH", "/behaviour/rate-limits/%s" % lid, {"route": "/lab-rl", "methods": ["GET"], "limit": 4, "per": "24h", "burst": 4,
+       lambda a: a.call("PATCH", "/behaviour/rate-limits/%s" % lid, {"route": "/lab-rl", "methods": ["GET"], "limit": 4, "window_s": 86400, "burst": 4,
                                                                    "mode": "block", "label": "lab 14"}),
        lambda d, i: limits(d).get(lid, {}).get("limit") == 4)
     # the limit acts on every node, and a release made on one node holds on the others
@@ -550,17 +550,17 @@ def s14(lab):
        effect=lambda i: {"answers_before_the_release_in_turn_over_the_nodes": lim_codes,
                          "the_released_client_on_the_node_of_the_release": req(rel_node.ip, "GET", "/lab-rl", claim=CLIENT_NET + "78")[0]})
     op("14.07", "deleteRateLimit", lambda a: a.call("DELETE", "/behaviour/rate-limits/%s" % lid), lambda d, i: lid not in limits(d))
-    op("14.08", "updateDistributedSettings (detector route_wave to respond, threshold count 44)",
-       lambda a: a.call("PATCH", "/distributed/settings", {"detectors": {"route_wave": "respond"}, "thresholds": {"route_wave": {"count": 44}}}),
-       lambda d, i: [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["mode"] == "respond"
+    op("14.08", "updateDistributedSettings (detector route_wave to block, threshold count 44)",
+       lambda a: a.call("PATCH", "/distributed/settings", {"detectors": {"route_wave": "block"}, "thresholds": {"route_wave": {"count": 44}}}),
+       lambda d, i: [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["mode"] == "block"
        and [x for x in J(d, "/distributed/settings")["detectors"] if x["id"] == "route_wave"][0]["thresholds"]["count"] == 44)
     # --- rule sources, single rules, exceptions
     xss = "/lab-x?q=%3Cscript%3Ealert(1)%3C/script%3E"
-    op("14.10", "updateRuleRepository (crs to detect)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"state": "detect"}),
-       lambda d, i: J(d, "/rule-repositories/crs").get("state") == "detect",
+    op("14.10", "updateRuleRepository (crs to detect)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"mode": "detect"}),
+       lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "detect",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
-    op("14.11", "updateRuleRepository (reset_state: back to schild.yaml)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_state": True}),
-       lambda d, i: J(d, "/rule-repositories/crs").get("state") == "block",
+    op("14.11", "updateRuleRepository (reset_mode: back to the config)", lambda a: a.call("PATCH", "/rule-repositories/crs", {"reset_mode": True}),
+       lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "block",
        effect=lambda i: {"an_xss_request_on_each_node_then": visitors(xss)})
     op("14.12", "updateRuleRepositorySettings (crs paranoia_level 2, inbound_anomaly_threshold 7)",
        lambda a: a.call("PATCH", "/rule-repositories/crs/settings", {"paranoia_level": 2, "inbound_anomaly_threshold": 7}),
@@ -683,12 +683,12 @@ def s14(lab):
     op("14.52", "privacyDelete (an address with events on every node)", lambda a: a.erase(CLIENT_NET + "203"),
        lambda d, i: held(d, CLIENT_NET + "203") == 0, effect=lambda i: {"events_held_before": before, "nodes": i.get("nodes")})
     # --- the hub rules: switch and reset
-    op("14.60", "updateRuleRepository (crowdsec, off in schild.yaml, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"state": "detect"}),
-       lambda d, i: J(d, "/rule-repositories/crowdsec").get("state") == "detect")
+    op("14.60", "updateRuleRepository (crowdsec, off in the config, to detect)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"mode": "detect"}),
+       lambda d, i: J(d, "/rule-repositories/crowdsec").get("mode") == "detect")
 
     def hub(d):
         c = J(d, "/rule-repositories/crowdsec")
-        return {"state": c.get("state"), "set_source": (c.get("crowdsec") or {}).get("set_source"),
+        return {"mode": c.get("mode"), "set_source": (c.get("crowdsec") or {}).get("set_source"),
                 "reset_at": (c.get("crowdsec") or {}).get("reset_at"), "last_reset_at": (c.get("crowdsec") or {}).get("last_reset_at"),
                 "keys": sorted((c.get("crowdsec") or {}).keys())}
     marks = [n.count("reset") for n in N]
@@ -699,8 +699,8 @@ def s14(lab):
                              "log": [n.grep("reset", 1)[-200:] for n in N]})
     op("14.62", "syncRuleRepository (crowdsec; the lab has no route to the hub)", lambda a: a.call("POST", "/rule-repositories/crowdsec/sync"),
        lambda d, i: True)
-    op("14.63", "updateRuleRepository (crowdsec reset_state)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"reset_state": True}),
-       lambda d, i: J(d, "/rule-repositories/crowdsec").get("state") == "off")
+    op("14.63", "updateRuleRepository (crowdsec reset_mode)", lambda a: a.call("PATCH", "/rule-repositories/crowdsec", {"reset_mode": True}),
+       lambda d, i: J(d, "/rule-repositories/crowdsec").get("mode") == "off")
     # --- what the documents name as per node
     hc = op("14.70", "runLocalCheck (the server check of this machine)", lambda a: a.call("POST", "/hosts/local/check", timeout=60),
             lambda d, i: len(J(d, "/hosts").get("items", [])) > 0, per_node="each server checks itself (guide, 'Was nicht geteilt wird')", timeout=6,
@@ -731,10 +731,10 @@ def s14(lab):
     # --- the agent API
     def a_op(cid, name, scope, method, path, body, seen, effect=None, per_node=None):
         return op(cid, name + " (agent API)", lambda a: agent(a.node, T[scope], method, path, body), seen, effect=effect, per_node=per_node)
-    a_op("14.90", "updateAgentRuleRepository (crs to detect)", "rules:write", "PATCH", "/rule-repositories/crs", {"state": "detect"},
-         lambda d, i: J(d, "/rule-repositories/crs").get("state") == "detect")
-    a_op("14.91", "updateAgentRuleRepository (crs reset_state)", "rules:write", "PATCH", "/rule-repositories/crs", {"reset_state": True},
-         lambda d, i: J(d, "/rule-repositories/crs").get("state") == "block")
+    a_op("14.90", "updateAgentRuleRepository (crs to detect)", "rules:write", "PATCH", "/rule-repositories/crs", {"mode": "detect"},
+         lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "detect")
+    a_op("14.91", "updateAgentRuleRepository (crs reset_mode)", "rules:write", "PATCH", "/rule-repositories/crs", {"reset_mode": True},
+         lambda d, i: J(d, "/rule-repositories/crs").get("mode") == "block")
     a_op("14.92", "updateAgentRule (crs 942100 disabled)", "rules:write", "PATCH", "/rules/crs/942100", {"disabled": True, "note": "lab 14"},
          lambda d, i: J(d, "/rules/crs/942100").get("status") == "disabled" or J(d, "/rules/crs/942100").get("disabled") is True)
     a_op("14.93", "resetAgentRuleRepository (crowdsec)", "rules:write", "POST", "/rule-repositories/crowdsec/reset", None,
@@ -878,7 +878,7 @@ class Changes:
             time.sleep(0.5)
             return st == 201 and b.call("DELETE", "/allowlist/%s" % js.get("id"))[0] in (204, 404)
         if kind == 2:
-            return a.call("PATCH", "/settings", {"retention": {"events_days": 20 + k % 30}})[0] == 200
+            return a.call("PATCH", "/settings", {"storage": {"keep_events_days": 20 + k % 30}})[0] == 200
         x = Dash(a.node)
         st = x.login()[0]
         time.sleep(0.5)
@@ -943,7 +943,7 @@ def s15(lab):
     t0 = now()
     bst = D[0].block(CLIENT_NET + "230", 3600)[0]
     ast = D[0].allow(CLIENT_NET + "231", "lab 15")[0]
-    sst = D[0].call("PATCH", "/settings", {"retention": {"events_days": 61}})[0]
+    sst = D[0].call("PATCH", "/settings", {"storage": {"keep_events_days": 61}})[0]
     seen, reason_at, hist = {}, {}, []
     while now() - t0 < 75:
         t = round(now() - t0, 1)
@@ -971,7 +971,7 @@ def s15(lab):
     same = wait_until(lambda: states(D[0]).get(n3.hostname()) == SAME and states(D[2]).get(n1.hostname()) == SAME, 60, 0.5)
     gone = wait_until(lambda: "cluster_state_differs" not in (D[0].reasons() or []), 60, 0.5)
     held = [get(n3.ip, "/b", claim=CLIENT_NET + "230", timeout=2), CLIENT_NET + "231" in (D[2].allowlist() or []),
-            D[2].call("GET", "/settings")[1].get("retention", {}).get("events_days")]
+            D[2].call("GET", "/settings")[1].get("storage", {}).get("keep_events_days")]
     R.check(S, "15.12", "`schild cluster resume` on n3: both sides read `same` again and the hint leaves the overview (pass: within 30 s), "
             "and n3 holds the three changes", same is not None and same <= 30 and gone is not None and held == [403, True, 61],
             {"resume_exit": rc, "same_again_after_s": rnd(same), "hint_gone_after_s": rnd(gone), "n3_block_allowlist_setting": held})
@@ -1456,8 +1456,7 @@ def s18(lab):
     for n in N:
         n.wipe()
         # the site answers the load itself: the Python application behind it would be the limit long before a gateway
-        n.write_files([m.ip for m in N], lab.balancers(), node_name="web", name_from_host=True,
-                      site_extra='\trespond /t18* "ok" 200')
+        n.write_files([m.ip for m in N], lab.balancers(), site_extra='\trespond /t18* "ok" 200')
         n.start()
     ready = {n.name: n.wait_ready(60) for n in N}
     time.sleep(3)
@@ -1744,7 +1743,7 @@ def s21(lab):
     # a fresh node whose peers are not started
     for n in N:
         n.wipe()
-        n.write_files([m.ip for m in N], lab.balancers(), node_name="web", name_from_host=True)
+        n.write_files([m.ip for m in N], lab.balancers())
     n1.start()
     open_after = wait_until(lambda: tcp_open(n1.ip, 80, timeout=0.3), 20, 0.02)
     rows = polled(n1, 60)
@@ -1797,7 +1796,7 @@ def s21(lab):
             for n in self.nodes:
                 n.wipe()
                 n.run("grep -q pebble /etc/hosts || echo '%s pebble' >> /etc/hosts" % self.app.ip)
-                n.write_files([m.ip for m in self.nodes], self.lab.balancers(), node_name="web", name_from_host=True, caddy_global=glob,
+                n.write_files([m.ip for m in self.nodes], self.lab.balancers(), caddy_global=glob,
                               site_addr=run.CERT_SITE, site_extra=extra)
                 n.put("/etc/schild/pebble.minica.pem", ca)
 
@@ -1814,7 +1813,7 @@ def s21(lab):
     for k in range(5):
         c.pebble_stop(forget=True)
         c.deploy()
-        rc, val = P[0].run("schild ingress validate -config %s -adapt-only 2>&1 | tail -2" % P[0].CFG)
+        rc, val = P[0].run("schild ingress validate -config %s -adapt-only 2>&1 | tail -2" % P[0].config())
         c.pebble_start()
         c.haproxy()
         for n in P:
@@ -1832,8 +1831,7 @@ def s21(lab):
         c3 = C(lab, [j])
         j.wipe()
         j.run("grep -q pebble /etc/hosts || echo '%s pebble' >> /etc/hosts" % lab.app.ip)
-        j.write_files([m.ip for m in lab.nodes[:3]], lab.balancers(), node_name="web", name_from_host=True,
-                      caddy_global="\tacme_ca https://pebble:14000/dir\n\tacme_ca_root /etc/schild/pebble.minica.pem", site_addr=run.CERT_SITE, site_extra=TLS_OFF)
+        j.write_files([m.ip for m in lab.nodes[:3]], lab.balancers(), caddy_global="\tacme_ca https://pebble:14000/dir\n\tacme_ca_root /etc/schild/pebble.minica.pem", site_addr=run.CERT_SITE, site_extra=TLS_OFF)
         j.put("/etc/schild/pebble.minica.pem", lab.app.get("/opt/sg27/pebble.minica.pem"))
         j.start()
         tj, fpj = c.wait_cert(j, 30)

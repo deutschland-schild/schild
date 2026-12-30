@@ -34,7 +34,7 @@ export interface HumanCheckCounters {
   invalid: number
 }
 
-export interface HumanCheckState {
+export interface WebsiteHumanCheck {
   website: string
   policy: HumanCheckPolicyView
   counts: HumanCheckCounters
@@ -69,7 +69,7 @@ async function requestJSON<T>(url: string, init: RequestInit = {}): Promise<T> {
 export function useHumanCheck(site: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => humanCheckKey(toValue(site))),
-    queryFn: () => requestJSON<HumanCheckState>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`),
+    queryFn: () => requestJSON<WebsiteHumanCheck>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`),
     enabled: computed(() => !!toValue(site)),
     refetchInterval: 60_000,
   })
@@ -79,7 +79,7 @@ export function useSetHumanCheck(site: MaybeRefOrGetter<string>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: HumanCheckInput) =>
-      requestJSON<HumanCheckState>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`, {
+      requestJSON<WebsiteHumanCheck>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...csrf() },
         body: JSON.stringify(body),
@@ -92,7 +92,7 @@ export function useRemoveHumanCheck(site: MaybeRefOrGetter<string>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      requestJSON<HumanCheckState>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`, {
+      requestJSON<WebsiteHumanCheck>(`${apiPrefix}/websites/${encodeURIComponent(toValue(site))}/human-check`, {
         method: 'DELETE',
         headers: { ...csrf() },
       }),

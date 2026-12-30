@@ -22,15 +22,15 @@ By taking part you accept the [Code of Conduct](CODE_OF_CONDUCT.md). Report vuln
 
 ## Set up and test
 
-You need Go (see `go.work`), Node.js, pnpm, Python 3 and GNU make.
+You need [mise](https://mise.jdx.dev): it installs Go, Node.js, pnpm and Python in the versions of `mise.toml` (`mise trust && mise install`). `mise tasks --all` lists every command.
 
 ```bash
-python3 scripts/check-specs.py  # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
-make contracts-test             # Go and Python agree on every contract vector
-make test                       # all Go modules and contract tests
-cd dashboard && pnpm install && pnpm check   # dashboards
+mise run check:specs              # validate specs/{features,adr,rfcs}/*.md frontmatter & structure
+mise run //contract:test:vectors  # Go and Python agree on every contract vector
+mise run test                     # all Go modules and contract tests
+mise run //dashboard:check        # dashboards
 
-cd ../site && npm ci && npm run generate   # website & /developers hub
+mise run //site:build             # website & /developers hub
 ```
 
 The hooks in `.githooks` run a leak check before each commit:
@@ -41,7 +41,7 @@ git config core.hooksPath .githooks
 
 ## Rules for changes
 
-- **Spec-driven & contracts first.** Non-trivial features (Tier 2/3) start with a concise English RFC PR in [`specs/rfcs/`](specs/rfcs/README.md) (`draft → accepted`) before implementation. PRs changing shipped behaviour update the matching living Feature Spec in [`specs/features/`](specs/features/README.md). Interface changes update `contracts/` first and keep `make contracts-test` green.
+- **Spec-driven & contracts first.** Non-trivial features (Tier 2/3) start with a concise English RFC PR in [`specs/rfcs/`](specs/rfcs/README.md) (`draft → accepted`) before implementation. PRs changing shipped behaviour update the matching living Feature Spec in [`specs/features/`](specs/features/README.md). Interface changes update `contracts/` first and keep `mise run //contract:test:vectors` green.
 - **Independent verification.** Builders do not measure their own work: keep evaluators apart from the code they judge, and run an independent peer or fresh-context adversarial review on Tier 3 changes.
 - **Language.** Code, identifiers, comments, commands, flags, config keys, and `specs/` (`features/`, `adr/`, `rfcs/`) are **English**. UI, website, and user docs (`docs/gateway/`, `docs/concept/`, `docs/brand/`, `docs/stories/`) are **German in du-form**.
 - **Public copy.** Apply [skills/humanizer](skills/humanizer/SCHILD.md) and the wording rules in `AGENTS.md`. Claims need a demo or a measurement behind them.

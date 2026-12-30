@@ -3,6 +3,8 @@ package geo
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/deutschland-schild/schild/contract/netclass"
 )
 
 // The geo-map vectors cover the rules with JSON input; the gateway maps
@@ -10,7 +12,7 @@ import (
 func TestMMDBNativeTypes(t *testing.T) {
 	r, err := Map(MaxMind, map[string]any{"country": map[string]any{"iso_code": "de"}, "autonomous_system_number": uint64(64496),
 		"traits": map[string]any{"is_tor_exit_node": true, "is_anonymous_vpn": true}})
-	if err != nil || r.Country != "DE" || r.ASN == nil || *r.ASN != 64496 || r.NetClass == nil || *r.NetClass != "tor" {
+	if err != nil || r.Country != "DE" || r.ASN == nil || *r.ASN != 64496 || r.NetClass == nil || *r.NetClass != netclass.Tor {
 		t.Fatalf("%+v %v", r, err)
 	}
 	if _, err := Map(DBIP, map[string]any{"autonomous_system_number": float64(64496)}); err == nil {

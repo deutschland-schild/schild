@@ -84,7 +84,7 @@ Die lauffähigen Compose-Profile `t0` und `t1` liegen in [`tests/testlab/compose
 - **Mock-DNS** (CoreDNS) für Reverse-DNS der Such-Bots und DNS-Exfiltration; optional **Mock-ACME** (Pebble) für TLS im äußeren Modus.
 - **Beobachtung:** Prometheus/Grafana, Loki, pcap aller ausgehenden Verbindungen der Clients, Ground-Truth-Datenbank.
 
-Jede Website bekommt eine eigene `schild.yaml`, damit alle Modi gleichzeitig laufen:
+Jede Website bekommt eine eigene Konfiguration, damit alle Modi gleichzeitig laufen:
 
 ```yaml
 # WordPress: default           # TYPO3: review           # Juice Shop: observe

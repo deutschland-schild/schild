@@ -11,7 +11,7 @@ import { REQUESTS_COPY } from '@/lib/requests'
 
 /**
  * Seiten (getPageAlerts, MVP-22): every page with its requests and alert rate next to each other, the
- * status mix and p95 from the request ring, and a calm "bitte ansehen" where alerts in observe mode were
+ * status mix and p95 from the request ring, and a calm "bitte ansehen" where alerts in detect mode were
  * answered 2xx by the app. A click on a page filters the whole Zugriffe page.
  */
 const props = withDefaults(defineProps<{
@@ -118,7 +118,7 @@ const title = computed(() => props.mode === 'errors' ? 'Seiten mit Serverfehlern
                   {{ r.p.path }}
                 </button>
                 <span v-if="r.p.review && mode === 'pages'" class="mt-0.5 block w-fit rounded-md border border-status-info/40 px-1.5 text-[11px] font-medium text-status-info" :title="REQUESTS_COPY.reviewText" data-testid="page-review">
-                  {{ REQUESTS_COPY.review }}: {{ formatNumber(r.p.observe_followed_by_2xx ?? 0) }} Alarme mit 2xx beantwortet
+                  {{ REQUESTS_COPY.review }}: {{ formatNumber(r.p.detect_followed_by_2xx ?? 0) }} Alarme mit 2xx beantwortet
                 </span>
               </th>
               <td class="py-1.5 text-right">

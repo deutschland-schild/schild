@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # MVP-11 review probe (kill criterion "agent/check failures affect request
 # handling"): floods the agent listener of schild-api in a running t1 test lab
-# (make testlab-up PROFILE=t1 && make smoke PROFILE=t1) from N throwaway
+# (mise run //tests/testlab:up t1 && mise run //tests/testlab:smoke t1) from N throwaway
 # containers on the sites network (fresh addresses per run, CPU-capped so the
 # generators do not starve the Docker VM) while one more container measures
 # the latency of the site behind the same schild. A control run sends the

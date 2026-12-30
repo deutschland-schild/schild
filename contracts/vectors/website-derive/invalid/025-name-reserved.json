@@ -1,0 +1,25 @@
+{
+  "contract": "website-derive",
+  "description": "RFC-0174: default is the website of proxy mode.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"example.org\"],\"name\":\"default\",\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\"}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "example.org"
+        ],
+        "name": "default",
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

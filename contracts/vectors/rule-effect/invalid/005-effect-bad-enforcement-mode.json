@@ -1,0 +1,19 @@
+{
+  "contract": "rule-effect",
+  "description": "Three modes only; enabled does not exist.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"enforcement_mode\":\"enabled\",\"mode\":\"autoblock\",\"now\":1000000,\"op\":\"effect\",\"origin\":\"release\"}",
+  "input_decoded": {
+    "enforcement_mode": "enabled",
+    "mode": "autoblock",
+    "now": 1000000,
+    "op": "effect",
+    "origin": "release"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

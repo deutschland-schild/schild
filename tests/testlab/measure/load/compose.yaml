@@ -1,0 +1,32 @@
+# TEST ONLY: what run.py starts. SCHILD_BIN, CONFIG and K6 come from there.
+x-web: &web
+  networks: [load]
+  cpus: 2
+  mem_limit: 1g
+
+services:
+  backend:
+    <<: *web
+    image: &caddy caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    volumes: ["${CONFIG}:/config-load:ro"]
+    command: caddy run --config /config-load/backend.Caddyfile
+  caddy: # the same reverse proxy without schild
+    <<: *web
+    image: *caddy
+    volumes: ["${CONFIG}:/config-load:ro"]
+    command: caddy run --config /config-load/caddy.Caddyfile
+  schild:
+    <<: *web
+    image: *caddy
+    volumes: ["${CONFIG}:/config-load:ro", "${SCHILD_BIN}:/usr/bin/schild:ro"]
+    command: schild run --config /config-load/schild.Caddyfile
+  k6:
+    image: grafana/k6:2.4.0@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e
+    networks: [load]
+    cpus: 4
+    profiles: [run]
+    volumes: ["${K6}:/k6:ro"]
+
+networks:
+  load:
+    internal: true # nothing of it reaches the outside

@@ -564,13 +564,13 @@
       }
     },
     "wouldBlockReason": {
-      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 schild.yaml mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_observe (the behaviour scenario, rate limit or detector is set to observe), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
+      "description": "v0.5 (D36 open items, 2026-10-29): why a request schild would have blocked was passed (UI: \"Erkannt, aber durchgelassen: ...\"). Only with outcome would_block; when several apply the first in this order: gateway_observe (the test profile; before D89 the mode observe), site_observe (the website is set to observe while the gateway blocks), learning (learning period of a fresh installation), scenario_detect (the behaviour scenario, rate limit or detector is set to detect), source_detect (D90: the rule source that matched is set to detect), settling (D90: the rule is a CrowdSec update that still settles), allowlist (the client is on the allowlist or an exception covers it), shared_address (the client's address is shared - cgnat, mobile or tor - and is never blocked by address).",
       "type": "string",
       "enum": [
         "gateway_observe",
         "site_observe",
         "learning",
-        "scenario_observe",
+        "scenario_detect",
         "source_detect",
         "settling",
         "allowlist",
@@ -578,7 +578,7 @@
       ]
     },
     "repository": { "description": "v0.6 (D73): a rule repository.", "type": "string", "enum": ["crs", "crowdsec", "local"] },
-    "ruleState": { "type": "string", "enum": ["off", "detect", "block"] },
+    "enforcementMode": { "type": "string", "enum": ["off", "detect", "block"] },
     "ruleActor": {
       "description": "Who changed it. With agent the token and its label are named, otherwise never.",
       "type": "object",
@@ -587,17 +587,17 @@
       "else": { "properties": { "token_id": false, "token_label": false } }
     },
     "repositorySwitched": {
-      "description": "v0.6 (D73): the state of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective state. Local only.",
+      "description": "v0.6 (D73): the mode of a rule repository changed, from the dashboard or through the agent API. Written for every change of the effective mode. Local only.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "from", "to", "actor", "state_source"],
+      "required": ["repository", "from", "to", "actor", "mode_source"],
       "allOf": [{ "$ref": "#/$defs/ruleActor" }],
       "properties": {
         "repository": { "$ref": "#/$defs/repository" },
-        "from": { "$ref": "#/$defs/ruleState" },
-        "to": { "$ref": "#/$defs/ruleState" },
+        "from": { "$ref": "#/$defs/enforcementMode" },
+        "to": { "$ref": "#/$defs/enforcementMode" },
         "actor": { "type": "string", "enum": ["dashboard", "agent"] },
-        "state_source": { "description": "state_source after the change; config or default after reset_state.", "type": "string", "enum": ["default", "config", "dashboard", "agent"] },
+        "mode_source": { "description": "mode_source after the change; config or default after reset_mode.", "type": "string", "enum": ["default", "config", "dashboard", "agent"] },
         "reset": { "description": "The overlay value was dropped.", "type": "boolean" },
         "token_id": { "type": "string", "pattern": "^tok_[0-9a-f]{12}$" },
         "token_label": { "type": "string", "maxLength": 64 }
@@ -1180,7 +1180,7 @@
           "description": "challenge appears only in events written before D92 (no browser check).",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
@@ -1189,16 +1189,16 @@
           "description": "What schild did. challenge was never taken (no browser check, D92).",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
         },
         "would_action": {
-          "description": "What mode block would have done for this client (shown in observe as \"hätte gesperrt\").",
+          "description": "What mode block would have done for this client (shown in detect as \"hätte gesperrt\").",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "challenge",
             "block"
           ]
@@ -1403,7 +1403,7 @@
         "client",
         "key_bits",
         "limit",
-        "per_s",
+        "window_s",
         "burst",
         "count",
         "mode",
@@ -1460,7 +1460,7 @@
           "type": "integer",
           "minimum": 1
         },
-        "per_s": {
+        "window_s": {
           "type": "integer",
           "minimum": 1,
           "maximum": 86400
@@ -1477,15 +1477,15 @@
         "mode": {
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "block"
           ]
         },
         "action": {
-          "description": "observe: counted (\"hätte begrenzt\"); block: answered 429 with Retry-After.",
+          "description": "detect: counted (\"hätte begrenzt\"); block: answered 429 with Retry-After.",
           "type": "string",
           "enum": [
-            "observe",
+            "detect",
             "block"
           ]
         },
@@ -1612,20 +1612,20 @@
         "mode": {
           "type": "string",
           "enum": [
-            "observe",
-            "respond"
+            "detect",
+            "block"
           ]
         },
         "action": {
-          "description": "respond: the response is enforced; observe: shown as \"hätte reagiert\".",
+          "description": "block: the response is enforced; detect: shown as \"hätte reagiert\".",
           "type": "string",
           "enum": [
-            "observe",
-            "respond"
+            "detect",
+            "block"
           ]
         },
         "reason": {
-          "description": "Why the action stayed observe: learning (fresh install), gateway_observe (gateway mode observe).",
+          "description": "Why the action stayed detect: learning (fresh install), gateway_observe (gateway mode observe).",
           "type": "string",
           "enum": [
             "learning",
@@ -1641,7 +1641,7 @@
           "if": {
             "properties": {
               "action": {
-                "const": "respond"
+                "const": "block"
               }
             },
             "required": [

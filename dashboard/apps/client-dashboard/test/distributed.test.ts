@@ -21,7 +21,7 @@ import { bodyText, byTestId, cleanup, click, mockServer, mountApp, type, waitFor
 const waves = wavesFixture.items as Wave[]
 const settings = settingsFixture as DistributedSettings
 const byDetector = (d: string) => waves.find(w => w.detector === d)!
-const base: Wave = { id: 'x', time: '2026-10-28T09:00:00Z', detector: 'inconsistency', route: '/wp-login.php', senders: 1, count: 1, threshold: 1, window_s: 60, response: 'route_tighten', mode: 'respond', action: 'respond', active: false }
+const base: Wave = { id: 'x', time: '2026-10-28T09:00:00Z', detector: 'inconsistency', route: '/wp-login.php', senders: 1, count: 1, threshold: 1, window_s: 60, response: 'route_tighten', mode: 'block', action: 'block', active: false }
 
 describe('wave explanations', () => {
   it('explains every detector in one sentence, without addresses or user names', () => {
@@ -64,7 +64,7 @@ describe('wave explanations', () => {
     expect(learning.reason).toBe(`Schild lernt noch den Normalzustand dieser Website (bis ${formatDay('2026-10-14T10:00:00Z')})`)
     expect(observeReasonText('learning', null)).toBe('Schild lernt noch den Normalzustand dieser Website')
     expect(observeReasonText('gateway_observe')).toBe('Das Gateway läuft im Testprofil')
-    expect(waveOutcome({ ...base, action: 'observe', reason: 'gateway_observe' }).reason).toBe('Das Gateway läuft im Testprofil')
+    expect(waveOutcome({ ...base, action: 'detect', reason: 'gateway_observe' }).reason).toBe('Das Gateway läuft im Testprofil')
   })
 
   it('counts remaining time and stopped requests with plurals', () => {
@@ -90,10 +90,10 @@ describe('wave explanations', () => {
     expect(detectorThresholdsText('shape_wave', t('shape_wave').thresholds)).toBe('dieselbe Anfrage von mindestens 20 Adressen in 1 Minute')
     expect(detectorThresholdsText('fingerprint_cluster', t('fingerprint_cluster').thresholds)).toBe('ein Fingerabdruck an mindestens 20 Adressen in 5 Minuten')
     expect(detectorThresholdsText('inconsistency', { count: 1, window_s: 300 })).toBe('mindestens 1 widersprüchliche Anfrage in 5 Minuten')
-    expect(effectiveNote({ mode: 'respond', effective_mode: 'respond' }, settings)).toBeNull()
-    expect(effectiveNote({ mode: 'respond', effective_mode: 'observe' }, { gateway_observe: true, learning_until: null })).toContain('Testprofil')
-    expect(effectiveNote({ mode: 'respond', effective_mode: 'observe' }, { gateway_observe: false, learning_until: '2026-11-03T10:00:00Z' }))
-      .toBe(`Reagieren ist eingestellt. Schild lernt noch bis ${formatDay('2026-11-03T10:00:00Z')} den Normalzustand dieser Website, darum beobachtet diese Erkennung bis dahin nur.`)
+    expect(effectiveNote({ mode: 'block', effective_mode: 'block' }, settings)).toBeNull()
+    expect(effectiveNote({ mode: 'block', effective_mode: 'detect' }, { gateway_observe: true, learning_until: null })).toContain('Testprofil')
+    expect(effectiveNote({ mode: 'block', effective_mode: 'detect' }, { gateway_observe: false, learning_until: '2026-11-03T10:00:00Z' }))
+      .toBe(`Reagieren ist eingestellt. Schild lernt noch bis ${formatDay('2026-11-03T10:00:00Z')} den Normalzustand dieser Website, darum zeigt diese Erkennung bis dahin nur, wie sie reagiert hätte.`)
   })
 })
 
@@ -128,20 +128,20 @@ describe('mock backend: waves', () => {
   })
 
   it('switches detectors and rejects unknown modes', async () => {
-    let res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'block' } }) })
+    let res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'respond' } }) })
     expect(res.status).toBe(400)
-    res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'respond' } }) })
+    res = await fetch(`${BASE}/distributed/settings`, { method: 'PATCH', headers: h(), body: JSON.stringify({ detectors: { shape_wave: 'block' } }) })
     const s = await res.json() as DistributedSettings
-    expect(s.detectors.find(d => d.id === 'shape_wave')).toMatchObject({ mode: 'respond', effective_mode: 'respond' })
+    expect(s.detectors.find(d => d.id === 'shape_wave')).toMatchObject({ mode: 'block', effective_mode: 'block' })
   })
 
   it('observes only while the gateway observes', async () => {
     mock.reset({ scenario: 'observe' })
     const s = await (await fetch(`${BASE}/distributed/settings`)).json() as DistributedSettings
     expect(s.gateway_observe).toBe(true)
-    expect(s.detectors.find(d => d.id === 'route_wave')!.effective_mode).toBe('observe')
+    expect(s.detectors.find(d => d.id === 'route_wave')!.effective_mode).toBe('detect')
     const page = await (await fetch(`${BASE}/distributed/waves`)).json() as { items: Wave[] }
-    expect(page.items.every(w => w.action === 'observe' && !w.active)).toBe(true)
+    expect(page.items.every(w => w.action === 'detect' && !w.active)).toBe(true)
   })
 })
 
@@ -193,12 +193,12 @@ describe('Verhalten & Limits: Wellen', () => {
     expect(byTestId('fingerprint-kind')!.textContent).toContain('Header-Merkmale')
     expect(bodyText()).toContain('mindestens 30 Fehlversuche in 1 Minute und mindestens das 5-Fache des Üblichen')
     expect(byTestId('detectors-learning')).toBeNull() // learning ended (fixture)
-    await click(byTestId('detector-shape_wave-respond'))
+    await click(byTestId('detector-shape_wave-block'))
     await waitFor(() => !!byTestId('confirm-submit'))
     expect(bodyText()).toContain('„Gleiche Anfrage, viele Adressen“ auf „Reagieren“ stellen?')
-    expect(mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode).toBe('observe')
+    expect(mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode).toBe('detect')
     await click(byTestId('confirm-submit'))
-    await waitFor(() => mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode === 'respond')
+    await waitFor(() => mock.state.behaviour.distributed.settings.detectors.find(d => d.id === 'shape_wave')!.mode === 'block')
   })
 
   it('shows an empty list on a fresh install, with every detector still learning', async () => {

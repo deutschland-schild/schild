@@ -4,11 +4,11 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"default\":\"block\",\"op\":\"value\",\"path\":\"rules.crs.state\",\"website_runtime\":null}",
+  "input_raw": "{\"default\":\"block\",\"op\":\"value\",\"path\":\"waf.crs.mode\",\"website_runtime\":null}",
   "input_decoded": {
     "default": "block",
     "op": "value",
-    "path": "rules.crs.state",
+    "path": "waf.crs.mode",
     "website_runtime": null
   },
   "expect": {

@@ -8,4 +8,4 @@ System-level tests of Deutschland-Schild. Unit tests stay next to the code they 
 | `adversaries/` | Red team: malicious lab, Sybil clients, poisoned bundles, SecLang fuzzer |
 | `results/` | Local measurement runs (`results/runs/`, gitignored) |
 
-Engineering specs live in [`specs/`](../specs/README.md) (features, ADRs, RFCs, roadmap) and executable contracts in [`contracts/`](../contracts/README.md). Builders never write the measurement they are judged by ([DEVELOPMENT.md](../DEVELOPMENT.md#rules-for-agents), rule 2). Commands: `make test`, `make testlab-up PROFILE=t0|t1`, `make smoke` (see [DEVELOPMENT.md](../DEVELOPMENT.md)).
+Engineering specs live in [`specs/`](../specs/README.md) (features, ADRs, RFCs, roadmap) and executable contracts in [`contracts/`](../contracts/README.md). Builders never write the measurement they are judged by ([DEVELOPMENT.md](../DEVELOPMENT.md#rules-for-agents), rule 2). Commands: `mise run test`, `mise run //tests/testlab:up t0|t1`, `mise run //tests/testlab:smoke` (see [DEVELOPMENT.md](../DEVELOPMENT.md)).

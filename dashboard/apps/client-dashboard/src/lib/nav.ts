@@ -2,7 +2,7 @@ import type { NavGroup, NavItem, StatusTone } from '@schild/ui'
 import type { GroupStatus } from '@/api/group'
 import type { HostSummary } from '@/api/hosts'
 import type { ServerHealth } from '@/api/websites'
-import { Activity, Ban, Bot, Boxes, ChartArea, ClipboardCheck, History, KeyRound, LayoutDashboard, Lock, Network, ScrollText, Settings, ShieldAlert } from '@lucide/vue'
+import { Activity, Ban, Bot, Boxes, ChartArea, ClipboardCheck, History, KeyRound, LayoutDashboard, ListTree, Lock, Network, ScrollText, Settings, ShieldAlert } from '@lucide/vue'
 import { gateways, nodeView, stateView } from './group'
 import { FEATURES, hostStatusText, hostTone, openCount } from './hosts'
 import { REPOSITORIES, REPOSITORY_IDS, RULES_PATH, rulesPath } from './rules'
@@ -231,6 +231,7 @@ export function buildNav(i: NavInput): NavGroup[] {
   ]
   const settings: NavItem[] = [
     { to: '/settings', label: 'Allgemein', icon: Settings, exact: true, keywords: ['settings', 'schutzstatus', 'grundschutz', 'version', 'aufbewahrung', 'passwort', 'agent', 'agent-api', 'ki-agent', 'token'] },
+    { to: '/settings/introspection', label: 'Was gilt wo', icon: ListTree, keywords: ['caddyfile', 'konfiguration', 'standard', 'cluster', 'unterschiede', 'abweichung', 'werte'] },
     { to: '/privacy', label: 'Datenschutz', icon: Lock, keywords: ['privacy', 'dsgvo', 'löschen', 'export'] },
     { to: '/settings/audit', label: 'Protokoll', icon: History, keywords: ['audit', 'audit-log', 'änderungen', 'wer hat', 'verlauf', 'anmeldungen', 'nachvollziehen'] },
   ]

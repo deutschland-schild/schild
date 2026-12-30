@@ -9,7 +9,7 @@
 # The `inet` network is defined by the base file; services here join it. Every
 # generator attaches the secret ground-truth label header. The Go runner signs
 # a fresh label per request; external tools carry one precomputed signed header
-# (LABEL_HEADER), produced by `make traffic-labels`. All targets are the test
+# (LABEL_HEADER), produced by `traffic -emit-label`. All targets are the test
 # lab's own strippers on internal networks; no external host is ever touched.
 services:
   # Mock reverse DNS for good-bot verification (small image).
@@ -66,11 +66,11 @@ services:
   attack-ftw:
     # CRS regression subset (go-ftw 2.6.2, pinned by digest): the lab's own
     # corpus in traffic/compose/ftw/tests against the autoblock shop's stripper
-    # (t1), cloud mode (status codes only). make traffic-ftw writes the report.
+    # (t1), cloud mode (status codes only). mise run //tests/testlab:traffic:ftw writes the report.
     image: ghcr.io/coreruleset/go-ftw@sha256:fc74998fccfa4a7c674b94242c6421c71fcc13862701ed734ec262857554134b
     command: ["run", "--cloud", "--config", "/corpus/ftw.yaml", "--dir", "/corpus/tests", "--read-timeout", "10s", "-o", "json"]
     volumes:
-      - ${FTW_CORPUS:-../traffic/compose/ftw}:/corpus:ro   # make traffic-ftw mounts a copy with signed labels
+      - ${FTW_CORPUS:-../traffic/compose/ftw}:/corpus:ro   # mise run //tests/testlab:traffic:ftw mounts a copy with signed labels
     networks: [inet]
     profiles: ["attack"]
 

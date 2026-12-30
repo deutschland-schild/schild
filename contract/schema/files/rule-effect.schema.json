@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/rule-effect.schema.json",
   "title": "Rule effect input (v0.6, D73, D89)",
-  "description": "Input of the rule-effect vectors: the one function of status and effect of a rule of any repository (contract/rules). Five ops: the status and effect of a rule (effect), what a matched rule does to one request (request), what a repository does (repository), the state of a repository with the settings overlay (switch), the scope check of a write of the agent API (agent_write).",
+  "description": "Input of the rule-effect vectors: the one function of status and effect of a rule of any repository (contract/rules). Five ops: the status and effect of a rule (effect), what a matched rule does to one request (request), what a repository does (repository), the enforcement mode of a repository with the settings overlay (switch), the scope check of a write of the agent API (agent_write).",
   "oneOf": [
     { "$ref": "#/$defs/effect" },
     { "$ref": "#/$defs/request" },
@@ -16,8 +16,8 @@
       "type": "string",
       "enum": ["crs", "crowdsec", "local"]
     },
-    "state": {
-      "description": "State of a repository. off: no rules, nothing fetched. detect: rules match and are logged, never block. block.",
+    "enforcement_mode": {
+      "description": "Enforcement mode of a repository. off: no rules, nothing fetched. detect: rules match and are logged, never block. block.",
       "type": "string",
       "enum": ["off", "detect", "block"]
     },
@@ -31,10 +31,10 @@
     "rule": {
       "description": "One rule of one repository at one moment.",
       "type": "object",
-      "required": ["op", "mode", "state", "origin", "now"],
+      "required": ["op", "mode", "enforcement_mode", "origin", "now"],
       "properties": {
         "mode": { "$ref": "#/$defs/mode" },
-        "state": { "$ref": "#/$defs/state" },
+        "enforcement_mode": { "$ref": "#/$defs/enforcement_mode" },
         "origin": {
           "description": "release: ships with the image. update: received while the gateway runs. operator: the operator's own file.",
           "type": "string",
@@ -64,10 +64,10 @@
     "repository": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "state", "mode"],
+      "required": ["op", "enforcement_mode", "mode"],
       "properties": {
         "op": { "const": "repository" },
-        "state": { "$ref": "#/$defs/state" },
+        "enforcement_mode": { "$ref": "#/$defs/enforcement_mode" },
         "mode": { "$ref": "#/$defs/mode" }
       }
     },
@@ -78,12 +78,12 @@
       "properties": {
         "op": { "const": "switch" },
         "repository": { "$ref": "#/$defs/repositoryId" },
-        "config": { "description": "rules.<repository>.state in schild.yaml (absent: not set).", "$ref": "#/$defs/state" },
-        "overlay": { "description": "The value in the settings overlay (absent: none).", "$ref": "#/$defs/state" },
+        "config": { "description": "waf.<repository>.mode in the configuration (absent: not set).", "$ref": "#/$defs/enforcement_mode" },
+        "overlay": { "description": "The value in the settings overlay (absent: none).", "$ref": "#/$defs/enforcement_mode" },
         "overlay_by": { "description": "Who set the overlay value (absent: dashboard).", "$ref": "#/$defs/actor" },
-        "requested": { "description": "The value asked for.", "$ref": "#/$defs/state" },
+        "requested": { "description": "The value asked for.", "$ref": "#/$defs/enforcement_mode" },
         "actor": { "description": "Who asks (absent: dashboard).", "$ref": "#/$defs/actor" },
-        "reset": { "description": "Drop the overlay value: schild.yaml counts again.", "type": "boolean" }
+        "reset": { "description": "Drop the overlay value: the configuration counts again.", "type": "boolean" }
       }
     },
     "agentWrite": {

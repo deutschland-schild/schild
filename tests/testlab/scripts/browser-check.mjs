@@ -93,7 +93,8 @@ async function check(kind, name, port, routes) {
     }
     if (kind === 'client') {
       await page.goto(url + '#/', { waitUntil: 'domcontentloaded' })
-      await page.getByText('Grundschutz aktiv').first().waitFor({ timeout: 15000 })
+      // The pill of the baseline protection; "Eingeschränkt" when something needs attention.
+      await page.getByText('Aktiv', { exact: true }).first().waitFor({ timeout: 15000 })
     }
     r.ok = r.errors.length === 0
   }

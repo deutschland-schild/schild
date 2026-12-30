@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Vectors, vet and all tests, as dev and as release build"
+#MISE depends=[':test:vectors']
+#USAGE flag "--full" help="Also the load and performance tests. They need a quiet machine"
+set -euo pipefail
+
+# Without -short the load and performance tests run too.
+short=-short
+if ${usage_full:-false}; then short=; fi
+
+go vet ./...
+go test -timeout 25m ${short:+"$short"} ./...
+go test ${short:+"$short"} -tags release ./...

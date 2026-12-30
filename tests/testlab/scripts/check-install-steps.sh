@@ -28,11 +28,11 @@ wait_for 60 booted || die "systemd did not come up"
 if [ "$scenario" = container ]; then
   reader_uid=65532; reader_gid=65532
   schild=/usr/local/bin/schild
-  cfg=/srv/gateway/schild.yaml
+  cfg=/srv/gateway/Caddyfile
   data=/srv/gateway/data
 else
   schild=/usr/bin/schild
-  cfg=/etc/schild/schild.yaml
+  cfg=/etc/schild/Caddyfile
   data=/var/lib/schild
 fi
 
@@ -53,35 +53,34 @@ start_gateway() {
     # The gateway as the container runs it: uid/gid 65532, no extra groups.
     systemd-run --quiet --unit proof-gateway --uid 65532 --gid 65532 \
       -E SCHILD_DATA_DIR="$data" -E SCHILD_HOST_CHECK_TRIGGER="$req" -E HOME="$data" \
-      "$schild" run -config "$cfg"
+      "$schild" run --config "$cfg"
   else
     systemctl restart schild
   fi
 }
 
 if [ "$part" = 1 ]; then
-  step "the gateway of this scenario, without host_check"
+  step "the gateway of this scenario, without a report"
   if [ "$scenario" = container ]; then
     # The image's user (distroless nonroot); the host itself has no such user.
     groupadd --gid 65532 nonroot && useradd --uid 65532 --gid 65532 --no-create-home --shell /usr/sbin/nologin nonroot
     install -d -o 65532 -g 65532 /srv/gateway "$data"
-    /opt/proof/schild init -upstream http://127.0.0.1:3000 -config "$cfg" >/dev/null
+    /opt/proof/schild init --upstream http://127.0.0.1:3000 --config "$cfg" >/dev/null
     chown 65532:65532 "$cfg"
-    sed -i "s|^\(\s*path:\s*\).*|\1$data|" "$cfg"
   else
     install -m 0755 /opt/proof/schild /usr/bin/schild
     sed 's|/usr/local/bin/schild|/usr/bin/schild|g' /opt/proof/schild.service > /usr/lib/systemd/system/schild.service
     groupadd --system schild
     useradd --system --gid schild --home-dir /var/lib/schild --no-create-home --shell /usr/sbin/nologin schild
     install -d -o schild -g schild -m 0750 /var/lib/schild
-    schild init -upstream http://127.0.0.1:3000 >/dev/null
+    schild init --upstream http://127.0.0.1:3000 >/dev/null
     systemctl daemon-reload
     systemctl enable --now schild >/dev/null 2>&1
     reader_gid=$(getent group schild | cut -d: -f3)
   fi
 
   step "dry run changes nothing"
-  /opt/proof/schild check install -dry-run > /tmp/dry.txt
+  /opt/proof/schild check install --dry-run > /tmp/dry.txt
   grep -q 'run: systemctl enable --now schild-check.timer schild-check.path' /tmp/dry.txt || die "dry run output"
   [ ! -e /etc/systemd/system/schild-check.service ] && [ ! -e "$rdir" ] || die "dry run wrote files"
 
@@ -96,7 +95,7 @@ if [ "$part" = 1 ]; then
     grep -q 'systemctl restart schild' /tmp/install.txt || die "next steps lack the restart"
     [ -f /etc/systemd/system/schild.service.d/50-host-check.conf ] || die "no drop-in"
   fi
-  grep -q "^ExecStart=$schild check -dir $rdir\$" /etc/systemd/system/schild-check.service || die "ExecStart"
+  grep -q "^ExecStart=$schild check --dir $rdir\$" /etc/systemd/system/schild-check.service || die "ExecStart"
   [ "$(systemctl is-enabled schild-check.timer)" = enabled ] && [ "$(systemctl is-active schild-check.timer)" = active ] || die "timer"
   [ "$(systemctl is-enabled schild-check.path)" = enabled ] && [ "$(systemctl is-active schild-check.path)" = active ] || die "path unit"
   [ "$(systemctl show schild-check.service -p Result --value)" = success ] || die "first check: $(journalctl -u schild-check.service --no-pager | tail -5)"
@@ -111,8 +110,7 @@ if [ "$part" = 1 ]; then
   step "the check wrote nothing else: its unit is read only outside the report dir"
   systemctl show schild-check.service -p ProtectSystem --value | grep -q strict || die "ProtectSystem"
 
-  step "gateway restarted (host_check is in the starter config): the report is imported"
-  grep -q '^host_check:' "$cfg" || die "schild init wrote no host_check"
+  step "gateway restarted (the server check is on by default): the report is imported"
   start_gateway
   wait_for 40 imported 1 || die "gateway did not import the report: $(journalctl -u proof-gateway -u schild --no-pager | tail -8)"
   as_reader sh -c "head -c 1 $rdir/*.json >/dev/null" || die "gateway user cannot read the report"
@@ -124,15 +122,15 @@ if [ "$part" = 1 ]; then
   wait_for 10 test ! -e "$req" || die "request not removed"
   wait_for 90 imported 2 || die "gateway did not import the second report"
 
-  step "a schild.yaml that does not load does not wedge the path unit"
+  step "a Caddyfile that does not load does not wedge the path unit"
   if [ "$scenario" = service ]; then
-    cp "$cfg" /tmp/schild.yaml.good
-    echo 'config_version: [broken' > "$cfg"
+    cp "$cfg" /tmp/Caddyfile.good
+    echo '{ broken' > "$cfg"
     as_reader sh -c "echo now > $req"
     wait_for 10 test ! -e "$req" || die "request stays with a broken config"
     sleep 3
     [ "$(systemctl is-active schild-check.path)" = active ] || die "path unit: $(systemctl is-active schild-check.path)"
-    cp /tmp/schild.yaml.good "$cfg"
+    cp /tmp/Caddyfile.good "$cfg"
     systemctl reset-failed schild-check.service 2>/dev/null || true
     as_reader sh -c "echo now > $req"
     wait_for 30 has_reports 3 || die "no run after the config was repaired"

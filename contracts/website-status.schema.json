@@ -9,7 +9,7 @@
   "properties": {
     "protection": { "type": "string", "enum": ["protected", "partial", "unprotected"] },
     "tracked": { "description": "The website has its own series (one of the first 32 websites); false: its traffic is only in _other.", "type": "boolean" },
-    "monitoring": { "description": "monitoring.enabled (on every gateway it runs on).", "type": "boolean" },
+    "monitoring": { "description": "The monitoring is on (on every gateway it runs on).", "type": "boolean" },
     "traffic": {
       "description": "Counters of the website over the last 5 minutes (sum over its gateways). Absent: no numbers (monitoring off or untracked).",
       "type": "object",
@@ -30,7 +30,7 @@
       "maxItems": 32,
       "items": { "$ref": "#/$defs/siteHint" }
     },
-    "crs_state": { "description": "D110 (MVP-34): the state this website sets itself for the CRS (websites.<id>.rules.crs.state of schild.yaml), when it is in force: absent without one, and absent while the gateway has the CRS off. With it, baseline_protection of the servers is what holds for this website: the state of the CRS of the gateway does not count in it. off: reason crs_off, detect: reason crs_detect (both attention); block: no reason.", "type": "string", "enum": ["off", "detect", "block"] },
+    "crs_mode": { "description": "D110 (MVP-34): the mode this website sets itself for the CRS (schild { waf { crs ... } } in its site block), when it is in force: absent without one, and absent while the gateway has the CRS off. With it, baseline_protection of the servers is what holds for this website: the state of the CRS of the gateway does not count in it. off: reason crs_off, detect: reason crs_detect (both attention); block: no reason.", "type": "string", "enum": ["off", "detect", "block"] },
     "servers": {
       "description": "Every gateway the website runs on (one on the built-in dashboard).",
       "type": "array",

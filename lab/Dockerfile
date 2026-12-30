@@ -1,6 +1,6 @@
 # schild-lab: lab core (MVP-03) and lab dashboard (MVP-10). Build context: repository root
 #
-#   make ui                                              # embeds the dashboard (optional)
+#   mise run //dashboard:build                                              # embeds the dashboard (optional)
 #   docker build -f lab/Dockerfile -t schild-lab:dev .
 #   docker build -f lab/Dockerfile --build-arg TAGS=release -t schild-lab:alpha .  # no test keys/profile
 #

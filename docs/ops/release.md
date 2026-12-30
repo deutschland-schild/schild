@@ -69,7 +69,7 @@ The first run after this publishes every package the newest releases carry. Chec
    - `gateway/README.md`: the status line, the image tags and the download address in the quick starts
    - `SECURITY.md`: supported versions, if the line changes
 3. Screenshots: when the dashboard changed, retake them with `cd site && npm run shots` and look through the changed pictures. One run renews every dashboard picture of the website and of `docs/gateway/01-funktionen.md` and puts the date into `site/app/utils/shots.ts`. It needs the dashboard dependencies, Go and `cwebp`; the list of pictures is `SHOTS` in `site/scripts/shots.mjs`.
-4. Geo data: if `GEO_MONTH` in `gateway/Dockerfile` is older than two months, run `make gateway-geo-pin GEO_MONTH=YYYY-MM` and put the three lines into the Dockerfile. DB-IP removes old months; the build then stops at the download.
+4. Geo data: if `GEO_MONTH` in `gateway/Dockerfile` is older than two months, run `mise run //gateway:geo:pin YYYY-MM` and put the three lines into the Dockerfile. DB-IP removes old months; the build then stops at the download.
 5. Tag the merged commit on `main` with a signed tag ([above](#once-per-maintainer-signing-tags)) and push the tag. Each push needs the maintainer's go:
 
    ```sh
@@ -96,9 +96,9 @@ The first run after this publishes every package the newest releases carry. Chec
 ## Try it locally (no push)
 
 ```sh
-make gateway-image TAGS=release GATEWAY_GEO=dbip TAG=0.1.0-alpha.1   # release build, real geo data
-make gateway-smoke TAG=0.1.0-alpha.1                                 # quickstart smoke test (ports 8080, 8788)
-make gateway-tarball VERSION=0.1.0-alpha.1 GATEWAY_GEO=dbip          # tarball of this machine's architecture in bin/
-make gateway-deb VERSION=0.1.0-alpha.1                               # Debian package of that tarball in bin/
-make gateway-pkgtest VERSION=0.1.0-alpha.1                           # package, repository (TEST ONLY key) and installer in four distributions
+mise run //gateway:image:build --release --geo dbip --tag 0.1.0-alpha.1  # release build, real geo data
+mise run //gateway:image:smoke --tag 0.1.0-alpha.1  # quickstart smoke test (ports 8080, 8788)
+mise run //gateway:package:tarball 0.1.0-alpha.1  # tarball of this machine's architecture in bin/
+mise run //gateway:package:deb 0.1.0-alpha.1  # Debian package of that tarball in bin/
+mise run //gateway:package:test 0.1.0-alpha.1  # package, repository (TEST ONLY key) and installer in four distributions
 ```

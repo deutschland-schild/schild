@@ -4,17 +4,17 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"action\":\"settings.set\",\"after\":{\"retention\":{\"events_days\":30,\"raw_ip_days\":null}},\"before\":{\"retention\":{}},\"op\":\"diff\"}",
+  "input_raw": "{\"action\":\"settings.set\",\"after\":{\"storage\":{\"keep_events_days\":30,\"keep_raw_ips_days\":null}},\"before\":{\"storage\":{}},\"op\":\"diff\"}",
   "input_decoded": {
     "action": "settings.set",
     "after": {
-      "retention": {
-        "events_days": 30,
-        "raw_ip_days": null
+      "storage": {
+        "keep_events_days": 30,
+        "keep_raw_ips_days": null
       }
     },
     "before": {
-      "retention": {}
+      "storage": {}
     },
     "op": "diff"
   },
@@ -23,7 +23,7 @@
     "result": {
       "fields": [
         {
-          "field": "/retention/events_days",
+          "field": "/storage/keep_events_days",
           "change": "added",
           "after": 30
         }

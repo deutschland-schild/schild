@@ -12,7 +12,6 @@ import (
 
 func genWaitingBodyLimits(g *gen) {
 	genBodyLimitsWaiting(g)
-	genSiteConfigWaitingBodyLimits(g)
 }
 
 func genBodyLimitsWaiting(g *gen) {
@@ -39,7 +38,7 @@ func genBodyLimitsWaiting(g *gen) {
 	ok("waiting-client-just-under", "D44: one byte under the share: admitted.", adm(64*mib-1, 64*mib-1, 64*mib-1, "residential", true, 0), in)
 	ok("waiting-client-share", "D44: a client at its share of waiting bytes: 429 body_waiting_share, whatever it sends now.", adm(64*mib, 64*mib, 64*mib, "residential", true, 1), r429("client", 6))
 	ok("waiting-network-share", "D44: a network at its share: 429, scope network.", adm(0, 256*mib, 256*mib, "business", true, 3), r429("network", 8))
-	ok("waiting-gateway-full", "D44: the gateway at max_waiting_bytes: 503 body_busy for a client within its share.", adm(0, 0, 512*mib, "residential", true, 0), r503("body_busy", "gateway"))
+	ok("waiting-gateway-full", "D44: the gateway at max_waiting_size: 503 body_busy for a client within its share.", adm(0, 0, 512*mib, "residential", true, 0), r503("body_busy", "gateway"))
 	ok("waiting-cgnat-factor", "D44: cgnat counts four times: 255 MiB of 256 MiB, admitted.", adm(255*mib, 255*mib, 255*mib, "cgnat", true, 0), in)
 	ok("waiting-cgnat-share", "D44: cgnat at its share: 503 with the waiting page, never 429 (D29).", adm(256*mib, 256*mib, 256*mib, "cgnat", true, 0), r503("body_waiting_share", "client"))
 	ok("waiting-tor-share", "D44: tor keeps the plain share, but gets 503, never 429.", adm(64*mib, 64*mib, 64*mib, "tor", true, 0), r503("body_waiting_share", "client"))
@@ -102,20 +101,4 @@ func genBodyLimitsWaiting(g *gen) {
 	bad(contract.CodeSchema, "waiting-limit-no-memory", "D44: memory_bytes is required.", m{"op": "waiting_limit"})
 	bad(contract.CodeSchema, "waiting-limit-low-configured", "D44: a configured value is at least 1 MiB.", wl(gib, 1024))
 	bad(contract.CodeSchema, "content-types-one-value", "D44: content_types is for a header sent more than once.", m{"op": "size", "content_types": []any{"text/plain"}, "bytes": 1, "raw_limit_bytes": rawL, "body_limit_bytes": live})
-}
-
-func genSiteConfigWaitingBodyLimits(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, b m) {
-		x := siteConfig()
-		x["waf"] = m{"body": b}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	const mib = 1 << 20
-	add(true, "", "waf-waiting-all", "D44: every key set.", m{"max_waiting_bytes_per_client": 32 * mib, "max_waiting_bytes_per_network": 128 * mib, "max_waiting_bytes": 256 * mib})
-	add(true, "", "waf-waiting-client-at-network", "D44: equal limits nest.", m{"max_waiting_bytes_per_client": 256 * mib})
-	add(false, contract.CodeConfig, "waf-waiting-client-over-network", "D44: the limits nest.", m{"max_waiting_bytes_per_client": 512 * mib})
-	add(false, contract.CodeConfig, "waf-waiting-network-over-gateway", "D44: the limits nest.", m{"max_waiting_bytes": 128 * mib})
-	add(false, contract.CodeSchema, "waf-waiting-too-low", "D44: at least 1 MiB.", m{"max_waiting_bytes_per_client": 1024})
 }

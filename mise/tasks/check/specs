@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Front matter and structure of specs/"
+set -euo pipefail
+
+python3 scripts/check-specs.py

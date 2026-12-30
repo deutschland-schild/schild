@@ -1,10 +1,10 @@
 {
   "contract": "website-derive",
-  "description": "D36: one host in a schild block and in a listed block without schild: one website, protection partial.",
+  "description": "D36: one host in a schild block and in a block that says schild off: one website, protection partial.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"blocks\":[{\"addresses\":[\"app.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"http://app.example.org:8080\"],\"proxies\":true,\"schild\":false}],\"mode\":\"ingress\",\"unprotected_sites\":[\"*.example.org\"]}",
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"app.example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"http://app.example.org:8080\"],\"off\":true,\"proxies\":true,\"schild\":false}],\"mode\":\"ingress\"}",
   "input_decoded": {
     "blocks": [
       {
@@ -18,14 +18,12 @@
         "addresses": [
           "http://app.example.org:8080"
         ],
+        "off": true,
         "proxies": true,
         "schild": false
       }
     ],
-    "mode": "ingress",
-    "unprotected_sites": [
-      "*.example.org"
-    ]
+    "mode": "ingress"
   },
   "expect": {
     "valid": true,

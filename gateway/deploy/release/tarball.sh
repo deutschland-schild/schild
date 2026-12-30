@@ -36,7 +36,7 @@ chmod 0644 "$stage"/LICENSE "$stage"/NOTICE "$stage"/README.txt "$stage"/THIRD_P
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 # Reproducible archive with GNU tar (the release runners); plain tar elsewhere.
-if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+if [[ $(tar --version 2>/dev/null) == *'GNU tar'* ]]; then
   tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner \
     --mtime="@${SOURCE_DATE_EPOCH:-0}" -cf - "${want[@]}" | gzip -n -9 > "$out/$name.tar.gz"
 else

@@ -28,7 +28,7 @@ Full ModSecurity SecLang is powerful enough to exfiltrate secrets via `logdata` 
 
 - **Positive:** Eliminates data exfiltration, remote kill switches, single-site targeting, and parser-differential catch-all rules from external rule feeds.
 - **Trade-offs:** A small fraction of upstream CrowdSec Hub rules (e.g. raw SecLang rules) are skipped and reported as `skipped` in status rather than compiled.
-- **Enforcement:** Independent Go (`contract/seclang`) and Python (`crosscheck.py`) validators, `seclang` golden vectors, Coraza semantics tests (`make gateway-coraza`), and continuous `FuzzValidate` fuzzing in CI (`go-fuzz`).
+- **Enforcement:** Independent Go (`contract/seclang`) and Python (`crosscheck.py`) validators, `seclang` golden vectors, Coraza semantics tests (`mise run //gateway:test:coraza`), and continuous `FuzzValidate` fuzzing in CI (`go-fuzz`).
 
 ## Alternatives Considered
 

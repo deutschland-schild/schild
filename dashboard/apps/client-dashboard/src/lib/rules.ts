@@ -1,5 +1,5 @@
 import type { MetaItem, StatusTone } from '@schild/ui'
-import type { Rule, RuleDecision, RuleEffect, RuleException, RuleRepository, RuleRepositoryId, RuleRepositoryState, RuleStatus } from '@/api/types'
+import type { Rule, RuleDecision, RuleEffect, RuleException, RuleRepository, RuleRepositoryId, RuleRepositoryMode, RuleStatus } from '@/api/types'
 import { formatNumber, formatRelative } from '@schild/ui'
 import { HUB_LABEL, hubRuleText } from './crowdsec'
 import { explainRule } from './explain'
@@ -45,18 +45,18 @@ export function rulesPath(repository?: RuleRepositoryId, rule?: string): string 
 
 // ------------------------------------------------------------------ the switch of a repository
 
-export const REPOSITORY_STATES: Record<RuleRepositoryState, { label: string, explain: string }> = {
+export const REPOSITORY_MODES: Record<RuleRepositoryMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Keine dieser Regeln läuft.' },
   detect: { label: 'Erkennen', explain: 'Die Regeln laufen und notieren Treffer. Gesperrt wird nichts.' },
   block: { label: 'Sperren', explain: 'Die Regeln sperren Treffer.' },
 }
 
-/** What the chosen state means for this repository. */
-export function stateExplain(r: Pick<RuleRepository, 'id' | 'state' | 'crs'>): string {
-  if (r.id === 'crowdsec' && r.state === 'off') return 'Keine dieser Regeln läuft, und Schild lädt keine neuen.'
-  if (r.id === 'crs' && r.state === 'block')
+/** What the chosen mode means for this repository. */
+export function modeExplain(r: Pick<RuleRepository, 'id' | 'mode' | 'crs'>): string {
+  if (r.id === 'crowdsec' && r.mode === 'off') return 'Keine dieser Regeln läuft, und Schild lädt keine neuen.'
+  if (r.id === 'crs' && r.mode === 'block')
     return `Jeder Treffer zählt Punkte. Ab ${r.crs?.inbound_anomaly_threshold ?? 5} Punkten sperrt Schild die Anfrage.`
-  return REPOSITORY_STATES[r.state].explain
+  return REPOSITORY_MODES[r.mode].explain
 }
 
 // ------------------------------------------------------------------ the values of the CRS (D101)
@@ -75,7 +75,7 @@ export function crsSettingsText(level: number, threshold: number): string {
   return `Stufe ${level}, sperrt ab ${threshold} Punkten`
 }
 
-/** The dashboard set a value that differs from schild.yaml. */
+/** The dashboard set a value that differs from the configuration. */
 export function crsSettingsChanged(c: NonNullable<RuleRepository['crs']>): { level: boolean, threshold: boolean } {
   return { level: c.paranoia_level !== c.config_paranoia_level, threshold: c.inbound_anomaly_threshold !== c.config_inbound_anomaly_threshold }
 }
@@ -84,26 +84,26 @@ export function crsSettingsChanged(c: NonNullable<RuleRepository['crs']>): { lev
  * What the repository does right now. The switch keeps showing what was chosen; this line says when the
  * test profile holds Sperren back, and how updates wait (D89: they settle, nobody approves them).
  */
-export function effectText(r: Pick<RuleRepository, 'id' | 'state' | 'effect' | 'limited_by' | 'crowdsec'>): string | null {
+export function effectText(r: Pick<RuleRepository, 'id' | 'mode' | 'effect' | 'limited_by' | 'crowdsec'>): string | null {
   if (r.limited_by === 'gateway_observe')
     return 'Im Testprofil sperrt Schild nichts. Es notiert nur, was gesperrt worden wäre.'
-  if (r.id !== 'crowdsec' || r.state === 'off') return null
+  if (r.id !== 'crowdsec' || r.mode === 'off') return null
   const hours = Math.round((r.crowdsec?.settling_s ?? 0) / 3600)
-  if (r.state === 'block' && hours > 0)
+  if (r.mode === 'block' && hours > 0)
     return `Neue oder geänderte Regeln aus dem Hub erkennen zuerst ${hours === 1 ? 'eine Stunde' : `${hours} Stunden`} lang nur und sperren danach von selbst.`
   return null
 }
 
 /**
- * The websites that have a state of their own for this repository (D110), one line each. The value
- * comes from schild.yaml, so the line names the file and offers no switch. A website cannot bring back
- * a repository the gateway has off: the line says so in place of a state that does nothing.
+ * The websites that have a mode of their own for this repository (D110), one line each. The value
+ * comes from the Caddyfile, so the line names the file and offers no switch. A website cannot bring back
+ * a repository the gateway has off: the line says so in place of a mode that does nothing.
  */
-export function websiteStateLines(r: Pick<RuleRepository, 'state' | 'websites'>): { website: string, text: string }[] {
+export function websiteModeLines(r: Pick<RuleRepository, 'mode' | 'websites'>): { website: string, text: string }[] {
   return (r.websites ?? []).map((w) => {
-    if (w.state !== 'off' && r.state === 'off') return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“ in schild.yaml, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_STATES.off.label}“ steht` }
-    if (w.state === 'block' && w.effect === 'would_block') return { website: w.website, text: `„${REPOSITORY_STATES.block.label}“, im Testprofil wird nichts gesperrt` }
-    return { website: w.website, text: `„${REPOSITORY_STATES[w.state].label}“` }
+    if (w.mode !== 'off' && r.mode === 'off') return { website: w.website, text: `„${REPOSITORY_MODES[w.mode].label}“ im Caddyfile, wirkt aber nicht, solange der Schalter hier auf „${REPOSITORY_MODES.off.label}“ steht` }
+    if (w.mode === 'block' && w.effect === 'would_block') return { website: w.website, text: `„${REPOSITORY_MODES.block.label}“, im Testprofil wird nichts gesperrt` }
+    return { website: w.website, text: `„${REPOSITORY_MODES[w.mode].label}“` }
   })
 }
 
@@ -115,18 +115,19 @@ export const REPOSITORY_EFFECT: Record<RuleEffect, { label: string, tone: Status
   off: { label: 'Aus', tone: 'neutral' },
 }
 
-/** Who set the switch, when it is not schild.yaml or the default. */
-export function ownerText(r: Pick<RuleRepository, 'state_source' | 'state_set_at' | 'state_set_by'>): string | null {
-  const when = r.state_set_at ? `, ${formatRelative(r.state_set_at)}` : ''
-  if (r.state_source === 'agent') return `Über Agent „${r.state_set_by?.label ?? 'ohne Namen'}“ gesetzt${when}.`
-  if (r.state_source === 'dashboard') return `Hier im Dashboard gesetzt${when}.`
+/** Who set the switch, when it is not the default. A mode in the Caddyfile can only be changed there. */
+export function ownerText(r: Pick<RuleRepository, 'mode_source' | 'mode_set_at' | 'mode_set_by'>): string | null {
+  const when = r.mode_set_at ? `, ${formatRelative(r.mode_set_at)}` : ''
+  if (r.mode_source === 'agent') return `Über Agent „${r.mode_set_by?.label ?? 'ohne Namen'}“ gesetzt${when}.`
+  if (r.mode_source === 'dashboard') return `Hier im Dashboard gesetzt${when}.`
+  if (r.mode_source === 'config') return 'Steht im Caddyfile und lässt sich nur dort ändern.'
   return null
 }
 
 const n = (count: number, one: string, many: string) => count === 1 ? `1 ${one}` : `${formatNumber(count)} ${many}`
 
 /** Counts of a repository: rules, disabled, waiting, not loaded, last change. */
-export function countFacts(r: Pick<RuleRepository, 'counts' | 'last_change_at' | 'state'>): MetaItem[] {
+export function countFacts(r: Pick<RuleRepository, 'counts' | 'last_change_at' | 'mode'>): MetaItem[] {
   const c = r.counts
   const out: MetaItem[] = [n(c.rules, 'Regel', 'Regeln')]
   if (c.settling) out.push(`${formatNumber(c.settling)} ${c.settling === 1 ? 'wartet' : 'warten'} noch`)
@@ -138,7 +139,7 @@ export function countFacts(r: Pick<RuleRepository, 'counts' | 'last_change_at' |
 
 /** The text of a toast after the switch moved. */
 export function switchedText(r: RuleRepository): string {
-  return effectText(r) ?? stateExplain(r)
+  return effectText(r) ?? modeExplain(r)
 }
 
 // ------------------------------------------------------------------ one rule
@@ -152,7 +153,7 @@ export const RULE_STATUS: Record<RuleStatus, { label: string, tone: StatusTone, 
 export const RULE_STATUS_ORDER: RuleStatus[] = ['settling', 'active', 'disabled']
 
 export const DISABLED_BY: Record<NonNullable<Rule['disabled_by']>, string> = {
-  config: 'in schild.yaml',
+  config: 'im Caddyfile',
   dashboard: 'im Dashboard',
   agent: 'über einen Agenten',
 }
@@ -168,7 +169,7 @@ export const RULE_EFFECT: Record<RuleEffect, { label: string, explain: string }>
 export function limitText(r: Pick<Rule, 'repository' | 'limited_by' | 'crowdsec'>): string | null {
   switch (r.limited_by) {
     case 'gateway_observe': return 'Im Testprofil sperrt Schild nichts.'
-    case 'repository_detect': return `${REPOSITORIES[r.repository].name} steht auf „${REPOSITORY_STATES.detect.label}“.`
+    case 'repository_detect': return `${REPOSITORIES[r.repository].name} steht auf „${REPOSITORY_MODES.detect.label}“.`
     case 'settling': return r.crowdsec?.settling_until ? `Sperrt ${formatRelative(r.crowdsec.settling_until)} von selbst.` : 'Sperrt nach der Wartezeit von selbst.'
     default: return null
   }
@@ -292,7 +293,7 @@ export function ruleFileName(r: Pick<Rule, 'id' | 'repository'>): string {
 
 /** A decision on a rule in one line: "Ausgeschaltet im Dashboard, vor 2 Stunden". */
 export function decisionText(d: RuleDecision): string {
-  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? 'in schild.yaml' : 'im Dashboard'
+  const by = d.by === 'agent' ? `über Agent „${d.token?.label ?? 'ohne Namen'}“` : d.by === 'config' ? DISABLED_BY.config : 'im Dashboard'
   const when = d.at ? `, ${formatRelative(d.at)}` : ''
   return `Ausgeschaltet ${by}${when}`
 }

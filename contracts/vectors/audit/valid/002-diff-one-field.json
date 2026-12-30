@@ -4,16 +4,16 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"action\":\"rule_repository.set\",\"after\":{\"paranoia_level\":1,\"state\":\"block\"},\"before\":{\"paranoia_level\":1,\"state\":\"detect\"},\"op\":\"diff\"}",
+  "input_raw": "{\"action\":\"rule_repository.set\",\"after\":{\"mode\":\"block\",\"paranoia_level\":1},\"before\":{\"mode\":\"detect\",\"paranoia_level\":1},\"op\":\"diff\"}",
   "input_decoded": {
     "action": "rule_repository.set",
     "after": {
-      "paranoia_level": 1,
-      "state": "block"
+      "mode": "block",
+      "paranoia_level": 1
     },
     "before": {
-      "paranoia_level": 1,
-      "state": "detect"
+      "mode": "detect",
+      "paranoia_level": 1
     },
     "op": "diff"
   },
@@ -22,7 +22,7 @@
     "result": {
       "fields": [
         {
-          "field": "/state",
+          "field": "/mode",
           "change": "changed",
           "before": "detect",
           "after": "block"

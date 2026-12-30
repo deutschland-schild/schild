@@ -1,10 +1,10 @@
 {
   "contract": "website-derive",
-  "description": "D36: a block listed in ingress.unprotected_sites is an unprotected website (listed, never tracked: schild sees none of its requests); a static block without schild is no website.",
+  "description": "D36: a block that says schild off is an unprotected website (listed, never tracked: schild sees none of its requests); a static block without schild is no website.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"blocks\":[{\"addresses\":[\"example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"legacy.example.org\"],\"proxies\":true,\"schild\":false},{\"addresses\":[\"static.example.org\"],\"proxies\":false,\"schild\":false},{\"addresses\":[\"verein.example\"],\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\",\"resolve\":[\"legacy.example.org\",\"static.example.org\"],\"unprotected_sites\":[\"legacy.example.org\"]}",
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"example.org\"],\"proxies\":true,\"schild\":true},{\"addresses\":[\"legacy.example.org\"],\"off\":true,\"proxies\":true,\"schild\":false},{\"addresses\":[\"static.example.org\"],\"proxies\":false,\"schild\":false},{\"addresses\":[\"verein.example\"],\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\",\"resolve\":[\"legacy.example.org\",\"static.example.org\"]}",
   "input_decoded": {
     "blocks": [
       {
@@ -18,6 +18,7 @@
         "addresses": [
           "legacy.example.org"
         ],
+        "off": true,
         "proxies": true,
         "schild": false
       },
@@ -40,9 +41,6 @@
     "resolve": [
       "legacy.example.org",
       "static.example.org"
-    ],
-    "unprotected_sites": [
-      "legacy.example.org"
     ]
   },
   "expect": {

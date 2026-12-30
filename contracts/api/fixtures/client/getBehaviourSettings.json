@@ -4,6 +4,7 @@
       "id": "login_bruteforce",
       "mode": "block",
       "effective_mode": "block",
+      "fixed": [],
       "recommended": "block",
       "thresholds": {
         "count": 5,
@@ -23,8 +24,9 @@
     },
     {
       "id": "credential_stuffing",
-      "mode": "observe",
-      "effective_mode": "observe",
+      "mode": "detect",
+      "effective_mode": "detect",
+      "fixed": [],
       "recommended": "block",
       "thresholds": {
         "count": 10,
@@ -40,8 +42,9 @@
     },
     {
       "id": "path_probing",
-      "mode": "observe",
-      "effective_mode": "observe",
+      "mode": "detect",
+      "effective_mode": "detect",
+      "fixed": [],
       "recommended": "block",
       "thresholds": {
         "count": 20,
@@ -57,9 +60,10 @@
     },
     {
       "id": "aggressive_crawl",
-      "mode": "observe",
-      "effective_mode": "observe",
-      "recommended": "observe",
+      "mode": "detect",
+      "effective_mode": "detect",
+      "fixed": [],
+      "recommended": "detect",
       "thresholds": {
         "count": 120,
         "window_s": 60,
@@ -78,6 +82,7 @@
       "id": "waf_repeat",
       "mode": "block",
       "effective_mode": "block",
+      "fixed": [],
       "recommended": "block",
       "thresholds": {
         "count": 2,

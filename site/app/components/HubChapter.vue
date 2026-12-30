@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { sourceFile } from '~/utils/hub'
+import { REFERENCE_PATH, sourceFile } from '~/utils/hub'
 import { ISSUES_URL, sourceUrl } from '~/utils/release'
+import { settingRows } from '~/utils/caddyfileReference'
 
 // One page of the documentation hub: Markdown in the middle, "on this page" right (xl+),
 // discussion note with the source file, prev/next in reading order.
@@ -11,6 +12,10 @@ const toc = computed(() => props.page?.body?.toc?.links ?? [])
 const file = computed(() => sourceFile(props.path))
 // Pages of a planned part (labs, relays) say so before the text, so the target picture is not read as a product.
 const planned = computed(() => nav.value.section?.status === 'planned' ? nav.value.section : undefined)
+
+// The page with every setting: its Caddyfile takes the room of "on this page" (ProsePre.vue, CaddyfileReference.vue).
+const isReference = computed(() => props.path === REFERENCE_PATH)
+provide('caddyfileSettings', computed(() => isReference.value ? settingRows(props.page?.body) : new Map()))
 
 const activeId = ref('')
 onMounted(() => {
@@ -65,7 +70,7 @@ onMounted(() => {
       </nav>
     </article>
 
-    <aside class="hidden w-56 shrink-0 xl:block">
+    <aside v-if="!isReference" class="hidden w-56 shrink-0 xl:block">
       <div v-if="toc.length" class="sticky top-[calc(var(--doku-header,3.5rem)+1rem)] max-h-[calc(100vh-var(--doku-header,3.5rem)-2rem)] overflow-y-auto overscroll-contain">
         <p class="mb-3 text-xs font-semibold tracking-wide text-ink uppercase">Auf dieser Seite</p>
         <ul class="space-y-0.5 border-l border-line text-sm">

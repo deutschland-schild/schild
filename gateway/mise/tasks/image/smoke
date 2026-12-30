@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="The quickstart with the image: start, health, dashboard"
+#MISE depends=[':image:build --tag {{usage.tag}}']
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+set -euo pipefail
+
+mkdir -p ../bin
+SMOKE_TMPDIR=${SMOKE_TMPDIR:-$(cd ../bin && pwd)} deploy/release/smoke.sh "schild:$usage_tag"

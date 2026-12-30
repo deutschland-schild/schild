@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.schild.invalid/v0/config/lab.schema.json",
   "title": "lab.yaml (lab configuration) v0",
-  "description": "Loaded like schild.yaml (YAML 1.2 -> JSON -> schema -> strict decode). Default path /etc/schild-lab/lab.yaml, env SCHILD_LAB_CONFIG.",
+  "description": "Loaded as YAML 1.2 (gopkg.in/yaml.v3), converted to JSON, validated against this schema, then decoded strictly (unknown keys are errors). Default path /etc/schild-lab/lab.yaml, env SCHILD_LAB_CONFIG.",
   "type": "object",
   "additionalProperties": false,
   "required": ["config_version", "identity", "channel", "keys", "clients", "issuers"],

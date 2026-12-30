@@ -13,3 +13,5 @@ func (Kernel) Ensure() error           { return errNotLinux }
 func (Kernel) Replace([]Element) error { return errNotLinux }
 func (Kernel) Held() ([]Held, error)   { return nil, errNotLinux }
 func (Kernel) Remove() error           { return errNotLinux }
+
+var _ Backend = Kernel{}

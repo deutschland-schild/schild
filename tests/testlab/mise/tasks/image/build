@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Docker images of the test lab, the traffic and the app VM"
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+set -euo pipefail
+
+docker build -f dockerfiles/testlab.Dockerfile -t "schild-testlab:$usage_tag" ../..
+docker build -f traffic/dockerfiles/traffic.Dockerfile -t "schild-traffic:$usage_tag" ../..
+docker build -f dockerfiles/app-vm.Dockerfile -t "schild-testlab-app-vm:$usage_tag" dockerfiles/app-vm

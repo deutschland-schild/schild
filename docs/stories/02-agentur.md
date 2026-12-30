@@ -14,15 +14,15 @@ quote: "Ich brauche einen Grundschutz für alle Kundenseiten, der als Datei im R
 
 ## Persona
 
-Selin, Anfang 30, betreibt mit einem Kollegen und wechselnden Freelancer:innen eine kleine Web-Agentur mit rund drei Dutzend Kundenseiten: meist WordPress, teils mit WooCommerce, dazu ein paar Laravel-Anwendungen auf eigenen VPS und bei zwei Hostern. Alles liegt in Git, Deployments laufen über CI, Routinearbeit erledigt ein Coding-Agent. Sie schreibt YAML und kennt OWASP-Grundlagen, aber keine ModSecurity-Regeln. Sie will einen Grundschutz für alle Seiten als Datei im Repository (`schild.yaml`), die auch die Oberfläche zeigt. Sorgen machen ihr kaputte Editor-Felder und Zahlungs-Webhooks, ein Agent, der Regeln abschaltet, damit Tests grün werden, Kundencode bei einem Cloud-Modell und Lock-in.
+Selin, Anfang 30, betreibt mit einem Kollegen und wechselnden Freelancer:innen eine kleine Web-Agentur mit rund drei Dutzend Kundenseiten: meist WordPress, teils mit WooCommerce, dazu ein paar Laravel-Anwendungen auf eigenen VPS und bei zwei Hostern. Alles liegt in Git, Deployments laufen über CI, Routinearbeit erledigt ein Coding-Agent. Sie schreibt Konfigurationsdateien und kennt OWASP-Grundlagen, aber keine ModSecurity-Regeln. Sie will einen Grundschutz für alle Seiten als Datei im Repository (das Caddyfile), die auch die Oberfläche zeigt. Sorgen machen ihr kaputte Editor-Felder und Zahlungs-Webhooks, ein Agent, der Regeln abschaltet, damit Tests grün werden, Kundencode bei einem Cloud-Modell und Lock-in.
 
 ## User Stories
 
 ### US-AG-01: Regeln aus dem Quellcode vorschlagen lassen
 
-Als Agentur möchte ich, dass mein Coding-Agent aus dem Repository eine passende `schild.yaml` vorschlägt, damit ich nicht jede Ausnahme selbst suchen muss.
+Als Agentur möchte ich, dass mein Coding-Agent aus dem Repository ein passendes Caddyfile vorschlägt, damit ich nicht jede Ausnahme selbst suchen muss.
 
-- **Gegeben** ein Laravel-Projekt mit dem Skill `schild-rules`. **Wenn** Selin den Agent bittet, Schild einzurichten. **Dann** liest er Routen und Abhängigkeiten mit `schild facts --json` und den Framework-Befehlen und ändert nur `schild.yaml`.
+- **Gegeben** ein Laravel-Projekt mit dem Skill `schild-rules`. **Wenn** Selin den Agent bittet, Schild einzurichten. **Dann** liest er Routen und Abhängigkeiten mit `schild facts --json` und den Framework-Befehlen und ändert nur das Caddyfile.
 - **Gegeben** der Entwurf ist fertig. **Wenn** der Agent ihn übergibt. **Dann** enthält der Pull Request eine Tabelle mit Änderung, Beleg im Code, betroffenen Regel-IDs und Effekt im Probelauf.
 - **Gegeben** `schild validate` schlägt fehl. **Wenn** der Agent fertig sein will. **Dann** meldet er den Pull Request nicht als fertig, sondern korrigiert oder erklärt das Problem.
 

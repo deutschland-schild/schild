@@ -81,10 +81,10 @@ describe('copy (4.5: "Erkannt", CRS tooltips, build marker)', () => {
   it('says "Erkannt" for detections in observe mode, never "hätte gesperrt/begrenzt/geprüft/reagiert/gebremst"', () => {
     expect(ALERT_OUTCOMES.would_block!.label).toBe('Erkannt')
     expect(ALERT_OUTCOMES.would_rate_limit!.label).toBe('Erkannt (Limit)')
-    const base = { id: 'h', kind: 'scenario', scenario: 'path_probing', time: new Date().toISOString(), mode: 'observe', action: 'observe', active: false } as unknown as BehaviourHit
+    const base = { id: 'h', kind: 'scenario', scenario: 'path_probing', time: new Date().toISOString(), mode: 'detect', action: 'detect', active: false } as unknown as BehaviourHit
     expect(hitOutcome({ ...base, would_action: 'block' }).label).toBe('Erkannt (Probelauf)')
     expect(hitOutcome({ ...base, kind: 'rate_limit', would_action: 'block' }).label).toBe('Erkannt (Probelauf)')
-    expect(waveOutcome({ action: 'observe' } as unknown as Wave).label).toBe('Erkannt (Probelauf)')
+    expect(waveOutcome({ action: 'detect' } as unknown as Wave).label).toBe('Erkannt (Probelauf)')
   })
 
   it('leaves no "Hätte gesp." column, no "Probelauf: hätte …", no "Erkannt über" in the shipped sources', () => {

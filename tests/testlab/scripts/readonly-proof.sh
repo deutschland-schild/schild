@@ -37,7 +37,7 @@ result() { # status detail
   echo "readonly-proof: $1: $2"
 }
 
-"$docker" image inspect schild:dev >/dev/null 2>&1 || { result fail "image schild:dev missing (make images)"; exit 1; }
+"$docker" image inspect schild:dev >/dev/null 2>&1 || { result fail "image schild:dev missing (mise run images)"; exit 1; }
 if ! "$docker" image inspect schild-testlab-app-vm:dev >/dev/null 2>&1; then
   "$docker" build -f "$root/tests/testlab/dockerfiles/app-vm.Dockerfile" -t schild-testlab-app-vm:dev "$root/tests/testlab/dockerfiles/app-vm"
 fi

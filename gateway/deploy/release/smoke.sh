@@ -30,8 +30,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cp "$quickstart/compose.yaml" "$quickstart/schild.yaml" "$work/"
-chmod 0644 "$work/schild.yaml"
+cp "$quickstart/compose.yaml" "$quickstart/Caddyfile" "$work/"
+chmod 0644 "$work/Caddyfile"
 
 # The first line names version and build kind, the others list linked modules.
 # Read all of it: cutting the pipe early makes schild fail on a closed stdout.

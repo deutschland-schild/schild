@@ -1,0 +1,3 @@
+# The independent cross-check of the contracts (contracts/tools).
+jsonschema>=4.18,<5
+PyYAML>=6,<7

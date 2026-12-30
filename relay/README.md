@@ -52,4 +52,4 @@ Preflight (D24, `contract/preflight`): the relay refuses to start when the test 
 
 ## Tests
 
-`make relay-test`: resume without gaps, unknown/too-old ids give a full sync in priority order, overflow and coalescing, long-poll, heartbeat, relay restart (new epoch) without missed state, forged/under-signed/expired/rolled-back bundles rejected by a verifying client, frozen relay detected within 180 s + one heartbeat, ref bundles checked and served byte-identical, per-IP limit, readiness. `make relay-bench`: in-process fan-out to 10,000 clients.
+`mise run //relay:test`: resume without gaps, unknown/too-old ids give a full sync in priority order, overflow and coalescing, long-poll, heartbeat, relay restart (new epoch) without missed state, forged/under-signed/expired/rolled-back bundles rejected by a verifying client, frozen relay detected within 180 s + one heartbeat, ref bundles checked and served byte-identical, per-IP limit, readiness. `mise run //relay:bench`: in-process fan-out to 10,000 clients.

@@ -7,16 +7,16 @@
 # response does not arrive in time. handle_errors maps them.
 #
 # Client address: schild uses X-Forwarded-For only from a peer in
-# ingress.trusted_proxies (default 127.0.0.1/32 and ::1/128, so Caddy on the
-# same host). If Caddy runs elsewhere, add its address there, never a broad
-# range. On one host bind schild to loopback (listen.proxy "127.0.0.1:8080";
-# the default 0.0.0.0:8080 is meant for containers), so nobody reaches it
-# around Caddy.
+# trusted_proxies of its Caddyfile. `schild proxy` trusts this machine
+# (127.0.0.1/32 and ::1/128), so Caddy on the same host. If Caddy runs
+# elsewhere, add its address there, never a broad range. On one host bind
+# schild to loopback (`schild proxy` listens on 127.0.0.1:8080), so nobody
+# reaches it around Caddy.
 
 shop.example {
 	reverse_proxy 127.0.0.1:8080 {
 		# Replace, never append a client's chain; drop the client's own
-		# address headers (they count if ingress.client_ip_headers names them).
+		# address headers (they count if client_ip_headers names them).
 		header_up X-Forwarded-For {remote_host}
 		header_up X-Real-IP {remote_host}
 		header_up -Forwarded

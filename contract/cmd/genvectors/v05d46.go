@@ -12,7 +12,6 @@ import (
 
 func genOpenConnectionLimits(g *gen) {
 	genBodyLimitsConnections(g)
-	genSiteConfigConnectionLimits(g)
 }
 
 func genBodyLimitsConnections(g *gen) {
@@ -84,19 +83,4 @@ func genBodyLimitsConnections(g *gen) {
 	bad(contract.CodeSchema, "conn-limit-no-memory", "D46: memory_bytes is required.", m{"op": "conn_limit"})
 	bad(contract.CodeSchema, "held-unknown-line", "D46: a line of memory.stat that does not count is no input: page cache stays out.", held(m{"file": mib}))
 	bad(contract.CodeSchema, "read-outcome-unknown", "D46: three ends.", ro("stalled"))
-}
-
-func genSiteConfigConnectionLimits(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, q m) {
-		x := siteConfig()
-		x["waf"] = m{"connections": q}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	add(true, "", "waf-connections-all", "D46: every key set.", m{"max_per_client": 1024, "max_per_network": 4096, "max_open": 8192})
-	add(true, "", "waf-connections-client-at-network", "D46: equal limits nest.", m{"max_per_client": 8192})
-	add(false, contract.CodeConfig, "waf-connections-client-over-network", "D46: the limits nest.", m{"max_per_client": 16384})
-	add(false, contract.CodeConfig, "waf-connections-network-over-gateway", "D46: the limits nest.", m{"max_open": 4096})
-	add(false, contract.CodeSchema, "waf-connections-zero", "D46: at least 1.", m{"max_per_client": 0})
 }

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="schild-agent links no Caddy, WAF or dashboard"
+set -euo pipefail
+
+go test -count=1 -run TestNoProxyDependencies -v ./cmd/schild-agent

@@ -110,12 +110,7 @@ def start_refused(lab):
             with open(path, "w") as f:
                 f.write("tooshort\n" if key == "short" else sec)
             os.chmod(path, mode)
-        n = HNode(lab, "a%d" % idx, idx, {"secret_file": path, "peers": idx_peers(lab, [idx])})
-        if key == "nosecretfile":
-            with open(n.cfg) as f:
-                y = [l for l in f.read().splitlines() if "secret_file" not in l]
-            with open(n.cfg, "w") as f:
-                f.write("\n".join(y) + "\n")
+        n = HNode(lab, "a%d" % idx, idx, {"secret_file": "" if key == "nosecretfile" else path, "peers": idx_peers(lab, [idx])})
         hold = None
         if key == "port":
             hold = socket.socket()
@@ -131,7 +126,7 @@ def start_refused(lab):
         exited = n.wait_exit(1 if pattern is None else 30)
         took = round(now() - t0, 2)
         rc = n.proc.returncode if exited else None
-        tail = [l[-300:] for l in n.loglines(r"^schild: |\"level\":\"ERROR\"|[Rr]efus|[Ff]atal")][-3:]
+        tail = [l[-300:] for l in n.loglines(r"^(schild|Error): |\"level\":\"error\"|[Rr]efus|[Ff]atal")][-3:]
         if hold:
             hold.close()
         row = {"exited": exited, "exit_code": rc, "seconds": took, "log": tail}
@@ -199,13 +194,12 @@ def fresh_while_down(lab):
     d1 = ds[0]
     X1, X2, AL = "203.0.113.71", "203.0.113.72", "192.0.2.171"
     s = [d1.block(X1)[0], d1.block(X2)[0], d1.call("POST", "/allowlist", {"ip": AL, "label": "c", "level": "no_block"})[0],
-         d1.call("PATCH", "/settings", {"retention": {"events_days": 44}})[0]]
+         d1.call("PATCH", "/settings", {"storage": {"keep_events_days": 44}})[0]]
     before = snapshot(d1)
     out["c1_alone"] = {"ready_s": r and round(r, 2), "writes": s, "state": before}
     c1.term()
     c1.wait_exit(30)
     c1.cluster["peers"] = idx_peers(lab, idx)
-    c1.write_config()
     c2 = HNode(lab, "c2", idx[1], {"secret_file": sec, "peers": idx_peers(lab, idx)})
     c3 = HNode(lab, "c3", idx[2], {"secret_file": sec, "peers": idx_peers(lab, idx)})
     c2.start()
@@ -421,7 +415,6 @@ def strangers(lab):
     # then the deployment names a fourth address no member holds (a new group would wait for it, contract 10)
     for n in nodes:
         n.cluster["peers"] = idx_peers(lab, idx) + [extra_addr]
-        n.write_config()
         restart(lab, n)
         n.wait_ready(40)
     d1 = ds[0]
@@ -646,8 +639,8 @@ def regression(lab):
     metric(lab, "block_all_nodes_p95", p95b, "s", nodes=3)
     metric(lab, "lift_all_nodes_p95", p95l, "s", nodes=3)
     # settings and logins
-    d2.call("PATCH", "/settings", {"retention": {"events_days": 37}})
-    t = wait_for(lambda: all((d.call("GET", "/settings")[1].get("retention") or {}).get("events_days") == 37 for d in ds), 10, 0.05)
+    d2.call("PATCH", "/settings", {"storage": {"keep_events_days": 37}})
+    t = wait_for(lambda: all((d.call("GET", "/settings")[1].get("storage") or {}).get("keep_events_days") == 37 for d in ds), 10, 0.05)
     lab.check("h.settings", "a setting changed on h2 is in force on every node", t is not None, "after %s s" % (t and round(t, 2)))
     f3 = Dash(h3)
     st = f3.login()[0]
@@ -657,7 +650,7 @@ def regression(lab):
     h3.kill9()
     time.sleep(3.0)
     Y, Z = "203.0.113.150", "192.0.2.150"
-    w = [d1.block(Y)[0], d1.call("POST", "/allowlist", {"ip": Z, "label": "h", "level": "no_block"})[0], d2.call("PATCH", "/settings", {"retention": {"events_days": 38}})[0]]
+    w = [d1.block(Y)[0], d1.call("POST", "/allowlist", {"ip": Z, "label": "h", "level": "no_block"})[0], d2.call("PATCH", "/settings", {"storage": {"keep_events_days": 38}})[0]]
     time.sleep(10.0)
     h3.start()
     first = None
@@ -691,7 +684,7 @@ def regression(lab):
             src = ds[k % 3]
             src.block("198.51.%d.%d" % (100 + (k // 250) % 3, k % 250 + 1), duration=3600)
             if k % 25 == 0:
-                src.call("PATCH", "/settings", {"retention": {"events_days": 30 + k % 20}})
+                src.call("PATCH", "/settings", {"storage": {"keep_events_days": 30 + k % 20}})
             wrote[0] += 1
             time.sleep(0.1)
     th = threading.Thread(target=stream, daemon=True)
@@ -773,7 +766,7 @@ def away_30_days(lab, nodes, ds):
     r3 = h3.wait_ready(40)
     t2, snaps = wait_same(ds, 20, settings=False)
     al = [snapshot(d, False)["allowlist"] for d in ds]
-    lines = [l[-240:] for l in h3.loglines(r"(?i)30 days|replaced|gave up|gives up|dropp|away", size0) if "ranges_fetch" not in l][:4]
+    lines = [l[-240:] for l in h3.loglines(r"(?i)30 days|replaced|gave up|gives up|dropp|away", size0) if "auto_update" not in l][:4]
     g3 = gstatus(d3)
     out.update({"setup_s": t, "alone_ready_s": alone, "write_alone": sa, "h1h2_ready_s": r, "delete_E": sd, "mark_before": old and old[0].decode() if old and isinstance(old[0], bytes) else old,
                 "h3_ready_s": r3 and round(r3, 2), "allowlists": al, "log": lines, "replaced": g3.get("replaced")})

@@ -17,7 +17,6 @@ func genBodyLimitsAndAgentBlocks(g *gen) {
 	genAgentBlock(g)
 	genWaitingPageBodyBusy(g)
 	genStorageBudgetBody(g)
-	genSiteConfigBodyLimitsAndAgentBlocks(g)
 	genEventsAgentBlocks(g)
 	genHubWriteAgentBlocks(g)
 }
@@ -56,8 +55,8 @@ func genBodyLimits(g *gen) {
 	ok("mobile-network-over-share", "D41, E5: mobile network over its share: 503.", adm(st(0, 128, 128, 0), "mobile", true, 0), r503("body_client_share", "network"))
 	ok("tor-plain-limit", "D41, E5: tor keeps the plain limit, but gets 503, never 429.", adm(st(8, 8, 8, 0), "tor", true, 0), r503("body_client_share", "client"))
 	ok("gateway-count-full", "D41: max_in_flight reached: 503 body_busy for a client within its share.", adm(st(0, 0, 1024, 0), "residential", true, 0), r503("body_busy", "gateway"))
-	ok("gateway-bytes-full", "D41: the held bytes reached max_in_flight_bytes: 503 body_busy.", adm(st(0, 0, 3, int64(4)<<30), "residential", true, 0), r503("body_busy", "gateway"))
-	ok("gateway-bytes-just-under", "D41: one byte under max_in_flight_bytes: admitted. Declared lengths are not reserved.", adm(st(0, 0, 3, int64(4)<<30-1), "residential", true, 0), in)
+	ok("gateway-bytes-full", "D41: the held bytes reached max_in_flight_size: 503 body_busy.", adm(st(0, 0, 3, int64(4)<<30), "residential", true, 0), r503("body_busy", "gateway"))
+	ok("gateway-bytes-just-under", "D41: one byte under max_in_flight_size: admitted. Declared lengths are not reserved.", adm(st(0, 0, 3, int64(4)<<30-1), "residential", true, 0), in)
 	ok("client-before-gateway", "D41: a client over its share gets its own answer, also while the gateway is full.", adm(st(8, 8, 1024, int64(4)<<30), "residential", true, 1), r429("client", 6))
 	ok("unknown-client-skips-share", "D41: without a valid client address only the gateway-wide limits apply.", adm(st(99, 99, 99, 0), "unknown", false, 0), in)
 	ok("unknown-client-gateway", "D41: without a valid client address the gateway-wide limits still apply.", adm(st(0, 0, 1024, 0), "unknown", false, 0), r503("body_busy", "gateway"))
@@ -96,15 +95,15 @@ func genBodyLimits(g *gen) {
 	ok("raw-over-limit", "D41, E7: one byte more: 413 raw_body_too_large.", sz("application/octet-stream", rawL+1, rawL, whole), res("raw", rawL, "raw_body_too_large", rawL+1))
 	ok("raw-no-content-type", "D41: no Content-Type counts as raw.", sz("", rawL+1, rawL, whole), res("raw", rawL, "raw_body_too_large", rawL+1))
 	ok("raw-image-no-exemption", "D41, E8: a binary media type gets the raw limit like any other: no exemption by type.", sz("image/jpeg", rawL+1, rawL, live), res("raw", rawL, "raw_body_too_large", rawL+1))
-	ok("raw-over-whole-limit", "D41: over request_body_limit_bytes the existing code wins.", sz("application/pdf", whole+1, rawL, whole), res("raw", rawL, "body_too_large", whole+1))
-	ok("raw-limit-above-body-limit", "D41: a low request_body_limit_bytes stays the limit: min of both.", sz("application/octet-stream", 70000, rawL, 65536), res("raw", 65536, "body_too_large", 70000))
+	ok("raw-over-whole-limit", "D41: over request_body_limit the existing code wins.", sz("application/pdf", whole+1, rawL, whole), res("raw", rawL, "body_too_large", whole+1))
+	ok("raw-limit-above-body-limit", "D41: a low request_body_limit stays the limit: min of both.", sz("application/octet-stream", 70000, rawL, 65536), res("raw", 65536, "body_too_large", 70000))
 	ok("raw-limit-raised", "D41: the operator's way for an application with raw uploads until routes exist.", sz("application/zip", 5<<20, 10<<20, live), res("raw", 10<<20, nil, 5<<20))
 	ok("json-not-raw", "D41: JSON is text: the raw limit does not apply.", sz("application/json; charset=utf-8", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("json-suffix", "D41: +json is text.", sz("application/vnd.api+json", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("xml-suffix-upper", "D41: compared without case.", sz("Application/SOAP+XML", 1<<20, rawL, whole), res("text", whole, nil, 1<<20))
 	ok("form", "D41: a urlencoded form is text.", sz("application/x-www-form-urlencoded", 200000, rawL, whole), res("text", whole, nil, 200000))
 	ok("text-plain", "D41: text/* is text.", sz("text/plain", 200000, rawL, whole), res("text", whole, nil, 200000))
-	ok("multipart-counts-twice", "D41: a multipart body counts twice against max_in_flight_bytes.", sz("multipart/form-data; boundary=x", 12<<20, rawL, whole), res("multipart", whole, nil, 24<<20))
+	ok("multipart-counts-twice", "D41: a multipart body counts twice against max_in_flight_size.", sz("multipart/form-data; boundary=x", 12<<20, rawL, whole), res("multipart", whole, nil, 24<<20))
 
 	rate := func(end int64, a ...[2]int64) m {
 		l := []any{}
@@ -144,7 +143,7 @@ func genBodyLimits(g *gen) {
 	bad(contract.CodeSchema, "in-flight-no-memory", "D41: memory_bytes is required.", m{"op": "in_flight"})
 	bad(contract.CodeSchema, "in-flight-zero-configured", "D41: a configured value is at least 1.", m{"op": "in_flight", "memory_bytes": gib, "configured": 0})
 	bad(contract.CodeSchema, "size-low-raw-limit", "D41: raw_limit_bytes is at least 1 KiB.", sz("image/png", 1, 10, whole))
-	bad(contract.CodeSchema, "size-high-body-limit", "D41: body_limit_bytes as in schild.yaml.", sz("image/png", 1, rawL, int64(1)<<40))
+	bad(contract.CodeSchema, "size-high-body-limit", "D41: body_limit_bytes as in the settings.", sz("image/png", 1, rawL, int64(1)<<40))
 	bad(contract.CodeSchema, "rate-no-end", "D41: end_ms is required.", m{"op": "rate", "arrivals": []any{}})
 	bad(contract.CodeSchema, "rate-negative-time", "D41: times start at 0.", rate(10, [2]int64{-1, 1}))
 	g.add(c, "not-json", false, contract.CodeMalformed, "D41: not JSON.", ctx, []byte("{"), nil)
@@ -276,7 +275,7 @@ func genWaitingPageBodyBusy(g *gen) {
 	x = in("POST", h, 0)
 	x["enabled"] = false
 	un := m{"answer": "unchanged", "variant": nil, "language": nil, "retry_after": nil, "refresh": nil, "body": nil, "site_name": nil, "marker": false, "problem_code": nil}
-	g.addResult(c, "body-busy-disabled", true, "", "D41: waiting_page.enabled false: the plain 503.", ctx, mustJSON(x), x, un)
+	g.addResult(c, "body-busy-disabled", true, "", "D41: limits.waiting_page false: the plain 503.", ctx, mustJSON(x), x, un)
 }
 
 func genStorageBudgetBody(g *gen) {
@@ -291,35 +290,7 @@ func genStorageBudgetBody(g *gen) {
 	}
 	in("disk-budget-body-spool", "D41, E11: the temp space of bodies counts in the budget.", 100*gib, 90*gib, "ok")
 	in("disk-budget-body-spool-hint", "D41: the temp space can bring the budget under the reserve.", 100*gib, 8*gib, "hint")
-	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower waf.body.max_in_flight_bytes.", 4*gib, 3*gib, "error")
-}
-
-func genSiteConfigBodyLimitsAndAgentBlocks(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, key string, v m) {
-		x := siteConfig()
-		x[key] = v
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	body := func(b m) m { return m{"body": b} }
-	add(true, "", "waf-body-defaults", "D41: an empty waf.body keeps the defaults.", "waf", body(m{}))
-	add(true, "", "waf-body-all", "D41: every key set.", "waf", body(m{"max_per_client": 4, "max_per_network": 16, "max_in_flight": 512, "max_in_flight_bytes": 1 << 31}))
-	add(true, "", "waf-raw-limit", "D41: the raw limit can be raised.", "waf", m{"raw_body_limit_bytes": 1 << 20})
-	add(true, "", "waf-raw-above-body-limit", "D41: not a contradiction: the lower limit applies.", "waf", m{"raw_body_limit_bytes": 1 << 20, "request_body_limit_bytes": 65536})
-	add(true, "", "waf-body-live", "D41: the first live config with 32 MiB bodies fits the default byte limit.", "waf", m{"request_body_limit_bytes": 33554432})
-	add(false, contract.CodeConfig, "waf-body-client-over-network", "D41: the limits nest.", "waf", body(m{"max_per_client": 40}))
-	add(false, contract.CodeConfig, "waf-body-network-over-gateway", "D41: the limits nest.", "waf", body(m{"max_in_flight": 16}))
-	add(false, contract.CodeConfig, "waf-body-bytes-below-one-body", "D41: one multipart body of the largest size must fit, counted twice.", "waf", m{"request_body_limit_bytes": 33554432, "body": m{"max_in_flight_bytes": 33554432}})
-	add(false, contract.CodeSchema, "waf-body-zero-client", "D41: at least 1.", "waf", body(m{"max_per_client": 0}))
-	add(false, contract.CodeSchema, "waf-body-zero-gateway", "D41: at least 1; absent means derived, 0 means nothing.", "waf", body(m{"max_in_flight": 0}))
-	add(false, contract.CodeSchema, "waf-body-unknown-key", "D41: the rate keys are not part of this version.", "waf", body(m{"min_rate_bytes_per_s": 1024}))
-	add(false, contract.CodeSchema, "waf-upload-routes-not-yet", "D41: upload routes are not part of this version.", "waf", m{"upload_routes": []any{}})
-	add(false, contract.CodeSchema, "waf-raw-too-low", "D41: at least 1 KiB.", "waf", m{"raw_body_limit_bytes": 10})
-	add(true, "", "agent-block-limits", "D42: the block limits of the agent API.", "agent_api", m{"enabled": true, "block_writes_per_hour": 10, "max_agent_blocks": 50})
-	add(false, contract.CodeSchema, "agent-block-writes-zero", "D42: at least 1.", "agent_api", m{"block_writes_per_hour": 0})
-	add(false, contract.CodeSchema, "agent-block-writes-high", "D42: at most 36000.", "agent_api", m{"block_writes_per_hour": 36001})
-	add(false, contract.CodeSchema, "agent-max-blocks-high", "D42: at most 4096.", "agent_api", m{"max_agent_blocks": 4097})
+	in("disk-budget-body-spool-error", "D41: a disk smaller than the budget refuses the start; lower limits.body.max_in_flight_size.", 4*gib, 3*gib, "error")
 }
 
 func genEventsAgentBlocks(g *gen) {

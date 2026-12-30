@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="The evaluator finds planted errors"
+set -euo pipefail
+
+go run ./cmd/evaluator -selftest

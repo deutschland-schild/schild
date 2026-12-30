@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SegmentOption } from '@schild/ui'
+import type { WindowUnit } from '@/lib/behaviour'
 import type { HttpMethod, LimitMode, RateLimit, RateLimitDraft, RateLimitDryRun, RateLimitInput } from '@/api/behaviour'
 import {
   Button,
@@ -21,31 +22,24 @@ import { FlaskConical } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
 import { errorMessage, fieldErrors, problemOf } from '@/api/client'
 import { useDryRunRateLimit, useSaveRateLimit } from '@/api/behaviour'
-import { dryRunText, isSiteWide, LIMIT_MODES, limitText, validPer } from '@/lib/behaviour'
+import { dryRunText, isSiteWide, LIMIT_MODES, limitText, splitWindow, WINDOW_UNITS, windowSeconds } from '@/lib/behaviour'
 
 /** Add or change an own rate limit, with a Probelauf over the last 24 h. */
 const props = withDefaults(defineProps<{ limit?: RateLimit | null }>(), { limit: null })
 const open = defineModel<boolean>('open', { default: false })
 
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
-const UNITS = [
-  { value: 's', label: 'Sekunden', max: 59 },
-  { value: 'm', label: 'Minuten', max: 59 },
-  { value: 'h', label: 'Stunden', max: 24 },
-] as const
-type Unit = typeof UNITS[number]['value']
-
 const uid = useId()
 const label = ref('')
 const route = ref('')
 const methods = ref<HttpMethod[]>([])
 const count = ref<number>(10)
-const perN = ref<number>(1)
-const perUnit = ref<Unit>('m')
+const windowN = ref<number>(1)
+const windowUnit = ref<WindowUnit>('m')
 const burst = ref<number | ''>('')
-const mode = ref<LimitMode>('observe')
-const site = ref('')
-const siteWide = ref(false)
+const mode = ref<LimitMode>('detect')
+const website = ref('')
+const websiteWide = ref(false)
 const touched = ref(false)
 const server = ref<Record<string, string>>({})
 const dry = ref<RateLimitDryRun | null>(null)
@@ -53,47 +47,45 @@ const dry = ref<RateLimitDryRun | null>(null)
 watch(open, (v) => {
   if (!v) return
   const l = props.limit
-  const m = l ? /^(\d+)([smh])$/.exec(l.per) : null
   label.value = l?.label ?? ''
   route.value = l?.route ?? ''
   methods.value = (l?.methods ?? []).filter((x): x is HttpMethod => (METHODS as string[]).includes(x))
   count.value = l?.limit ?? 10
-  perN.value = m ? Number(m[1]) : 1
-  perUnit.value = (m?.[2] as Unit | undefined) ?? 'm'
+  ;({ n: windowN.value, unit: windowUnit.value } = splitWindow(l?.window_s ?? 60))
   burst.value = l && l.burst !== l.limit ? l.burst : ''
-  mode.value = l?.mode ?? 'observe'
-  site.value = l?.site ?? ''
-  siteWide.value = !!l?.confirm_site_wide
+  mode.value = l?.mode ?? 'detect'
+  website.value = l?.website ?? ''
+  websiteWide.value = !!l?.confirm_website_wide
   touched.value = false
   server.value = {}
   dry.value = null
 }, { immediate: true })
 
-const per = computed(() => `${perN.value}${perUnit.value}`)
-const wholeSite = computed(() => isSiteWide(route.value))
-const modeOptions: SegmentOption<LimitMode>[] = (['off', 'observe', 'block'] as const).map(m => ({ value: m, label: LIMIT_MODES[m].label, tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal', testid: `limit-mode-${m}` }))
+const windowS = computed(() => windowSeconds(windowN.value, windowUnit.value))
+const wholeWebsite = computed(() => isSiteWide(route.value))
+const modeOptions: SegmentOption<LimitMode>[] = (['off', 'detect', 'block'] as const).map(m => ({ value: m, label: LIMIT_MODES[m].label, tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal', testid: `limit-mode-${m}` }))
 
 const errors = computed(() => {
   const e: Record<string, string | null> = {}
   const r = route.value.trim()
   e.route = server.value.route ? 'Das hat der Server nicht akzeptiert. Eine Route beginnt mit „/“.' : (touched.value && (!r || !r.startsWith('/')) ? 'Gib eine Route an, die mit „/“ beginnt, z. B. /wp-login.php.' : null)
   e.limit = server.value.limit || (touched.value && (!Number.isInteger(count.value) || count.value < 1 || count.value > 100000)) ? 'Eine ganze Zahl zwischen 1 und 100.000.' : null
-  e.per = server.value.per || (touched.value && !validPer(per.value)) ? 'Höchstens 59 Sekunden oder Minuten oder 24 Stunden.' : null
+  e.window = server.value.window_s || (touched.value && (!Number.isInteger(windowS.value) || windowS.value < 1 || windowS.value > 86400)) ? 'Zwischen 1 Sekunde und 24 Stunden.' : null
   e.burst = server.value.burst || (touched.value && burst.value !== '' && (!Number.isInteger(burst.value) || burst.value < 1 || burst.value > 100000)) ? 'Leer lassen oder eine ganze Zahl zwischen 1 und 100.000.' : null
   e.label = server.value.label || (touched.value && label.value.length > 64) ? 'Höchstens 64 Zeichen.' : null
-  e.siteWide = server.value.confirm_site_wide || (touched.value && wholeSite.value && !siteWide.value) ? 'Bitte bestätige, dass das Limit für die ganze Website gelten soll.' : null
+  e.websiteWide = server.value.confirm_website_wide || (touched.value && wholeWebsite.value && !websiteWide.value) ? 'Bitte bestätige, dass das Limit für die ganze Website gelten soll.' : null
   return e
 })
-const draftErrors = computed(() => !!(errors.value.route || errors.value.limit || errors.value.per || errors.value.burst))
+const draftErrors = computed(() => !!(errors.value.route || errors.value.limit || errors.value.window || errors.value.burst))
 
 function draft(): RateLimitDraft {
   return {
     route: route.value.trim(),
     ...(methods.value.length ? { methods: [...methods.value] } : {}),
     limit: count.value,
-    per: per.value,
+    window_s: windowS.value,
     ...(burst.value !== '' ? { burst: burst.value } : {}),
-    ...(site.value.trim() ? { site: site.value.trim() } : {}),
+    ...(website.value.trim() ? { website: website.value.trim() } : {}),
   }
 }
 
@@ -111,7 +103,7 @@ async function runDry() {
   }
 }
 // The result belongs to the draft it was run for.
-watch([route, methods, count, perN, perUnit, burst, site], () => {
+watch([route, methods, count, windowN, windowUnit, burst, website], () => {
   dry.value = null
 }, { deep: true })
 
@@ -124,7 +116,7 @@ async function submit() {
     ...draft(),
     mode: mode.value,
     ...(label.value.trim() ? { label: label.value.trim() } : {}),
-    ...(wholeSite.value ? { confirm_site_wide: true } : {}),
+    ...(wholeWebsite.value ? { confirm_website_wide: true } : {}),
   }
   try {
     const saved = await save.mutateAsync({ id: props.limit?.id, body })
@@ -134,7 +126,7 @@ async function submit() {
   catch (err) {
     server.value = fieldErrors(err)
     if (!Object.keys(server.value).length) {
-      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit steht in schild.yaml oder ist voreingestellt. Ändere es dort.' : errorMessage(err) })
+      toast.error('Speichern hat nicht geklappt', { description: problemOf(err)?.code === 'config_limit' ? 'Dieses Limit ist voreingestellt oder steht im Caddyfile (rate_limit unter schild, behaviour) und lässt sich nur dort ändern.' : errorMessage(err) })
     }
   }
 }
@@ -175,13 +167,13 @@ async function submit() {
           <p :id="`${uid}-route-hint`" :class="errors.route ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'" :role="errors.route ? 'alert' : undefined">
             {{ errors.route ?? '„*“ steht für einen Abschnitt, „**“ für beliebig viele. Beispiel: /wp-json/**' }}
           </p>
-          <div v-if="wholeSite" class="grid gap-1 rounded-md border border-status-warning/40 bg-status-warning-subtle p-3" data-testid="limit-site-wide-box">
+          <div v-if="wholeWebsite" class="grid gap-1 rounded-md border border-status-warning/40 bg-status-warning-subtle p-3" data-testid="limit-website-wide-box">
             <Label class="flex items-start gap-2 leading-snug font-normal">
-              <Checkbox v-model="siteWide" class="mt-0.5" data-testid="limit-site-wide" />
+              <Checkbox v-model="websiteWide" class="mt-0.5" data-testid="limit-website-wide" />
               Dieses Limit gilt für die ganze Website auf einmal. Ich habe es mit dem Probelauf geprüft.
             </Label>
-            <p v-if="errors.siteWide" class="text-sm text-destructive" role="alert">
-              {{ errors.siteWide }}
+            <p v-if="errors.websiteWide" class="text-sm text-destructive" role="alert">
+              {{ errors.websiteWide }}
             </p>
           </div>
         </div>
@@ -207,15 +199,15 @@ async function submit() {
           <div class="flex flex-wrap items-center gap-2">
             <Input v-model.number="count" type="number" min="1" max="100000" class="w-24" aria-label="Anfragen" :aria-invalid="!!errors.limit" data-testid="limit-count" />
             <span class="text-sm">Anfragen pro</span>
-            <Input v-model.number="perN" type="number" min="1" :max="perUnit === 'h' ? 24 : 59" class="w-20" aria-label="Zeitspanne" :aria-invalid="!!errors.per" data-testid="limit-per-n" />
-            <NativeSelect v-model="perUnit" aria-label="Einheit" data-testid="limit-per-unit">
-              <NativeSelectOption v-for="u in UNITS" :key="u.value" :value="u.value">
+            <Input v-model.number="windowN" type="number" min="1" class="w-20" aria-label="Zeitspanne" :aria-invalid="!!errors.window" data-testid="limit-window-n" />
+            <NativeSelect v-model="windowUnit" aria-label="Einheit" data-testid="limit-window-unit">
+              <NativeSelectOption v-for="u in WINDOW_UNITS" :key="u.value" :value="u.value">
                 {{ u.label }}
               </NativeSelectOption>
             </NativeSelect>
           </div>
-          <p v-if="errors.limit || errors.per" class="text-sm text-destructive" role="alert">
-            {{ errors.limit ?? errors.per }}
+          <p v-if="errors.limit || errors.window" class="text-sm text-destructive" role="alert">
+            {{ errors.limit ?? errors.window }}
           </p>
         </div>
 
@@ -228,8 +220,8 @@ async function submit() {
             </p>
           </div>
           <div class="grid gap-2">
-            <Label :for="`${uid}-site`">Nur für Website <span class="font-normal text-muted-foreground">(optional)</span></Label>
-            <Input :id="`${uid}-site`" v-model="site" maxlength="253" placeholder="verein.example" autocomplete="off" spellcheck="false" data-testid="limit-site" />
+            <Label :for="`${uid}-website`">Nur für Website <span class="font-normal text-muted-foreground">(optional)</span></Label>
+            <Input :id="`${uid}-website`" v-model="website" maxlength="253" placeholder="verein.example" autocomplete="off" spellcheck="false" data-testid="limit-website" />
           </div>
         </div>
 
@@ -237,7 +229,7 @@ async function submit() {
           <span class="text-sm font-medium">Was soll passieren?</span>
           <SegmentedControl v-model="mode" :options="modeOptions" label="Schalter des Limits" />
           <p class="text-xs text-muted-foreground">
-            Mit „Beobachten“ zählt Schild nur mit und zeigt, was es begrenzt hätte. Ein guter Start für jedes neue Limit.
+            Mit „Erkennen“ zählt Schild nur mit und zeigt, was es begrenzt hätte. Ein guter Start für jedes neue Limit.
           </p>
         </div>
 

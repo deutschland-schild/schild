@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Static website"
+#MISE depends=[':install', '//:check:specs']
+set -euo pipefail
+
+npm run generate

@@ -6,9 +6,10 @@ Die Doku zum Schild Gateway, dem Teil von Deutschland-Schild, den es heute schon
 | --- | --- |
 | [00-installieren.md](00-installieren.md) | Voraussetzungen, die zwei Fälle (Schild als Caddy-Distribution oder hinter nginx, Apache oder einem Load Balancer) auf vier Wegen (Docker, Paket für Debian und Ubuntu, Binary mit systemd, Docker Compose), erste Schritte bis zum Dashboard, der Weg wieder heraus |
 | [01-funktionen.md](01-funktionen.md) | Was das Gateway kann, Funktion für Funktion, mit den drei Regel-Repositories (OWASP CRS, CrowdSec Hub, eigene Regeln) |
-| [02-betrieb.md](02-betrieb.md) | Einbauen, Konfiguration und Dashboard, aktualisieren, Agent-API einrichten, was sperrt, Regeln einstellen, Server-Check einrichten, Ausfall und Rückbau, Daten, Befehle, bekannte Grenzen |
+| [02-betrieb.md](02-betrieb.md) | Einbauen, Konfiguration und Dashboard, Websites im Caddyfile, Reload und offene Verbindungen, aktualisieren, Agent-API einrichten, was sperrt, Regeln einstellen, Server-Check einrichten, Ausfall und Rückbau, Daten, Befehle, bekannte Grenzen |
 | [04-integration-api.md](04-integration-api.md) | Integration-API für Portale von Hostern und Agenturen: Portal-Schlüssel, Sitzungen für eine Website, Traffic und Ereignisse lesen, Regel-Ausnahmen setzen, jeder Schritt als curl |
 | [03-cluster.md](03-cluster.md) | Mehrere Gateways als Cluster betreiben: was sie teilen, einrichten, was der Loadbalancer braucht, Ausfall und Rückkehr eines Servers, Grenzen, Befehle |
+| [05-caddyfile.md](05-caddyfile.md) | Alle Einstellungen in einem Caddyfile, mit Bedeutung, erlaubten Werten und dem Wert ab Werk. Die Website macht daraus eine Ansicht zum Anklicken |
 
 **Regeln für diese Dateien:**
 

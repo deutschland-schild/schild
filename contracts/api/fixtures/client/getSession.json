@@ -5,5 +5,6 @@
   "role": "admin",
   "csrf_token": "q8F2nW5xT0a7LmZ1cV9rB3yK",
   "expires_at": "2026-10-27T00:00:00Z",
-  "via": "password"
+  "via": "password",
+  "modules": ["accesslock", "agent_api", "allowlist", "audit_log", "behaviour", "crawlers", "dashboard", "events", "limits", "humancheck", "monitoring", "server_check", "settings_introspection", "storage", "waf"]
 }

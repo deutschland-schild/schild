@@ -4,7 +4,7 @@
  */
 import type { MaybeRefOrGetter } from 'vue'
 import type { components, paths } from './generated/schema'
-import type { RuleDetail, RulePage, RuleRepository, RuleRepositoryId, RuleRepositoryState } from './types'
+import type { RuleDetail, RulePage, RuleRepository, RuleRepositoryId, RuleRepositoryMode } from './types'
 import { unwrap } from '@schild/app-kit'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue } from 'vue'
@@ -13,7 +13,7 @@ import { keys as baseKeys } from './queries'
 
 /** The problems of the rule API in plain words; everything else as errorMessage says it. */
 const RULE_PROBLEMS: Record<string, string> = {
-  config_limit: 'Diese Regel ist in schild.yaml ausgeschaltet. Einschalten kannst du sie nur dort.',
+  config_limit: 'Diese Regel ist im Caddyfile ausgeschaltet (disabled_rules unter schild, waf). Einschalten kannst du sie nur dort.',
   sync_refused: 'Die Dateien in rules.d ließen sich nicht laden. Es laufen weiter die Regeln von vorher.',
   not_update: 'Nur Regeln aus einem Update brauchen eine Freigabe.',
   not_supported: 'Das geht bei dieser Regelquelle nicht.',
@@ -124,7 +124,7 @@ function setRepository(qc: QC, repo: RuleRepository) {
   qc.setQueryData<{ items: RuleRepository[] }>(ruleKeys.repositories, old => old && { items: old.items.map(r => r.id === repo.id ? repo : r) })
 }
 
-/** A repository changed (state, sync, reset): its rules, the counts of the others and Grundschutz follow. */
+/** A repository changed (mode, sync, reset): its rules, the counts of the others and Grundschutz follow. */
 function afterRepository(qc: QC, repo: RuleRepository) {
   setRepository(qc, repo)
   void qc.invalidateQueries({ queryKey: ruleKeys.repositories })
@@ -133,11 +133,11 @@ function afterRepository(qc: QC, repo: RuleRepository) {
   void qc.invalidateQueries({ queryKey: baseKeys.overview })
 }
 
-/** Aus, Erkennen, Sperren or back to the value of schild.yaml: one click, no password. */
+/** Aus, Erkennen, Sperren or back to the value of the configuration: one click, no password. */
 export function useUpdateRuleRepository() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, body }: { id: RuleRepositoryId, body: { state: RuleRepositoryState } | { reset_state: true } }) =>
+    mutationFn: ({ id, body }: { id: RuleRepositoryId, body: { mode: RuleRepositoryMode } | { reset_mode: true } }) =>
       unwrap(api.PATCH('/rule-repositories/{repository}', { params: { header: csrf(), path: { repository: id } }, body })),
     onSuccess: repo => afterRepository(qc, repo),
   })

@@ -18,7 +18,7 @@ export const AUDIT_PATH = '/settings/audit'
 export const AUDIT_COPY = {
   title: 'Protokoll',
   lead: 'Wer was geändert hat, auf welchem Weg, und wie es vorher war.',
-  keep: 'Schild behält Änderungen ein Jahr. Mit audit.keep_days in schild.yaml stellst du eine andere Frist ein. Anmeldungen und abgelehnte Aufrufe bleiben höchstens 90 Tage.',
+  keep: 'Schild behält Änderungen ein Jahr. Mit audit_log.keep im Caddyfile stellst du eine andere Frist ein. Anmeldungen und abgelehnte Aufrufe bleiben höchstens 90 Tage.',
   addresses: 'Ein Eintrag behält die IP-Adressen und Namen, die in ihm stehen, bis Schild ihn löscht. Die Fristen für Ereignisse und volle IP-Adressen gelten für das Protokoll nicht.',
   emptyTitle: 'Noch keine Einträge',
   emptyText: 'Sobald jemand etwas ändert oder sich anmeldet, steht es hier.',
@@ -236,7 +236,7 @@ export function actorKind(a: AuditActor): string {
     case 'agent': return 'Agent mit Token'
     case 'integration': return 'Portal'
     case 'cli': return 'Konto auf dem Server'
-    case 'config': return 'schild.yaml oder Caddyfile'
+    case 'config': return 'Caddyfile'
     case 'system': return 'ohne Zutun einer Person'
     default: return ''
   }
@@ -389,7 +389,7 @@ export function filtersOfQuery(q: AuditQuery): AuditFilters {
 export interface ObjectLink { to: string, label: string }
 
 const SETTING_PAGES: Record<string, ObjectLink> = {
-  'settings.set': { to: '/settings#retention', label: 'Zur Aufbewahrung' },
+  'settings.set': { to: '/settings#storage', label: 'Zur Aufbewahrung' },
   'agent_api.set': { to: '/settings#agent-api', label: 'Zur Agent-API' },
   'behaviour.set': { to: BEHAVIOUR_RULES_PATH, label: 'Zu den Szenarien' },
   'distributed.set': { to: `${BEHAVIOUR_RULES_PATH}?view=detectors`, label: 'Zur Erkennung von Wellen' },

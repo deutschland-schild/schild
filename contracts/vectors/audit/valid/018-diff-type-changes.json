@@ -4,18 +4,18 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"action\":\"settings.set\",\"after\":{\"retention\":{\"a\":1,\"b\":1,\"c\":0}},\"before\":{\"retention\":{\"a\":true,\"b\":\"1\",\"c\":false}},\"op\":\"diff\"}",
+  "input_raw": "{\"action\":\"settings.set\",\"after\":{\"storage\":{\"a\":1,\"b\":1,\"c\":0}},\"before\":{\"storage\":{\"a\":true,\"b\":\"1\",\"c\":false}},\"op\":\"diff\"}",
   "input_decoded": {
     "action": "settings.set",
     "after": {
-      "retention": {
+      "storage": {
         "a": 1,
         "b": 1,
         "c": 0
       }
     },
     "before": {
-      "retention": {
+      "storage": {
         "a": true,
         "b": "1",
         "c": false
@@ -28,19 +28,19 @@
     "result": {
       "fields": [
         {
-          "field": "/retention/a",
+          "field": "/storage/a",
           "change": "changed",
           "before": true,
           "after": 1
         },
         {
-          "field": "/retention/b",
+          "field": "/storage/b",
           "change": "changed",
           "before": "1",
           "after": 1
         },
         {
-          "field": "/retention/c",
+          "field": "/storage/c",
           "change": "changed",
           "before": false,
           "after": 0

@@ -6,11 +6,14 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/cluster"
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
 
@@ -72,8 +75,8 @@ func genClusterRecord(g *gen) func() {
 	until := cluster.TimeText(Now.Add(time.Hour))
 	const incident = "K7QF-2M9X"
 	ibData := func(client string, bits int, scope string) cluster.IncidentBlock {
-		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: "behaviour:path_probing", Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
-			DurationS: 3660, NetClass: "hosting", Node: "web-2"}
+		return cluster.IncidentBlock{Client: client, Bits: bits, Scope: scope, Source: decisions.Behaviour("path_probing"), Level: 1, Since: cluster.TimeText(Now.Add(-time.Minute)), Until: until,
+			DurationS: 3660, NetClass: netclass.Hosting, Node: "web-2"}
 	}
 	blockData := func(client string, bits int) cluster.IncidentBlock { return ibData(client, bits, cluster.ScopeGateway) }
 	// block is the block of one incident; most vectors carry one.
@@ -113,8 +116,8 @@ func genClusterRecord(g *gen) func() {
 		return rec(b, class, cluster.EntryID(thing, key), seq, h(42*time.Minute), deleted, expires, data)
 	}
 	gone := cluster.TimeText(Now.Add(30 * 24 * time.Hour))
-	taken("settings-entry", "One setting of the overlay is one record: its key names the path.",
-		in(roster, entry(cluster.ClassSettings, "settings_overlay_v1", `["rules","crs","state"]`, 3, false, "", cluster.NewValue(`["rules","crs","state"]`, []byte(`"detect"`), "web-2")), nil), nil)
+	taken("settings-entry", "One changed setting is one record: its key names the path.",
+		in(roster, entry(cluster.ClassSettings, "waf_runtime_config_v1", `["crs","mode"]`, 3, false, "", cluster.NewValue(`["crs","mode"]`, []byte(`"detect"`), "web-2")), nil), nil)
 	taken("access-allowlist-row", "One row of the allowlist is one record.",
 		in(roster, entry(cluster.ClassAccess, "allowlist", `["al_1"]`, 4, false, "", cluster.NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2")), nil), nil)
 	taken("logins-row-removed", "A removed entry is a tombstone with its key, no value and an end.",
@@ -250,7 +253,7 @@ func genClusterRecord(g *gen) func() {
 		refused("schema", name, desc, in(roster, rec(b, cluster.ClassCertificates, id, 7, h(44*time.Minute), deleted, "", f), nil))
 	}
 	one := map[string]string{"": b64("x")}
-	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../schild.yaml", false, cluster.Files{Files: one})
+	files("files-path-leaves-storage", "A path with .. leaves the storage.", "../node.key", false, cluster.Files{Files: one})
 	files("files-absolute-path", "A path is relative.", "/etc/passwd", false, cluster.Files{Files: one})
 	files("files-name-with-directory", "A file name is one element.", certDir, false, cluster.Files{Files: map[string]string{"../../x": b64("x")}})
 	files("files-file-and-directory", "A record is a file or a directory, not both.", certDir, false, cluster.Files{Files: map[string]string{"": b64("x"), "a": b64("y")}})
@@ -269,8 +272,8 @@ func genClusterRecord(g *gen) func() {
 		in(roster, entry(cluster.ClassSettings, "Notify-Channels", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
 	refused("schema", "value-key-too-long", "A key of class settings has at most 64 characters.",
 		in(roster, entry(cluster.ClassSettings, "a"+strings.Repeat("b", 64), "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
-	refused("schema", "value-any-key-of-access", "Only class settings takes keys it does not name: access is a closed list.",
-		in(roster, entry(cluster.ClassAccess, "notify_channels_v1", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil))
+	taken("value-any-key-of-access", "Class access takes the table of a module this contract does not name: a node without that module keeps the record and hands it on.",
+		in(roster, entry(cluster.ClassAccess, "notify_channels_v1", "", 3, false, "", cluster.NewValue("", nil, "web-2")), nil), nil)
 	refused("schema", "value-per-node-key", "A key that describes one node never travels.",
 		in(roster, entry(cluster.ClassSettings, "dashboard_setup_code_v1", "", 3, false, "", cluster.NewValue("", []byte("x"), "web-2")), nil))
 
@@ -348,5 +351,52 @@ func genClusterRecord(g *gen) func() {
 			in(roster, entry(cluster.ClassSettings, "rule_exceptions_v3", grantKey, 8, false, "", cluster.NewValue(grantKey, []byte(`{"rule":"942100"}`), "web-2")), nil), nil)
 		refused("schema", "rule-exception-numbers", "The numbers of the rules a gateway generates for its exceptions never travel.",
 			in(roster, entry(cluster.ClassSettings, "rule_exception_numbers_v1", `o["numbers"]`, 9, false, "", cluster.NewValue(`o["numbers"]`, []byte(`{}`), "web-2")), nil))
+		// RFC-0153: a module of a third party can share a table of its own.
+		taken("logins-table-of-a-module", "Class logins takes the table of a module this contract does not name, a removed row too.",
+			in(roster, entry(cluster.ClassLogins, "passkeys", `["k1"]`, 10, true, gone, cluster.Value{K: `["k1"]`, Node: "web-2"}), nil), nil)
+		refused("schema", "table-of-another-class", "A named table belongs to its class.",
+			in(roster, entry(cluster.ClassLogins, "allowlist", `["al_1"]`, 10, false, "", cluster.NewValue(`["al_1"]`, nil, "web-2")), nil))
+		refused("schema", "table-named-as-a-setting", "A named setting is no table.",
+			in(roster, entry(cluster.ClassAccess, "human_check_v1", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+		refused("schema", "table-not-a-name", "The name of a table is a lower-case name, as the key of a setting is.",
+			in(roster, entry(cluster.ClassAccess, "Visitor-Passes", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+		refused("schema", "table-named-as-a-per-node-key", "A name that stays on its node travels in no class.",
+			in(roster, entry(cluster.ClassLogins, "dashboard_setup_code_v1", "", 10, false, "", cluster.NewValue("", nil, "web-2")), nil))
+
+		// What is deleted stays deleted (section 3). The times are minutes after 11:00.
+		user := func(signer ed25519.PrivateKey, seq uint64, written, created time.Duration, hash string) *cluster.Record {
+			row := fmt.Sprintf(`["admin",%q,"admin",%d]`, hash, Now.Add(created-time.Hour).UnixMilli())
+			return rec(signer, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), seq, h(written), false, "", cluster.NewValue(`["admin"]`, []byte(row), "web"))
+		}
+		removed := func(signer ed25519.PrivateKey, seq uint64, written, at time.Duration) *cluster.Record {
+			return rec(signer, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), seq, h(written), true,
+				cluster.TimeText(cluster.RemovalExpires(Now.Add(at-time.Hour))), cluster.Value{K: `["admin"]`, Node: "web"})
+		}
+		again := func(name, desc string, record, held *cluster.Record, replaces, writesAgain bool) {
+			g.addResult(c, name, true, "", desc, ctx, mustJSON(in(roster, record, held)), in(roster, record, held),
+				cluster.VectorResult{Taken: true, Replaces: &replaces, WritesAgain: writesAgain})
+		}
+		const m1, m10, m15, m20, m30 = time.Minute, 10 * time.Minute, 15 * time.Minute, 20 * time.Minute, 30 * time.Minute
+		again("deleted-account-changed-later", "An account deleted at 11:10 and changed at 11:15 where nobody knew: the change is later, and the removal is written again.",
+			user(b, 11, m15, m1, "new"), removed(a, 11, m10, m10), true, true)
+		again("deleted-account-changed-later-other-order", "The same two records in the other order.",
+			removed(a, 11, m10, m10), user(b, 11, m15, m1, "new"), false, true)
+		again("deleted-account-created-again", "An account created after the removal is a new one.",
+			user(b, 11, m15, m15, "new"), removed(a, 11, m10, m10), true, false)
+		again("deleted-account-changed-before", "A change from before the removal lost already.",
+			user(b, 11, m1, m1, "new"), removed(a, 11, m10, m10), false, false)
+		again("deleted-account-removal-written-again", "A removal written again at 11:30 is still the one of 11:10: the account of 11:15 stands.",
+			removed(a, 12, m30, m10), user(b, 11, m15, m15, "new"), true, true)
+		again("deleted-account-earlier-life", "A change of the old account does not replace the one created again.",
+			user(b, 11, m20, m1, "old"), user(a, 12, m15, m15, "new"), true, true)
+		again("deleted-account-two-removals", "Of two removals the later one stands.",
+			removed(b, 11, m30, m10), removed(a, 12, m20, m20), true, true)
+		again("deleted-account-created-with-the-removal", "Created in the millisecond of the removal: the removal stands.",
+			user(b, 11, m15, m10, "new"), removed(a, 11, m10, m10), true, true)
+		again("deleted-account-row-not-read", "A row that does not say when it was created follows the clock alone.",
+			rec(b, cluster.ClassLogins, cluster.EntryID("users", `["admin"]`), 11, h(m15), false, "", cluster.NewValue(`["admin"]`, []byte(`["admin","x"]`), "web")), removed(a, 11, m10, m10), true, false)
+		again("deleted-own-address-changed-later", "Every other thing follows the clock alone.",
+			entry(cluster.ClassAccess, "allowlist", `["al_1"]`, 11, false, "", cluster.NewValue(`["al_1"]`, []byte(`["al_1","x","","",1]`), "web-2")),
+			rec(a, cluster.ClassAccess, cluster.EntryID("allowlist", `["al_1"]`), 11, h(m1), true, gone, cluster.Value{K: `["al_1"]`, Node: "web-1"}), true, false)
 	}
 }

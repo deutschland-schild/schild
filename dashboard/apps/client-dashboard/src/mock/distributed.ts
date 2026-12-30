@@ -13,7 +13,7 @@ import settingsFixture from '../../../../../contracts/api/fixtures/client/getDis
 import wavesFixture from '../../../../../contracts/api/fixtures/client/listWaves.json'
 
 const DETECTOR_IDS: DetectorId[] = ['route_wave', 'account_wave', 'shape_wave', 'fingerprint_cluster', 'inconsistency']
-const MODES: DistributedMode[] = ['off', 'observe', 'respond']
+const MODES: DistributedMode[] = ['off', 'detect', 'block']
 
 export interface DistributedMock {
   waves: Wave[]
@@ -29,7 +29,7 @@ type Shift = <T>(value: T) => T
 export function createDistributedState(scenario: Scenario, shift: Shift, t0: number): DistributedMock {
   const settings = shift(settingsFixture as DistributedSettings)
   if (scenario === 'empty') {
-    for (const d of settings.detectors) Object.assign(d, { effective_mode: d.mode === 'respond' ? 'observe' : d.mode, waves_24h: 0 })
+    for (const d of settings.detectors) Object.assign(d, { effective_mode: d.mode === 'block' ? 'detect' : d.mode, waves_24h: 0 })
     settings.learning_until = new Date(t0 + 14 * 86400_000).toISOString().replace(/\.\d+Z$/, 'Z')
     return { waves: [], requests: new Map(), settings, learning: true }
   }
@@ -38,10 +38,10 @@ export function createDistributedState(scenario: Scenario, shift: Shift, t0: num
   if (scenario === 'observe') {
     // The gateway observes: detectors only show what they would have done.
     settings.gateway_observe = true
-    for (const d of settings.detectors) if (d.mode === 'respond') d.effective_mode = 'observe'
+    for (const d of settings.detectors) if (d.mode === 'block') d.effective_mode = 'detect'
     for (const w of waves) {
-      if (w.action !== 'respond') continue
-      Object.assign(w, { action: 'observe', reason: 'gateway_observe', active: false, until: null, stopped: 0 })
+      if (w.action !== 'block') continue
+      Object.assign(w, { action: 'detect', reason: 'gateway_observe', active: false, until: null, stopped: 0 })
       delete w.ended_at
       delete w.end_reason
     }
@@ -80,7 +80,7 @@ export function distributedHandlers(t: DistributedHandlerTools): HttpHandler[] {
     return d
   }
   const effective = (d: DistributedMock, mode: DistributedMode): DistributedMode =>
-    mode === 'respond' && (d.settings.gateway_observe || d.learning) ? 'observe' : mode
+    mode === 'block' && (d.settings.gateway_observe || d.learning) ? 'detect' : mode
 
   return [
     http.get(`${base}/distributed/waves`, guard('read', ({ request }) => {
@@ -124,7 +124,7 @@ export function distributedHandlers(t: DistributedHandlerTools): HttpHandler[] {
       const errors: { pointer: string, detail: string }[] = []
       for (const [id, mode] of Object.entries(detectors)) {
         if (!DETECTOR_IDS.includes(id as DetectorId)) errors.push({ pointer: `/detectors/${id}`, detail: 'unknown detector' })
-        else if (!MODES.includes(mode as DistributedMode)) errors.push({ pointer: `/detectors/${id}`, detail: 'off, observe or respond' })
+        else if (!MODES.includes(mode as DistributedMode)) errors.push({ pointer: `/detectors/${id}`, detail: 'off, detect or block' })
       }
       const thresholds = (body.thresholds ?? {}) as Record<string, Record<string, number>>
       for (const [id, t] of Object.entries(thresholds)) {

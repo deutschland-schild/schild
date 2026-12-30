@@ -204,7 +204,7 @@ const verifyText = computed(() => {
         </template>
       </p>
       <p v-if="stale.length" class="text-xs text-muted-foreground">
-        Älter als 30 Tage: {{ stale.map(r => r.operator).join(', ') }}. Deren Bots zeigt Schild als „Prüfliste veraltet“, bis eine neue Liste kommt.<template v-if="o.verification.ranges_fetch"> Schild fragt die Betreiber einmal am Tag. Bleibt das so, kommt die Liste beim Betreiber gerade nicht an.</template><template v-else> Die neue Liste kommt mit dem nächsten Update von Schild oder täglich mit bots.ranges_fetch.</template>
+        Älter als 30 Tage: {{ stale.map(r => r.operator).join(', ') }}. Deren Bots zeigt Schild als „Prüfliste veraltet“, bis eine neue Liste kommt.<template v-if="o.verification.auto_update"> Schild fragt die Betreiber einmal am Tag. Bleibt das so, kommt die Liste beim Betreiber gerade nicht an.</template><template v-else> Die neue Liste kommt mit dem nächsten Update von Schild oder täglich mit bots.auto_update.</template>
       </p>
     </template>
   </div>

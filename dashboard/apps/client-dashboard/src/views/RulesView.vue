@@ -7,8 +7,10 @@ import { computed } from 'vue'
 import { useBehaviourSettings, useRateLimits } from '@/api/behaviour'
 import { useDistributedSettings } from '@/api/distributed'
 import { ruleError, useRuleExceptions, useRuleRepositories } from '@/api/rules'
+import MissingModule from '@/components/MissingModule.vue'
 import { BEHAVIOUR_EFFECT, behaviourStatus } from '@/lib/behaviour'
 import { BEHAVIOUR_RULES_PATH } from '@/lib/nav'
+import { hasModule } from '@/lib/modules'
 import { countFacts, groupExceptions, REPOSITORIES, REPOSITORY_EFFECT, rulesPath } from '@/lib/rules'
 
 /**
@@ -35,7 +37,8 @@ const status = computed(() => behaviour.data.value ? behaviourStatus(behaviour.d
   <div>
     <PageHeader title="Regeln" description="Woher die Regeln kommen, die jede Anfrage prüfen, und was sie gerade tun. Jede Quelle hat ihren eigenen Schalter." />
 
-    <ErrorState v-if="q.isError.value && !repos.length" title="Die Regeln lassen sich gerade nicht laden" :description="ruleError(q.error.value)" @retry="q.refetch()" />
+    <MissingModule v-if="!hasModule('waf')" module="waf" />
+    <ErrorState v-else-if="q.isError.value && !repos.length" title="Die Regeln lassen sich gerade nicht laden" :description="ruleError(q.error.value)" @retry="q.refetch()" />
     <div v-else class="grid gap-4 lg:grid-cols-3" data-testid="rule-repositories">
       <template v-if="q.isPending.value">
         <Skeleton v-for="i in 3" :key="i" class="h-52 rounded-xl" />
@@ -70,7 +73,8 @@ const status = computed(() => behaviour.data.value ? behaviourStatus(behaviour.d
     <p class="mb-3 text-sm text-muted-foreground">
       Die Regeln oben prüfen jede Anfrage für sich und blocken nur diese eine. Szenarien und Limits sehen auf das Verhalten einer Adresse über viele Anfragen und sperren die ganze Adresse für eine Weile. Die Wellen-Erkennung sieht auf Angriffe, die sich über viele Adressen verteilen.
     </p>
-    <Card class="min-w-0" data-testid="rules-behaviour">
+    <MissingModule v-if="!hasModule('behaviour')" module="behaviour" />
+    <Card v-else class="min-w-0" data-testid="rules-behaviour">
       <CardHeader>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>

@@ -1,6 +1,6 @@
 {
   "contract": "storage-bounds",
-  "description": "D38: requests_max_size_mb is at most 4096 as in schild.yaml (0 = ring off).",
+  "description": "D38: requests_max_size_mb is at most 4096 as in the settings (0 = ring off).",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

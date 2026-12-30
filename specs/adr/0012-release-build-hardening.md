@@ -26,8 +26,8 @@ Development and test-lab workflows rely on deterministic `TEST ONLY` Ed25519 key
 ## Consequences
 
 - **Positive:** Eliminates accidental deployment of test credentials/profiles and provides verifiable build provenance from public source to binary.
-- **Trade-offs:** Local `make gateway-image` builds produce `:dev` images for the host architecture only and cannot be used as release artifacts.
-- **Enforcement:** `gateway/internal/app/release_test.go`, `make gateway-test` (vets both dev and release tags), and the `image` CI job (which builds `-tags release`, verifies `schild version` reports `(release)`, and runs container + Debian/Ubuntu package smoke tests).
+- **Trade-offs:** Local `mise run //gateway:image:build` builds produce `:dev` images for the host architecture only and cannot be used as release artifacts.
+- **Enforcement:** `gateway/internal/core/test/release_test.go`, `mise run //gateway:test` (vets both dev and release tags), and the `image` CI job (which builds `-tags release`, verifies `schild version` reports `(release)`, and runs container + Debian/Ubuntu package smoke tests).
 
 ## Alternatives Considered
 

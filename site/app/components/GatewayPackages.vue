@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, ChevronRight, Folder, Package, Search } from 'lucide-vue-next'
 import packages from '#build/gateway-packages'
+import moduleInterfaces from '#build/module-interfaces'
 import { packageNotes } from '~/utils/packageNotes'
 import { sourceUrl } from '~/utils/release'
 
@@ -18,7 +19,7 @@ const folder = computed(() => selected.value ? parent(path.value) : path.value)
 const children = (name: string) => packages.filter(item => item.path.startsWith(name + '/'))
 const callers = computed(() => packages.filter(item => item.imports.includes(path.value)).map(item => item.path))
 const results = computed(() => {
-  const filter = query.value.trim().toLowerCase().replace(/^gateway\/internal\//, '')
+  const filter = query.value.trim().toLowerCase().replace(/^gateway\//, '')
   if (filter) return packages.filter(item => (item.path + ' ' + (packageNotes[item.path] ?? '')).toLowerCase().includes(filter)).map(item => item.path)
   const prefix = folder.value ? folder.value + '/' : ''
   const paths = packages.filter(item => item.path.startsWith(prefix))
@@ -37,7 +38,7 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
   <div class="browser">
     <nav aria-label="Package path">
       <button aria-label="Back one package" @click="stack.length > 1 ? stack.pop() : emit('close')"><ArrowLeft /></button>
-      <button @click="open('')">gateway/internal</button>
+      <button @click="open('')">gateway</button>
       <template v-for="(segment,i) in path.split('/')" :key="i">
         <ChevronRight v-if="segment" />
         <button v-if="segment" @click="open(path.split('/').slice(0,i+1).join('/'))">{{ segment }}</button>
@@ -78,11 +79,11 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
         </div>
         <details :key="path">
           <summary>Source files ({{ selected.files.length }})</summary>
-          <a v-for="file in selected.files" :key="file" :href="sourceUrl('gateway/internal/' + path + '/' + file)" target="_blank" rel="noopener">
+          <a v-for="file in selected.files" :key="file" :href="sourceUrl('gateway/' + path + '/' + file)" target="_blank" rel="noopener">
             {{ file }} <ArrowUpRight />
           </a>
         </details>
-        <p class="note">Imports cover internal packages across platforms. Test files are excluded. Source files open on GitHub in a new tab.</p>
+        <p class="note">Imports cover packages of the gateway across platforms. Test files are excluded. Source files open on GitHub in a new tab.</p>
       </template>
       <template v-else>
         <p class="kicker">Gateway internals</p>
@@ -92,9 +93,24 @@ watch(path, () => { if (detail.value) detail.value.scrollTop = 0 })
           <button v-for="item in children(path)" :key="item.path" @click="open(item.path)">{{ item.path }}</button>
         </div>
         <template v-else>
-          <button v-for="[name,title] in [['gate','Follow a request'],['feature/behaviour','Explore rate limits and presets'],['management','Find the APIs'],['cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
+          <button v-for="[name,title] in [['feature/hot_path/internal/request_path','Follow a request'],['feature/behaviour/internal/behaviour_engine','Explore rate limits and presets'],['feature/dashboard','Find the APIs'],['feature/cluster','See how gateways synchronize']]" :key="name" class="start" @click="open(name)">
             {{ title }} <ChevronRight />
           </button>
+          <h3 class="interfaces">What a module can do</h3>
+          <p>Every feature is a module with a factory and a service. Each interface below is one more thing a module can do, with the moment it is called and a module that has it.</p>
+          <details v-for="group in moduleInterfaces" :key="group.title">
+            <summary>{{ group.title }} ({{ group.interfaces.length }})</summary>
+            <dl>
+              <template v-for="item in group.interfaces" :key="item.name + item.on">
+                <dt><code>{{ item.name }}</code> <small>on the {{ item.on }}</small></dt>
+                <dd>
+                  <template v-for="(part,i) in item.text.split('`')" :key="i"><code v-if="i % 2">{{ part }}</code><template v-else>{{ part }}</template></template>.
+                  <button @click="open('feature/' + item.example)">{{ item.example }} <ChevronRight /></button>
+                </dd>
+              </template>
+            </dl>
+          </details>
+          <a :href="sourceUrl('gateway/ARCHITECTURE.md')" target="_blank" rel="noopener">Read the whole architecture <ArrowUpRight /></a>
         </template>
       </template>
     </article>
@@ -123,6 +139,10 @@ h3,summary { font-size:14px; font-weight:650; margin:18px 0 8px; }
 .links { display:flex; flex-wrap:wrap; gap:6px; }
 .links button { font-size:13px; font-weight:550; border-radius:8px; padding:6px 10px; background:white; }
 .note { margin-top:16px; }
+.interfaces { margin-top:28px; }
+dt { margin-top:14px; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+dd { max-width:60ch; font-size:14px; line-height:1.6; }
+dd button { display:inline-flex; gap:2px; font-weight:600; color:var(--accent); }
 @container (max-width: 760px) {
   .browser { grid-template-columns:100%; grid-template-rows:auto 190px minmax(0,1fr); gap:12px; }
   nav { font-size:13px; gap:4px; }

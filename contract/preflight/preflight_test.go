@@ -179,12 +179,6 @@ func TestTestCARefused(t *testing.T) {
 	r = newReport(env{})
 	r.ServingCert("tls.cert_file", leaf)
 	wantRefused(t, r, KindTestCAIssue)
-	// Dashboard TLS serving certificate via Site(cfg).
-	r = newReport(env{})
-	cfg := &config.Site{}
-	cfg.Dashboard.TLS.CertFile = leaf
-	r.Site(cfg)
-	wantRefused(t, r, KindTestCAIssue)
 }
 
 func TestTestCAFingerprintRefused(t *testing.T) {
@@ -208,7 +202,7 @@ func TestTestCAFingerprintRefused(t *testing.T) {
 // against the local test lab CA when it is the one from stage 2. A
 // regenerated CA (FORCE=1) is caught by the subject marker instead.
 func TestEmbeddedFingerprintMatchesSecrets(t *testing.T) {
-	b, err := os.ReadFile("../../tests/testlab/compose/secrets/ca.pem")
+	b, err := os.ReadFile("../../tests/testlab/compose/testkeys/ca.pem")
 	if err != nil {
 		t.Skip("no local test lab secrets")
 	}
@@ -272,24 +266,13 @@ func TestEnforceAndPrint(t *testing.T) {
 	}
 }
 
-func TestSiteAndLab(t *testing.T) {
+func TestGatewayAndLab(t *testing.T) {
 	prodPub := keys.FormatPublicKey(randomPub(t))
-	// The gateway holds no signing key (D72): production needs no keys, but a
-	// TEST ONLY agent key is refused.
-	standalone := &config.Site{Profile: "production", Mode: "autoblock"}
+	// The gateway holds no signing key (D72): production needs no keys.
 	r := newReport(env{})
-	r.Site(standalone)
+	r.TrustAnchors()
 	if !r.OK() {
-		t.Fatalf("standalone site: %v", r.Findings)
-	}
-	standalone.HostCheck = &config.HostCheck{Agents: config.AgentConfig{Keys: []config.AgentKey{
-		{KeyID: "agent-1/2026-11", PublicKey: keys.FormatPublicKey(testPriv("agent-a").Public().(ed25519.PublicKey))},
-		{KeyID: "test-agent-c", PublicKey: prodPub, Revoked: true},
-	}}}
-	r = newReport(env{})
-	r.Site(standalone)
-	if kinds(r) != KindTestKey {
-		t.Fatalf("standalone agent key findings: %v", r.Findings)
+		t.Fatalf("gateway: %v", r.Findings)
 	}
 
 	dir := t.TempDir()

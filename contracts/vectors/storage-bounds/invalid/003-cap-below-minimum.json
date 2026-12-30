@@ -1,6 +1,6 @@
 {
   "contract": "storage-bounds",
-  "description": "D38: max_size_mb is at least 10 as in schild.yaml.",
+  "description": "D38: max_size_mb is at least 10 as in the settings.",
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },

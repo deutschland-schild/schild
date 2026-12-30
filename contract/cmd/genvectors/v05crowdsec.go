@@ -153,7 +153,7 @@ func genCrowdsecHub(g *gen) {
 	skipRaw("name-mismatch", "Refusal name_mismatch: the YAML names another rule.", hubYAML("crowdsecurity/vpatch-CVE-2026-9999", hubAnd(leafURI)))
 	skipRaw("no-rules", "Refusal no_rules.", "name: "+name+"\nlabels:\n  type: exploit\n")
 	skipRaw("yaml-broken", "Refusal yaml: does not parse.", "name: [unclosed\n")
-	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused (the same parser rules as schild.yaml).", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
+	skipRaw("yaml-anchor", "Refusal yaml: anchors and aliases are refused.", "name: "+name+"\nrules:\n  - &a\n    zones:\n      - URI\n    match:\n      type: contains\n      value: /x/y/z\n  - *a\n")
 	skipRaw("yaml-tag", "Refusal yaml: explicit tags are refused.", "name: "+name+"\nrules:\n  - zones:\n      - URI\n    match:\n      type: contains\n      value: !!binary eHg=\n")
 	skipRaw("yaml-duplicate-key", "Refusal yaml: duplicate keys are refused.", "name: "+name+"\nname: "+name+"\nrules: []\n")
 	skipRaw("yaml-two-documents", "Refusal yaml: one document.", "name: "+name+"\n---\nname: x\n")
@@ -276,15 +276,15 @@ func genCrowdsecHub(g *gen) {
 	}
 	at := func(c map[string]any, t string) map[string]any { c["time"] = t; return c }
 	const older, newerT = "2026-10-20T00:00:00Z", "2026-10-25T00:00:00Z"
-	sel("stored-first", "Start: the stored set is newer than the image snapshot, so it runs.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), newerT), "image": at(cand(true, true, c2), older)})
-	sel("stored-broken", "Start: a stored set that fails to load falls back to the image snapshot, also an older one.", map[string]any{"state": "detect", "stored": at(cand(true, false, ""), newerT), "image": at(cand(true, true, c2), older)})
-	sel("no-stored", "Start: the first start with no stored set uses the image snapshot, also without network.", map[string]any{"state": "detect", "stored": cand(false, false, ""), "image": cand(true, true, c2)})
-	sel("nothing", "Start: nothing valid: no rules, and the gateway starts anyway; this source never stops a start.", map[string]any{"state": "block", "stored": cand(true, false, ""), "image": cand(false, false, "")})
-	sel("off", "Start: off loads nothing.", map[string]any{"state": "off", "stored": cand(true, true, ""), "image": cand(true, true, c2)})
-	sel("pin-stored", "Start: a pin wants the stored set of that commit.", map[string]any{"state": "detect", "pin": c1, "stored": cand(true, true, c1), "image": cand(true, true, c2)})
-	sel("pin-other-stored", "Start: a pin neither set matches: the newer set runs and pin_pending stays until the fetch worked.", map[string]any{"state": "detect", "pin": c1, "stored": at(cand(true, true, c2), older), "image": at(cand(true, true, c2), newerT)})
-	sel("pin-image", "Start: the image snapshot may be the pinned commit.", map[string]any{"state": "detect", "pin": c2, "stored": cand(false, false, ""), "image": cand(true, true, c2)})
-	sel("pin-only-stored", "Start: with a broken image a stored set of another commit is still better than none.", map[string]any{"state": "detect", "pin": c1, "stored": cand(true, true, c2), "image": cand(true, false, "")})
+	sel("stored-first", "Start: the stored set is newer than the image snapshot, so it runs.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), newerT), "image": at(cand(true, true, c2), older)})
+	sel("stored-broken", "Start: a stored set that fails to load falls back to the image snapshot, also an older one.", map[string]any{"mode": "detect", "stored": at(cand(true, false, ""), newerT), "image": at(cand(true, true, c2), older)})
+	sel("no-stored", "Start: the first start with no stored set uses the image snapshot, also without network.", map[string]any{"mode": "detect", "stored": cand(false, false, ""), "image": cand(true, true, c2)})
+	sel("nothing", "Start: nothing valid: no rules, and the gateway starts anyway; this source never stops a start.", map[string]any{"mode": "block", "stored": cand(true, false, ""), "image": cand(false, false, "")})
+	sel("off", "Start: off loads nothing.", map[string]any{"mode": "off", "stored": cand(true, true, ""), "image": cand(true, true, c2)})
+	sel("pin-stored", "Start: a pin wants the stored set of that commit.", map[string]any{"mode": "detect", "pin": c1, "stored": cand(true, true, c1), "image": cand(true, true, c2)})
+	sel("pin-other-stored", "Start: a pin neither set matches: the newer set runs and pin_pending stays until the fetch worked.", map[string]any{"mode": "detect", "pin": c1, "stored": at(cand(true, true, c2), older), "image": at(cand(true, true, c2), newerT)})
+	sel("pin-image", "Start: the image snapshot may be the pinned commit.", map[string]any{"mode": "detect", "pin": c2, "stored": cand(false, false, ""), "image": cand(true, true, c2)})
+	sel("pin-only-stored", "Start: with a broken image a stored set of another commit is still better than none.", map[string]any{"mode": "detect", "pin": c1, "stored": cand(true, true, c2), "image": cand(true, false, "")})
 
 	// ---- The switch
 	g.retire(c, true) // default (rule-effect, D73)
@@ -312,16 +312,16 @@ func genCrowdsecHub(g *gen) {
 	g.retire(c, true) // unknown-scope (rule-effect, D73)
 
 	// ---- D39 amendment: the newer set wins
-	sel("newer-image", "D39 amendment: a newer image snapshot wins over the stored set, whatever auto_update says (it is not an input).", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), older), "image": at(cand(true, true, c2), newerT)})
-	sel("tie", "D39 amendment: on a tie the stored set stays: it holds this gateway's history of the rules.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), newerT), "image": at(cand(true, true, c2), newerT)})
-	sel("stored-no-date", "D39 amendment: a date beats no date: a pinned stored set without a commit time may be old.", map[string]any{"state": "detect", "stored": cand(true, true, c1), "image": at(cand(true, true, c2), older)})
-	sel("image-no-date", "D39 amendment: the same the other way round.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), older), "image": cand(true, true, c2)})
-	sel("no-dates", "D39 amendment: neither has a date: the stored set stays.", map[string]any{"state": "detect", "stored": cand(true, true, ""), "image": cand(true, true, c2)})
-	sel("unreadable-date", "D39 amendment: an unreadable date counts as none.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), "yesterday"), "image": at(cand(true, true, c2), older)})
-	sel("future-date", "D39 amendment: a date further ahead than the clock skew counts as none: a wrong clock must not keep a stale set alive.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), "2030-01-01T00:00:00Z"), "image": at(cand(true, true, c2), older)})
-	sel("skew-date", "D39 amendment: a date within the 120 s of clock skew still counts.", map[string]any{"state": "detect", "stored": at(cand(true, true, ""), "2026-10-26T12:02:00Z"), "image": at(cand(true, true, c2), newerT)})
-	sel("pin-beats-newer", "D39 amendment: a pin wins over the rule: the stored set of the pin runs although the image is newer.", map[string]any{"state": "detect", "pin": c1, "stored": at(cand(true, true, c1), older), "image": at(cand(true, true, c2), newerT)})
-	sel("pin-image-beats-newer", "D39 amendment: the image of the pin runs although the stored set is newer.", map[string]any{"state": "detect", "pin": c2, "stored": at(cand(true, true, c1), newerT), "image": at(cand(true, true, c2), older)})
+	sel("newer-image", "D39 amendment: a newer image snapshot wins over the stored set, whatever auto_update says (it is not an input).", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), older), "image": at(cand(true, true, c2), newerT)})
+	sel("tie", "D39 amendment: on a tie the stored set stays: it holds this gateway's history of the rules.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), newerT), "image": at(cand(true, true, c2), newerT)})
+	sel("stored-no-date", "D39 amendment: a date beats no date: a pinned stored set without a commit time may be old.", map[string]any{"mode": "detect", "stored": cand(true, true, c1), "image": at(cand(true, true, c2), older)})
+	sel("image-no-date", "D39 amendment: the same the other way round.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), older), "image": cand(true, true, c2)})
+	sel("no-dates", "D39 amendment: neither has a date: the stored set stays.", map[string]any{"mode": "detect", "stored": cand(true, true, ""), "image": cand(true, true, c2)})
+	sel("unreadable-date", "D39 amendment: an unreadable date counts as none.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), "yesterday"), "image": at(cand(true, true, c2), older)})
+	sel("future-date", "D39 amendment: a date further ahead than the clock skew counts as none: a wrong clock must not keep a stale set alive.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), "2030-01-01T00:00:00Z"), "image": at(cand(true, true, c2), older)})
+	sel("skew-date", "D39 amendment: a date within the 120 s of clock skew still counts.", map[string]any{"mode": "detect", "stored": at(cand(true, true, ""), "2026-10-26T12:02:00Z"), "image": at(cand(true, true, c2), newerT)})
+	sel("pin-beats-newer", "D39 amendment: a pin wins over the rule: the stored set of the pin runs although the image is newer.", map[string]any{"mode": "detect", "pin": c1, "stored": at(cand(true, true, c1), older), "image": at(cand(true, true, c2), newerT)})
+	sel("pin-image-beats-newer", "D39 amendment: the image of the pin runs although the stored set is newer.", map[string]any{"mode": "detect", "pin": c2, "stored": at(cand(true, true, c1), newerT), "image": at(cand(true, true, c2), older)})
 	g.retire(c, true) // review-site-observe (rule-effect, D73)
 	g.retire(c, true) // review-no-block-entry (rule-effect, D73)
 	g.retire(c, true) // review-detect (rule-effect, D73)
@@ -331,7 +331,7 @@ func genCrowdsecHub(g *gen) {
 	g.retire(c, true) // block-observe (rule-effect, D73)
 	g.retire(c, true) // detect-autoblock (rule-effect, D73)
 	g.retire(c, true) // off-review (rule-effect, D73)
-	sel("off-newer", "D39 amendment: off still loads nothing.", map[string]any{"state": "off", "stored": at(cand(true, true, ""), older), "image": at(cand(true, true, c2), newerT)})
+	sel("off-newer", "D39 amendment: off still loads nothing.", map[string]any{"mode": "off", "stored": at(cand(true, true, ""), older), "image": at(cand(true, true, c2), newerT)})
 
 	// ---- D43: shrink against the image snapshot, the measured cost check
 	prev7 := map[string]any{}
@@ -373,12 +373,12 @@ func genCrowdsecHub(g *gen) {
 	g.retire(c, false) // effect-bad-state (rule-effect, D73)
 	g.retire(c, false) // effect-bad-mode (rule-effect, D73)
 	g.retire(c, false) // effect-negative (rule-effect, D73)
-	inv("select-no-image", "select needs both candidates.", map[string]any{"op": "select", "state": "detect", "stored": cand(false, false, "")})
-	inv("select-bad-pin", "A pin is a commit.", map[string]any{"op": "select", "state": "detect", "pin": "master", "stored": cand(false, false, ""), "image": cand(false, false, "")})
+	inv("select-no-image", "select needs both candidates.", map[string]any{"op": "select", "mode": "detect", "stored": cand(false, false, "")})
+	inv("select-bad-pin", "A pin is a commit.", map[string]any{"op": "select", "mode": "detect", "pin": "master", "stored": cand(false, false, ""), "image": cand(false, false, "")})
 	g.retire(c, false) // switch-bad-state (rule-effect, D73)
 	g.retire(c, false) // switch-extra (rule-effect, D73)
 	g.retire(c, false) // switch-bad-actor (rule-effect, D73)
-	inv("select-no-now", "D39 amendment: the date check needs the clock.", map[string]any{"op": "select", "state": "detect", "stored": cand(false, false, ""), "image": cand(false, false, "")})
+	inv("select-no-now", "D39 amendment: the date check needs the clock.", map[string]any{"op": "select", "mode": "detect", "stored": cand(false, false, ""), "image": cand(false, false, "")})
 	g.retire(c, false) // gateway-effect-bad-mode (rule-effect, D73)
 	g.retire(c, false) // agent-write-no-scope (rule-effect, D73)
 	inv("set-cost-no-rounds", "D43: the sample says how many rounds finished.", map[string]any{"op": "set_cost", "baseline_ns": 1, "reference_ns": 1, "candidate_ns": 1})
@@ -459,30 +459,6 @@ func genCrowdsecHub(g *gen) {
 	notNet("hub-bracket-not-network", "D39: brackets in selectors are hub profile only.", chain("7700001", "ARGS_GET:a[]", ""))
 	notNet("hub-regex-selector-not-network", "D39: /regex/ selectors are hub profile only.", chain("7700001", "ARGS_GET:/a/", ""))
 
-	// ---- schild.yaml
-	const cfg = "config/schild"
-	add := func(valid bool, code contract.Code, vec, desc string, v any) {
-		m := siteConfig()
-		m["rules"] = map[string]any{"crowdsec": v}
-		g.add(cfg, vec, valid, code, desc, ctx, mustJSON(m), m)
-	}
-	add(true, "", "rules-crowdsec-full", "D39: the whole section.", map[string]any{"state": "block", "auto_update": true, "interval_s": 86400,
-		"pin": "1111111111111111111111111111111111111111", "disabled_rules": []any{a}, "settling_s": 172800})
-	add(true, "", "rules-crowdsec-empty", "D39: an empty section keeps the defaults: detect, auto_update, hourly, 24 h settling.", map[string]any{})
-	add(true, "", "rules-crowdsec-off", "D39: the one switch: off.", map[string]any{"state": "off"})
-	add(true, "", "rules-crowdsec-detect", "D39: the one switch: detect (Erkannt).", map[string]any{"state": "detect"})
-	add(true, "", "rules-crowdsec-no-updates", "D39: updates can be switched off.", map[string]any{"auto_update": false})
-	add(true, "", "rules-crowdsec-no-settling", "D39: settling_s 0.", map[string]any{"settling_s": 0})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-state", "D39: three states only.", map[string]any{"state": "on"})
-	add(false, contract.CodeSchema, "rules-crowdsec-enabled", "D39: one switch: there is no enabled or effect key.", map[string]any{"enabled": true})
-	add(false, contract.CodeSchema, "rules-crowdsec-url", "D39: the hub URL is not configurable.", map[string]any{"url": "https://mirror.example/index.json"})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-low", "D39: at least 5 minutes between checks.", map[string]any{"interval_s": 60})
-	add(false, contract.CodeSchema, "rules-crowdsec-interval-high", "D39: at most a week.", map[string]any{"interval_s": 2592000})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-pin", "D39: a pin is a commit, not a branch.", map[string]any{"pin": "master"})
-	add(false, contract.CodeSchema, "rules-crowdsec-bad-rule", "D39: disabled_rules are hub names of the source.", map[string]any{"disabled_rules": []any{"62846312"}})
-	add(false, contract.CodeSchema, "rules-crowdsec-duplicate-rule", "D39: no duplicates.", map[string]any{"disabled_rules": []any{a, a}})
-	add(false, contract.CodeSchema, "rules-crowdsec-settling-high", "D39: at most 30 days.", map[string]any{"settling_s": 2592001})
-
 	// ---- Events
 	const evc = "events"
 	addEv := func(valid bool, code contract.Code, vec, desc string, ev map[string]any) {
@@ -523,11 +499,11 @@ func genCrowdsecHub(g *gen) {
 		m["repository"] = "crowdsec"
 		return cloudEvent("schild.rule.repository_switched.v1", name, m)
 	}
-	addEv(true, "", "crowdsec-switched-dashboard", "D39 amendment: the change history: a change in the dashboard.", sw2("hub-sw-d", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard"}))
-	addEv(true, "", "crowdsec-switched-agent", "D39 amendment: a change through the agent API, with the token and its name.", sw2("hub-sw-a", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent", "token_id": "tok_000000000001", "token_label": "Local agent"}))
-	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_state: schild.yaml counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "state_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
-	addEv(false, contract.CodeSchema, "crowdsec-switched-no-token", "D39 amendment: an agent write always names the token.", sw2("hub-sw-n", map[string]any{"from": "detect", "to": "block", "actor": "agent", "state_source": "agent"}))
-	addEv(false, contract.CodeSchema, "crowdsec-switched-dashboard-token", "D39 amendment: the dashboard has no token.", sw2("hub-sw-t", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "state_source": "dashboard", "token_id": "tok_000000000001", "token_label": "x"}))
+	addEv(true, "", "crowdsec-switched-dashboard", "D39 amendment: the change history: a change in the dashboard.", sw2("hub-sw-d", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "mode_source": "dashboard"}))
+	addEv(true, "", "crowdsec-switched-agent", "D39 amendment: a change through the agent API, with the token and its name.", sw2("hub-sw-a", map[string]any{"from": "detect", "to": "block", "actor": "agent", "mode_source": "agent", "token_id": "tok_000000000001", "token_label": "Local agent"}))
+	addEv(true, "", "crowdsec-switched-reset", "D39 amendment: reset_mode: the config counts again.", sw2("hub-sw-r", map[string]any{"from": "off", "to": "detect", "actor": "agent", "mode_source": "config", "reset": true, "token_id": "tok_000000000001", "token_label": "Local agent"}))
+	addEv(false, contract.CodeSchema, "crowdsec-switched-no-token", "D39 amendment: an agent write always names the token.", sw2("hub-sw-n", map[string]any{"from": "detect", "to": "block", "actor": "agent", "mode_source": "agent"}))
+	addEv(false, contract.CodeSchema, "crowdsec-switched-dashboard-token", "D39 amendment: the dashboard has no token.", sw2("hub-sw-t", map[string]any{"from": "detect", "to": "off", "actor": "dashboard", "mode_source": "dashboard", "token_id": "tok_000000000001", "token_label": "x"}))
 	addEv(true, "", "crowdsec-reset", "D43: the operator went back to the image snapshot.", upd("hub-reset", map[string]any{"outcome": "reset", "set_source": "image", "rules_loaded": 201, "rules_skipped": 5}))
 	addEv(false, contract.CodeSchema, "crowdsec-reset-code", "D43: a reset is no refusal and has no code.", upd("hub-reset-code", map[string]any{"outcome": "reset", "code": "shrink", "set_source": "image", "rules_loaded": 201, "rules_skipped": 5}))
 	addEv(true, "", "crowdsec-refused-cost", "D43: an update was refused by the measured cost check.", upd("hub-cost", map[string]any{"outcome": "refused", "code": "set_too_costly", "set_source": "image", "rules_loaded": 201, "rules_skipped": 5}))

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Dashboard with made-up data"
+#MISE depends=[':install']
+#MISE raw=true
+#USAGE arg "[app]" default="client" help="client: gateway dashboard" {
+#USAGE   choices "client" "lab"
+#USAGE }
+set -euo pipefail
+
+pnpm "dev:mock:$usage_app"

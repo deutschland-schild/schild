@@ -12,7 +12,6 @@ import (
 
 func genWaitingRequestLimits(g *gen) {
 	genBodyLimitsWaitingRequests(g)
-	genSiteConfigWaitingRequestLimits(g)
 }
 
 func genBodyLimitsWaitingRequests(g *gen) {
@@ -119,19 +118,4 @@ func genBodyLimitsWaitingRequests(g *gen) {
 	}())
 	bad(contract.CodeSchema, "read-end-unknown", "D45: three ends.", re("stalled"))
 	bad(contract.CodeSchema, "large-limit-no-memory", "D45: memory_bytes is required.", m{"op": "large_in_flight"})
-}
-
-func genSiteConfigWaitingRequestLimits(g *gen) {
-	const c = "config/schild"
-	ctx := vectors.Context{}
-	add := func(valid bool, code contract.Code, name, desc string, q m) {
-		x := siteConfig()
-		x["waf"] = m{"requests": q}
-		g.add(c, name, valid, code, desc, ctx, mustJSON(x), x)
-	}
-	add(true, "", "waf-requests-all", "D45: every key set.", m{"max_waiting_per_client": 512, "max_waiting_per_network": 2048, "max_waiting": 4096})
-	add(true, "", "waf-requests-client-at-network", "D45: equal limits nest.", m{"max_waiting_per_client": 4096})
-	add(false, contract.CodeConfig, "waf-requests-client-over-network", "D45: the limits nest.", m{"max_waiting_per_client": 8192})
-	add(false, contract.CodeConfig, "waf-requests-network-over-gateway", "D45: the limits nest.", m{"max_waiting": 2048})
-	add(false, contract.CodeSchema, "waf-requests-zero", "D45: at least 1.", m{"max_waiting_per_client": 0})
 }

@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/deutschland-schild/schild/contract/decisions"
 )
 
 const (
@@ -37,9 +39,9 @@ const (
 
 // Block is one client schild blocks: an IPv4 address or an IPv6 /64.
 type Block struct {
-	Client   string    `json:"client"`
-	Until    time.Time `json:"until"`
-	Incident string    `json:"incident,omitempty"`
+	Client   string             `json:"client"`
+	Until    time.Time          `json:"until"`
+	Incident decisions.Incident `json:"incident,omitzero"`
 }
 
 // SyncRequest is the body of syncAgentFirewall: what the firewall applied.

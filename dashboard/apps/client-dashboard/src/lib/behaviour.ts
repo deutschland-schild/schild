@@ -49,18 +49,6 @@ export function formatPer(seconds: number): string {
   return n === 1 ? `pro ${u.one}` : `pro ${formatNumber(n)} ${u.many}`
 }
 
-/** Seconds of a rate limit period ("30s", "1m", "10m", "1h"); NaN when malformed. */
-export function perSeconds(per: string): number {
-  const m = /^(\d+)([smh])$/.exec(per.trim())
-  if (!m) return Number.NaN
-  return Number(m[1]) * ({ s: 1, m: 60, h: 3600 } as const)[m[2] as 's' | 'm' | 'h']
-}
-
-/** Same pattern as RateLimitDraft.per in the contract: 1-59 s or min, 1-24 h. */
-export function validPer(per: string): boolean {
-  return /^(([1-9]|[1-5]\d)[sm]|([1-9]|1\d|2[0-4])h)$/.test(per)
-}
-
 const dayFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
 /** "3. November". */
 export function formatDay(value: string | number | Date): string {
@@ -124,7 +112,7 @@ export const SCENARIO_ORDER: ScenarioId[] = ['login_bruteforce', 'credential_stu
 
 export const SCENARIO_MODES: Record<BehaviourMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Schild zählt nichts für dieses Szenario.' },
-  observe: { label: 'Beobachten', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
+  detect: { label: 'Erkennen', explain: 'Schild zählt und zeigt, was es gesperrt hätte. Gesperrt wird nichts.' },
   block: { label: 'Sperren', explain: 'Wer auffällt, wird für eine Weile gesperrt und sieht die Sperrseite mit Vorfallnummer.' },
 }
 
@@ -134,11 +122,11 @@ export const RECOMMENDED_WHY: Partial<Record<ScenarioId, string>> = {
 }
 
 /** What scenarios and limits do as a whole, in the words of the rule sources (D94). */
-export type BehaviourEffect = 'block' | 'would_block' | 'observe' | 'off'
+export type BehaviourEffect = 'block' | 'would_block' | 'detect' | 'off'
 export const BEHAVIOUR_EFFECT: Record<BehaviourEffect, { label: string, tone: StatusTone }> = {
   block: { label: 'Sperrt', tone: 'signal' },
   would_block: { label: 'Würde sperren', tone: 'info' },
-  observe: { label: 'Beobachtet nur', tone: 'neutral' },
+  detect: { label: 'Erkennt nur', tone: 'neutral' },
   off: { label: 'Aus', tone: 'neutral' },
 }
 
@@ -167,17 +155,17 @@ export function behaviourStatus(s: Pick<BehaviourSettings, 'scenarios' | 'learni
   const set = s.scenarios.filter(x => x.mode === 'block')
   const acting = learning ? [] : set.filter(x => x.effective_mode === 'block')
   const limiting = (limits ?? []).filter(l => l.mode === 'block').length
-  const answering = (detectors ?? []).filter(d => d.effective_mode === 'respond').length
-  const wouldAnswer = (detectors ?? []).some(d => d.mode === 'respond')
+  const answering = (detectors ?? []).filter(d => d.effective_mode === 'block').length
+  const wouldAnswer = (detectors ?? []).some(d => d.mode === 'block')
   const watching = s.scenarios.some(x => x.mode !== 'off') || (limits ?? []).some(l => l.mode !== 'off') || (detectors ?? []).some(d => d.mode !== 'off')
-  const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'observe' : 'off'
+  const effect: BehaviourEffect = acting.length || limiting || answering ? 'block' : set.length || wouldAnswer ? 'would_block' : watching ? 'detect' : 'off'
   const of = `${set.length} von ${s.scenarios.length} Szenarien`
   const scenarios = !set.length
-    ? (s.scenarios.some(x => x.mode !== 'off') ? 'Kein Szenario sperrt, alle beobachten nur' : 'Alle Szenarien sind aus')
+    ? (s.scenarios.some(x => x.mode !== 'off') ? 'Kein Szenario sperrt, alle erkennen nur' : 'Alle Szenarien sind aus')
     : acting.length === set.length
       ? `${of} sperren`
       : learning
-        ? `${of} stehen auf „Sperren“, Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} und beobachtet bis dahin nur`
+        ? `${of} stehen auf „Sperren“, Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} und erkennt bis dahin nur`
         : `${of} stehen auf „Sperren“, im Testprofil beobachten sie nur`
   const limitFact = !limits ? [] : [limits.length ? `${limiting} von ${limits.length} Limits begrenzen` : 'Keine Limits']
   const waveFact = !detectors ? [] : [`${answering} von ${detectors.length} Wellen-Erkennungen reagieren`]
@@ -192,7 +180,7 @@ export function recommendationChanges(s: Pick<BehaviourSettings, 'scenarios'>): 
   const out: RecommendationChange[] = []
   for (const id of SCENARIO_ORDER) {
     const sc = s.scenarios.find(x => x.id === id)
-    if (sc && sc.mode !== sc.recommended)
+    if (sc && sc.mode !== sc.recommended && !sc.fixed.includes('mode'))
       out.push({ kind: 'scenario', id, mode: sc.recommended, name: SCENARIOS[id].name, from: SCENARIO_MODES[sc.mode].label, to: SCENARIO_MODES[sc.recommended].label })
   }
   return out
@@ -200,7 +188,7 @@ export function recommendationChanges(s: Pick<BehaviourSettings, 'scenarios'>): 
 
 export const LIMIT_MODES: Record<LimitMode, { label: string, tone: StatusTone }> = {
   off: { label: 'Aus', tone: 'neutral' },
-  observe: { label: 'Beobachten', tone: 'info' },
+  detect: { label: 'Erkennen', tone: 'info' },
   block: { label: 'Begrenzen', tone: 'signal' },
 }
 
@@ -220,7 +208,7 @@ export const REASONS: Record<BehaviourReason, string> = {
   released: 'freigegeben',
   unverified_bot: 'gibt sich als Suchmaschine aus, wird nur gezählt',
   site_scope: 'über viele Adressen verteilt, keine einzelne Adresse zum Sperren',
-  learning: 'Schild lernt noch den Normalzustand dieser Website, deshalb nur beobachtet',
+  learning: 'Schild lernt noch den Normalzustand dieser Website, deshalb nur erkannt',
 }
 
 // ------------------------------------------------------------------ addresses
@@ -279,7 +267,7 @@ export function hitTitle(hit: BehaviourHit): string {
 export function explainHit(hit: BehaviourHit): string {
   const who = whoText(hit)
   if (hit.kind === 'rate_limit') {
-    const per = formatPer(hit.per_s ?? hit.window_s)
+    const per = formatPer(hit.window_s)
     const route = hit.route ? ` an ${hit.route}` : ''
     return `${n(hit.count, 'Anfrage', 'Anfragen')} über dem Limit von ${formatNumber(hit.threshold)} ${per}${route} ${who}`
   }
@@ -314,7 +302,7 @@ export interface HitOutcome {
 export const LEARNING_REASON = REASONS.learning
 
 function learningHit(hit: BehaviourHit): boolean {
-  return hit.kind !== 'rate_limit' && !hit.reason && !hit.released && hit.action === 'observe' && hit.mode === 'block'
+  return hit.kind !== 'rate_limit' && !hit.reason && !hit.released && hit.action === 'detect' && hit.mode === 'block'
 }
 
 export function hitOutcome(hit: BehaviourHit): HitOutcome {
@@ -332,7 +320,7 @@ export function hitOutcome(hit: BehaviourHit): HitOutcome {
   }
   // Observe mode: "Erkannt" as everywhere else (initiator 2026-10-29), Probelauf says nothing was done.
   if (hit.would_action === 'block') return { label: 'Erkannt (Probelauf)', tone: 'warning', reason }
-  return { label: 'Nur beobachtet', tone: 'info', reason }
+  return { label: 'Nur erkannt', tone: 'info', reason }
 }
 
 /**
@@ -396,7 +384,7 @@ export function thresholdsText(id: ScenarioId, t: ScenarioThresholds): string {
   return text
 }
 
-/** Bounds of the thresholds form, as in schild.schema.json (D93). The gateway decides. */
+/** Bounds of the thresholds form, as in the module behaviour (D93). The gateway decides. */
 export const THRESHOLD_BOUNDS: Record<ScenarioId, { minCount: number, minWindowS: number, maxWindowS: number }> = {
   login_bruteforce: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },
   credential_stuffing: { minCount: 2, minWindowS: 1, maxWindowS: 86400 },
@@ -481,9 +469,8 @@ export function incidentReason(reason: string | undefined | null): { title: stri
 // ------------------------------------------------------------------ rate limits
 
 /** "10 pro Minute, kurzzeitig 10". */
-export function limitText(l: { limit: number, per: string, burst?: number }): string {
-  const s = perSeconds(l.per)
-  const base = `${formatNumber(l.limit)} ${Number.isNaN(s) ? `pro ${l.per}` : formatPer(s)}`
+export function limitText(l: { limit: number, window_s: number, burst?: number }): string {
+  const base = `${formatNumber(l.limit)} ${formatPer(l.window_s)}`
   return l.burst ? `${base}, kurzzeitig ${formatNumber(l.burst)}` : base
 }
 
@@ -506,7 +493,7 @@ export function isIdlePreset(l: Pick<RateLimit, 'source' | 'mode' | 'recommended
 
 export const LIMIT_SOURCES: Record<'preset' | 'config' | 'dashboard', string> = {
   preset: 'Voreinstellung',
-  config: 'schild.yaml',
+  config: 'Caddyfile',
   dashboard: 'Dashboard',
 }
 

@@ -9,7 +9,7 @@ import (
 
 // The independent checker runs over every rule the contract calls valid (D40,
 // decision 6): it runs here, not in the client, because a false alarm should
-// cost a look by a person, not a lost bundle. This test is what make test,
+// cost a look by a person, not a lost bundle. This test is what mise run test,
 // the CI gate of this repository, runs.
 func TestContractValidRulesPassSeclang3(t *testing.T) {
 	files, err := filepath.Glob("../../../../contracts/vectors/seclang/valid/*.json")

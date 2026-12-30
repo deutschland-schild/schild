@@ -3,7 +3,7 @@
 // (GET/POST JSON), good bots with recognisable user agents, and a small number
 // of canary requests that carry a unique marker the egress check watches for.
 //
-// Everything is a pure function of the seed, so make traffic SEED=42 replays
+// Everything is a pure function of the seed, so mise run //tests/testlab:traffic:plan --seed 42 replays
 // the same requests. Nothing here is an attack: every request is labelled
 // benign, good_bot or canary and must pass the WAF.
 package legit

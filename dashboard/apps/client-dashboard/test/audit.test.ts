@@ -107,7 +107,7 @@ describe('wording of the audit log', () => {
 
   it('says what the log keeps and for how long, in the required wording', () => {
     expect(AUDIT_COPY.keep).toContain('ein Jahr')
-    expect(AUDIT_COPY.keep).toContain('audit.keep_days')
+    expect(AUDIT_COPY.keep).toContain('audit_log.keep')
     expect(AUDIT_COPY.keep).toContain('90 Tage')
     expect(AUDIT_COPY.addresses).toContain('IP-Adressen')
     expect(AUDIT_COPY.older).toBe('Älter als die Aufbewahrung des Protokolls')
@@ -145,7 +145,7 @@ describe('wording of the audit log', () => {
     expect(at('allowlist.add', 'allowlist_entry', 'al-2')).toBe('/own-ips')
     expect(at('rule_exception.set', 'rule_exception', MOCK_EXCEPTION)).toBe('/settings/rules/local?view=exceptions')
     expect(at('token.add', 'token', 'tok_000000000003')).toBe('/settings#agent-api')
-    expect(at('settings.set', 'setting', 'retention')).toBe('/settings#retention')
+    expect(at('settings.set', 'setting', 'storage')).toBe('/settings#storage')
     expect(at('agent_api.set', 'setting')).toBe('/settings#agent-api')
     expect(at('crawlers.set', 'website', 'shop.example')).toBe('/w/shop.example/ai-crawlers')
     expect(at('access_lock.set', 'website', 'verein.example')).toBe('/w/verein.example/access')
@@ -356,7 +356,7 @@ describe('Einstellungen > Protokoll', () => {
     expect(byTestId('audit-address')!.textContent).toContain('198.51.100.20')
     expect(byTestId('audit-subject')!.textContent).toContain('Einstellung')
     expect(byTestId('audit-entry')!.querySelector('time')!.getAttribute('datetime')).toBe(e.time)
-    const field = document.querySelector('[data-field="/retention/events_days"]')!
+    const field = document.querySelector('[data-field="/storage/keep_events_days"]')!
     expect(field.textContent).toContain('geändert')
     expect(field.querySelector('[data-testid="audit-before"]')!.textContent!.trim()).toBe('30')
     expect(field.querySelector('[data-testid="audit-after"]')!.textContent!.trim()).toBe('14')
@@ -384,7 +384,7 @@ describe('Einstellungen > Protokoll', () => {
     const hidden = (field: string) => document.querySelector(`[data-field="${field}"] [data-testid="audit-hidden"]`) as HTMLElement
     expect(hidden('/geo/ipinfo_key').dataset.hidden).toBe('secret')
     expect(hidden('/geo/ipinfo_key').textContent).toContain(HIDDEN.secret)
-    expect(hidden('/ingress/trusted_proxies').textContent).toContain(HIDDEN.unlisted)
+    expect(hidden('/profile').textContent).toContain(HIDDEN.unlisted)
     expect(document.querySelector('[data-field="/geo/ipinfo_key"] [data-testid="audit-after"]')).toBeNull()
     expect(byTestId('audit-more-fields')!.textContent).toContain('3 weitere Felder')
     expect(document.querySelector('[data-field="/digest"] [data-testid="audit-before"]')!.textContent!.trim()).toBe('1f2e3d4c5b6a')
@@ -600,7 +600,7 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
     expect(cell.dataset.entry).toBe(e.id)
     expect(cell.textContent).toContain('Zuletzt geändert von admin')
     expect(href('last-change-link')).toBe(`${AUDIT_PATH}?subject=allowlist_entry&subject_id=al-2&entry=${e.id}`)
-    // al-3 came from the command line before the log began; al-1 is an entry of schild.yaml and has no line.
+    // al-3 came from the command line before the log began; al-1 is an entry of the configuration and has no line.
     expect(document.querySelectorAll('[data-testid="last-change-older"]')).toHaveLength(1)
     expect(byTestId('last-change-older')!.textContent).toContain(AUDIT_COPY.older)
     // One call for the whole list.
@@ -641,9 +641,9 @@ describe('"Zuletzt geändert von …" and the way back from an event or incident
 
   it('names the last change of the retention on Einstellungen, asked with limit 1', async () => {
     await mountApp('/settings')
-    await waitFor(() => !!document.querySelector('#retention [data-testid="last-change"]'))
+    await waitFor(() => !!document.querySelector('#storage [data-testid="last-change"]'))
     const e = find(x => x.action === 'settings.set')
-    const line = document.querySelector('#retention [data-testid="last-change"]')!
+    const line = document.querySelector('#storage [data-testid="last-change"]')!
     expect(line.textContent).toContain('Zuletzt geändert von admin')
     expect(line.querySelector('a')!.getAttribute('href')).toBe(`${AUDIT_PATH}?action=settings.set&entry=${e.id}`)
     const q = queries().find(x => x.get('action') === 'settings.set')!

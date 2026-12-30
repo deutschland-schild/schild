@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="schild-lab into bin/"
+#MISE depends=['{% if usage.release %}//dashboard:build{% endif %}']
+#USAGE flag "--release" help="Release build: test keys and the test profile are refused"
+set -euo pipefail
+
+tags=
+if ${usage_release:-false}; then tags=release; fi
+mkdir -p ../bin
+go build -trimpath -tags "$tags" -o "$(cd ../bin && pwd)/" ./cmd/...

@@ -31,8 +31,8 @@ configure)
 		fi
 	else
 		echo "schild: installed, not started. Next, one of:"
-		echo "schild:   sudo schild init -caddyfile /etc/caddy/Caddyfile   (schild runs as your Caddy)"
-		echo "schild:   sudo schild init -upstream http://127.0.0.1:3000   (schild behind your web server)"
+		echo "schild:   sudo schild init --caddyfile /etc/caddy/Caddyfile   (schild runs as your Caddy)"
+		echo "schild:   sudo schild init --upstream http://127.0.0.1:3000   (schild behind your web server)"
 		echo "schild: docs: https://deutschland-schild.de/doku"
 	fi
 	;;

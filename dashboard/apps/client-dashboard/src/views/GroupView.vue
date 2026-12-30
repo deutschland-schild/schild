@@ -7,8 +7,10 @@ import { useHosts } from '@/api/hosts'
 import GroupCard from '@/components/GroupCard.vue'
 import GroupMap from '@/components/GroupMap.vue'
 import GroupNodeCard from '@/components/GroupNodeCard.vue'
-import { configHint, gateways, groupTotals, nodeView, stateText, stateView } from '@/lib/group'
+import { configHint, gateways, groupTotals, modulesHint, nodeView, stateText, stateView } from '@/lib/group'
 import { openCount } from '@/lib/hosts'
+import { hasModule } from '@/lib/modules'
+import { SETTINGS_INTROSPECTION_PATH } from '@/lib/settings-introspection'
 import { plural } from '@/lib/summary'
 
 /**
@@ -43,6 +45,7 @@ const clusterFindings = computed(() => {
   return { total, affected, known }
 })
 const hint = computed(() => s.value ? configHint(s.value) : null)
+const modules = computed(() => s.value ? modulesHint(s.value) : null)
 const away = computed(() => nodes.value.filter(m => m.state === 'unreachable' || m.state === 'no_contact').map(m => m.name))
 /** Up to this many gateways each gets a card; above, a table whose rows open the details. */
 const CARDS_MAX = 6
@@ -92,6 +95,12 @@ const readyHint = computed(() => {
 
       <p v-if="hint" class="mt-4 rounded-lg border border-status-warning/30 bg-status-warning-subtle px-3 py-2 text-sm" role="note" data-testid="group-page-config-hint">
         {{ hint }}
+        <RouterLink v-if="hasModule('settings_introspection')" :to="SETTINGS_INTROSPECTION_PATH" class="font-medium underline underline-offset-4" data-testid="group-page-config-link">
+          Unterschiede ansehen
+        </RouterLink>
+      </p>
+      <p v-if="modules" class="mt-4 rounded-lg border border-status-warning/30 bg-status-warning-subtle px-3 py-2 text-sm" role="note" data-testid="group-page-modules-hint">
+        {{ modules }}
       </p>
 
       <GroupMap :status="s" class="mt-6" @select="selectedId = $event" />

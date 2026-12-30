@@ -5,7 +5,7 @@
  * newsletter spike on praxis.example and a slow app on shop.example. Mock mode and tests only.
  */
 import type { HttpHandler } from 'msw'
-import type { AccessProtection, AccessProtectionInput, AccessProtectionState } from '@/api/access'
+import type { AccessProtection, AccessProtectionInput, WebsiteAccess } from '@/api/access'
 import type { MockState, StoredEvent } from './data'
 import type { MockSite, MonitoringMock } from './monitoring'
 import type { HealthHint, TrafficCounters, TrafficNow } from '@/api/monitoring'
@@ -237,8 +237,8 @@ function baselineOf(st: MockState): 'active' | 'degraded' | 'off' {
   return g === 'off' ? 'off' : g === 'degraded' ? 'degraded' : 'active'
 }
 
-/** AccessProtectionState of a website: its protection and its maintenance mode, two switches (D98). */
-function accessStateOf(st: MockState, id: string): AccessProtectionState {
+/** WebsiteAccess of a website: its protection and its maintenance mode, two switches (D98). */
+function accessStateOf(st: MockState, id: string): WebsiteAccess {
   const m = st.maintenance[id]
   return { website: id, protection: st.access[id] ?? null, maintenance: m ? { on: true, message: m.message, updated_at: m.updated_at, actor: 'dashboard' } : { on: false, message: '' } }
 }
@@ -247,10 +247,10 @@ export function websiteSummary(st: MockState, s: MockSite, now: number): Website
   const m = st.monitoring
   const server = serverHealth(m, now, baselineOf(st))
   const status = statusOf(m, now, s, server)
-  // D110: a website that sets the state of the CRS itself says so in its status, as contract/websites
+  // D110: a website that sets the mode of the CRS itself says so in its status, as contract/websites
   // does: attention, before its hints; not while the gateway has the CRS off.
   const crs = st.ruleRepos.repositories.crs
-  const own = crs.state === 'off' ? undefined : crs.websites?.find(w => w.website === s.id)?.state
+  const own = crs.mode === 'off' ? undefined : crs.websites?.find(w => w.website === s.id)?.mode
   if (own && own !== 'block' && m.enabled) {
     const at = status.reasons.findIndex(r => r.code === 'site_hint' || r.code === 'server_hint')
     status.reasons.splice(at < 0 ? status.reasons.length : at, 0, { code: own === 'off' ? 'crs_off' : 'crs_detect' })
@@ -287,7 +287,7 @@ function annotations(st: MockState, site: string, from: number, to: number): Ann
     out.push({ t: isoS(r - 180_000), until: isoS(r), kind: 'monitoring_gap', duration_s: 180 })
     out.push({ t: isoS(r), kind: 'restart' })
   }
-  if (m.scenario !== 'empty') out.push({ t: isoS(m.anchor - 3 * 3600_000), kind: 'rule_repository_changed', repository: 'crowdsec', state_from: 'detect', state_to: 'block', actor: 'agent', token_label: 'coding-agent' })
+  if (m.scenario !== 'empty') out.push({ t: isoS(m.anchor - 3 * 3600_000), kind: 'rule_repository_changed', repository: 'crowdsec', enforcement_mode_from: 'detect', enforcement_mode_to: 'block', actor: 'agent', token_label: 'coding-agent' })
   return out.filter(a => Date.parse(a.t) >= from && Date.parse(a.t) < to).sort((a, b) => Date.parse(a.t) - Date.parse(b.t))
 }
 

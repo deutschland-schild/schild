@@ -39,7 +39,7 @@ export function explain(url: string) {
 }
 
 const sourceNotes: Record<string, string> = {
-  'ARCHITECTURE.md': 'See how the gate handles requests and how the app connects the modules at startup.',
+  'ARCHITECTURE.md': 'See how the gate handles requests, how a module comes to work, and what a module can do.',
   'client-dashboard.openapi.yaml': 'The dashboard uses this contract to read traffic data and manage websites.',
   'doc.go': 'Follow the gate from its initial checks through evaluation to the handoff to Caddy.',
   'caddymod.go': 'The Caddy handler passes each request to the gate and continues only when allowed.',

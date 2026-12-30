@@ -4,7 +4,7 @@ What the gateway guarantees about the disk it uses, and what operators and agent
 
 ## 1. Size cap of schild.db
 
-`retention.max_size_mb` (10 to 100 000, default 100) bounds `schild.db`. **Used bytes** = (page_count − freelist_count) × page_size of `schild.db` + the size of `schild.db-wal`.
+`storage.max_size` (10 to 100 000, default 100) bounds `schild.db`. **Used bytes** = (page_count − freelist_count) × page_size of `schild.db` + the size of `schild.db-wal`.
 
 - **When a pass runs** (`storage.CheckDue`, op `check_due`): at start, at least every 600 s, and as soon as the event and incident writers wrote `max_size_mb × 1 MiB / 10` bytes since the last pass (whichever comes first). The writers count the bytes they hand to SQLite (row payload and index keys); the timer alone is not enough (a flood wrote 89 MB in 3 minutes during D36).
 - **Guarantee:** between two passes `schild.db` exceeds the cap by at most one check step (10 %) plus one write batch. Measured by the gateway builder: a flood that writes 3 × the cap within 10 minutes ends at most 10 % above the cap.
@@ -17,25 +17,25 @@ What the gateway guarantees about the disk it uses, and what operators and agent
 | --- | --- | --- |
 | 1 | `sampled` | request events with `sampled: true` (unremarkable requests, requests stopped by a running block) |
 | 2 | `logged` | other request events with outcome `passed` or `logged`, `session.flagged`, `environment.anomaly` |
-| 3 | `would_block` | request events with outcome `would_block`; `behaviour.triggered` and `ratelimit.exceeded` with action `observe` |
+| 3 | `would_block` | request events with outcome `would_block`; `behaviour.triggered` and `ratelimit.exceeded` with action `detect` |
 | 4 | `blocked` | request events with outcome `blocked` or `challenged`; enforced `behaviour.triggered` and `ratelimit.exceeded` |
 | 5 | `incident` | rows of `incidents` (aggregated, section 3) |
 | 6 | `record` | waves (`distributed.*`), rule changes (`rule.*`), `request.unblocked`, `environment.changed`, `advisory.assessed`, `dashboard.access_reset` and every later event type |
 
   The mapping is `storage.ClassOfEvent`. Nothing else is deleted by the cap: summaries, settings, users, sessions, exceptions, allowlist, `config_changes` (1000 rows) and `kept_blocks` count as used bytes but have their own bounds (section 4).
-- **When the cap cannot be reached:** when every class is at its floor and used is still above the cap, the pass stops there (`unreachable`) instead of deleting everything. The gateway raises the hint **`store_cap_unreachable`** (level warning, value = used bytes, threshold = the cap) and logs one warning per hour at most. Age retention (`events_days`) still applies to every row.
+- **When the cap cannot be reached:** when every class is at its floor and used is still above the cap, the pass stops there (`unreachable`) instead of deleting everything. The gateway raises the hint **`store_cap_unreachable`** (level warning, value = used bytes, threshold = the cap) and logs one warning per hour at most. Age retention (`keep_events`) still applies to every row.
 - **Hints:** `store_near_cap` (unchanged: used ≥ 90 % of the cap), `store_cap_unreachable` and `storage_budget` (section 2) are about schild's own store: they mark only the server, never its websites (`websites.ServerOnlyHintCodes`, vectors `website-status`).
 
 ## 2. Disk budget
 
-`storage.Budget` (op `disk_budget`): the sum of every bound schild keeps on `storage.path`:
+`storage.Budget` (op `disk_budget`): the sum of every bound schild keeps on `data_dir`:
 
-budget = cap + cap / 10 (overshoot) + 2 × 64 MiB (both WAL limits) + `monitoring.MetricsBoundBytes` (0 with monitoring off) + `monitoring.requests.max_size_mb` × 1 MiB (0 with the request ring off) + `waf.body.max_in_flight_bytes` (D41, section 8)
+budget = cap + cap / 10 (overshoot) + 2 × 64 MiB (both WAL limits) + `monitoring.MetricsBoundBytes` (0 with monitoring off) + `monitoring.requests.max_size` × 1 MiB (0 with the request ring off) + `limits.body.max_in_flight_size` (D41, section 8)
 
-Compared with the file system of `storage.path` (statfs: total = f_blocks × f_frsize, available = f_bavail × f_frsize) and what the bounded files use now (used = `schild.db`, `metrics.db`, both WALs, the request ring segments):
+Compared with the file system of `data_dir` (statfs: total = f_blocks × f_frsize, available = f_bavail × f_frsize) and what the bounded files use now (used = `schild.db`, `metrics.db`, both WALs, the request ring segments):
 
-- **error** when budget > total: `schild preflight` and `schild run` refuse to start, contract code `config`, pointer `/retention/max_size_mb` (the audit's example: `max_size_mb: 100000` on a 20 GB disk; for a small disk also lower `waf.body.max_in_flight_bytes`).
-- **hint `storage_budget`** (notice, object = `storage.path`) when available − max(0, budget − used) < reserve, reserve = max(1 GiB, min(5 % of total, 20 GiB)) (`storage.Reserve`; the 20 GiB cap since 2026-10-29, so a large disk does not get a reserve of 5 %, e.g. 102 GiB on 2 TiB): filling the caps would eat the space everything else needs. Checked at start and once an hour. The dashboard settings page shows budget, used and available.
+- **error** when budget > total: `schild preflight` and `schild run` refuse to start, contract code `config`, pointer `/storage/max_size` (the audit's example: `max_size 100GB` on a 20 GB disk; for a small disk also lower `limits.body.max_in_flight_size`).
+- **hint `storage_budget`** (notice, object = `data_dir`) when available − max(0, budget − used) < reserve, reserve = max(1 GiB, min(5 % of total, 20 GiB)) (`storage.Reserve`; the 20 GiB cap since 2026-10-29, so a large disk does not get a reserve of 5 %, e.g. 102 GiB on 2 TiB): filling the caps would eat the space everything else needs. Checked at start and once an hour. The dashboard settings page shows budget, used and available.
 - **ok** otherwise.
 
 Caddy access logs and host logs are not in the budget; the host check covers them (section 6).
@@ -81,7 +81,7 @@ Text (de): „{mount} ist in etwa {tage} Tagen voll, wenn es so weitergeht wie i
 
 ## 8. Temp space of bodies (D41)
 
-- Bodies that do not fit in memory spool to `<storage.path>/tmp` (`bodylimit.TempDir`), mode 0700, so they count against the file system of the budget. The gateway sets `TMPDIR` to it: Coraza ignores `SecTmpDir`.
-- `waf.body.max_in_flight_bytes` bounds this space ([body-limits.md](body-limits.md) section 2) and is the term `body_spool_bytes` of `disk_budget`. Absent in the op: not counted, so earlier vectors stay.
+- Bodies that do not fit in memory spool to `<data_dir>/tmp` (`bodylimit.TempDir`), mode 0700, so they count against the file system of the budget. The gateway sets `TMPDIR` to it: Coraza ignores `SecTmpDir`.
+- `limits.body.max_in_flight_size` bounds this space ([body-limits.md](body-limits.md) section 2) and is the term `body_spool_bytes` of `disk_budget`. Absent in the op: not counted, so earlier vectors stay.
 - **At start, before the first request,** the gateway removes the files `body*` and `crzmp*` (`bodylimit.TempFilePrefixes`) from that directory: an earlier process may have ended without closing its transactions. The content is visitor data, so nothing else may keep it.
 - A body is stored here only during its request (D14 as amended by D41). No event, incident or log holds its content.

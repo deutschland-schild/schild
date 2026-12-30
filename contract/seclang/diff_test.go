@@ -7,12 +7,12 @@ import (
 )
 
 // TestDifferential compares this validator with the Python cross-check on a
-// generated corpus (make contracts-fuzz). Skipped unless SCHILD_SECLANG_DIFF
+// generated corpus (mise run //contract:fuzz). Skipped unless SCHILD_SECLANG_DIFF
 // names the corpus file written by contracts/tools/seclang_fuzz.py.
 func TestDifferential(t *testing.T) {
 	path := os.Getenv("SCHILD_SECLANG_DIFF")
 	if path == "" {
-		t.Skip("SCHILD_SECLANG_DIFF not set (run make contracts-fuzz)")
+		t.Skip("SCHILD_SECLANG_DIFF not set (mise run //contract:fuzz)")
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {

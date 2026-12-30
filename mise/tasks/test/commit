@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Tests of the last commit in a clean copy, without the changes of this folder"
+#USAGE arg "[task]" help="Another task to run there, such as //lab:test" default="test"
+set -euo pipefail
+
+# The copy has what CI has: no changed or untracked file, and no built dashboard.
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+git clone --quiet --shared . "$copy/schild"
+cd "$copy/schild"
+echo "test:commit: $(git log -1 --format='%h %s')"
+MISE_TRUSTED_CONFIG_PATHS=$PWD mise run "$usage_task"

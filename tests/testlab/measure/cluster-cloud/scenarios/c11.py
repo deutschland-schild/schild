@@ -35,9 +35,9 @@ def main():
             {"requests_sent": [r["requests_sent"] for r in rows], "statuses_of_the_requests": [sorted(set(r["statuses"])) for r in rows],
              "answer_of_every_gateway_5_s_later": [sorted(set(s.values())) for s in st.values()], "blocks_every_gateway_counts": totals}, rows)
     per = {r["address"]: hits(D, r["address"]) for r in rows}
-    ok = all(isinstance(h, list) and any(x.get("action") == "observe" and x.get("would_action") == "block" and x.get("reason") == "learning" for x in h)
+    ok = all(isinstance(h, list) and any(x.get("action") == "detect" and x.get("would_action") == "block" and x.get("reason") == "learning" for x in h)
              for hs in per.values() for h in hs.values())
-    R.check("11.02", "every gateway lists a hit of the scenario for every client: action observe, would have blocked, reason learning (GET /behaviour/hits)",
+    R.check("11.02", "every gateway lists a hit of the scenario for every client: action detect, would have blocked, reason learning (GET /behaviour/hits)",
             ok, {"hits_listed_per_gateway": {a: {n: (len(h) if isinstance(h, list) else h) for n, h in hs.items()} for a, hs in per.items()},
                  "the_hits_gw_1_lists": {a: hs.get("gw-1") for a, hs in per.items()}}, per)
     lu = learning(D)

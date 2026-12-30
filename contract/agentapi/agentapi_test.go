@@ -1,57 +1,14 @@
 package agentapi
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/netip"
-	"os"
-	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
-
-	"github.com/santhosh-tekuri/jsonschema/v6"
-
-	"github.com/deutschland-schild/schild/contract/config"
-	"github.com/deutschland-schild/schild/contract/schema"
 )
-
-const apiDir = "../../contracts/api"
-
-func doc(t *testing.T) (map[string]any, *jsonschema.Compiler) {
-	t.Helper()
-	c := jsonschema.NewCompiler()
-	c.DefaultDraft(jsonschema.Draft2020)
-	for rel, f := range schema.Files() {
-		d, _ := jsonschema.UnmarshalJSON(bytes.NewReader(f))
-		if err := c.AddResource(schema.BaseURL+rel, d); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var agent map[string]any
-	for _, name := range []string{"client-dashboard.openapi.yaml", "gateway-agent.openapi.yaml"} {
-		b, err := os.ReadFile(filepath.Join(apiDir, name))
-		if err != nil {
-			t.Skipf("contracts/api not present: %v", err)
-		}
-		j, err := config.YAMLToJSON(b)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, _ := jsonschema.UnmarshalJSON(bytes.NewReader(j))
-		if err := c.AddResource(schema.BaseURL+"api/"+name, d); err != nil {
-			t.Fatal(err)
-		}
-		if name == "gateway-agent.openapi.yaml" {
-			_ = json.Unmarshal(j, &agent)
-		}
-	}
-	return agent, c
-}
 
 func TestTokens(t *testing.T) {
 	a, b := NewToken(), NewToken()
@@ -105,26 +62,6 @@ func TestTokens(t *testing.T) {
 	}
 }
 
-// The Go defaults of the block limits are the schema defaults (D42).
-func TestBlockLimitDefaults(t *testing.T) {
-	var doc struct {
-		Properties struct {
-			AgentAPI struct {
-				Properties map[string]struct {
-					Default any `json:"default"`
-				} `json:"properties"`
-			} `json:"agent_api"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(schema.Files()["config/schild.schema.json"], &doc); err != nil {
-		t.Fatal(err)
-	}
-	p := doc.Properties.AgentAPI.Properties
-	if p["block_writes_per_hour"].Default != float64(DefaultBlockWritesPerHour) || p["max_agent_blocks"].Default != float64(DefaultMaxAgentBlocks) {
-		t.Fatalf("schema defaults %+v", p)
-	}
-}
-
 func TestPseudonyms(t *testing.T) {
 	k1, k2 := []byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")
 	a := netip.MustParseAddr("203.0.113.42")
@@ -170,65 +107,5 @@ func TestSanitize(t *testing.T) {
 	got := Sanitize(long, MaxUserAgent)
 	if len(got) > MaxUserAgent || !utf8.ValidString(got) || !strings.HasSuffix(got, "…") {
 		t.Fatalf("cut: %d %q", len(got), got[len(got)-8:])
-	}
-}
-
-// TestFixturesRoundTrip: the agent fixtures of events and incidents decode
-// into the Go types without unknown fields and encode back to valid documents.
-func TestFixturesRoundTrip(t *testing.T) {
-	_, c := doc(t)
-	for file, tc := range map[string]struct {
-		schema string
-		proto  any
-	}{
-		"listAgentEvents": {"AgentEventPage", EventPage{}}, "getAgentEvent": {"AgentEvent", Event{}},
-		"listAgentIncidents": {"AgentIncidentPage", IncidentPage{}}, "getAgentIncident": {"AgentIncident", Incident{}},
-		// v0.5 (MVP-22)
-		"queryRequests": {"AgentRequestPage", RequestPage{}}, "getRequestContext": {"AgentRequestContext", RequestContext{}},
-		// D42
-		"createAgentBlock": {"AgentBlockResult", BlockResult{}}, "createAgentBlock.would-block": {"AgentBlockResult", BlockResult{}},
-	} {
-		raw, err := os.ReadFile(filepath.Join(apiDir, "fixtures", "agent", file+".json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		v := reflect.New(reflect.TypeOf(tc.proto)).Interface()
-		dec := json.NewDecoder(bytes.NewReader(raw))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(v); err != nil {
-			t.Fatalf("%s: %v", file, err)
-		}
-		out, _ := json.Marshal(v)
-		sch, err := c.Compile(schema.BaseURL + "api/gateway-agent.openapi.yaml#/components/schemas/" + tc.schema)
-		if err != nil {
-			t.Fatal(err)
-		}
-		inst, _ := jsonschema.UnmarshalJSON(bytes.NewReader(out))
-		if err := sch.Validate(inst); err != nil {
-			t.Errorf("%s: %v", file, err)
-		}
-		var a, b any
-		_ = json.Unmarshal(raw, &a)
-		_ = json.Unmarshal(out, &b)
-		if !reflect.DeepEqual(a, b) {
-			t.Errorf("%s: round trip differs\n%s\n%s", file, raw, out)
-		}
-	}
-	// Generated values validate too.
-	key := []byte("0123456789abcdef0123456789abcdef")
-	ip := netip.MustParseAddr("198.51.100.7")
-	ev := Event{ID: "6f1c2b7e-1d4a-4c8e-9b2f-6a5d4e3c2b16", Time: "2026-10-28T12:00:00Z", Type: "schild.request.evaluated.v1", Outcome: "would_block",
-		ClientPseudonym: ClientPseudonym(key, ip), ClientNet: ClientNet(ip), Path: Sanitize("/?q=<script>\n", MaxPath), Host: Sanitize("verein.example", MaxHost)}
-	b, _ := json.Marshal(ev)
-	sch, _ := c.Compile(schema.BaseURL + "api/gateway-agent.openapi.yaml#/components/schemas/AgentEvent")
-	inst, _ := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-	if err := sch.Validate(inst); err != nil {
-		t.Errorf("generated event: %v\n%s", err, b)
-	}
-	ev.Path = "/a\nb"
-	b, _ = json.Marshal(ev)
-	inst, _ = jsonschema.UnmarshalJSON(bytes.NewReader(b))
-	if sch.Validate(inst) == nil {
-		t.Error("unsanitised control character accepted")
 	}
 }

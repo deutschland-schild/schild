@@ -1,0 +1,60 @@
+# TEST ONLY: `mise run demo`. Made-up websites and simulated visitors, on this machine only.
+# The production profile, because the test profile blocks nothing. No setting that a presenter
+# wants to change in the dashboard stands here, a value of the Caddyfile is fixed there.
+{
+	auto_https off
+	servers {
+		# The visitors of the demo name their address in X-Forwarded-For.
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+	schild {
+		profile production
+		node_name demo
+		data_dir {$SCHILD_DEMO_DIR:/tmp/schild-demo}/data
+		dashboard 127.0.0.1:8488
+		metrics 127.0.0.1:9481
+		agent_api off
+		geo {
+			database_file {$SCHILD_DEMO_DIR:/tmp/schild-demo}/geo/geo.mmdb
+		}
+		# Nothing is fetched while somebody presents.
+		waf {
+			crowdsec {
+				auto_update off
+			}
+			local {
+				mode off
+			}
+		}
+		bots {
+			auto_update off
+		}
+		behaviour {
+			presets generic
+		}
+	}
+}
+
+http://hofladen-lindental.example:8480, http://hofladen.localhost:8480 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:8481
+}
+
+http://stadtbad-auenried.example:8480, http://stadtbad.localhost:8480 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:8482
+}
+
+http://verein-kranichfeld.example:8480, http://verein.localhost:8480 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:8483
+}
+
+http://api.fahrplan-nordtal.example:8480, http://fahrplan.localhost:8480 {
+	bind 127.0.0.1
+	schild
+	reverse_proxy 127.0.0.1:8484
+}

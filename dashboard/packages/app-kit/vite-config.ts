@@ -10,6 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 export const uiRoot = resolve(here, '../..')
 /** contracts */
 export const contractsRoot = resolve(uiRoot, '../contracts')
+/** The page with every setting: the dashboard shows its texts beside the values. */
+const referencePage = resolve(uiRoot, '../docs/gateway/05-caddyfile.md')
 
 /**
  * The colour scheme script that runs before first paint (packages/ui/src/theme-init.js), one file for both
@@ -57,7 +59,7 @@ export function dashboardConfig(appDir: string, mode: string, port: number): Use
     server: {
       port,
       strictPort: false,
-      fs: { allow: [uiRoot, contractsRoot] },
+      fs: { allow: [uiRoot, contractsRoot, referencePage] },
     },
     preview: { port },
     build: {

@@ -4,17 +4,17 @@
   "context": {
     "now": "2026-10-26T12:00:00Z"
   },
-  "input_raw": "{\"image\":{\"commit\":\"2222222222222222222222222222222222222222\",\"present\":true,\"valid\":true},\"now\":\"2026-10-26T12:00:00Z\",\"op\":\"select\",\"pin\":\"2222222222222222222222222222222222222222\",\"state\":\"detect\",\"stored\":{\"present\":false,\"valid\":false}}",
+  "input_raw": "{\"image\":{\"commit\":\"2222222222222222222222222222222222222222\",\"present\":true,\"valid\":true},\"mode\":\"detect\",\"now\":\"2026-10-26T12:00:00Z\",\"op\":\"select\",\"pin\":\"2222222222222222222222222222222222222222\",\"stored\":{\"present\":false,\"valid\":false}}",
   "input_decoded": {
     "image": {
       "commit": "2222222222222222222222222222222222222222",
       "present": true,
       "valid": true
     },
+    "mode": "detect",
     "now": "2026-10-26T12:00:00Z",
     "op": "select",
     "pin": "2222222222222222222222222222222222222222",
-    "state": "detect",
     "stored": {
       "present": false,
       "valid": false

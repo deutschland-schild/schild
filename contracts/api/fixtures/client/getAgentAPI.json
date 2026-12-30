@@ -1,7 +1,7 @@
 {
   "enabled": true,
   "config_enabled": true,
-  "state_source": "config",
+  "source": "config",
   "listen": "localhost:8789",
   "listening": true,
   "active_tokens": 2,

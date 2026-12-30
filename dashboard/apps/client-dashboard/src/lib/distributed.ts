@@ -54,8 +54,8 @@ export const DETECTOR_ORDER: DetectorId[] = ['route_wave', 'account_wave', 'shap
 
 export const DISTRIBUTED_MODES: Record<DistributedMode, { label: string, explain: string }> = {
   off: { label: 'Aus', explain: 'Diese Erkennung zählt nichts.' },
-  observe: { label: 'Beobachten', explain: 'Schild erkennt Wellen und zeigt, wie es reagiert hätte. Geändert wird nichts.' },
-  respond: { label: 'Reagieren', explain: 'Bei einer Welle schränkt Schild die betroffene Route oder das Konto für kurze Zeit ein. Einzelne Adressen sperrt es nie.' },
+  detect: { label: 'Erkennen', explain: 'Schild erkennt Wellen und zeigt, wie es reagiert hätte. Geändert wird nichts.' },
+  block: { label: 'Reagieren', explain: 'Bei einer Welle schränkt Schild die betroffene Route oder das Konto für kurze Zeit ein. Einzelne Adressen sperrt es nie.' },
 }
 
 /** "mindestens 30 Fehlversuche in 1 Minute und mindestens das 5-Fache des Üblichen". */
@@ -98,9 +98,9 @@ export function wavesCountText(count: number): string {
 
 /** Why a detector set to "Reagieren" only observes right now; null when it runs as set. */
 export function effectiveNote(d: Pick<DetectorSetting, 'mode' | 'effective_mode'>, s: Pick<DistributedSettings, 'gateway_observe' | 'learning_until'>): string | null {
-  if (d.mode !== 'respond' || d.effective_mode !== 'observe') return null
+  if (d.mode !== 'block' || d.effective_mode !== 'detect') return null
   if (s.gateway_observe) return 'Reagieren ist eingestellt. Das Gateway läuft im Testprofil, darum beobachtet diese Erkennung im Moment nur.'
-  return `Reagieren ist eingestellt. Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} den Normalzustand dieser Website, darum beobachtet diese Erkennung bis dahin nur.`
+  return `Reagieren ist eingestellt. Schild lernt noch${s.learning_until ? ` bis ${formatDay(s.learning_until)}` : ''} den Normalzustand dieser Website, darum zeigt diese Erkennung bis dahin nur, wie sie reagiert hätte.`
 }
 
 // ------------------------------------------------------------------ one wave in one sentence
@@ -208,7 +208,7 @@ export interface WaveOutcome {
 
 /** What happened (or would have happened) with this wave. */
 export function waveOutcome(w: Wave, learningUntil?: string | null): WaveOutcome {
-  if (w.action === 'observe') {
+  if (w.action === 'detect') {
     return { label: 'Erkannt (Probelauf)', tone: 'warning', reason: observeReasonText(w.reason, learningUntil) }
   }
   if (w.active) return { label: w.until ? `Läuft bis ${formatClock(w.until)}` : 'Läuft', tone: 'signal', reason: null }

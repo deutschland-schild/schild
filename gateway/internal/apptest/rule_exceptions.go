@@ -1,0 +1,98 @@
+//go:build !release
+
+package apptest
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
+	"github.com/deutschland-schild/schild/contract/integration"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist/allowlisttest"
+	"github.com/deutschland-schild/schild/gateway/feature/blocked_addresses/blocked_addressestest"
+	"github.com/deutschland-schild/schild/gateway/feature/waf"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/ruleset"
+	"github.com/deutschland-schild/schild/gateway/feature/waf/waftest"
+	"github.com/deutschland-schild/schild/gateway/internal/core"
+)
+
+// The keys of the store behind shared things, and the calls of the dashboard
+// and the integration API that write them, for the group tests of
+// feature/cluster/test.
+const (
+	OverlayKey          = "settings_overlay_v1"
+	RulesKey            = waf.RuntimeConfigKey
+	RuleModeByKey       = waftest.RuleOwnersStoreKey
+	RuleExceptionsKey   = waftest.RuleExceptionsStoreKey
+	WebsiteAllowlistKey = allowlisttest.WebsiteAllowlistKey
+	WebsiteBlocksKey    = blocked_addressestest.BlockedAddressesStoreKey
+)
+
+// RuleExceptionsOf are those of the module schild.waf; without it there are none.
+func RuleExceptionsOf(gw *core.Gateway) ruleset.RuleExceptions {
+	if x, ok := moduleOf[ruleset.RuleExceptions](gw); ok {
+		return x
+	}
+	return ruleset.NoRuleExceptions
+}
+
+// CreateRuleException is createRuleException of the dashboard.
+func CreateRuleException(ctx context.Context, gw *core.Gateway, req contractapi.ExceptionRequest) (contractapi.RuleException, error) {
+	return RuleExceptionsOf(gw).SetException(ctx, req, ruleset.Actor{Kind: author.Dashboard})
+}
+
+// RemoveRuleException is removeRuleException of the dashboard; with rules
+// it takes only those out (removeRuleExceptionRule).
+func RemoveRuleException(ctx context.Context, gw *core.Gateway, key string, rules []string) (bool, error) {
+	return RuleExceptionsOf(gw).RemoveException(ctx, key, rules, "test", ruleset.Actor{Kind: author.Dashboard})
+}
+
+// AddWebsiteBlock is createBlock of the integration API.
+func AddWebsiteBlock(ctx context.Context, gw *core.Gateway, website, ip, reason string, d time.Duration) (blocked_addressestest.BlockedAddress, error) {
+	return BlockedAddressesOf(gw).Block(ctx, blocked_addressestest.BlockedAddress{Website: website, IP: ip, Reason: reason, TokenID: "pk_test", TokenLabel: "portal"}, d)
+}
+
+// RemoveWebsiteBlock is deleteBlock of the integration API.
+func RemoveWebsiteBlock(ctx context.Context, gw *core.Gateway, website, id string) (found bool, err error) {
+	removal, err := BlockedAddressesOf(gw).Unblock(ctx, website, id)
+	return removal != integration.NotFound, err
+}
+
+// The store rows of the rule exceptions (tests).
+const (
+	RuleExceptionsV2Key = waftest.RuleExceptionsV2StoreKey
+	ExceptionNumbersKey = "rule_exception_numbers_v1"
+)
+
+// CreateRuleExceptionAs is createRuleException of an actor: an agent with
+// its token, or a portal (integration) with its key.
+func CreateRuleExceptionAs(ctx context.Context, gw *core.Gateway, req contractapi.ExceptionRequest, actor author.Kind, tokenID, label string) (contractapi.RuleException, error) {
+	return RuleExceptionsOf(gw).SetException(ctx, req, ruleset.Actor{Kind: actor, TokenID: tokenID, Label: label})
+}
+
+// RemovePortalException is removeException of the integration API.
+func RemovePortalException(ctx context.Context, gw *core.Gateway, website, key string) (integration.Removal, error) {
+	return RuleExceptionsOf(gw).RemoveExceptionOfPortal(ctx, website, key, "test", ruleset.Actor{Kind: author.Integration, TokenID: "pk_test", Label: "portal"})
+}
+
+// PortalExceptions is listExceptions of the integration API.
+func PortalExceptions(_ context.Context, gw *core.Gateway, website string) []contractapi.RuleException {
+	return RuleExceptionsOf(gw).ExceptionsOfWebsite(website)
+}
+
+// ExceptionGrants are the grants this gateway stores.
+func ExceptionGrants(gw *core.Gateway) []contractapi.ExceptionGrant {
+	raw, _ := DatabaseOf(gw).Get(context.Background(), waftest.RuleExceptionsStoreKey) // nil without one
+	var grants []contractapi.ExceptionGrant
+	_ = json.Unmarshal(raw, &grants)
+	return grants
+}
+
+// TakeStaleRuleExceptions hands the receiver grants of the group against a
+// stored list that is no longer the stored one, as a change that arrives
+// late does.
+func TakeStaleRuleExceptions(gw *core.Gateway, old []byte) error {
+	return ModuleOf[*waftest.WAFService](gw).TakeExceptionsOfGroup(context.Background(), old, []byte("[]"))
+}

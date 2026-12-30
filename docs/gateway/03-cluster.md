@@ -5,7 +5,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 
 # Mehrere Gateways als Cluster betreiben
 
-**Status:** Alpha · Stand 19.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
+**Status:** Alpha · Stand 26.12.2026 · technische Quelle: [contracts/cluster.md](../../contracts/cluster.md)
 
 **Gemessen** am 21. und 22.11.2026 im Testlabor mit zwei bis sechzehn Gateways: unter Netzstörungen, Abstürzen, Last, falschen Uhren, Zertifikaten hinter einem Balancer und beim schrittweisen Update Server für Server. Die zugehörigen Mess-Skripte liegen unter `tests/testlab/measure/`; die technische Spezifikation steht in `specs/features/cluster.md`.
 
@@ -15,7 +15,7 @@ description: "Mehrere Schild Gateways als Cluster betreiben: was sie teilen, Ein
 - Zwei Server reichen. Fällt einer aus, arbeitet der andere mit allem weiter, was der Cluster wusste.
 - Die Server teilen alles, was du im Dashboard oder über die Agent-API einstellst. Dazu kommen Sperren, Logins, Zertifikate, die Zähler von Limits und Szenarien sowie Ereignisse und Anfragen.
 - Keine Anfrage wartet auf einen anderen Server. Erreicht ein Server den Cluster nicht, entscheidet er mit seinem letzten Stand.
-- Ohne `cluster.enabled` ändert sich nichts. Ein einzelnes Gateway bleibt, wie es ist.
+- Ohne den Block `cluster` ändert sich nichts. Ein einzelnes Gateway bleibt, wie es ist.
 
 ## Wofür ein Cluster gut ist
 
@@ -29,8 +29,8 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 | --- | --- |
 | Gesperrte Adressen | Eine Sperre aus einem Szenario, aus dem Dashboard oder von einem Agenten gilt nach etwa einer Sekunde auf jedem Server. Jede Sperre hat ihre Vorfallnummer. Sperren zwei Server dieselbe Adresse im selben Moment, sind das zwei Sperren mit zwei Nummern. „Freigeben“ im Dashboard hebt alle Sperren dieser Adresse auf, auf jedem Server. Das gilt auch auf einem Server, den die Sperre beim Klick noch nicht erreicht hat. Ein Agent hebt über die Agent-API genau die Sperre auf, deren Vorfallnummer er nennt. |
 | Einstellungen | Alles, was du im Dashboard oder über die Agent-API einstellst, gilt auf jedem Server: Schalter der Regelquellen, Schwellen, Limits, Crawler-Regeln, Zugriffssperre, Browser-Prüfung, Ausnahmen. Das gilt auch für Einstellungen künftiger Funktionen. Diese Funktionen müssen dafür nichts tun. |
-| Deklarative Routen | Über `/api/v0/routes` angelegte Website-Routen werden ebenfalls als signierte Cluster-Records (`routes`) auf alle Server verteilt und ohne Neustart geladen. |
-| Eigene Adressen und Freigaben | Die Liste eigener Adressen und freigegebene Absender gelten überall. Die eigene Liste eines Servers aus seiner `schild.yaml` gewinnt immer gegen eine Sperre aus dem Cluster. |
+| Deklarative Routen | Über `/api/v0/routes` angelegte Website-Routen werden ebenfalls als signierte Cluster-Records (`routes`) auf alle Server verteilt und ohne Neustart geladen. Jeder Server hält sie in seiner `schild.db`. Öffnet das Caddyfile eines Servers den Port einer Route nicht, startet er ohne sie und nennt sie im Log. Eine Route mit `schild: false` lädt kein Server. |
+| Eigene Adressen und Freigaben | Die Liste eigener Adressen und freigegebene Absender gelten überall. Die eigene Liste eines Servers aus seiner [Konfiguration](02-betrieb.md#eigene-adressen-eintragen) gewinnt immer gegen eine Sperre aus dem Cluster. |
 | Logins | Ein Passwort und eine Anmeldung gelten für das Dashboard jedes Servers. Agent-Tokens gelten auf allen Servern. |
 | Besucher:innen | Wer die Browser-Prüfung bestanden oder sich an der Zugriffssperre angemeldet hat, bleibt das auf dem nächsten Server. |
 | Zertifikate | Solange sich die Server erreichen, gibt es ein Zertifikat pro Name. Ein Server, der startet, bestellt erst, wenn er weiß, was der Cluster schon hat. Die Prüfung der Zertifizierungsstelle über HTTP landet auf einem beliebigen Server. Deshalb liegt ihr Prüfwert vorher auf jedem Server. |
@@ -45,7 +45,7 @@ Ohne Cluster arbeitet jedes Gateway für sich. Eine Sperre gilt dann nur auf ein
 
 Ein paar Dinge beschreiben einen einzelnen Server. Deshalb teilt der Cluster sie nicht:
 
-- `schild.yaml`, `rules.d` und dein Caddyfile bleiben Dateien deines Deployments. Du verteilst sie wie bisher auf jeden Server.
+- Dein Caddyfile mit den Einstellungen von Schild und `rules.d` bleiben Dateien deines Deployments. Du verteilst sie wie bisher auf jeden Server.
 - Jeder Server prüft sich im Server-Check selbst, verteilt seinen neuesten Bericht aber an die anderen Gateways. Im Dashboard siehst du deshalb alle Cluster-Gateways im Umschalter als eigene Server sowie alle offenen Befunde gebündelt unter **Cluster › Server-Checks**. Nimmst du einen Befund auf einem beliebigen Dashboard hin oder öffnest ihn wieder, gilt die Entscheidung im ganzen Cluster – auch dann, wenn der betroffene Server gerade nicht erreichbar ist. Host-Agenten bleiben an dem Gateway, an dem sie angemeldet sind.
 - Das Protokoll der Agent-Aufrufe zeigt nur die Aufrufe, die dieser Server bedient hat. Dasselbe gilt für die Angabe, wann ein Token zuletzt benutzt wurde. Was ein Agent geändert hat, steht als Ereignis auf jedem Server.
 - Die Grenze für fehlgeschlagene Anmeldungen am Dashboard zählt pro Server.
@@ -90,30 +90,28 @@ Ein Cluster entsteht allein aus der Konfiguration. Dein Deployment schreibt dies
 
    Ebenso geht `schild:schild` mit Modus 0600. Im Container läuft Schild als Benutzer 65532. Gib der Datei auf dem Host dann die Gruppe 65532 (`chown root:65532`, Modus 0640). Binde sie schreibgeschützt ein.
 
-3. Ergänze `schild.yaml` auf jedem Server:
+3. Trag auf jedem Server in `/etc/schild/Caddyfile` den Block `cluster` in `schild { … }` ein ([Einstellungen der Module](02-betrieb.md#einstellungen-der-module)):
 
-   ```yaml
-   cluster:
-     enabled: true
-     listen: "10.0.0.2:8790"                  # die private Adresse dieses Servers
-     secret_file: /etc/schild/cluster.secret
-     peers: ["10.0.0.1:8790", "10.0.0.2:8790", "10.0.0.3:8790"]
-     name_from_host: true                     # jeder Server heißt wie sein Host
+   ```caddyfile
+   cluster 10.0.0.2:8790 {
+   	secret_file /etc/schild/cluster.secret
+   	peers 10.0.0.1:8790 10.0.0.2:8790 10.0.0.3:8790
+   }
    ```
 
-   Nur `listen` unterscheidet sich von Server zu Server. Bindet `listen` alle Adressen (`0.0.0.0:8790`), unterscheidet sich stattdessen `advertise`. `peers` nennt alle Server und darf die eigene Adresse enthalten.
+   Hinter `cluster` steht die private Adresse dieses Servers (`cluster.listen`). Nur sie unterscheidet sich von Server zu Server. Bindet sie alle Adressen (`0.0.0.0:8790`), unterscheidet sich stattdessen `advertise`. `peers` nennt alle Server und darf die eigene Adresse enthalten.
 
-4. Starte Schild neu. Starte beim ersten Aufbau alle Server aus `cluster.peers`. Ein ganz neuer Cluster wird erst bereit, wenn jeder von ihnen einmal gestartet ist. Ein neuer Server, der den Cluster noch nie erreicht hat, nimmt keine Anfragen an.
+4. Starte Schild neu. Eine Änderung an `cluster` gilt immer erst nach einem Neustart. Starte beim ersten Aufbau alle Server aus `cluster.peers`. Ein ganz neuer Cluster wird erst bereit, wenn jeder von ihnen einmal gestartet ist. Ein neuer Server, der den Cluster noch nie erreicht hat, nimmt keine Anfragen an.
 
 Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die anderen. Die Reihenfolge ist egal.
 
-**Namen der Server.** Mit `name_from_host: true` heißt jeder Server im Cluster nach seinem Hostnamen (der Teil vor dem ersten Punkt). So unterscheidest du die Server im Dashboard, auch wenn `node_name` in der Datei überall gleich ist. Ohne diese Zeile heißt ein Server wie sein `node_name`. Dann muss dein Deployment jedem Server einen eigenen `node_name` geben. Einen festen Namen setzt du mit `cluster.name`.
+**Namen der Server.** Im Cluster heißt ein Server wie sein `node_name`. Lässt du `node_name` weg, nimmt Schild den ersten Teil des Hostnamens. So kann auf allen Servern dieselbe Datei liegen, und du unterscheidest sie trotzdem im Dashboard.
 
-Änderst du `cluster.name`, `name_from_host` oder `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
+Änderst du `node_name`, gilt der neue Name ab dem nächsten Start des Servers. Du musst den Server dafür nicht aus dem Cluster nehmen.
 
 **Das Secret.** Das Secret erlaubt einem Server den Beitritt zum Cluster und hat darüber hinaus keine Funktion. Wer das Secret kennt, kann allerdings einen eigenen Server in den Cluster aufnehmen. Behandle es deshalb wie ein Passwort.
 
-**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit `cluster.enabled: true` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
+**Kommt der Cluster nicht zustande, startet Schild nicht.** Mit dem Block `cluster` startet ein Server nur, wenn er sich in seinen Cluster aufnehmen kann. In diesen Fällen bricht der Start ab:
 
 - Die Datei mit dem Secret fehlt.
 - Das Secret ist zu kurz.
@@ -122,7 +120,7 @@ Jeder Server nimmt sich beim Start selbst in den Cluster auf und findet die ande
 - Der Schlüssel des Servers ist beschädigt.
 - Der Wechsel zu einem neuen Secret scheitert.
 
-Das Log nennt den Grund. `cluster.enabled` ohne `cluster.secret_file` ist ein Fehler in der Konfiguration. So läuft kein Server allein mit eigenem Stand weiter, während du ihn im Cluster vermutest.
+Das Log nennt den Grund. Der Block `cluster` ohne `secret_file` ist ein Fehler in der Konfiguration. So läuft kein Server allein mit eigenem Stand weiter, während du ihn im Cluster vermutest.
 
 ## Server mit unterschiedlichen Einstellungen zusammenführen
 
@@ -136,11 +134,14 @@ Nur wenn beide Seiten denselben Eintrag haben, gilt der Wert des Clusters. Ein B
 
 Erreicht ein Server zehn Sekunden lang keinen anderen Server, bedient er mit dem Stand, den er hat. Das gilt nur für einen Server, der schon einmal im Cluster abgeglichen war. Ein neuer Server, der den Cluster noch nie erreicht hat, bleibt auf 503. Das ändert sich erst, wenn er einen Server erreicht, der den Stand des Clusters hat. Ein ganz neuer Cluster wird erst bereit, wenn jeder Server aus `cluster.peers` einmal gestartet ist. Starte beim ersten Mal also alle Server.
 
-**Eigener Port für die Prüfung.** Mit `listen.health` in `schild.yaml` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
+**Eigener Port für die Prüfung.** Mit `health` beantwortet Schild die Prüfung auf einem eigenen Port, über HTTP und ohne den Namen einer Website:
 
-```yaml
-listen:
-  health: "10.0.0.2:8081"     # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
+```caddyfile
+{
+	schild {
+		health 10.0.0.2:8081   # die private Adresse dieses Servers (eigener Port, nicht 8789 der Agent-API)
+	}
+}
 ```
 
 `GET /readyz` und `GET /health` antworten mit 200, wenn der Server bereit ist, sonst mit 503. `GET /healthz` antwortet mit 200, solange der Prozess läuft. Jeder andere Pfad antwortet mit 404. Der Port prüft nicht, ob der Server schon ein Zertifikat hat. Lege ihn in das private Netz. Mit ihm kannst du auch für Port 80 einer TLS-Website die Bereitschaft prüfen.
@@ -277,6 +278,7 @@ In diesen Fällen zeigt das Dashboard jedes Servers einen Hinweis unter „Einst
 - Ein Server erreicht einen anderen nicht.
 - Eine Konfiguration oder ein Stand weicht ab.
 - Eine Uhr geht auseinander.
+- Einem Server fehlt ein Modul, das ein anderer Server mit derselben Version hat.
 
 Die Startseite zeigt dann „Grundschutz aktiv“ mit dem Zusatz „Eingeschränkt“.
 
@@ -288,9 +290,13 @@ Zu jeder Prüfsumme nennt das Gateway den Stand der Einträge, auf dem es sie ge
 
 Auf der Seite „Cluster“ steht bei jedem Server unter „Stand“, ob er gleich ist oder in welchem Bereich er abweicht. „Weicht ab“ heißt: Beide Server halten dieselben Einträge, und trotzdem gilt bei ihnen nicht dasselbe. Manchmal lassen sich zwei Server eine Minute lang nicht vergleichen, weil ohne Pause Änderungen kamen oder einer zurückliegt. Dann steht dort „unbekannt“.
 
-Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur `schild.yaml` dieses Servers passt.
+Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gleicht dann von selbst neu ab: Er fragt den anderen Server noch einmal nach allem und wendet den Stand des Clusters erneut an. Das geschieht höchstens einmal pro Minute. Bleibt der Hinweis stehen, nennt das Server-Log den Grund. Ein Beispiel ist eine Einstellung, die nicht zur Konfiguration dieses Servers passt.
 
-**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst `schild.yaml` ohne die Schlüssel und Bereiche, die sich von Server zu Server unterscheiden dürfen: `node_name`, `dashboard`, `agent_api`, `integration_api`, `host_check`, `listen.dashboard`, `listen.metrics`, `listen.health`, `cluster.name`, `cluster.name_from_host`, `cluster.listen`, `cluster.advertise`, `cluster.allow_public_listen`, `storage.path`, `monitoring.mounts` und `monitoring.interfaces`. Dazu kommt `rules.d`. Das Caddyfile geht in die Prüfsumme noch nicht ein. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+**Unterschiedliche Konfiguration.** Jedes Gateway nennt den anderen alle fünf Sekunden eine Prüfsumme seiner Konfiguration. Sie umfasst die Einstellungen in `schild { … }`, deine Websites, die Optionen von Caddy und `rules.d`. Ausgenommen ist, was sich von Server zu Server unterscheiden darf: `node_name`, `data_dir`, `health`, `metrics.listen`, `bots.robots_upstream`, `cluster.listen`, `cluster.advertise` und `cluster.allow_public_listen` sowie die Module `agent_api`, `audit_log`, `dashboard`, `export`, `integration_api` und `server_check`. Auch wo Caddy seine Dateien und Logs ablegt, zählt nicht mit, ebenso die Adresse hinter `bind`. Baust du Schild in deinen eigenen Caddy ein, kennt es deine Websites nicht und vergleicht nur die Einstellungen. Weicht ein Server ab, steht das in seiner Karte und als Hinweis. Welche Einstellung es ist, siehst du unter [Unterschiede finden](#unterschiede-finden). Schild verteilt keine Konfiguration. Das bleibt Aufgabe deines Deployments.
+
+**Unterschiedliche Module.** Das betrifft dich nur, wenn du Schild [selbst baust](02-betrieb.md) und Module weglässt. Jedes Gateway nennt den anderen die Module, mit denen es gebaut ist. Haben zwei Server dieselbe Version, aber nicht dieselben Module, nennt das Dashboard den Server und das fehlende Modul. Bei verschiedenen Versionen steht dort nichts, denn dann läuft gerade ein Update.
+
+Ein Server ohne ein Modul startet und arbeitet weiter. Was das Modul macht, macht er nicht. Bei `waf` gilt mehr: Sind im Dashboard des Clusters Regeln eingeschaltet, beantwortet ein Server ohne `waf` jede Anfrage mit 503, denn über ihn käme ein Angreifer an den Regeln vorbei. Der Grund steht im Log. Schaltest du alle Regeln aus oder nimmst du dort einen Build mit `waf`, arbeitet er weiter. Regeln, die nur im Caddyfile eines anderen Servers eingeschaltet sind, kennt er nicht. Was der Cluster zu diesem Modul teilt, bewahrt er auf und gibt es an die anderen weiter. Hat der Server das Modul später wieder, übernimmt er zuerst den Stand des Clusters. Ein Konto, das du inzwischen gelöscht hast, kommt dadurch nicht zurück. Was er von seinem alten Stand aufgibt, steht im Log und bleibt in `cluster.db` liegen.
 
 **Uhren.** Jedes Gateway nennt den anderen alle fünf Sekunden seine Uhrzeit. Auf der Seite „Cluster“ steht bei jedem Server, wie weit seine Uhr von der Uhr dieses Servers abweicht. Ab fünf Sekunden Abstand nennt `schild cluster status` den Server. Stellt ein Server einen Eintrag wegen der Uhr zurück, schreibt er das in sein Log. Ab zehn Sekunden erscheint ein Hinweis. Einen Eintrag, dessen Uhrzeit mehr als 60 Sekunden voraus liegt, nimmt kein Server an.
 
@@ -299,6 +305,20 @@ Bleibt eine Abweichung 30 Sekunden stehen, erscheint ein Hinweis. Der Server gle
 Bei nur zwei Servern kann keiner wissen, wessen Uhr falsch geht. Dann bedienen beide weiter, und das Dashboard nennt den Abstand.
 
 In der Liste gesperrter Adressen steht bei jeder Sperre, welcher Server sie entschieden hat. Löschst du unter „Datenschutz“ eine Adresse, nennt das Dashboard die Server, die die Löschung schon erreicht hat. Es nennt auch die Server, bei denen sie noch aussteht.
+
+### Unterschiede finden
+
+Was du im Dashboard einstellst, gilt auf allen Servern, außer dort, wo es im Caddyfile steht. Ein Beispiel: Auf `web-2` steht `crs { mode detect }` im Caddyfile, auf `web-1` nichts. Stellst du OWASP CRS im Dashboard auf „Sperren“, sperrt nur `web-1`. `web-2` erkennt weiter nur.
+
+Die Seite „Einstellungen › Was gilt wo“ zeigt das für jede Einstellung, die Unterschiede zuerst:
+
+- **Unterschiede:** der Wert auf jedem Server und ob er aus dem Caddyfile, aus dem Dashboard oder ab Werk kommt.
+- **Darf verschieden sein:** was zu einem einzelnen Server gehört, zum Beispiel `node_name`.
+- **Überall gleich:** alles Übrige, zum Aufklappen.
+
+Auch am Schalter selbst steht es, zum Beispiel: „Gilt nicht auf web-2, dort steht ‚detect‘ im Caddyfile.“
+
+Für diese Seite fragt ein Server die anderen nach ihren Einstellungen. Er zeigt sie nur an und übernimmt nichts davon. Was ein Geheimnis sein könnte, schicken sich die Server nicht. Du siehst dann nur, ob der Wert gleich ist. Antwortet ein Server nicht oder läuft er mit einer älteren Version, steht dort „Keine Auskunft“.
 
 ## Zahlen und Diagramme im Cluster
 
@@ -341,14 +361,16 @@ Ereignisse und Vorfälle der anderen folgen in den Sekunden nach dem Start. Die 
 Der Cluster verteilt das Caddyfile nicht. Verteil die neue Datei mit deinem Deployment und lade sie auf einem Server nach dem anderen:
 
 ```bash
-schild ingress validate && schild ingress reload
+schild ingress validate && sudo systemctl reload schild
 ```
 
-Erzeugt ein Programm das Caddyfile, sendet es die Datei auf jedem Server mit `schild ingress load` (siehe [Caddyfile aus einem Programm senden](02-betrieb.md#caddyfile-aus-einem-programm-senden)). Schild prüft und lädt sie dann und legt sie in seinem Datenordner ab. Von da an liest jeder Start dieses Servers das gesendete Caddyfile.
+Erzeugt ein Programm das Caddyfile, schreibt es die Datei auf jedem Server und ruft dort dieselben Befehle auf.
 
 Der Server bleibt dabei im Traffic und meldet sich weiter als bereit. Du musst ihn vorher nicht mit `schild cluster drain` herausnehmen. Schlägt der Befehl fehl, läuft auf diesem Server das alte Caddyfile weiter. Lade die Datei dann auf den übrigen Servern nicht. Bis der letzte Server geladen hat, kennt ein Teil des Clusters eine neue Website noch nicht. Schalte ihren DNS-Eintrag deshalb erst danach um.
 
-Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Sie haben dafür `grace_s` Zeit, in der Vorgabe 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)). Ein Download, ein Upload oder ein Stream, der danach noch läuft, bricht ab. Offene WebSockets enden sofort, wenn `reverse_proxy` kein `stream_close_delay` hat. Plane Reloads deshalb gebündelt, wenn deine Websites lange Verbindungen halten.
+Zugriffsschutz, Browser-Prüfung und Crawler-Regeln gelten im Cluster für den Namen einer Website. Der Block einer Website braucht deshalb auf jedem Server denselben ersten Host oder denselben `name` ([Websites im Caddyfile](02-betrieb.md#websites-im-caddyfile)).
+
+Anfragen, die beim Reload laufen, enden mit dem alten Caddyfile. Über HTTP/1.1 und HTTP/2 läuft dabei auch ein langer Download zu Ende. Über HTTP/3 haben Anfragen so lange Zeit, wie `grace_period` sagt, ab Werk 30 Sekunden (siehe [Einen Server geplant anhalten](#einen-server-geplant-anhalten)), danach brechen sie ab. Offene WebSockets laufen noch 5 Minuten weiter, oder so lange, wie `stream_close_delay` in `reverse_proxy` es festlegt. Plane Reloads deshalb gebündelt, wenn deine Websites viele WebSockets halten. Mehr dazu steht unter [Offene Verbindungen bei Reload und Stopp](02-betrieb.md#offene-verbindungen-bei-reload-und-stopp).
 
 In der Messung unter Linux lud ein Gateway sein Caddyfile unter Last 200-mal neu. Von rund 144.000 Anfragen über HTTP/1.1 und HTTP/2 schlug keine fehl (gemessen lokal auf einem einzelnen Rechner ohne Loadbalancer).
 
@@ -366,14 +388,38 @@ Ein Balancer im TCP-Modus lässt offene Verbindungen aber auf ihrem Server. Desh
 
 Dann hält Schild an und gibt laufenden Anfragen 30 Sekunden, um fertig zu werden. `systemctl stop schild` macht dasselbe. Nach der Wartung startest du den Server mit `systemctl start schild` wieder.
 
-Beide Zeiten stellst du unter `cluster.drain` ein (`delay_s`, `grace_s`). `delay_s` sollte länger sein als das Prüfintervall deines Balancers mal die Zahl der Fehlversuche, nach denen er einen Server herausnimmt.
+Beide Zeiten stellst du mit den Optionen von Caddy ein, ganz oben im Caddyfile und außerhalb von `schild { … }`:
 
-**Zeit zum Anhalten.** Ein Stopp dauert `delay_s` plus `grace_s`, in der Vorgabe also 15 plus 30 Sekunden. Dazu kommt das Herunterfahren. So lange muss systemd oder Docker warten, sonst beenden sie Schild mittendrin:
+```caddyfile
+{
+	shutdown_delay 15s   # so lange antwortet er noch, mit 503 an den Balancer
+	grace_period 30s     # so lange dürfen laufende Anfragen danach noch brauchen
+	schild {
+		cluster 10.0.0.2:8790 {
+			secret_file /etc/schild/cluster.secret
+			peers 10.0.0.1:8790 10.0.0.2:8790
+		}
+	}
+}
+```
+
+`shutdown_delay` sollte länger sein als das Prüfintervall deines Balancers mal die Zahl der Fehlversuche, nach denen er einen Server herausnimmt. Eine `0` zählt wie keine Angabe. Soll der Server gar nicht warten, schreib `1ms`. Bei einem Reload wartet im Cluster niemand.
+
+**Zeit zum Anhalten.** Ein Stopp dauert höchstens `shutdown_delay` plus `grace_period`, ab Werk also 15 plus 30 Sekunden. Dazu kommt das Herunterfahren. So lange muss systemd oder Docker warten, sonst beenden sie Schild mittendrin:
 
 - Die mitgelieferte systemd-Unit wartet 90 Sekunden (`TimeoutStopSec=90s`).
 - Docker wartet von sich aus nur 10 Sekunden. Setze in `compose.yaml` beim Dienst `schild` die Zeile `stop_grace_period: 90s`. Die Beispiele aus dieser Anleitung haben diese Zeile schon. Ohne Compose hältst du den Container mit `docker stop -t 90 schild` an.
 
-Stellst du `delay_s` oder `grace_s` höher, gib systemd und Docker entsprechend mehr Zeit.
+Stellst du `shutdown_delay` oder `grace_period` höher, gib systemd und Docker entsprechend mehr Zeit.
+
+## Von 0.1.0-alpha.17 oder älter aktualisieren
+
+Die Version nach 0.1.0-alpha.17 benennt viele Einstellungen um. Ein Server mit der alten und einer mit der neuen Version lehnen Einstellungen voneinander ab, in denen sich die Wörter unterscheiden.
+
+1. Aktualisiere alle Server direkt nacheinander, jeden wie unter [Einen Server geplant anhalten](#einen-server-geplant-anhalten).
+2. Ändere in dieser Zeit nichts im Dashboard.
+3. Prüfe danach die Einstellungen auf jedem Server. Was noch mit den alten Wörtern gespeichert ist, [gilt nicht mehr](02-betrieb.md#einstellungen-aus-dem-dashboard-prüfen), bis du es neu speicherst.
+4. Zeigt ein Server noch einen alten Wert, speichere die Einstellung auf diesem Server noch einmal.
 
 ## Von 0.1.0-alpha.6 aktualisieren
 
@@ -392,7 +438,7 @@ Ab dieser Version teilen die Server Sperren in einem neuen Format. Ein Server mi
 
    Meldet der Befehl einen Fehler, ist der Server noch Mitglied. Das passiert, wenn der Server gerade selbst etwas geschrieben hat und seine Uhr vorgeht. Prüf dann die Uhren und ruf den Befehl noch einmal auf.
 
-3. Setze bei ihm `cluster.enabled: false`, oder lass ihn aus.
+3. Schreib bei ihm `cluster off`, oder lass ihn aus.
 
 Danach spricht kein Mitglied mehr mit diesem Server. Keines nimmt an, was er noch schickt, auch wenn er das Cluster-Secret hat. Seine Adresse aus `cluster.peers` fragen die anderen nicht mehr jede Sekunde. Streiche sie beim nächsten Deployment trotzdem aus `cluster.peers`.
 
@@ -402,7 +448,7 @@ Läuft der entfernte Server noch, erfährt er davon und schreibt es in sein Log.
 
 1. Halte ihn an.
 2. Lösche sein Cluster-Verzeichnis. Das ist `cluster` im Datenverzeichnis, meist `/var/lib/schild/cluster`, im Container im Volume des Datenverzeichnisses.
-3. Starte ihn mit `cluster.enabled: true` und dem Secret.
+3. Starte ihn mit dem Block `cluster` und dem Secret.
 
 Er legt einen neuen Schlüssel an und kommt wie ein neuer Server in den Cluster.
 
@@ -472,6 +518,7 @@ Jeder Server speichert damit, was der ganze Cluster aufzeichnet. Das lässt sich
 ## Grenzen
 
 - **Dieselbe Einstellung auf zwei Servern.** Änderst du denselben Schalter gleichzeitig auf zwei Servern, gilt überall die spätere Änderung. Verschiedene Einträge derselben Liste bleiben beide erhalten.
+- **Gelöschte Konten.** Löschst du ein Konto auf einem Server, bleibt es gelöscht, auch wenn jemand auf einem getrennten Server später noch das Passwort ändert. Legst du danach ein Konto mit demselben Namen an, ist es ein neues und gilt überall. Während eines Updates gilt das erst, wenn ein Server mit der neuen Version die Löschung kennt.
 - **Freigabe direkt nach einer gleichzeitigen Sperre.** Sperren zwei Server dieselbe Adresse im selben Moment und gibst du sie auf einem Server frei, bevor die Sperre des anderen Servers dort angekommen ist, hebt dein Server die nachkommende Sperre automatisch auf, sobald ihr Eintrag eintrifft (im Protokoll als `system:release`). Das gilt für Sperren, die in einer früheren Sekunde als die Freigabe begonnen haben (24 Stunden lang im Arbeitsspeicher, nicht nach einem Neustart). Eine Sperre aus derselben Sekunde oder danach zählt als neue Entscheidung und bleibt bestehen. Bei abweichenden Serveruhren kann eine Sperre älter wirken als sie ist.
 - **Mehr Sperren als Platz.** Ein Server führt höchstens 16.384 Sperren zugleich. Hält der Cluster mehr, laufen die übrigen auf diesem Server erst, wenn Platz frei wird.
 - **Limits über alle Server.** Bis die Server voneinander wissen, vergeht bis zu eine Sekunde. Ein Client, der seine Anfragen über alle Server verteilt, kommt in dieser Sekunde etwas über ein Limit hinaus.
@@ -482,11 +529,12 @@ Jeder Server speichert damit, was der ganze Cluster aufzeichnet. Das lässt sich
 
 ## Befehle
 
+Die Befehle lesen die Einstellungen des Clusters aus `/etc/schild/Caddyfile`. Liegt deine Datei woanders, setz `SCHILD_CONFIG` oder häng `--config DATEI` an. `schild cluster secret` braucht keine Konfiguration.
+
 | Befehl | Was er tut |
 | --- | --- |
 | `schild cluster secret` | Gibt ein neues Cluster-Secret aus. |
 | `schild cluster status` | Zeigt Mitglieder, letzten Kontakt und den geteilten Stand. |
 | `schild cluster drain` | Nimmt diesen Server aus dem Traffic und hält ihn an. |
-| `schild ingress reload` | Lädt das Caddyfile dieses Servers neu. |
-| `schild ingress load DATEI` | Sendet ein ganzes Caddyfile an diesen Server, der es prüft, speichert und lädt. |
+| `schild reload` | Lädt das Caddyfile dieses Servers neu, wie `systemctl reload schild`. |
 | `schild cluster remove NODE` | Beendet die Mitgliedschaft eines Servers, genannt mit Name oder Kennung. |

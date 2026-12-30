@@ -8,12 +8,13 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '@/api/client'
 import { useBehaviourSettings, useUpdateBehaviourSettings } from '@/api/behaviour'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import OtherGatewaysHint from '@/components/OtherGatewaysHint.vue'
 import ScenarioThresholdsDialog from '@/components/ScenarioThresholdsDialog.vue'
 import Term from '@/components/Term.vue'
 import { activeBlocksText, formatDay, isLearning, ladderText, RECOMMENDED_WHY, recommendationChanges, SCENARIO_MODES, SCENARIO_ORDER, SCENARIOS, scenarioCountsText, thresholdsChanged, thresholdsText } from '@/lib/behaviour'
 
 /**
- * Per-scenario switches (Aus / Beobachten / Sperren), preset limits and the block ladder. Each switch marks its
+ * Per-scenario switches (Aus / Erkennen / Sperren), preset limits and the block ladder. Each switch marks its
  * recommended mode; "Empfehlung übernehmen" and the menu set several switches in one change, they are no mode
  * of their own (D92, D89).
  */
@@ -28,7 +29,7 @@ const noneBlocking = computed(() => scenarios.value.length > 0 && !scenarios.val
 const learning = computed(() => !!s.value && isLearning(s.value))
 
 const RECOMMENDED = 'empfohlen'
-const scenarioOptions = (sc: ScenarioSetting): SegmentOption<BehaviourMode>[] => (['off', 'observe', 'block'] as const).map(m => ({
+const scenarioOptions = (sc: ScenarioSetting): SegmentOption<BehaviourMode>[] => (['off', 'detect', 'block'] as const).map(m => ({
   value: m,
   label: SCENARIO_MODES[m].label,
   tone: m === 'block' ? 'ink' : m === 'off' ? 'neutral' : 'signal',
@@ -41,7 +42,7 @@ const changes = computed(() => s.value ? recommendationChanges(s.value) : [])
 const recommendedBlocking = computed(() => scenarios.value.filter(x => x.recommended === 'block').length)
 
 function changesTo(mode: BehaviourMode): RecommendationChange[] {
-  return scenarios.value.filter(x => x.mode !== mode).map(x => ({ kind: 'scenario', id: x.id, mode, name: SCENARIOS[x.id].name, from: SCENARIO_MODES[x.mode].label, to: SCENARIO_MODES[mode].label }))
+  return scenarios.value.filter(x => x.mode !== mode && !x.fixed.includes('mode')).map(x => ({ kind: 'scenario', id: x.id, mode, name: SCENARIOS[x.id].name, from: SCENARIO_MODES[x.mode].label, to: SCENARIO_MODES[mode].label }))
 }
 function bulk(title: string, list: RecommendationChange[]) {
   if (!list.length) return
@@ -50,7 +51,7 @@ function bulk(title: string, list: RecommendationChange[]) {
 }
 const applyRecommendation = () => bulk('Empfehlung übernehmen?', changes.value)
 const blockAll = () => bulk('Alle Szenarien auf „Sperren“ stellen?', changesTo('block'))
-const observeAll = () => bulk('Alle Szenarien auf „Beobachten“ stellen?', changesTo('observe'))
+const detectAll = () => bulk('Alle Szenarien auf „Erkennen“ stellen?', changesTo('detect'))
 
 // ---------------------------------------------------------------- one pending change at a time
 type Pending = { kind: 'scenario', id: ScenarioId, mode: BehaviourMode } | { kind: 'bulk', title: string, changes: RecommendationChange[] }
@@ -137,14 +138,14 @@ async function confirm() {
       <Skeleton v-for="i in 3" :key="i" class="h-28 w-full" />
     </div>
     <template v-else>
-      <Card data-testid="scenarios-card">
-        <CardHeader>
+      <Card class="gap-4 border-0 py-0 shadow-none" data-testid="scenarios-card">
+        <CardHeader class="px-0">
           <CardTitle>Szenarien</CardTitle>
           <CardDescription>
             Muster, die erst über mehrere Anfragen sichtbar werden. Schild zählt sie nur auf diesem Server. Nichts davon verlässt ihn.
           </CardDescription>
         </CardHeader>
-        <CardContent class="space-y-3">
+        <CardContent class="px-0 space-y-3">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3" data-testid="recommendation">
             <CircleCheck v-if="!changes.length" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <p class="min-w-48 flex-1 text-sm" data-testid="recommendation-text">
@@ -171,9 +172,9 @@ async function confirm() {
                     <ShieldBan aria-hidden="true" />
                     Alle Szenarien sperren
                   </DropdownMenuItem>
-                  <DropdownMenuItem :disabled="!changesTo('observe').length" data-testid="scenarios-observe-all" @select="observeAll">
+                  <DropdownMenuItem :disabled="!changesTo('detect').length" data-testid="scenarios-detect-all" @select="detectAll">
                     <Eye aria-hidden="true" />
-                    Alle Szenarien beobachten
+                    Alle Szenarien nur erkennen
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -198,7 +199,11 @@ async function confirm() {
                 </p>
               </div>
               <div class="grid gap-1">
-                <SegmentedControl :model-value="modeOf(sc)" :options="scenarioOptions(sc)" :label="`Schalter für ${SCENARIOS[sc.id].name}`" @update:model-value="(m: BehaviourMode) => setMode(sc, m)" />
+                <SegmentedControl :model-value="modeOf(sc)" :options="scenarioOptions(sc)" :label="`Schalter für ${SCENARIOS[sc.id].name}`" :disabled="sc.fixed.includes('mode')" @update:model-value="(m: BehaviourMode) => setMode(sc, m)" />
+                <p v-if="sc.fixed.includes('mode')" class="text-xs text-muted-foreground" data-testid="scenario-fixed">
+                  Der Schalter steht im Caddyfile und lässt sich nur dort ändern.
+                </p>
+                <OtherGatewaysHint :settings="[{ path: `behaviour.scenario.${sc.id}.mode` }]" />
                 <p v-if="RECOMMENDED_WHY[sc.id]" class="text-xs text-muted-foreground" data-testid="scenario-recommended-why">
                   Empfohlen: {{ SCENARIO_MODES[sc.recommended].label }}. {{ RECOMMENDED_WHY[sc.id] }}
                 </p>

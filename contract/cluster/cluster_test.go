@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/contract/netclass"
 	"github.com/deutschland-schild/schild/contract/routes"
 )
 
@@ -51,7 +53,7 @@ func blockRecord(t *testing.T, group string, signer ed25519.PrivateKey, seq, hlc
 	t.Helper()
 	until := TimeText(t0.Add(time.Hour))
 	r := &Record{V: Version, Group: group, Class: ClassIncidentBlocks, ID: "K7QF-2M9X", Origin: NodeID(signer.Public().(ed25519.PublicKey)), Seq: seq, HLC: hlc, Expires: until}
-	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: "behaviour:path_probing", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: "hosting", Node: "web-1"}
+	b := IncidentBlock{Client: client, Bits: 32, Scope: ScopeGateway, Source: decisions.Behaviour("path_probing"), Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600, NetClass: netclass.Hosting, Node: "web-1"}
 	if err := r.Sign(signer, b); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +118,7 @@ func TestRosterRefuses(t *testing.T) {
 		{"id is not an incident number", func() *Record {
 			r := good()
 			r.ID = "203.0.113.7"
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: r.Expires, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"class blocks of 0.1.0-alpha.6", func() *Record {
@@ -130,7 +132,7 @@ func TestRosterRefuses(t *testing.T) {
 			r := good()
 			until := TimeText(t0.Add(30 * 24 * time.Hour))
 			r.Expires = until
-			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: "dashboard", Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
+			_ = r.Sign(kb, IncidentBlock{Client: "203.0.113.7", Bits: 32, Scope: ScopeGateway, Source: decisions.Dashboard, Level: 1, Since: TimeText(t0), Until: until, DurationS: 3600})
 			return r
 		}, ErrSchema},
 		{"unknown field", func() *Record {
@@ -297,9 +299,11 @@ func TestValuesAndErasure(t *testing.T) {
 	later := TimeText(t0.Add(30 * 24 * time.Hour))
 	good := []*Record{
 		rec(ClassAccess, EntryID("allowlist", `["al_1"]`), false, NewValue(`["al_1"]`, []byte(`["al_1","203.0.113.7"]`), "web-2"), ""),
-		rec(ClassSettings, EntryID("settings_overlay_v1", `["retention","events_days"]`), false, NewValue(`["retention","events_days"]`, []byte(`30`), "web-2"), ""),
+		rec(ClassSettings, EntryID("retention_runtime_config_v1", `["keep_events_days"]`), false, NewValue(`["keep_events_days"]`, []byte(`30`), "web-2"), ""),
 		rec(ClassLogins, EntryID("users", `["admin"]`), true, &Value{K: `["admin"]`, Node: "web-2"}, later),
 		rec(ClassSettings, EntryID("agent_pseudonym_key_v1", ""), false, NewValue("", []byte{1, 2, 3}, "web-2"), ""),
+		rec(ClassAccess, EntryID("visitor_passes", `["p1"]`), false, NewValue(`["p1"]`, []byte(`["p1"]`), "web-2"), ""), // the table of a module this build lacks
+		rec(ClassLogins, EntryID("passkeys", `["k1"]`), true, &Value{K: `["k1"]`, Node: "web-2"}, later),
 		rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7", Node: "web-2"}, TimeText(t0.Add(ErasureKeepS*time.Second))),
 	}
 	for _, r := range good {
@@ -308,16 +312,19 @@ func TestValuesAndErasure(t *testing.T) {
 		}
 	}
 	bad := map[string]*Record{
-		"a thing the class does not have":   rec(ClassAccess, EntryID("users", "x"), false, NewValue("x", nil, "web-2"), ""),
-		"a setting nobody shares":           rec(ClassSettings, EntryID("installed_at_v1", ""), false, NewValue("", nil, "web-2"), ""),
-		"the whole thing as one record":     rec(ClassAccess, "allowlist", false, NewValue("", nil, "web-2"), ""),
-		"id is not the hash of the key":     rec(ClassAccess, EntryID("allowlist", "a"), false, NewValue("b", nil, "web-2"), ""),
-		"a tombstone with a value":          rec(ClassAccess, EntryID("allowlist", "a"), true, NewValue("a", []byte("x"), "web-2"), later),
-		"a tombstone without an end":        rec(ClassAccess, EntryID("allowlist", "a"), true, &Value{K: "a"}, ""),
-		"value is no base64":                rec(ClassSettings, EntryID("human_check_v1", "a"), false, map[string]string{"key": "a", "value": "%%%"}, ""),
-		"erasure without an end":            rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7"}, ""),
-		"erasure of another address":        rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.8"}, TimeText(t0.Add(time.Hour))),
-		"erasure of something that is none": rec(ClassErasure, "everything", false, Erasure{IP: "everything"}, TimeText(t0.Add(time.Hour))),
+		"a thing the class does not have":    rec(ClassAccess, EntryID("users", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table of the other class":         rec(ClassLogins, EntryID("allowlist", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table with the name of a setting": rec(ClassLogins, EntryID("human_check_v1", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a table that is no name":            rec(ClassAccess, EntryID("Visitor Passes", "x"), false, NewValue("x", nil, "web-2"), ""),
+		"a setting nobody shares":            rec(ClassSettings, EntryID("installed_at_v1", ""), false, NewValue("", nil, "web-2"), ""),
+		"the whole thing as one record":      rec(ClassAccess, "allowlist", false, NewValue("", nil, "web-2"), ""),
+		"id is not the hash of the key":      rec(ClassAccess, EntryID("allowlist", "a"), false, NewValue("b", nil, "web-2"), ""),
+		"a tombstone with a value":           rec(ClassAccess, EntryID("allowlist", "a"), true, NewValue("a", []byte("x"), "web-2"), later),
+		"a tombstone without an end":         rec(ClassAccess, EntryID("allowlist", "a"), true, &Value{K: "a"}, ""),
+		"value is no base64":                 rec(ClassSettings, EntryID("human_check_v1", "a"), false, map[string]string{"key": "a", "value": "%%%"}, ""),
+		"erasure without an end":             rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.7"}, ""),
+		"erasure of another address":         rec(ClassErasure, "203.0.113.7", false, Erasure{IP: "203.0.113.8"}, TimeText(t0.Add(time.Hour))),
+		"erasure of something that is none":  rec(ClassErasure, "everything", false, Erasure{IP: "everything"}, TimeText(t0.Add(time.Hour))),
 	}
 	for name, r := range bad {
 		if err := ro.Check(r, t0); !errors.Is(err, ErrSchema) {
@@ -349,7 +356,7 @@ func TestCertificateFiles(t *testing.T) {
 		}
 	}
 	bad := map[string]*Record{
-		"a path out of the storage":      rec("../schild.yaml", Files{Files: map[string]string{"": b64("x")}}, false),
+		"a path out of the storage":      rec("../node.key", Files{Files: map[string]string{"": b64("x")}}, false),
 		"an absolute path":               rec("/etc/passwd", Files{Files: map[string]string{"": b64("x")}}, false),
 		"a file name with a directory":   rec(dir, Files{Files: map[string]string{"../../x": b64("x")}}, false),
 		"a file and a directory at once": rec(dir, Files{Files: map[string]string{"": b64("x"), "a": b64("y")}}, false),
@@ -476,10 +483,10 @@ func TestDataIsOneValueWithExactFieldNames(t *testing.T) {
 		}
 		return r
 	}
-	const key = `["retention","events_days"]`
-	value := `{"key":"[\"retention\",\"events_days\"]","value":"MzA=","node":"web-2"}`
+	const key = `["keep_events_days"]`
+	value := `{"key":"[\"keep_events_days\"]","value":"MzA=","node":"web-2"}`
 	entry := func(data string) error {
-		_, err := DecodeValue(raw(ClassSettings, EntryID("settings_overlay_v1", key), data))
+		_, err := DecodeValue(raw(ClassSettings, EntryID("retention_runtime_config_v1", key), data))
 		return err
 	}
 	erasure := func(data string) error {

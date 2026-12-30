@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Docker image schild-lab"
+#MISE depends=['//dashboard:build']
+# The image takes the dashboard from internal/webui/dist.
+#USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+set -euo pipefail
+
+docker build -f Dockerfile -t "schild-lab:$usage_tag" ..

@@ -1,0 +1,37 @@
+# TEST ONLY: Juice Shop (compose profile full). See ../../README.md.
+{
+	auto_https off
+	log {
+		format json
+	}
+	servers {
+		trusted_proxies static 10.66.17.9/32 10.66.20.0/28
+		client_ip_headers X-Forwarded-For
+	}
+	schild {
+		profile production
+		node_name site-juice
+		data_dir /var/lib/schild
+		dashboard 0.0.0.0:8788
+		metrics 0.0.0.0:9101
+		limits {
+			request_body_limit 12.5MiB
+		}
+		waf {
+			eval_timeout 1s
+		}
+		storage {
+			keep_raw_ips 7d
+			keep_events 14d
+		}
+	}
+}
+
+http://:8080 {
+	schild
+	reverse_proxy http://app-juice:3000 {
+		transport http {
+			response_header_timeout 30s
+		}
+	}
+}

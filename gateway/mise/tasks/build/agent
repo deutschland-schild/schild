@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="schild-agent alone into bin/ (GOOS and GOARCH as usual)"
+#USAGE flag "--release" help="Release build: test keys and the test profile are refused"
+set -euo pipefail
+
+tags=
+if ${usage_release:-false}; then tags=release; fi
+mkdir -p ../bin
+go build -trimpath -tags "$tags" -ldflags "-s -w" -o ../bin/schild-agent ./cmd/schild-agent
+ls -l ../bin/schild-agent

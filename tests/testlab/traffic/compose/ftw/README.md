@@ -22,12 +22,12 @@ Run (t1 up; go-ftw only talks to the test lab's own stripper on the internal
 `docker-compose.traffic.yaml`):
 
 ```sh
-make testlab-up PROFILE=t1
-make traffic-ftw                    # -> results/runs/ftw/ftw.json
+mise run //tests/testlab:up t1
+mise run //tests/testlab:traffic:ftw  # -> results/runs/ftw/ftw.json
 ```
 
 Cloud mode: go-ftw judges by status code only, because the schild client's WAF
-log is not a file go-ftw can tail. `make traffic-ftw` first renders a copy of
+log is not a file go-ftw can tail. `mise run //tests/testlab:traffic:ftw` first renders a copy of
 the corpus to `results/runs/ftw/corpus` (`traffic -ftw-render`) with the signed
 ground-truth label on every request (malicious, technique `crs-<rule_id>`, for
 the attack files; benign for `negative.yaml`), and mounts that copy. Without

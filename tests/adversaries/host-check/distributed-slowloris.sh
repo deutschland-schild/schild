@@ -2,7 +2,7 @@
 # MVP-11 repro of re-measure observation 2 (results/MVP-11-remeasure.md):
 # distributed slowloris against the gateway's agent listener from ATTACKERS
 # addresses x CONNS connections each (default 70 x 8 = 560 > MaxConns 512),
-# on a running t1 (make testlab-up PROFILE=t1, agents overlay up).
+# on a running t1 (mise run //tests/testlab:up t1, agents overlay up).
 #
 # While the attack runs it measures
 #   - fresh-address reachability: PROBES x `curl https://schild-api:8790/healthz`

@@ -4,7 +4,7 @@ import type { GroupMember, GroupState, GroupStatus } from '@/api/group'
 import { formatDuration, formatNumber } from '@schild/ui'
 import { plural } from './summary'
 
-const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`
+export const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`
 
 /** Gateways that are members, this node included. */
 export const gateways = (s: GroupStatus): GroupMember[] => (s.members ?? []).filter(m => m.state !== 'removed')
@@ -36,7 +36,7 @@ const STATE: Record<GroupState, { tone: StatusTone, label: string }> = {
 export function modeView(s: GroupStatus): ModeView | null {
   if (s.mode === 'single') {
     return s.state === 'no_group'
-      ? { label: 'Kein Cluster', short: 'Kein Cluster', tone: 'warning', title: 'Dieser Server läuft allein. In schild.yaml ist ein Cluster eingeschaltet, er gehört aber zu keinem.' }
+      ? { label: 'Kein Cluster', short: 'Kein Cluster', tone: 'warning', title: 'Dieser Server läuft allein. Im Caddyfile ist ein Cluster eingerichtet, er gehört aber zu keinem.' }
       : null
   }
   const n = gateways(s).length
@@ -57,7 +57,7 @@ export function stateView(s: GroupStatus): StateView {
   const all = gateways(s)
   const away = all.filter(m => m.state === 'unreachable' || m.state === 'no_contact').map(m => m.name)
   const text: Record<GroupState, string> = {
-    no_group: 'In schild.yaml ist cluster.enabled gesetzt, aber dieser Server gehört zu keinem Cluster. Er läuft allein. Den Grund nennt das Server-Log.',
+    no_group: 'Im Caddyfile ist ein Cluster eingerichtet, aber dieser Server gehört zu keinem Cluster. Er läuft allein. Den Grund nennt das Server-Log.',
     syncing: 'Dieser Server holt gerade den Stand des Clusters.',
     // Active says only that every other gateway is reached; whether they hold the same state is the column "Stand".
     active: all.length > 2
@@ -173,7 +173,15 @@ export const loadTone = (ratio: number | null | undefined): StatusTone => ratio 
 export function configHint(s: GroupStatus): string | null {
   const names = s.config?.differing ?? []
   if (!names.length) return null
-  return `Die Konfiguration von ${list(names)} weicht von diesem Server ab. Verteile schild.yaml und rules.d auf alle Server gleich.`
+  return `Die Konfiguration von ${list(names)} weicht von diesem Server ab. Verteile die Konfiguration und rules.d auf alle Server gleich.`
+}
+
+/** The modules a server of the same version lacks, one sentence per server; null when every server has the same. */
+export function modulesHint(s: GroupStatus): string | null {
+  const lacking = gateways(s).filter(m => m.modules_missing?.length)
+  if (!lacking.length) return null
+  const each = lacking.map(m => `Auf ${m.name} ${m.modules_missing!.length === 1 ? 'fehlt das Modul' : 'fehlen die Module'} ${list(m.modules_missing!)}.`)
+  return `${each.join(' ')} Was ein Modul macht und mit dem Cluster teilt, gilt nur auf Servern, die es haben. Nimm auf allen Servern denselben Build.`
 }
 
 /** What the column "Konfiguration" says for this server itself: the others are compared with it. */

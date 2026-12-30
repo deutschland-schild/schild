@@ -6,10 +6,10 @@
     "POST"
   ],
   "limit": 3,
-  "per": "10m",
+  "window_s": 600,
   "burst": 3,
-  "mode": "observe",
-  "site": "verein.example",
+  "mode": "detect",
+  "website": "verein.example",
   "source": "dashboard",
   "matched_24h": 0,
   "exceeded_24h": 0,

@@ -9,7 +9,7 @@
 ## Verification
 
 - [ ] Acceptance criteria (`AC-*`) or bug fix covered by automated tests (or explained above why not)
-- [ ] Local checks pass (`make test`, `cd dashboard && pnpm check`, `python3 scripts/check-specs.py`, `cd site && npm run generate` as touched)
+- [ ] Local checks pass (`mise run test`, `mise run check:specs`, `mise run //dashboard:check`, `mise run //site:build` as touched)
 - [ ] Living Feature Spec (`specs/features/`), contracts (`contracts/`), and German user docs (`docs/gateway/`) match the change
 - [ ] Every commit is signed off (`git commit -s`)
 - [ ] No secrets, personal data, or unverified claims

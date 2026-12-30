@@ -3,8 +3,8 @@
 // acceptance code of the schild network and writes a measurement result per
 // contracts/results.schema.json.
 //
-//	make adversary SCENARIO=T08              # one scenario
-//	make adversary SCENARIO=all              # every scenario, aggregated
+//	mise run //tests/adversaries:run T08              # one scenario
+//	mise run //tests/adversaries:run all              # every scenario, aggregated
 //
 // The run is deterministic (fixed base clock and seed). A scenario is a pass
 // only if the honest side accepted zero adversarial artifacts; the MVP-07

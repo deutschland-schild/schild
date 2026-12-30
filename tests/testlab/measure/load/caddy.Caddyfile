@@ -1,0 +1,13 @@
+# TEST ONLY: the comparison, Caddy without schild.
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+http://:8080 {
+	header X-Config 0
+	reverse_proxy backend:8080
+}

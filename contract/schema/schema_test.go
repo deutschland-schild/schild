@@ -16,7 +16,7 @@ func TestCompileAll(t *testing.T) {
 	if err := Check(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{Ack, ConfigLab, ConfigSite, Checkpoint, commonName, Envelope, Events, Feedback, Results, RuleBundle, Signal, Stream, Submission, Withdrawal}
+	want := []string{Ack, ConfigLab, Settings, Checkpoint, commonName, Envelope, Events, Feedback, Results, RuleBundle, Signal, Stream, Submission, Withdrawal}
 	got := strings.Join(Names(), ",")
 	for _, w := range want {
 		if !strings.Contains(got, w) {
@@ -25,7 +25,7 @@ func TestCompileAll(t *testing.T) {
 	}
 }
 
-// The embedded copies must equal contracts (run make contracts-sync).
+// The embedded copies must equal contracts (mise run //contract:sync).
 func TestEmbeddedInSync(t *testing.T) {
 	root := "../../contracts"
 	if _, err := os.Stat(root); os.IsNotExist(err) {
@@ -36,11 +36,11 @@ func TestEmbeddedInSync(t *testing.T) {
 		seen[rel] = true
 		src, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
-			t.Errorf("%s: %v (run make contracts-sync)", rel, err)
+			t.Errorf("%s: %v (mise run //contract:sync)", rel, err)
 			continue
 		}
 		if !bytes.Equal(src, b) {
-			t.Errorf("%s differs from contracts/ (run make contracts-sync)", rel)
+			t.Errorf("%s differs from contracts/ (mise run //contract:sync)", rel)
 		}
 	}
 	matches, _ := filepath.Glob(filepath.Join(root, "*.schema.json"))
@@ -48,7 +48,7 @@ func TestEmbeddedInSync(t *testing.T) {
 	for _, m := range append(matches, more...) {
 		rel, _ := filepath.Rel(root, m)
 		if !seen[filepath.ToSlash(rel)] {
-			t.Errorf("%s not embedded (run make contracts-sync)", rel)
+			t.Errorf("%s not embedded (mise run //contract:sync)", rel)
 		}
 	}
 }
