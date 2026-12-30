@@ -62,9 +62,10 @@ The first run after this publishes every package the newest releases carry. Chec
 
 1. `main` is green, including `image` (the quickstart smoke test) and `go-race`.
 2. One pull request with the version in every place that names it:
+   - `gateway/go.mod` (+ `gateway/go.sum`, `go.work.sum`): when `contract/` changed since the last release, pin `github.com/deutschland-schild/schild/contract` to the current `main` commit (`cd gateway && GOWORK=off GOPROXY=direct go get github.com/deutschland-schild/schild/contract@<main-sha> && GOWORK=off go mod tidy && cd .. && go work sync`), so external `xcaddy build` runs work without `--replace`
    - `CHANGELOG.md`: heading `## <version>` (the workflow refuses a missing or an empty section; the section becomes the release text), with the Upgrade notes filled in
    - `gateway/deploy/quickstart/compose.yaml` and `gateway/deploy/quickstart/caddy/compose.yaml`: the image tag (the workflow refuses a mismatch)
-   - `site/app/utils/release.ts`: `RELEASE_VERSION`
+   - `site/app/utils/release.ts`: `RELEASE_VERSION`, and `site/app/utils/changelog.ts`: the German release entry
    - `README.md` and `docs/gateway/00-installieren.md`: the tag in the download addresses
    - `gateway/README.md`: the status line, the image tags and the download address in the quick starts
    - `SECURITY.md`: supported versions, if the line changes

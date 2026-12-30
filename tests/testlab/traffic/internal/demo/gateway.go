@@ -110,15 +110,28 @@ func (g *Gateway) Stop() {
 var setupCodeLine = regexp.MustCompile(`(?m)^one-time setup code: (\S+)$`)
 
 // SetupCode asks the running schild for the code that sets the first password. There is none
-// once a password is set.
+// once a password is set. Caddy binds its admin unix socket right after the HTTP and dashboard
+// listeners start, so SetupCode retries briefly while the socket is still coming up.
 func (g *Gateway) SetupCode(ctx context.Context) (string, error) {
-	out, err := exec.CommandContext(ctx, g.program, "dashboard", "setup-code", "--config", g.caddyfile).CombinedOutput() //nolint:gosec // as in StartGateway
-	if err != nil {
-		return "", fmt.Errorf("schild dashboard setup-code: %w: %s", err, out)
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		out, err := exec.CommandContext(ctx, g.program, "dashboard", "setup-code", "--config", g.caddyfile).CombinedOutput() //nolint:gosec // as in StartGateway
+		if err == nil {
+			match := setupCodeLine.FindSubmatch(out)
+			if match == nil {
+				return "", errors.New("schild dashboard setup-code shows no code")
+			}
+			return string(match[1]), nil
+		}
+		if !bytes.Contains(out, []byte("no running schild answers on")) || time.Now().After(deadline) {
+			return "", fmt.Errorf("schild dashboard setup-code: %w: %s", err, out)
+		}
+		select {
+		case <-g.ended:
+			return "", fmt.Errorf("schild ended before setup-code: %w: %s", err, out)
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
-	match := setupCodeLine.FindSubmatch(out)
-	if match == nil {
-		return "", errors.New("schild dashboard setup-code shows no code")
-	}
-	return string(match[1]), nil
 }
