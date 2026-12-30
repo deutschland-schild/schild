@@ -3,7 +3,7 @@ id: FEAT-02
 title: WAF, Rule Repositories & Content-Addressed Exceptions
 domain: core
 status: live
-updated: 2026-12-24
+updated: 2026-12-30
 summary: Runs Coraza v3.8.1 with three uniform rule repositories (OWASP CRS 4.31, CrowdSec Hub virtual patches, local rules.d) and content-addressed per-rule exceptions.
 ---
 

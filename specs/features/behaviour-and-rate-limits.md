@@ -3,7 +3,7 @@ id: FEAT-05
 title: Behaviour Scenarios & Rate Limits
 domain: protection
 status: live
-updated: 2026-12-24
+updated: 2026-12-30
 summary: Detects multi-request abuse locally across five fixed scenarios and CMS preset/custom rate limits, with escalating blocks, hosting 7-day persistence, and strict CGNAT/mobile/Tor safeguards.
 ---
 

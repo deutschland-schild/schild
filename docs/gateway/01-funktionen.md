@@ -116,7 +116,7 @@ Jedes Repository hat einen Schalter mit drei Stellungen:
 
 Willst du erst zusehen, stellst du ein Repository auf „Erkennen“. Nur im Testprofil (`profile test`) sperrt Schild gar nichts.
 
-Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder [in der Konfiguration](02-betrieb.md#regeln-einstellen) um. Im Dashboard und über die Agent-API wirkt er sofort, in der Konfiguration nach einem Neustart. Steht der Schalter im Caddyfile, ist er dort fest: Dashboard und Agent-API können ihn dann nicht ändern.
+Du stellst den Schalter im Dashboard unter „Regeln“, über die Agent-API oder [in der Konfiguration](02-betrieb.md#regeln-einstellen) um. Im Dashboard und über die Agent-API wirkt er sofort, in der Konfiguration zwischen „Erkennen“ und „Sperren“ nach einem Reload, bei „Aus“ nach einem Neustart. Steht der Schalter im Caddyfile, ist er dort fest: Dashboard und Agent-API können ihn dann nicht ändern.
 
 ### Einzelne Regeln ausschalten
 
