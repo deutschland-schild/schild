@@ -1,5 +1,8 @@
 // Explanations for the package browser. Discovery and relationships come from the Go files.
 export const packageNotes: Record<string, string> = {
+  'caddyplugin': 'Registers the Schild Caddy app module and Caddyfile adapter, running whichever feature modules a build imports.',
+  'caddyplugin/standard': 'Standard xcaddy profile: imports the core and all Schild gateway modules.',
+  'caddyplugin/waf': 'Minimal xcaddy profile: imports only the limits, storage and WAF modules without dashboard or cluster.',
   'internal/apptest': 'Builds a complete gateway with a test backend for integration tests.',
   'internal/apptest/api_clients': 'Calls the dashboard, the agent API and the integration API of a gateway in a test.',
   'internal/apptest/api_schema': 'Checks answers in tests against the schemas of the dashboard API.',

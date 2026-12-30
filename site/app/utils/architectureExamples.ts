@@ -35,19 +35,21 @@ export function explain(url: string) {
   if (example) return example
   const path = url.split('/blob/main/').pop()!
   const file = path.split('/').pop()!
-  return [path.slice(0, -file.length), file, sourceNotes[file] ?? 'Open the source to inspect this implementation.']
+  return [path.slice(0, -file.length), file, sourceNotes[path] ?? sourceNotes[file] ?? 'Open the source to inspect this implementation.']
 }
 
 const sourceNotes: Record<string, string> = {
   'ARCHITECTURE.md': 'See how the gate handles requests, how a module comes to work, and what a module can do.',
+  'gateway/caddyplugin/README.md': 'Build a custom Caddy with xcaddy using the standard or minimal WAF profile, or compose your own set of Schild modules.',
   'client-dashboard.openapi.yaml': 'The dashboard uses this contract to read traffic data and manage websites.',
   'doc.go': 'Follow the gate from its initial checks through evaluation to the handoff to Caddy.',
-  'caddymod.go': 'The Caddy handler passes each request to the gate and continues only when allowed.',
-  'humancheck.go': 'See how the gate handles a browser challenge and checks the result.',
-  'behaviour.go': 'See where the gate uses behaviour checks and rate limits.',
-  'access.go': 'See how the gate applies access restrictions to a request.',
-  'evaluate.go': 'Follow the firewall inspection and its time budget.',
-  'rules.go': 'See how the gate uses the configured firewall rules.',
+  'handler.go': 'The Caddy HTTP handler passes each request to the gate and continues only when allowed.',
+  'gate.go': 'Runs the hot-path stages in order: allowlist, access checks, browser verification, behaviour, rate limits and WAF.',
+  'called_from_hot_path.go': 'Applies access locks and maintenance rules to a request on the hot path.',
+  'inspector.go': 'Runs the Coraza firewall inspection against a request within its time budget.',
+  'rule_effects.go': 'Translates rule matches and website exceptions into the decision of the gate.',
   'presets.go': 'Compare the built-in paths, HTTP methods and default limits for each application.',
   'mesh.go': 'Follow the background exchange between gateways while each peer serves its own requests.',
+  'standard.go': 'The full xcaddy profile: imports the Schild core and every gateway module.',
+  'waf.go': 'The minimal xcaddy profile: imports only the limits, storage and WAF modules.',
 }
