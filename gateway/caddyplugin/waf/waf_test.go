@@ -91,15 +91,25 @@ http://blog.example.test:%s {
 	}
 	t.Cleanup(func() { _ = caddy.Stop() })
 
+	client := &http.Client{
+		Timeout:   5 * time.Second,
+		Transport: &http.Transport{DisableKeepAlives: true},
+	}
 	fetch := func(host, path string) int {
 		t.Helper()
-		req, err := http.NewRequest(http.MethodGet, "http://"+addr+path, nil)
-		if err != nil {
-			t.Fatal(err)
+		var resp *http.Response
+		var err error
+		for range 50 {
+			req, rerr := http.NewRequest(http.MethodGet, "http://"+addr+path, nil)
+			if rerr != nil {
+				t.Fatal(rerr)
+			}
+			req.Host = host + ":" + port
+			if resp, err = client.Do(req); err == nil {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
 		}
-		req.Host = host + ":" + port
-		client := &http.Client{Timeout: 5 * time.Second}
-		resp, err := client.Do(req)
 		if err != nil {
 			t.Fatalf("%s%s: %v", host, path, err)
 		}
