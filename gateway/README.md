@@ -2,7 +2,7 @@
 
 A reverse proxy with a web application firewall in front of your website: one static binary with an embedded **Caddy v2**, **Coraza**, the **OWASP CRS**, the public CrowdSec Hub rules, and a local dashboard. Everything it records stays on your server.
 
-Status: **alpha** (`0.1.0-alpha.17`). There is no protection mode (ADR-0004): each rule repository, scenario and limit has its own switch; by default the OWASP CRS, your own rules, and the three login/password-reset/xmlrpc preset limits block from the start, four of the five behaviour scenarios block after the 14-day learning period (FEAT-05), `aggressive_crawl` and the remaining preset limits and CrowdSec Hub rules start in detect mode. For a careful start set the CRS to detect in the dashboard, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
+Status: **alpha** (`0.1.0-alpha.18`). There is no protection mode (ADR-0004): each rule repository, scenario and limit has its own switch; by default the OWASP CRS, your own rules, and the three login/password-reset/xmlrpc preset limits block from the start, four of the five behaviour scenarios block after the 14-day learning period (FEAT-05), `aggressive_crawl` and the remaining preset limits and CrowdSec Hub rules start in detect mode. For a careful start set the CRS to detect in the dashboard, and know the [one-minute way out](#one-minute-way-out). Commands, flags, config defaults and the dashboard may still change; the contracts in [`../contracts`](../contracts/) change only with a new version. Report vulnerabilities as described in [SECURITY.md](../SECURITY.md), never in a public issue.
 
 Two setups:
 
@@ -44,14 +44,14 @@ The lines in the Caddyfile: once the snippet `(schild) { schild }` (on three lin
 **Docker** (official `caddy` image; the container name `caddy` and the volume `caddy_data` for its `/data` are examples, `docker ps` and `docker volume ls` show yours). `$PWD/Caddyfile` is your Caddyfile, `schild.Caddyfile` the one with the settings of schild, which imports it:
 
 ```sh
-curl -fsSLo schild.Caddyfile https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.17/gateway/deploy/quickstart/caddy/Caddyfile
+curl -fsSLo schild.Caddyfile https://raw.githubusercontent.com/deutschland-schild/schild/v0.1.0-alpha.18/gateway/deploy/quickstart/caddy/Caddyfile
 docker run --rm -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate --adapt-only    # lists the lines to add
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.18 ingress validate --adapt-only    # lists the lines to add
 docker run --rm -v caddy_data:/from:ro -v schild-data:/to caddy:2 sh -c \
   'mkdir -p /to/caddy && cp -a /from/caddy/. /to/caddy/ && chmod 700 /to/caddy && chown -R 65532:65532 /to'
 docker run --rm --read-only --cap-drop ALL -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.17 ingress validate                # full check in the container schild will run in
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.18 ingress validate                # full check in the container schild will run in
 docker stop caddy
 docker run -d --name schild --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges:true \
@@ -60,7 +60,7 @@ docker run -d --name schild --restart unless-stopped \
   -e SCHILD_DASHBOARD_ANY_INTERFACE=1 \
   -v "$PWD/schild.Caddyfile:/etc/schild/Caddyfile:ro" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
   -v schild-data:/var/lib/schild \
-  ghcr.io/deutschland-schild/schild:0.1.0-alpha.17
+  ghcr.io/deutschland-schild/schild:0.1.0-alpha.18
 docker exec schild schild dashboard setup-code
 ```
 
@@ -84,7 +84,7 @@ schild listens on port 8080 and passes requests on to your application. Nothing 
 **Docker.** Copy [deploy/quickstart/compose.yaml](deploy/quickstart/compose.yaml) and [deploy/quickstart/Caddyfile](deploy/quickstart/Caddyfile) into one folder, set the address of your application at `reverse_proxy` in the `Caddyfile`, then:
 
 ```sh
-docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.17
+docker compose up -d                                   # image ghcr.io/deutschland-schild/schild:0.1.0-alpha.18
 docker compose exec schild schild dashboard setup-code # one-time code for the first login
 ```
 
@@ -409,7 +409,7 @@ Read only except the five write scopes, each with `--label`: `rules:write` sets 
 
 ## Rule repositories (ADR-0004)
 
-Three repositories, each with one mode: `off` (not built, nothing fetched), `detect` (matches logged, never a block) or `block`, set in the Caddyfile (block `waf`, needs a restart), on the Regeln page or through the agent API. A value in the Caddyfile is fixed; without one, what is set on the page or by an agent acts at once and holds until `reset_mode`. No password. `off` against the others rebuilds the WAF, `detect` against `block` changes only the decision.
+Three repositories, each with one mode: `off` (not built, nothing fetched), `detect` (matches logged, never a block) or `block`, set in the Caddyfile (block `waf`; `detect` ↔ `block` reloads live, switching across `off` or changing other `waf` settings needs a restart), on the Regeln page or through the agent API. A value in the Caddyfile is fixed; without one, what is set on the page or by an agent acts at once and holds until `reset_mode`. No password. `off` against the others rebuilds the WAF, `detect` against `block` changes only the decision.
 
 ```caddyfile
 waf {

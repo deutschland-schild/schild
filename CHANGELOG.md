@@ -4,7 +4,7 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
-## Unreleased
+## 0.1.0-alpha.18
 
 The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing translates it. The `schild` binary moves to Caddy's own command line (RFC-0153), and the old forms of `schild run` are refused. Read "Upgrade" before you update.
 
@@ -249,12 +249,13 @@ behaviour {
 
 ### Breaking: Caddy plugin (`gateway/caddyplugin`)
 
-- **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard`. The old path without `/standard` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
+- **Breaking:** build it with `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/standard` (all modules) or `xcaddy build --with github.com/deutschland-schild/schild/gateway/caddyplugin/waf` (minimal WAF profile: `schild.limits`, `schild.storage`, `schild.waf`, combinable with individual `feature/<name>/caddymodule` modules). The old path without `/standard` or `/waf` is the core alone, without the parts that are modules now: the rules (WAF), behaviour rules with rate limits and blocks, access lock and maintenance mode, allowlist, crawler control, bot catalogue, browser check, geo, export, server check, websites added while the gateway runs, traffic and server monitoring with the request list, the integration API, the agent API, the dashboard and the group of gateways (cluster).
 - **Breaking:** a build without a module does not have what the module does, and schild does not check for it. Only `schild.limits`, the way of a request, and `schild.storage`, which keeps `schild.db`, are required: without them schild does not start and names what is missing. Without `schild.waf` nothing inspects the requests, and without `schild.accesslock` a stored lock is not enforced. The build with `/standard` has all modules, and they all run. Settings for a module that is not in the build are refused, and the module is named.
 - **Breaking:** the settings stand in the global option `schild` of the Caddyfile. The option `config` of the directive is gone.
 - **Breaking:** behind a proxy, `servers` needs `trusted_proxies_strict` next to `trusted_proxies`. Without it schild counts the proxy as the client. The connections of a proxy count against the limits of one client too: raise `limits.connections` when that is too low.
 - **Breaking:** the plugin logs through the `log` options of the Caddyfile. `SCHILD_LOG_LEVEL` and `SCHILD_LOG_FORMAT` have no effect there.
-- **Breaking:** `caddy reload` takes changed settings over into the running instance. Before, it started a new one. A change of a setting that only a start reads is refused and named: restart Caddy to apply it.
+- **Breaking:** `caddy reload` takes changed settings over into the running instance. Before, it started a new one. A change of a setting that only a start reads — or a config that tries to change the active module set in place — is refused and named: restart Caddy to apply it.
+- Per-site `waf` overrides (`schild { waf { crs detect } }`) now work in own Caddyfiles without `--adapter schild` too; conflicting `waf` blocks for the same website and enabling a globally `off` repository are refused.
 - **Breaking:** `caddy reload` is refused while an access lock or the maintenance mode is on. The plugin cannot tell whether the new Caddyfile still serves the website with it. End the lock first, then reload.
 - The host commands of schild reach the plugin through Caddy's admin API on a unix socket (`admin unix//path/admin.sock|0600`). On a network port, Caddy's default, they are refused.
 - A Caddy with a module has the commands of that module too, for example `caddy lock` or `caddy allow`: `allow`, `token`, `portal`, `lock`, `rules`, `dashboard`, `firewall`, `cluster`, `check` and `geo-fixture`. A build without the module does not have them. The binary `schild` has all of them, as before.
@@ -272,7 +273,9 @@ behaviour {
 - The refusal of `acme_server` and the check of the DNS token lie in the new module `schild.certificates`. It is in every released binary and image and in `caddyplugin/standard`. A build of your own without it does neither.
 - `schild ingress validate` no longer prints a logrotate rule for a log with `roll_disabled`. It still warns, and `schild check` proposes the rule (`logs.logrotate_config`).
 - `schild reload` takes changes of the Caddyfile over without a restart. Counters, database and dashboard keep running. A reload that fails changes nothing. With the shipped systemd unit `systemctl reload schild` does the same.
-- A reload takes over the websites, the trusted proxies and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health`, the modules `cluster`, `monitoring` and `waf`, the limits of `limits`, `audit_log.output`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
+- A reload takes over the websites, the trusted proxies, live WAF repository `mode` transitions between `detect` and `block` (`waf.<repo>.mode`), and the settings of most modules. These need a restart and are refused by name: `node_name`, `data_dir`, `profile`, `health`, the modules `cluster` and `monitoring`, other `waf` settings (paranoia level, threshold, or switching a repository across effective `off`), the limits of `limits`, `audit_log.output`, and `keep_raw_ips` and `keep_events` of `storage.retention`. Which modules run is fixed too.
+- `schild preflight` warns when the unix admin socket path (`<data_dir>/caddy-admin.sock`) exceeds the OS socket path limit.
+- `schild allow --help` prints the full command usage syntax.
 - Live streams of the dashboard and the agent API end with a reload, and their clients connect again.
 - `schild reload` refuses a Caddyfile that takes a website with an access lock or the maintenance mode away. A listen address in the Caddyfile may change with it, without a restart.
 - An open WebSocket stays open for 5 minutes after a reload. Before, every reload ended it, also one that a website set over `/api/v0/routes` caused. A `stream_close_delay` of your own in a `reverse_proxy` wins. `/metrics` counts open WebSockets by website: `schild_streams_open`, `schild_streams_on_replaced_config` and `schild_streams_ended_by_reload_total`.
@@ -287,6 +290,9 @@ behaviour {
 
 ### Fixed
 
+- WAF: the CRS rule list, counts and `rules_per_level` now omit response-phase rules (`950000+`), which never run because Schild inspects requests only (`162`/`246`/`280`/`289` rules at paranoia levels 1–4). Existing `disabled_rules` entries for response rules remain valid.
+- Behaviour: known scanner paths (`.env`, `.git/`, `wp-config.php.bak`, `phpmyadmin`, `/vendor/phpunit`, …) stopped by the WAF now still count toward `path_probing`.
+- Cluster: kept the agent API listener open while its `enabled` switch arrives from another node (#171), and bounded block-decode preallocation in cluster replication (`encodeBlock`).
 - A reload that a module refuses at the last moment keeps the Caddyfile that runs. Before, the gateway took over the websites of the refused one.
 - The agent API names a block a person set in the dashboard `dashboard`. It named it `behaviour:dashboard`, and `?source=dashboard` found nothing.
 - The dry run of a rate limit in the dashboard refuses a period such as `90s`, as the config and the API contract do.

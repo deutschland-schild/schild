@@ -414,7 +414,7 @@ Stellst du `shutdown_delay` oder `grace_period` höher, gib systemd und Docker e
 
 ## Von 0.1.0-alpha.17 oder älter aktualisieren
 
-Die Version nach 0.1.0-alpha.17 benennt viele Einstellungen um. Ein Server mit der alten und einer mit der neuen Version lehnen Einstellungen voneinander ab, in denen sich die Wörter unterscheiden.
+Version 0.1.0-alpha.18 benennt viele Einstellungen um. Ein Server mit der alten und einer mit der neuen Version lehnen Einstellungen voneinander ab, in denen sich die Wörter unterscheiden.
 
 1. Aktualisiere alle Server direkt nacheinander, jeden wie unter [Einen Server geplant anhalten](#einen-server-geplant-anhalten).
 2. Ändere in dieser Zeit nichts im Dashboard.

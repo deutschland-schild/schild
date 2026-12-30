@@ -457,7 +457,7 @@ Die Zugriffsliste und die Zahlen für die Diagramme (`metrics.db`) liegen in eig
 
 ### Von 0.1.0-alpha.17 oder älter aktualisieren
 
-Die Version nach 0.1.0-alpha.17 ändert zwei Dinge, die du vor dem Neustart erledigst: Die Konfiguration steht in einem Caddyfile, `schild.yaml` gibt es nicht mehr. Und Schild startet mit der Befehlszeile von Caddy. Schild übersetzt weder die alte Datei noch die alten Aufrufe. Wie du die Datei umstellst, steht unter [Einstellungen aus schild.yaml umziehen](#einstellungen-aus-schildyaml-umziehen).
+Version 0.1.0-alpha.18 ändert zwei Dinge, die du vor dem Neustart erledigst: Die Konfiguration steht in einem Caddyfile, `schild.yaml` gibt es nicht mehr. Und Schild startet mit der Befehlszeile von Caddy. Schild übersetzt weder die alte Datei noch die alten Aufrufe. Wie du die Datei umstellst, steht unter [Einstellungen aus schild.yaml umziehen](#einstellungen-aus-schildyaml-umziehen).
 
 Sieh auch nach, wie Schild bei dir startet:
 

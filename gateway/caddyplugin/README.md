@@ -41,10 +41,6 @@ xcaddy build \
   --with $schild/feature/waf/caddymodule
 ```
 
-For now this needs a checkout: `gateway/go.mod` names a version of `contract` that is too old for
-the gateway. Add `--replace` for `gateway` and `contract` as in
-[examples/slow_requests](../examples/slow_requests/README.md).
-
 Every module builds and starts without the others
 ([from_outside](from_outside/single_modules_test.go) tests each one). It then does without what the
 others know. `caddy list-modules` shows what a binary has.
