@@ -175,6 +175,9 @@ func (s *AllowlistService) NewEntry(ip netip.Addr, label string, ttl allow.TTL, 
 // errEntryOfConfig: the entry stands in the config, and only a change there removes it.
 var errEntryOfConfig = errors.New("the entry stands in the config")
 
+// errInvalidAllowlistEntry rolls back an UpdateEntry transaction when prepare reports field errors.
+var errInvalidAllowlistEntry = errors.New("invalid allowlist entry")
+
 // AddEntry stores an entry that RequestedAllowlistEntry.Validate returned, gives it its id and puts
 // it in force. The entry and its audit entry are one transaction.
 func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) error {
@@ -194,6 +197,55 @@ func (s *AllowlistService) AddEntry(ctx context.Context, e *store.AllowEntry) er
 	}
 	s.reloadAfterChange(ctx)
 	return nil
+}
+
+// UpdateEntry updates a stored entry in place, preserving its id, created_at and source, and puts
+// the updated list in force. The change and its audit entry are one transaction. Returns
+// errEntryOfConfig for an entry of the config and store.ErrNotFound when no entry has this id.
+func (s *AllowlistService) UpdateEntry(ctx context.Context, id string, prepare func(existing store.AllowEntry, now time.Time) (*store.AllowEntry, map[string]string)) (*store.AllowEntry, map[string]string, error) {
+	if strings.HasPrefix(id, configEntryPrefix) {
+		return nil, nil, errEntryOfConfig
+	}
+	var (
+		updated   *store.AllowEntry
+		fieldErrs map[string]string
+	)
+	err := s.audit.Tx(ctx, func(ctx context.Context, rec *audit_log.Rec) error {
+		old, err := s.store.GetAllow(ctx, id)
+		if err != nil {
+			return err
+		}
+		if old.Source == author.Config {
+			return errEntryOfConfig
+		}
+		next, errs := prepare(*old, time.Now().UTC())
+		if len(errs) > 0 {
+			fieldErrs = errs
+			return errInvalidAllowlistEntry
+		}
+		next.ID = old.ID
+		next.CreatedAt = old.CreatedAt
+		next.Source = old.Source
+		if err := s.store.UpdateAllow(ctx, next); err != nil {
+			return err
+		}
+		if origin, ok := audit_log.OriginOf(ctx); ok {
+			entry := origin.Entry("allowlist.update")
+			entry.Subject, entry.Before, entry.After = next.ID, old.AuditState(), next.AuditState()
+			entry.IfChanged = true
+			rec.Add(entry)
+		}
+		updated = next
+		return nil
+	})
+	if errors.Is(err, errInvalidAllowlistEntry) {
+		return nil, fieldErrs, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	s.reloadAfterChange(ctx)
+	return updated, nil, nil
 }
 
 // RemoveEntry returns errEntryOfConfig for an entry of the config, and store.ErrNotFound when

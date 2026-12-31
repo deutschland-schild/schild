@@ -52,6 +52,7 @@ export const ACTIONS: Record<string, string> = {
   'client.release': 'Adresse wieder durchgelassen',
   'wave.end': 'Welle beendet',
   'allowlist.add': 'Eigene IP eingetragen',
+  'allowlist.update': 'Eigene IP geändert',
   'allowlist.remove': 'Eigene IP entfernt',
   'rule_exception.set': 'Ausnahme für Regeln gesetzt',
   'rule_exception.remove': 'Ausnahme für Regeln entfernt',

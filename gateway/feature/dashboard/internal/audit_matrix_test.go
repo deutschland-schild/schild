@@ -453,6 +453,38 @@ func TestAuditMatrixDashboard(t *testing.T) {
 		}})
 	})
 
+	t.Run("updateAllowlistEntry", func(t *testing.T) {
+		if allowID == "" {
+			t.Skip("no own IP to update")
+		}
+		updatedLabel := m.marks.Listed("allowlist.updated_label")
+		m.call(t, "PATCH", "/allowlist/"+allowID, map[string]any{
+			"ip": "203.0.113.53", "label": updatedLabel, "level": "bypass_waf", "confirm_bypass": true, "quiet": true,
+		}, 200)
+		m.entries(t, "updateAllowlistEntry", want{Action: "allowlist.update", Subject: allowID, Fields: map[string]field{
+			"/ip":    {Change: "changed", Before: "203.0.113.52", After: "203.0.113.53"},
+			"/label": {Change: "changed", Before: m.marks.Listed("allowlist.label"), After: updatedLabel},
+			"/level": {Change: "changed", Before: "no_block", After: "bypass_waf"},
+			"/quiet": {Change: "added", After: true},
+		}, Absent: []string{"/expires"}})
+		// Patching with the same values writes no audit entry.
+		m.call(t, "PATCH", "/allowlist/"+allowID, map[string]any{"label": updatedLabel, "quiet": true}, 200)
+		m.log.None(t, "updateAllowlistEntry with the entry as it is")
+		// Missing entry writes no audit entry.
+		m.call(t, "PATCH", "/allowlist/al_missing", map[string]any{"label": "x"}, 404)
+		m.log.None(t, "updateAllowlistEntry of an own IP that is gone")
+		// Restore original fields so deleteAllowlistEntry checks the expected state.
+		m.call(t, "PATCH", "/allowlist/"+allowID, map[string]any{
+			"ip": "203.0.113.52", "label": m.marks.Listed("allowlist.label"), "level": "no_block",
+		}, 200)
+		m.entries(t, "updateAllowlistEntry", want{Action: "allowlist.update", Subject: allowID, Fields: map[string]field{
+			"/ip":    {Change: "changed", Before: "203.0.113.53", After: "203.0.113.52"},
+			"/label": {Change: "changed", Before: updatedLabel, After: m.marks.Listed("allowlist.label")},
+			"/level": {Change: "changed", Before: "bypass_waf", After: "no_block"},
+			"/quiet": {Change: "removed", Before: true},
+		}})
+	})
+
 	t.Run("deleteAllowlistEntry", func(t *testing.T) {
 		if allowID == "" {
 			t.Skip("no own IP to delete")

@@ -69,7 +69,7 @@ type AllowEntry struct {
 }
 
 // AuditState is an own IP as the audit log records it (allowlist.add,
-// allowlist.remove).
+// allowlist.update, allowlist.remove).
 func (e *AllowEntry) AuditState() map[string]any {
 	m := map[string]any{"label": e.Label, "level": e.Level, "expires": e.Expires}
 	if e.Quiet {
@@ -161,6 +161,34 @@ func (s *Store) AddAllow(ctx context.Context, e *AllowEntry) error {
 	if _, err := tx.ExecContext(ctx, "INSERT INTO allowlist(id, ip, cidr, host, label, level, expires, created_ms, source, quiet) VALUES(?,?,?,?,?,?,?,?,?,?)",
 		e.ID, e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, Millis(e.CreatedAt), e.Source, quiet); err != nil {
 		return err
+	}
+	if err := bumpAllowVersion(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UpdateAllow updates an existing stored allowlist entry (not config entries),
+// preserving its id, created_at and source. Returns ErrNotFound when no
+// non-config entry has e.ID.
+func (s *Store) UpdateAllow(ctx context.Context, e *AllowEntry) error {
+	tx, err := s.begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	quiet := 0
+	if e.Quiet {
+		quiet = 1
+	}
+	r, err := tx.ExecContext(ctx,
+		"UPDATE allowlist SET ip = ?, cidr = ?, host = ?, label = ?, level = ?, expires = ?, quiet = ? WHERE id = ? AND source != 'config'",
+		e.IP, e.CIDR, e.Host, e.Label, e.Level, e.Expires, quiet, e.ID)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
 	if err := bumpAllowVersion(ctx, tx); err != nil {
 		return err

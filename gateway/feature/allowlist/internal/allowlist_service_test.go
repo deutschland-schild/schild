@@ -266,3 +266,66 @@ func TestLookupDoesNotAllocate(t *testing.T) {
 		t.Fatalf("%+v", own)
 	}
 }
+
+func TestUpdateEntryReloadsMatcherAndEndsBlocks(t *testing.T) {
+	core := newCore(t)
+	newIP := netip.MustParseAddr("198.51.100.42")
+	b := &blocks{running: map[netip.Addr]bool{newIP: true}}
+	s := newService(t, config.AllowlistConfig{
+		Entries: []config.EntryConfig{{Address: "192.0.2.10", Label: "cfg", Level: allow.NoBlock}},
+	}, core, NewAllowlistState(), b)
+	ctx := t.Context()
+
+	orig := &store.AllowEntry{
+		IP: "203.0.113.10", Label: "Office", Level: allow.NoBlock,
+		Expires: allow.Never, CreatedAt: time.Now().UTC().Truncate(time.Millisecond), Source: author.CLI,
+	}
+	if err := s.AddEntry(ctx, orig); err != nil {
+		t.Fatal(err)
+	}
+
+	// Config entry and missing entry are refused.
+	if _, _, err := s.UpdateEntry(ctx, "cfg-1", func(e store.AllowEntry, _ time.Time) (*store.AllowEntry, map[string]string) {
+		return &e, nil
+	}); !errors.Is(err, errEntryOfConfig) {
+		t.Fatalf("config entry update: got %v, want errEntryOfConfig", err)
+	}
+	if _, _, err := s.UpdateEntry(ctx, "al_doesnotexist", func(e store.AllowEntry, _ time.Time) (*store.AllowEntry, map[string]string) {
+		return &e, nil
+	}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing entry update: got %v, want ErrNotFound", err)
+	}
+
+	// Validation error rolls back and leaves the entry untouched.
+	if _, errs, err := s.UpdateEntry(ctx, orig.ID, func(_ store.AllowEntry, _ time.Time) (*store.AllowEntry, map[string]string) {
+		return nil, map[string]string{"cidr": "too broad"}
+	}); err != nil || errs["cidr"] == "" {
+		t.Fatalf("validation error: errs=%v err=%v", errs, err)
+	}
+	if !listed(s, "203.0.113.10", "") {
+		t.Fatal("original IP disappeared after refused update")
+	}
+
+	// Valid update switches IP -> CIDR, upgrades level + quiet, reloads matcher, ends block on newIP.
+	updated, errs, err := s.UpdateEntry(ctx, orig.ID, func(_ store.AllowEntry, now time.Time) (*store.AllowEntry, map[string]string) {
+		return RequestedAllowlistEntry{
+			CIDR: "198.51.100.0/24", Label: "Monitoring", Level: allow.BypassWAF, Quiet: true, TTL: allow.SevenDays,
+		}.Validate(now)
+	})
+	if err != nil || len(errs) > 0 {
+		t.Fatalf("UpdateEntry failed: errs=%v err=%v", errs, err)
+	}
+	if updated.ID != orig.ID || !updated.CreatedAt.Equal(orig.CreatedAt) || updated.Source != author.CLI {
+		t.Fatalf("immutable metadata changed: %+v vs %+v", updated, orig)
+	}
+	if listed(s, "203.0.113.10", "") {
+		t.Fatal("old IP still matches after update")
+	}
+	own := s.Lookup(newIP, "", time.Now())
+	if own.Level != allow.BypassWAF || !own.Quiet {
+		t.Fatalf("new CIDR lookup = %+v, want bypass_waf + quiet", own)
+	}
+	if b.running[newIP] {
+		t.Fatal("running block for updated CIDR was not ended on reload")
+	}
+}

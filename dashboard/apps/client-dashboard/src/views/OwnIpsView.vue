@@ -20,7 +20,7 @@ import {
   StatusPill,
   toast,
 } from '@schild/ui'
-import { Plus, Trash2, UserCheck } from '@lucide/vue'
+import { Pencil, Plus, Trash2, UserCheck } from '@lucide/vue'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, h, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -68,18 +68,27 @@ async function allowMe() {
   }
 }
 
-// Add dialog, also via ?new=1 (command palette)
-const addOpen = ref(false)
+// Add/edit dialog, also via ?new=1 (command palette)
+const dialogOpen = ref(false)
+const editingEntry = ref<AllowlistEntry | null>(null)
+function openAdd() {
+  editingEntry.value = null
+  dialogOpen.value = true
+}
+function openEdit(entry: AllowlistEntry) {
+  editingEntry.value = entry
+  dialogOpen.value = true
+}
 watch(() => route.query.new, (v) => {
   if (v === '1') {
-    addOpen.value = true
+    openAdd()
     const query = { ...route.query }
     delete query.new
     void router.replace({ query })
   }
 }, { immediate: true })
 useShortcuts([
-  { keys: 'n', label: 'Neuen Eintrag anlegen', group: 'Eigene IPs', run: () => (addOpen.value = true) },
+  { keys: 'n', label: 'Neuen Eintrag anlegen', group: 'Eigene IPs', run: openAdd },
 ])
 
 /**
@@ -184,10 +193,13 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
     header: () => h('span', { class: 'sr-only' }, 'Aktionen'),
     enableSorting: false,
     enableHiding: false,
-    meta: { class: 'w-12 text-right' },
+    meta: { class: 'w-20 text-right' },
     cell: ({ row }) => row.original.source === 'config'
       ? h('span', { class: 'text-xs text-muted-foreground', title: 'Steht im Caddyfile (entry unter schild, allowlist). Dort ändern.' }, 'Caddyfile')
-      : h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${target(row.original)} entfernen`, 'data-testid': 'allow-delete', 'onClick': () => remove(row.original) }, () => h(Trash2, { 'aria-hidden': 'true' })),
+      : h('div', { class: 'flex items-center justify-end gap-1' }, [
+          h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${target(row.original)} bearbeiten`, 'title': 'Bearbeiten', 'data-testid': 'allow-edit', 'onClick': () => openEdit(row.original) }, () => h(Pencil, { 'aria-hidden': 'true' })),
+          h(Button, { 'variant': 'ghost', 'size': 'icon-sm', 'aria-label': `${target(row.original)} entfernen`, 'title': 'Entfernen', 'data-testid': 'allow-delete', 'onClick': () => remove(row.original) }, () => h(Trash2, { 'aria-hidden': 'true' })),
+        ]),
   },
 ]
 </script>
@@ -196,7 +208,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
   <div>
     <PageHeader title="Eigene IPs" description="Absender, die Schild nie sperrt: du selbst, dein Büro, deine Agentur. Die Liste bleibt auf deinem Server.">
       <template #actions>
-        <Button data-testid="allow-add" @click="addOpen = true">
+        <Button data-testid="allow-add" @click="openAdd">
           <Plus aria-hidden="true" />
           Hinzufügen
         </Button>
@@ -278,6 +290,6 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
       </div>
     </div>
 
-    <AllowIpDialog v-model:open="addOpen" />
+    <AllowIpDialog v-model:open="dialogOpen" :entry="editingEntry" />
   </div>
 </template>
