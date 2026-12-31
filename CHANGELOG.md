@@ -4,6 +4,30 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## 0.1.0-alpha.19
+
+Allowlist improvements for monitoring and daily operations, the `fleet:blocks` Agent API scope and internal Lab & Fleet Server v1 (`RFC-0146` / `ADR-0013`), plus dependency security fixes and automated OSV scanning.
+
+### Allowlist: quiet bypass & in-place editing
+
+- **Quiet `bypass_waf` entries (`RFC-0187`, `#188`):** Optional boolean `quiet` flag (default `false`) on operator `bypass_waf` allowlist entries (`quiet on` in the Caddyfile, `--quiet` on `schild allow`, `quiet: true` in the Dashboard API and UI checkbox „Nicht in Anfragen & Traffic erfassen“). Matching requests skip `Monitor.Finished` completely so recurring uptime and health-check pings no longer appear in Dashboard „Anfragen“, Integration API `/integration/v0/requests`, request exports, or traffic summaries/charts. Replicated across clusters via `SharedTable("allowlist")` (SQLite migration v7 `allowlist_quiet`).
+- **Edit stored allowlist entries in place (`#193`):** New `PATCH /api/v0/allowlist/{id}` endpoint and „Bearbeiten“ button in the Dashboard („Eigene IPs“) to change an existing stored entry's IP/CIDR/host, label, level (`no_block`/`bypass_waf`), `quiet` flag, or TTL without deleting and re-creating it. Config entries from the Caddyfile stay read-only (`409 Conflict`). Writes transactional `Before`/`After` diffs (`allowlist.update`) to the audit log and replicates across clusters.
+
+### Lab & Fleet Server v1 (`RFC-0146`, `ADR-0013`)
+
+- **Gateway Agent API `fleet:blocks` scope (`#146`):** Added the `fleet:blocks` token scope (`author.Fleet`) on `gateway/feature/agent_api`, enabling fleet-wide direct-IP block propagation across independently hosted gateways.
+- **Internal Lab & Fleet Server v1 (`#146`):** Added the two-zone Fleet server (`fleet.db` isolated from IP-free `store.db`), gateway groups, auto/suggest block propagation with guardrails, live SSE event ring, Lab Dashboard Fleet UI („Eigene Gateways“), and the local 1-lab + 2-gateway Caddyfile sandbox (`mise run //lab:fleet:local`). Note: `schild-lab` remains in development and is not yet shipped as a release binary/image.
+
+### Security, dependencies & docs
+
+- **OSV / Scorecard fixes & CI workflow (`#190`, `#192`):** Resolved all 64 open OSV / OpenSSF Scorecard advisories plus newly published `glob` and `js-yaml` advisories (including upgrading OpenTelemetry OTLP exporters in `gateway/` to `v1.48.0` / `otlplog v0.24.0`), added `.github/workflows/osv.yml` (pinned SHA-256-verified `osv-scanner v2.8.1`), and enforced a 3-day release cooldown for manual `npm`/`pnpm` updates (`site/.npmrc`, `dashboard/pnpm-workspace.yaml`).
+- **Documentation (`#186`, `#189`):** Documented `xcaddy` builds and `caddyplugin/standard` / `caddyplugin/waf` profiles in `docs/gateway/00-installieren.md` and `/developers`, and updated stale source links on `/developers`.
+
+### Upgrade
+
+- **From `0.1.0-alpha.18`:** Replace the image tag or binary and restart. `schild run` automatically applies SQLite schema migration v7 (`allowlist_quiet`, adding `quiet INTEGER NOT NULL DEFAULT 0` to `allowlist`) after writing `schild.db.backup-v6` next to `schild.db`. In a cluster, upgrade all nodes promptly so `SharedTable("allowlist")` resumes syncing the updated schema cleanly.
+- **From `0.1.0-alpha.17` or older:** Read the `0.1.0-alpha.18` upgrade section below (`schild.yaml` was replaced by a single Caddyfile).
+
 ## 0.1.0-alpha.18
 
 The Caddyfile is the only configuration: `schild.yaml` is gone, and nothing translates it. The `schild` binary moves to Caddy's own command line (RFC-0153), and the old forms of `schild run` are refused. Read "Upgrade" before you update.
