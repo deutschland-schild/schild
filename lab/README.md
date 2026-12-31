@@ -1,6 +1,6 @@
 # schild-lab (MVP-03 lab core, MVP-10 server side)
 
-> **Status: prototype, test lab only.** Built and measured in the test lab (stage 2), not released and not run in production. Per [ADR-0004](../specs/adr/0004-unified-rule-repositories.md), the standalone Schild Gateway sends no signals and takes no rule bundles, so nothing in the released product talks to a lab; "client" below means the TEST ONLY clients of the test lab. See [FEAT-17](../specs/features/federated-network-prototype.md) for the prototype scope and future rule-repository direction.
+> **Status: standalone Alpha (internal Fleet Server v1); external federation remains test lab only.** `schild-lab` can be packaged and run standalone as a private internal Fleet Server v1 ([RFC-0146](../specs/rfcs/0146-internal-lab-fleet-server.md), [ADR-0013](../specs/adr/0013-two-zone-lab-and-fleet-server.md)) via `lab/deploy/quickstart/` and `lab-v*` releases. Per [ADR-0004](../specs/adr/0004-unified-rule-repositories.md), the standalone Schild Gateway sends no signals and takes no external rule bundles, so "client" in the ingest sections below means the TEST ONLY clients of the test lab. See [FEAT-17](../specs/features/federated-network-prototype.md) for the prototype scope and future rule-repository direction.
 >
 > The module builds inside the repository's Go workspace (`go.work`) only: it imports `contract` and `relay` without `require` or `replace` lines ([contracts/conventions.md](../contracts/conventions.md)), so `go install` from outside the repository does not work. Build with `make` or `lab/Dockerfile`.
 
@@ -20,6 +20,32 @@ client ──POST /v0/submit──► ingest ──group commit──► queue (
                          feed :7444  /v0/stream (SSE) ─► relays ─► clients verify everything
                                      public log (hash chain) + checkpoint {bundle, withdrawal_seq, log root}
 ```
+
+## Internal Fleet Server v1 quickstart
+
+To manage your own headless Schild Gateways privately (`fleet.db` isolated from IP-free `store.db`, no peer labs or relays required on day 1), use the hardened starter templates under [`lab/deploy/quickstart/`](deploy/quickstart/) (Docker Compose) or the release tarball with [`docs/ops/systemd/schild-lab.service`](../docs/ops/systemd/schild-lab.service). German operator guide: [docs/lab/00-quickstart.md](../docs/lab/00-quickstart.md).
+
+Standalone `schild-lab` releases follow their own `lab-v*` tag track ([`.github/workflows/release-lab.yml`](../.github/workflows/release-lab.yml), image `ghcr.io/deutschland-schild/schild-lab:<version>`, tarballs `schild-lab_<version>_linux_{amd64,arm64}.tar.gz`).
+
+```sh
+# 1. Copy lab/deploy/quickstart/{compose.yaml,lab.yaml} into a folder outside the repo.
+# 2. Generate a real Ed25519 signing key (release builds refuse test keys and "test*" keyids):
+mkdir -p keys
+docker run --rm --user 0 -v "$PWD/keys:/out" \
+  ghcr.io/deutschland-schild/schild-lab:0.1.0-alpha.1 \
+  keygen -out /out/lab.key -lab lab-internal -operator op-internal \
+  -keyid lab-internal/main -config-path /etc/schild-lab/keys/lab.key
+sudo chown 65532:65532 keys/lab.key && chmod 0600 keys/lab.key
+
+# 3. Start locked down (read-only rootfs, cap_drop ALL, loopback dashboard 127.0.0.1:8789):
+docker compose up -d
+docker compose logs schild-lab | grep setup_code
+
+# 4. Reach the dashboard via SSH tunnel and connect gateways under Flotte -> Gateways:
+ssh -N -L 8789:127.0.0.1:8789 you@lab.example.org
+```
+
+On each Schild Gateway you want to manage, issue a scoped `fleet:blocks` Agent API token (`schild token add --scope fleet:blocks --expires 30d --label lab`) and register the gateway over your private network or SSH tunnel.
 
 ## Ports and endpoints
 

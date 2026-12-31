@@ -18,7 +18,7 @@ export function useHub() {
   const { data } = useAsyncData('hub-chapters', async () => {
     const fields = ['path', 'title', 'short', 'description', 'meta'] as const
     const load = (c: DocCollection) => queryCollection(c).select(...fields).order('stem', 'ASC').all()
-    const [gateway, concept, brand, stories] = await Promise.all([load('gateway'), load('concept'), load('brand'), load('stories')])
+    const [gateway, lab, concept, brand, stories] = await Promise.all([load('gateway'), load('lab'), load('concept'), load('brand'), load('stories')])
     const map = (d: any): Omit<HubChapter, 'section'> => {
       const slug = slugOf(d.path)
       const brandMeta = BRAND_META[slug]
@@ -30,7 +30,7 @@ export function useHub() {
         description: brandMeta?.description ?? d.description,
       }
     }
-    return { gateway: gateway.map(map), concept: concept.map(map), brand: brand.map(map), stories: stories.map(map) } as Record<DocCollection, Omit<HubChapter, 'section'>[]>
+    return { gateway: gateway.map(map), lab: lab.map(map), concept: concept.map(map), brand: brand.map(map), stories: stories.map(map) } as Record<DocCollection, Omit<HubChapter, 'section'>[]>
   })
 
   const sections = computed<HubSection[]>(() => {

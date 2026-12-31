@@ -5,6 +5,7 @@ Diese Datei gilt für alle Dateien in `docs/`:
 | Ordner | Inhalt | Öffentlich |
 | --- | --- | --- |
 | `gateway/` | Doku zum Schild Gateway: alle Funktionen und Betrieb, nur Gebautes | ja, gerendert unter `/doku/gateway/<datei>`, erster Abschnitt der Doku |
+| `lab/` | Betreiber-Quickstart zum Schild Lab (interner Fleet Server v1) | ja, gerendert unter `/doku/lab/<datei>`, im Abschnitt „Lab-Server“ |
 | `concept/` | Konzept (Grundsätze, Strategie, Governance, Architektur, Tests, Risiken) | ja, gerendert unter `/doku/konzept/<datei>`; `UNPUBLISHED_CONCEPT` in `site/app/utils/hub.ts` bleibt als Schutz für nicht zu rendernde Dateien |
 | `brand/` | Marke, Sprache und Gestaltung (ein Dokument), Design Tokens | ja, `01-marke` gerendert unter `/doku/marke/01-marke`, Logos aus `brand/assets/` |
 | `stories/` | Personas und User Stories mit Akzeptanzkriterien | ja, gerendert unter `/doku/personas/<datei>` |

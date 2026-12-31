@@ -4,7 +4,7 @@
 const MERMAID = /\b(?:flowchart|graph|sequenceDiagram)\b[\s\S]*$/
 
 export default defineEventHandler(async (event) => {
-  const cols = ['gateway', 'concept', 'brand', 'stories'] as const
+  const cols = ['gateway', 'lab', 'concept', 'brand', 'stories'] as const
   const all = await Promise.all(cols.map(c => queryCollectionSearchSections(event, c)))
   return all.flat().map(s => ({ id: s.id, title: s.title, titles: s.titles, content: s.content.replace(MERMAID, '').trim() }))
 })

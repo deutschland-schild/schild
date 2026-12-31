@@ -1,0 +1,68 @@
+# Schild Lab (internal Fleet Server v1) starter configuration for Docker Compose.
+#
+# Before the first start, generate a real Ed25519 signing key outside this repo
+# (release builds refuse test keys and any keyid starting with "test"):
+#
+#   mkdir -p keys
+#   docker run --rm --user 0 -v "$PWD/keys:/out" \
+#     ghcr.io/deutschland-schild/schild-lab:0.1.0-alpha.1 \
+#     keygen -out /out/lab.key -lab lab-internal -operator op-internal \
+#     -keyid lab-internal/main -config-path /etc/schild-lab/keys/lab.key
+#   sudo chown 65532:65532 keys/lab.key && chmod 0600 keys/lab.key
+#
+# Replace "op-internal" and "lab-internal" with your own lowercase IDs
+# (a-z, 0-9, hyphens). No peer labs or external relays are required for
+# internal Fleet Server v1 mode.
+#
+# Docs: https://deutschland-schild.de/doku/lab/00-quickstart
+
+config_version: 0
+profile: production
+
+identity:
+  operator: op-internal
+  lab: lab-internal
+
+channel: schild-internal
+
+listen:
+  # Internal Fleet Server v1 does not expose external ingest, feed, or metrics.
+  # Keep them bound to loopback inside the container.
+  ingest: "127.0.0.1:7443"
+  feed: "127.0.0.1:7444"
+  # Inside Docker bridge networking, listen on 0.0.0.0:8789 while compose.yaml
+  # publishes 127.0.0.1:8789:8789 on the host loopback only.
+  # On bare-metal Linux (systemd), set this to "127.0.0.1:8789" instead.
+  dashboard: "0.0.0.0:8789"
+  metrics: "127.0.0.1:9102"
+
+# Required signing key (covers ack, rules, and checkpoint).
+# Generated with `schild-lab keygen`; never use test keys.
+keys:
+  - keyid: lab-internal/main
+    private_key_file: /etc/schild-lab/keys/lab.key
+    purposes: [ack, rules, checkpoint]
+
+# No external signal clients or peer labs are needed in internal Fleet v1 mode.
+# At least one issuer entry is required by the contracts v0 config schema.
+issuers:
+  - id: op-internal
+clients: []
+peers: []
+
+# Optional TLS for ingest/feed once you enable external peers or relays (v2):
+# tls:
+#   cert_file: /etc/schild-lab/tls/cert.pem
+#   key_file: /etc/schild-lab/tls/key.pem
+
+publish:
+  bundle_validity_hours: 168
+  checkpoint_interval_s: 60
+  checkpoint_ttl_s: 180
+
+storage:
+  path: /var/lib/schild-lab
+
+dashboard:
+  enabled: true
+  session_ttl_minutes: 480
