@@ -2910,7 +2910,7 @@ def ab_over_budget(b):
 
 def ab_create(v):
     t, b = v["target"], v["budget"]
-    if v["scope"] != "blocks:write":
+    if v["scope"] not in ("blocks:write", "fleet:blocks"):
         return ab_verdict(403, "scope_required")
     if not v["reason"].strip(" \t\r\n") or v["duration_s"] < 60:
         return ab_verdict(400, "invalid")
@@ -2944,7 +2944,7 @@ def ab_create(v):
 
 
 def ab_lift(v):
-    if v["scope"] != "blocks:write":
+    if v["scope"] not in ("blocks:write", "fleet:blocks"):
         return ab_verdict(403, "scope_required")
     if not v["reason"].strip(" \t\r\n"):
         return ab_verdict(400, "invalid")

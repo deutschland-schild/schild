@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/dist-mock/**',
+      '**/dist-prototype/**',
       '**/node_modules/**',
       '**/public-mock/mockServiceWorker.js',
       '**/src/api/generated/**',

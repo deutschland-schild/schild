@@ -536,7 +536,7 @@ func TestAuditAgentView(t *testing.T) {
 	}
 
 	// Who may read: every scope that reads; not the two that do not.
-	for _, scope := range []string{contractapi.ScopeRulesWrite, contractapi.ScopeBlocksWrite, contractapi.ScopeExceptionsWrite, contractapi.ScopeCrawlersWrite} {
+	for _, scope := range []string{contractapi.ScopeRulesWrite, contractapi.ScopeBlocksWrite, contractapi.ScopeFleetBlocks, contractapi.ScopeExceptionsWrite, contractapi.ScopeCrawlersWrite} {
 		if w := a.do("GET", auditPath, a.token(scope, "x"), "", ""); w.Code != 200 {
 			t.Errorf("a token of scope %s reads the log: %d", scope, w.Code)
 		}

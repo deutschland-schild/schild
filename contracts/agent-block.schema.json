@@ -8,7 +8,7 @@
     { "$ref": "#/$defs/lift" }
   ],
   "$defs": {
-    "scope": { "type": "string", "enum": ["agent:read", "export:read", "rules:write", "rules:approve", "blocks:write"] },
+    "scope": { "type": "string", "enum": ["agent:read", "export:read", "rules:write", "rules:approve", "blocks:write", "fleet:blocks"] },
     "budget": {
       "type": "object",
       "additionalProperties": false,

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Netlify "ignore" command (netlify.toml): exit code 0 skips the build, any other code builds.
 #
-# The website is built only when something it is made of changed since the last deployed commit:
-# site/, docs/ (rendered under /doku), the gateway package index, specs, API documents and netlify.toml.
-# Go source changes can add packages or change the import graph in the developer header.
+# Production builds only when the website changed: site/, docs/ (/doku), specs/ (/developers),
+# the gateway package index, contracts/*.md (/developers/contracts), the agent API documents (/api), or netlify.toml.
+# Deploy Previews also build when dashboard/ or contracts/api/ changed so PRs with UX prototypes
+# get live clickable previews at /preview/ and /preview/lab/.
 #
 # When in doubt it builds: no earlier deploy, an unknown commit (shallow clone) or a git error.
 set -u
@@ -14,9 +15,14 @@ if [ -z "$from" ] || [ "$from" = "$to" ] || ! git cat-file -e "$from^{commit}" 2
   echo "netlify-ignore: no earlier deployed commit to compare with, building"
   exit 1
 fi
-if git diff --quiet "$from" "$to" -- site docs specs 'gateway/core/*.go' 'gateway/feature/*.go' 'gateway/internal/*.go' 'contracts/*.md' contract/agentapi/openapi.json contract/integration/openapi.json netlify.toml; then
-  echo "netlify-ignore: nothing of the website changed between $from and $to, skipping the build"
+paths=(site docs specs 'gateway/core/*.go' 'gateway/feature/*.go' 'gateway/internal/*.go' 'contracts/*.md' contract/agentapi/openapi.json contract/integration/openapi.json netlify.toml)
+if [ "${CONTEXT:-}" = "deploy-preview" ] || [ "${CONTEXT:-}" = "branch-deploy" ]; then
+  paths+=(dashboard contracts/api)
+fi
+
+if git diff --quiet "$from" "$to" -- "${paths[@]}"; then
+  echo "netlify-ignore: nothing of the website changed between $from and $to (context=${CONTEXT:-unknown}), skipping the build"
   exit 0
 fi
-echo "netlify-ignore: the website changed, building"
+echo "netlify-ignore: relevant files changed (context=${CONTEXT:-unknown}), building"
 exit 1

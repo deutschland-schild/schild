@@ -30,6 +30,7 @@ import (
 	"github.com/deutschland-schild/schild/lab/internal/d2export"
 	"github.com/deutschland-schild/schild/lab/internal/dashboard"
 	"github.com/deutschland-schild/schild/lab/internal/feed"
+	"github.com/deutschland-schild/schild/lab/internal/fleet"
 	"github.com/deutschland-schild/schild/lab/internal/ingest"
 	"github.com/deutschland-schild/schild/lab/internal/peers"
 	"github.com/deutschland-schild/schild/lab/internal/queue"
@@ -58,21 +59,23 @@ type Options struct {
 
 // App is one running lab.
 type App struct {
-	Cfg      *config.LabConfig
-	Settings *settings.Manager
-	DB       *store.DB
-	Q        *queue.Queue
-	Engine   *rules.Engine
-	Scorer   *scoring.Scorer
-	Ingest   *ingest.Ingest
-	Feed     *feed.Feed
-	Peers    *peers.Manager
-	Dash     *dashboard.Server
-	Reg      *metrics.Registry
-	Trust    *keys.TrustStore
-	Log      *slog.Logger
-	now      func() time.Time
-	depthG   *metrics.GaugeVec
+	Cfg        *config.LabConfig
+	Settings   *settings.Manager
+	DB         *store.DB
+	FleetStore *fleet.Store
+	Fleet      *fleet.Manager
+	Q          *queue.Queue
+	Engine     *rules.Engine
+	Scorer     *scoring.Scorer
+	Ingest     *ingest.Ingest
+	Feed       *feed.Feed
+	Peers      *peers.Manager
+	Dash       *dashboard.Server
+	Reg        *metrics.Registry
+	Trust      *keys.TrustStore
+	Log        *slog.Logger
+	now        func() time.Time
+	depthG     *metrics.GaugeVec
 }
 
 type signers struct{ ack, rules, checkpoint *keys.Signer }
@@ -188,6 +191,10 @@ func New(cfg *config.LabConfig, o Options) (*App, error) {
 	if a.DB, err = store.Open(filepath.Join(dir, "store.db")); err != nil {
 		return nil, err
 	}
+	if a.FleetStore, err = fleet.Open(dir); err != nil {
+		return nil, err
+	}
+	a.Fleet = fleet.NewManager(a.FleetStore, nil, o.Log.With("part", "fleet"), o.Now)
 	if a.Settings, err = settings.Load(cfg, a.DB); err != nil {
 		return nil, err
 	}
@@ -244,7 +251,7 @@ func New(cfg *config.LabConfig, o Options) (*App, error) {
 	a.Engine.Courier = a.Peers
 
 	a.Dash = dashboard.New(dashboard.Deps{DB: a.DB, Engine: a.Engine, Scorer: a.Scorer, Ingest: a.Ingest, Queue: a.Q, Feed: a.Feed,
-		Peers: a.Peers, Settings: a.Settings, Log: o.Log.With("part", "dashboard"), Now: o.Now}, time.Duration(eff.Dashboard.SessionTTLMinutes)*time.Minute)
+		Peers: a.Peers, Settings: a.Settings, Fleet: a.Fleet, Log: o.Log.With("part", "dashboard"), Now: o.Now}, time.Duration(eff.Dashboard.SessionTTLMinutes)*time.Minute)
 	a.Scorer.OnSignal = a.Dash.PublishSignal
 
 	a.Settings.OnChange = func(c *config.LabConfig) {
@@ -321,7 +328,7 @@ func (a *App) MetricsHandler() http.Handler {
 // Background runs scoring, feed, peers, live views and maintenance.
 func (a *App) Background(ctx context.Context) {
 	var wg sync.WaitGroup
-	for _, f := range []func(context.Context){a.Scorer.Run, a.Feed.Run, a.Peers.Run, a.Dash.Run, a.maintain} {
+	for _, f := range []func(context.Context){a.Scorer.Run, a.Feed.Run, a.Peers.Run, a.Dash.Run, func(c context.Context) { a.Fleet.RunSync(c, 30*time.Second) }, a.Fleet.RunStreams, a.maintain} {
 		wg.Add(1)
 		go func(f func(context.Context)) { defer wg.Done(); f(ctx) }(f)
 	}
@@ -370,6 +377,9 @@ func (a *App) maintain(ctx context.Context) {
 func (a *App) Close() {
 	if a.Q != nil {
 		a.Q.Close()
+	}
+	if a.FleetStore != nil {
+		a.FleetStore.Close()
 	}
 	if a.DB != nil {
 		a.DB.Close()

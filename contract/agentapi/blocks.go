@@ -66,8 +66,12 @@ var protectedRanges = func() []netip.Prefix {
 }()
 
 // ProtectedAddress reports whether a is in a range no agent can block.
+// The address is judged without its IPv4 mapping and without a zone: a
+// zoned address (fe80::1%eth0) names the same client as its bare form, so a
+// protected range stays protected. Callers check Zone() separately when the
+// input itself must be an unzoned literal.
 func ProtectedAddress(a netip.Addr) bool {
-	a = a.Unmap()
+	a = a.Unmap().WithZone("")
 	for _, p := range protectedRanges {
 		if p.Contains(a) {
 			return true
@@ -284,17 +288,21 @@ func RunBlockVector(raw []byte) (any, error) {
 // Wire types of the block writes (gateway-agent.openapi.yaml).
 
 // BlockTargetName is the body field that names a target: exactly one of them.
+// Address is accepted only with ScopeFleetBlocks (RFC-0146, ADR-0013).
 type BlockTargetName struct {
 	EventID         string             `json:"event_id,omitempty"`
 	Incident        decisions.Incident `json:"incident,omitzero"`
 	ClientPseudonym string             `json:"client_pseudonym,omitempty"`
+	Address         string             `json:"address,omitempty"`
 }
 
 // BlockRequest is the body of createAgentBlock.
 type BlockRequest struct {
-	Target    BlockTargetName `json:"target"`
-	DurationS int             `json:"duration_s"`
-	Reason    string          `json:"reason"`
+	Target        BlockTargetName `json:"target"`
+	DurationS     int             `json:"duration_s"`
+	Reason        string          `json:"reason"`
+	OriginGateway string          `json:"origin_gateway,omitempty"`
+	GroupID       string          `json:"group_id,omitempty"`
 }
 
 // LiftRequest is the body of liftAgentBlock.

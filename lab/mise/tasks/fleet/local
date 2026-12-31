@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Local TEST ONLY sandbox: 1 schild-lab (:18789) + 2 gateways (:18080, :18082)"
+#MISE raw=true
+set -euo pipefail
+
+exec dev/run-fleet-local.sh
