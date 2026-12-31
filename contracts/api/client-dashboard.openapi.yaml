@@ -5288,7 +5288,7 @@ components:
       required: [id, scope, created_at, expires_at, revoked_at, last_used_at]
       properties:
         id: { $ref: "#/components/schemas/AgentTokenId" }
-        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "exceptions:write", "crawlers:write", "firewall:sync"] }
+        scope: { type: string, enum: ["agent:read", "export:read", "rules:write", "blocks:write", "fleet:blocks", "exceptions:write", "crawlers:write", "portal:write", "firewall:sync"] }
         label: { type: string, maxLength: 64 }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         expires_at: { $ref: "#/components/schemas/Timestamp" }

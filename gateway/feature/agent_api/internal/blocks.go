@@ -12,10 +12,12 @@ import (
 	"net/netip"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	contractapi "github.com/deutschland-schild/schild/contract/agentapi"
+	"github.com/deutschland-schild/schild/contract/author"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/msg"
@@ -141,10 +143,25 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadRequest, "invalid", "Name exactly one target. The reason has at most 300 characters and no control characters.")
 		return
 	}
-	evidence, err := s.findTarget(r.Context(), req.Target)
-	if err != nil {
-		writeProblem(w, http.StatusInternalServerError, "internal", "The target could not be read.")
-		return
+	var evidence *blockEvidence
+	if req.Target.Address != "" {
+		if call.token.Scope != contractapi.ScopeFleetBlocks {
+			writeProblem(w, http.StatusForbidden, contractapi.CodeScopeRequired, "Direct IP blocks require scope fleet:blocks.")
+			return
+		}
+		var ok bool
+		evidence, ok = s.resolveFleetAddress(req.Target.Address)
+		if !ok {
+			writeProblem(w, http.StatusBadRequest, "invalid", "target.address must be a valid IPv4 or IPv6 address.")
+			return
+		}
+	} else {
+		var err error
+		evidence, err = s.findTarget(r.Context(), req.Target)
+		if err != nil {
+			writeProblem(w, http.StatusInternalServerError, "internal", "The target could not be read.")
+			return
+		}
 	}
 	d, cfg, token := s.Blocks, s.apiConfig, call.token
 	now := s.now()
@@ -181,6 +198,9 @@ func (s *AgentAPIService) createBlock(w http.ResponseWriter, r *http.Request) {
 	id := msg.NewID()
 	data := events.AgentBlockSet{Effect: *verdict.Effect, Client: evidence.client, KeyBits: keyBits(evidence.ip), DurationS: req.DurationS, TargetKind: evidence.kind, EvidenceEventID: evidence.eventID,
 		TokenID: token.ID, TokenLabel: token.Label, Reason: reason}
+	if req.Target.Address != "" {
+		data.Actor = author.Fleet
+	}
 	if verdict.Changed {
 		running, created := d.blocks.Set(behaviour.NewBlock{Client: evidence.ip, By: decisions.Agent(token.ID), NetClass: result.NetClass, Duration: dur, EventID: id, Time: now})
 		if !created { // a scenario was faster
@@ -345,6 +365,44 @@ func (s *AgentAPIService) blockLives(incident decisions.Incident) bool {
 	return live
 }
 
+// resolveFleetAddress builds evidence for a cross-gateway fleet block (RFC-0146,
+// ADR-0013). All CheckBlock guardrails (allowlist, private/shared ranges, caps)
+// still apply on this gateway.
+//
+// A zoned IPv6 literal (fe80::1%eth0) is refused: the zone is an interface
+// name of the sender's host, not part of the client, and the same guardrail
+// holds in the dashboard (see dashboard/internal/blocks.go).
+func (s *AgentAPIService) resolveFleetAddress(raw string) (*blockEvidence, bool) {
+	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil || addr.Zone() != "" {
+		return nil, false
+	}
+	ip := addr.Unmap()
+	d := s.Blocks
+	nc := d.NetClass(ip)
+	e := &blockEvidence{
+		kind: "address",
+		ip:   ip,
+		client: events.Client{
+			IP:          ip.String(),
+			Attribution: "trusted_proxy",
+			Geo:         events.Geo{NetClass: nc},
+		},
+		target: contractapi.BlockTarget{
+			Exists:      true,
+			Address:     ip.String(),
+			Attribution: "trusted_proxy",
+			NetClass:    nc,
+			Own:         d.isOwn(ip),
+			Released:    d.isReleased(ip),
+		},
+	}
+	if _, ok := d.blocks.RunningFor(ip); ok {
+		e.target.Running = true
+	}
+	return e, true
+}
+
 // findTarget looks up the named target. A store error is an error; a name
 // nothing stands behind leaves Exists false.
 func (s *AgentAPIService) findTarget(ctx context.Context, name contractapi.BlockTargetName) (*blockEvidence, error) {
@@ -501,7 +559,7 @@ func validReason(s string) bool {
 
 func oneTarget(n contractapi.BlockTargetName) bool {
 	c := 0
-	for _, v := range []string{n.EventID, n.Incident.String(), n.ClientPseudonym} {
+	for _, v := range []string{n.EventID, n.Incident.String(), n.ClientPseudonym, n.Address} {
 		if v != "" {
 			c++
 		}

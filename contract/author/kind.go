@@ -15,6 +15,7 @@ type Kind struct{ name string }
 var (
 	Dashboard   = Kind{"dashboard"}   // a person who is signed in there
 	Agent       = Kind{"agent"}       // a token of the agent API
+	Fleet       = Kind{"fleet"}       // the operator's schild-lab Fleet Zone (fleet:blocks)
 	Integration = Kind{"integration"} // a portal key of the integration API
 	CLI         = Kind{"cli"}         // a command on the host
 	Config      = Kind{"config"}      // the Caddyfile
@@ -23,13 +24,13 @@ var (
 )
 
 // Kinds are all of them.
-var Kinds = []Kind{Dashboard, Agent, Integration, CLI, Config, System, Default}
+var Kinds = []Kind{Dashboard, Agent, Fleet, Integration, CLI, Config, System, Default}
 
 func ParseKind(name string) (Kind, error) {
 	if k := (Kind{name}); slices.Contains(Kinds, k) {
 		return k, nil
 	}
-	return Kind{}, fmt.Errorf("%q made no change: dashboard, agent, integration, cli, config, system or default", name)
+	return Kind{}, fmt.Errorf("%q made no change: dashboard, agent, fleet, integration, cli, config, system or default", name)
 }
 
 func (k Kind) String() string { return k.name }
