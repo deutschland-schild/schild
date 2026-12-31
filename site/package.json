@@ -20,7 +20,7 @@
     "@vueuse/core": "^15.1.0",
     "@vueuse/nuxt": "^15.1.0",
     "lucide-vue-next": "^1.0.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "nuxt": "^4.7.1"
   },
   "devDependencies": {
