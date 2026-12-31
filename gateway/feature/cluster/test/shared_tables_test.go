@@ -87,6 +87,48 @@ func TestGroupSharesTheAllowlistDownToItsLastEntry(t *testing.T) {
 	}
 }
 
+// Editing an existing own address (PATCH /allowlist/{id}) replicates the
+// updated IP, label, level, quiet flag and TTL to peer gateways and reloads
+// their matchers.
+func TestGroupSharesTheAllowlistEdit(t *testing.T) {
+	apptest.Parallel(t)
+	a, b := group_of_gateways.Pair(t)
+	nodes := []*group_of_gateways.GroupNode{a, b}
+	group_of_gateways.InService(t, nodes...)
+	ctx := context.Background()
+	a.H.Login()
+	b.H.WaitFor("web-2 knows the user of web-1", func() bool { return dashboardtest.NewStoredAccounts(apptest.DatabaseOf(b.H.Gateway)).HasUsers(ctx) })
+	b.H.Login()
+
+	code, body := a.H.API("POST", "/allowlist", map[string]any{"ip": "198.51.100.40", "label": "office", "level": "no_block", "ttl": "24h"})
+	if code != http.StatusCreated {
+		t.Fatalf("add on web-1: %d %s", code, body)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(body, &created)
+	tableOnBoth(t, nodes, "allowlist", "initial allowlist entry did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
+		return allowed(g, "198.51.100.40")
+	})
+
+	// Edit the entry on web-2: change IP, label, upgrade to quiet bypass_waf, set TTL never.
+	code, body = b.H.API("PATCH", "/allowlist/"+created.ID, map[string]any{
+		"ip": "198.51.100.41", "label": "monitoring", "level": "bypass_waf", "confirm_bypass": true, "quiet": true, "ttl": "never",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("edit on web-2: %d %s", code, body)
+	}
+	tableOnBoth(t, nodes, "allowlist", "edited allowlist entry did not reach both gateways", func(g *group_of_gateways.GroupNode) bool {
+		if allowed(g, "198.51.100.40") || !allowed(g, "198.51.100.41") {
+			return false
+		}
+		e, err := apptest.DatabaseOf(g.H.Gateway).GetAllow(ctx, created.ID)
+		return err == nil && e.IP == "198.51.100.41" && e.Label == "monitoring" && e.Level.String() == "bypass_waf" && e.Quiet && e.Expires.String() == "never"
+	})
+	sameTable(t, nodes, "allowlist", "after editing allowlist entry")
+}
+
 // The logins (tables users and sessions): a new password set on one gateway
 // holds on the other and ends the sessions from before there too, and a
 // session ended on one gateway (logout) is ended on the other.

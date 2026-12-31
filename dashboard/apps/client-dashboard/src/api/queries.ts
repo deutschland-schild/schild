@@ -4,6 +4,7 @@ import type {
   AllowlistEntry,
   AllowlistInput,
   AllowlistPage,
+  AllowlistPatch,
   EventPage,
   Incident,
   Settings,
@@ -120,6 +121,21 @@ export function useAddAllowlist() {
       addToAllowlistCache(qc, entry)
       void qc.invalidateQueries({ queryKey: keys.allowlist })
       void qc.invalidateQueries({ queryKey: keys.myip })
+      void qc.invalidateQueries({ queryKey: ['audit'] })
+    },
+  })
+}
+
+export function useUpdateAllowlist() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string, body: AllowlistPatch }) =>
+      unwrap(api.PATCH('/allowlist/{id}', { params: { header: csrf(), path: { id } }, body })),
+    onSuccess: (entry: AllowlistEntry) => {
+      replaceInAllowlistCache(qc, entry)
+      void qc.invalidateQueries({ queryKey: keys.allowlist })
+      void qc.invalidateQueries({ queryKey: keys.myip })
+      void qc.invalidateQueries({ queryKey: ['audit'] })
     },
   })
 }
@@ -134,6 +150,13 @@ function addToAllowlistCache(qc: QC, entry: AllowlistEntry) {
     if (first!.items.some(i => i.id === entry.id)) return old
     return { ...old, pages: [{ ...first!, items: [entry, ...first!.items] }, ...rest] }
   })
+}
+
+function replaceInAllowlistCache(qc: QC, entry: AllowlistEntry) {
+  qc.setQueryData<InfiniteData<AllowlistPage>>(keys.allowlist, old => old && ({
+    ...old,
+    pages: old.pages.map(p => ({ ...p, items: p.items.map(i => i.id === entry.id ? entry : i) })),
+  }))
 }
 
 /** Remove an allowlist entry from the cache (optimistic) and return a restore function. */

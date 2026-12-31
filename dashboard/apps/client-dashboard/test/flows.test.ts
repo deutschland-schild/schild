@@ -207,6 +207,61 @@ describe('Eigene IPs', () => {
     expect(mock.state.allowlist[0]).toMatchObject({ ip: '198.51.100.99', label: 'Test', level: 'no_block' })
     wrapper.unmount()
   })
+
+  it('edits an existing allowlist entry in place, keeping TTL or upgrading to quiet bypass_waf', async () => {
+    const { wrapper } = await mountApp('/own-ips')
+    await waitFor(() => document.querySelectorAll('[data-testid="allow-edit"]').length === 2)
+    const orig = { ...mock.state.allowlist.find(a => a.id === 'al-2')! }
+
+    // Open edit dialog for al-2 (Agentur, 198.51.100.0/24, no_block).
+    const editBtn = document.querySelector<HTMLButtonElement>('button[aria-label="198.51.100.0/24 bearbeiten"]')!
+    await click(editBtn)
+    await waitFor(() => !!byTestId('allow-value'))
+    expect(byTestId<HTMLInputElement>('allow-value')!.value).toBe('198.51.100.0/24')
+    expect(byTestId<HTMLInputElement>('allow-label')!.value).toBe('Agentur')
+    expect(byTestId<HTMLSelectElement>('allow-ttl')!.value).toBe('keep')
+
+    // Switch kind to IP, change label, upgrade to bypass_waf + quiet (requires confirmation).
+    await click(byTestId('allow-kind-ip'))
+    await type(byTestId('allow-value'), '198.51.100.42')
+    await type(byTestId('allow-label'), 'Monitoring')
+    await click(byTestId('allow-level-bypass_waf'))
+    await waitFor(() => !!byTestId('allow-bypass-confirm'))
+    await click(byTestId('allow-submit'))
+    expect(bodyText()).toContain('Bitte bestätige')
+    await click(byTestId('allow-bypass-confirm'))
+    await click(byTestId('allow-quiet'))
+    await click(byTestId('allow-submit'))
+
+    await waitFor(() => mock.state.allowlist.find(a => a.id === 'al-2')?.ip === '198.51.100.42')
+    const updated = mock.state.allowlist.find(a => a.id === 'al-2')!
+    expect(updated).toMatchObject({
+      id: 'al-2',
+      ip: '198.51.100.42',
+      label: 'Monitoring',
+      level: 'bypass_waf',
+      quiet: true,
+      expires: orig.expires,
+      created_at: orig.created_at,
+      source: orig.source,
+    })
+    expect(updated.cidr).toBeUndefined()
+    await waitFor(() => bodyText().includes('Nicht in Anfragen'))
+
+    // Re-open the already bypass_waf entry: confirm checkbox is pre-checked, toggling quiet off & setting TTL never works directly.
+    await click(document.querySelector<HTMLButtonElement>('button[aria-label="198.51.100.42 bearbeiten"]')!)
+    await waitFor(() => !!byTestId('allow-quiet'))
+    await click(byTestId('allow-quiet'))
+    const ttlSelect = byTestId<HTMLSelectElement>('allow-ttl')!
+    ttlSelect.value = 'never'
+    ttlSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    await settle()
+    await click(byTestId('allow-submit'))
+
+    await waitFor(() => mock.state.allowlist.find(a => a.id === 'al-2')?.expires === 'never')
+    expect(mock.state.allowlist.find(a => a.id === 'al-2')!.quiet).toBeFalsy()
+    wrapper.unmount()
+  })
 })
 
 describe('Ereignisse', () => {

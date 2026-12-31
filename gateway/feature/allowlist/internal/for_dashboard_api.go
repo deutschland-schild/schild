@@ -46,6 +46,17 @@ type allowlistInput struct {
 	ConfirmBypass bool   `json:"confirm_bypass"`
 }
 
+type allowlistPatch struct {
+	IP            *string `json:"ip"`
+	CIDR          *string `json:"cidr"`
+	Host          *string `json:"host"`
+	Label         *string `json:"label"`
+	Level         *string `json:"level"`
+	Quiet         *bool   `json:"quiet"`
+	TTL           *string `json:"ttl"`
+	ConfirmBypass bool    `json:"confirm_bypass"`
+}
+
 type MyIP struct {
 	IP          string `json:"ip"`
 	Attribution string `json:"attribution"`
@@ -65,6 +76,7 @@ func (s *AllowlistService) DashboardEndpoints() []dashboard.Endpoint {
 		{Method: "POST", Path: "/allowlist", Operation: "addAllowlistEntry", Handler: s.addForDashboard},
 		{Method: "GET", Path: "/allowlist/mine", Operation: "getMyIP", Handler: s.getMyIP},
 		{Method: "POST", Path: "/allowlist/mine", Operation: "allowMyIP", Handler: s.allowMyIP},
+		{Method: "PATCH", Path: "/allowlist/{id}", Operation: "updateAllowlistEntry", Handler: s.updateForDashboard},
 		{Method: "DELETE", Path: "/allowlist/{id}", Operation: "deleteAllowlistEntry", Handler: s.removeForDashboard},
 	}
 }
@@ -166,6 +178,82 @@ func (s *AllowlistService) storeForDashboard(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	dashboard.WriteJSON(w, http.StatusCreated, dashboardEntryOf(EntryInForce{AllowEntry: *entry}))
+}
+
+func (s *AllowlistService) updateForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {
+	var in allowlistPatch
+	if !dashboard.Decode(w, r, &in) {
+		return
+	}
+	updated, errs, err := s.UpdateEntry(r.Context(), r.PathValue("id"), func(existing store.AllowEntry, now time.Time) (*store.AllowEntry, map[string]string) {
+		ip, cidr, host := existing.IP, existing.CIDR, existing.Host
+		if in.IP != nil || in.CIDR != nil || in.Host != nil {
+			ip, cidr, host = derefString(in.IP), derefString(in.CIDR), derefString(in.Host)
+		}
+		label := existing.Label
+		if in.Label != nil {
+			label = *in.Label
+		}
+		level := existing.Level
+		if in.Level != nil {
+			level, _ = allow.ParseLevel(*in.Level) // Validate names the field
+		}
+		quiet := existing.Quiet
+		if in.Quiet != nil {
+			quiet = *in.Quiet
+		} else if level != allow.BypassWAF {
+			quiet = false
+		}
+		ttl := allow.Unlimited
+		var notOne error
+		if in.TTL != nil {
+			ttl, notOne = allow.ParseTTL(*in.TTL)
+		}
+		entry, errs := RequestedAllowlistEntry{IP: ip, CIDR: cidr, Host: host, Label: label, Level: level, Quiet: quiet, TTL: ttl}.Validate(now)
+		if errs == nil {
+			errs = map[string]string{}
+		}
+		if notOne != nil {
+			errs["ttl"] = notOne.Error()
+		}
+		if level == allow.BypassWAF && existing.Level != allow.BypassWAF && !in.ConfirmBypass {
+			errs["confirm_bypass"] = "Bestätige, dass die Prüfung für diesen Absender ganz entfällt."
+		}
+		if len(errs) > 0 {
+			return nil, errs
+		}
+		if in.TTL == nil {
+			entry.Expires = existing.Expires
+		}
+		return entry, nil
+	})
+	switch {
+	case errors.Is(err, errEntryOfConfig):
+		dashboard.WriteProblem(w, http.StatusConflict, "conflict", "Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.", nil)
+	case errors.Is(err, store.ErrNotFound):
+		dashboard.WriteProblem(w, http.StatusNotFound, "not_found", "Diesen Eintrag gibt es nicht.", nil)
+	case err != nil:
+		dashboard.Internal(w, s.core.Log, err)
+	case len(errs) > 0:
+		dashboard.Invalid(w, "Bitte prüf die markierten Felder.", fieldErrors(errs)...)
+	default:
+		now := time.Now().UTC()
+		view := EntryInForce{AllowEntry: *updated, Expired: updated.Expires.Passed(now)}
+		for _, e := range s.EntriesInForce(now) {
+			if e.ID == updated.ID {
+				view = e
+				break
+			}
+		}
+		dashboard.WriteJSON(w, http.StatusOK, dashboardEntryOf(view))
+	}
+}
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func (s *AllowlistService) removeForDashboard(w http.ResponseWriter, r *http.Request, _ dashboard.Call) {

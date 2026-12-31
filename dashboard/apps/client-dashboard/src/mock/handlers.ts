@@ -10,6 +10,7 @@ import type { RunningBlock } from '@/api/blocks'
 import type {
   AllowlistEntry,
   AllowlistInput,
+  AllowlistPatch,
   EventSummary,
   Incident,
   LocalEvent,
@@ -390,6 +391,100 @@ export function createHandlers(st: MockState, opts: HandlerOptions = {}): HttpHa
       }
       st.allowlist.unshift(entry)
       return json(entry, 201)
+    })),
+    http.patch(`${base}/allowlist/:id`, guard('write', async ({ request, params }) => {
+      const id = String(params.id ?? '')
+      if (id.startsWith('cfg-')) return problem(409, 'conflict', 'Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.')
+      const idx = st.allowlist.findIndex(a => a.id === id)
+      if (idx < 0) return problem(404, 'not_found', 'Eintrag nicht gefunden')
+      const existing = st.allowlist[idx]!
+      if (existing.source === 'config') return problem(409, 'conflict', 'Dieser Eintrag steht in der Konfiguration. Ändere ihn dort.')
+      const body = await read(request) as AllowlistPatch
+      const errors: { pointer: string, detail: string }[] = []
+
+      const targetTouched = body.ip !== undefined || body.cidr !== undefined || body.host !== undefined
+      const ip = targetTouched ? body.ip : existing.ip
+      const cidr = targetTouched ? body.cidr : existing.cidr
+      const host = targetTouched ? body.host : existing.host
+      const targets = [ip, cidr, host].filter(Boolean)
+      if (targets.length !== 1) errors.push({ pointer: '/ip', detail: 'exactly one of ip, cidr, host' })
+      if (ip && !VALID_IP.test(ip)) errors.push({ pointer: '/ip', detail: 'not an IP address' })
+      if (cidr) {
+        const m = /^([0-9a-f:.]+)\/(\d{1,3})$/i.exec(cidr)
+        const bits = m ? Number(m[2]) : -1
+        const isV6 = cidr.includes(':')
+        if (!m || (!isV6 && (bits < 8 || bits > 32)) || (isV6 && (bits < 32 || bits > 128))) {
+          errors.push({ pointer: '/cidr', detail: 'not a valid CIDR range' })
+        }
+      }
+      if (host && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) errors.push({ pointer: '/host', detail: 'not a host name' })
+
+      const label = body.label !== undefined ? body.label.trim() : existing.label
+      if (!label || label.length > 64) errors.push({ pointer: '/label', detail: '1 to 64 characters' })
+
+      const level = body.level !== undefined ? body.level : existing.level
+      if (level !== 'no_block' && level !== 'bypass_waf') errors.push({ pointer: '/level', detail: 'no_block or bypass_waf' })
+      if (level === 'bypass_waf' && existing.level !== 'bypass_waf' && body.confirm_bypass !== true) {
+        errors.push({ pointer: '/confirm_bypass', detail: 'required for bypass_waf' })
+      }
+
+      const quiet = body.quiet !== undefined ? body.quiet : (level === 'bypass_waf' ? !!existing.quiet : false)
+      if (quiet && level !== 'bypass_waf') errors.push({ pointer: '/quiet', detail: 'only allowed with bypass_waf' })
+
+      if (body.ttl !== undefined && !['24h', '7d', '30d', 'never'].includes(body.ttl)) {
+        errors.push({ pointer: '/ttl', detail: '24h, 7d, 30d or never' })
+      }
+      if (errors.length) return problem(400, 'invalid', 'Ungültige Eingabe', errors)
+
+      const t = now()
+      const expires = body.ttl !== undefined ? ttlToExpires(body.ttl, t) : existing.expires
+      const expired = expires !== 'never' && Date.parse(expires) <= t
+      const updated: AllowlistEntry = {
+        id: existing.id,
+        ...(ip ? { ip } : {}),
+        ...(cidr ? { cidr } : {}),
+        ...(host ? { host, resolved: existing.host === host ? (existing.resolved ?? ['192.0.2.55']) : ['192.0.2.55'] } : {}),
+        label,
+        level,
+        ...(quiet ? { quiet: true } : {}),
+        expires,
+        expired,
+        created_at: existing.created_at,
+        ...(existing.source ? { source: existing.source } : {}),
+      }
+      st.allowlist[idx] = updated
+
+      const fields: NonNullable<MockState['audit'][number]['change']>['fields'] = []
+      const diffScalar = (field: string, before: string | boolean | undefined, after: string | boolean | undefined) => {
+        if (before === after) return
+        if (before === undefined && after !== undefined) fields.push({ field, change: 'added', after })
+        else if (before !== undefined && after === undefined) fields.push({ field, change: 'removed', before })
+        else if (before !== undefined && after !== undefined) fields.push({ field, change: 'changed', before, after })
+      }
+      diffScalar('/ip', existing.ip, updated.ip)
+      diffScalar('/cidr', existing.cidr, updated.cidr)
+      diffScalar('/host', existing.host, updated.host)
+      diffScalar('/label', existing.label, updated.label)
+      diffScalar('/level', existing.level, updated.level)
+      diffScalar('/quiet', existing.quiet ? true : undefined, updated.quiet ? true : undefined)
+      diffScalar('/expires', existing.expires, updated.expires)
+      if (fields.length) {
+        st.audit.unshift({
+          schema: 'schild.audit/0.1',
+          id: `0a1b2c3d4e5f6071-k-${st.audit.length + 100}`,
+          time: iso(t),
+          node: 'web-1',
+          class: 'change',
+          action: 'allowlist.update',
+          operation: 'dashboard:updateAllowlistEntry',
+          result: 'done',
+          actor: { kind: 'dashboard', user: st.session.user ?? 'admin', session: '5e1f0a9c' },
+          address: '198.51.100.20',
+          subject: { kind: 'allowlist_entry', id: updated.id },
+          change: { fields },
+        } as MockState['audit'][number])
+      }
+      return json(updated)
     })),
     http.delete(`${base}/allowlist/:id`, guard('write', ({ params }) => {
       const idx = st.allowlist.findIndex(a => a.id === params.id)

@@ -183,7 +183,7 @@ Für das Dashboard gehört `SCHILD_DASHBOARD_ANY_INTERFACE=1` dazu (siehe [Dashb
 
 ### Eigene Adressen eintragen
 
-Eigene Adressen schaltest du im Dashboard oder mit `schild allow` frei. Sollen sie fest in der Konfiguration stehen, trägst du sie beim Modul `allowlist` ein:
+Eigene Adressen schaltest du im Dashboard oder mit `schild allow` frei. Einträge aus dem Dashboard oder von `schild allow` kannst du im Dashboard unter „Eigene IPs“ auch nachträglich bearbeiten (Adresse, Bezeichnung, Umfang, Ausblenden und Gültigkeit). Sollen Adressen fest in der Konfiguration stehen, trägst du sie beim Modul `allowlist` ein:
 
 ```caddyfile
 allowlist {

@@ -701,7 +701,8 @@ export interface paths {
         delete: operations["deleteAllowlistEntry"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update an existing stored allowlist entry in place (preserving id, created_at and source). Config entries return 409 conflict. Omitted fields stay unchanged, except switching level from bypass_waf to no_block without sending quiet clears quiet to false. */
+        patch: operations["updateAllowlistEntry"];
         trace?: never;
     };
     "/settings": {
@@ -1956,6 +1957,24 @@ export interface components {
             /** @description Required for bypass_waf (the WAF is skipped completely for this sender). */
             confirm_bypass?: boolean;
         } & (unknown | unknown | unknown);
+        /** @description Partial update of a stored allowlist entry. Omitted fields stay unchanged. If any of ip, cidr or host is present, exactly one non-empty target must be given and replaces the previous target. If ttl is omitted, expires stays unchanged. */
+        AllowlistPatch: {
+            ip?: string;
+            cidr?: string;
+            host?: string;
+            label?: string;
+            /** @enum {string} */
+            level?: "no_block" | "bypass_waf";
+            /** @description Only allowed with resulting level bypass_waf. Omitting quiet when switching to no_block clears it to false. */
+            quiet?: boolean;
+            /**
+             * @description If omitted, the existing expires timestamp stays unchanged.
+             * @enum {string}
+             */
+            ttl?: "24h" | "7d" | "30d" | "never";
+            /** @description Required when changing level from no_block to bypass_waf (the WAF is skipped completely for this sender). */
+            confirm_bypass?: boolean;
+        };
         MyIP: {
             ip: string;
             /** @enum {string} */
@@ -7081,6 +7100,38 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAllowlistEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AllowlistPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllowlistEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

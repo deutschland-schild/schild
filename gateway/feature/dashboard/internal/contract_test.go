@@ -509,6 +509,35 @@ func TestAPIContract(t *testing.T) {
 		t.Fatalf("expected quiet allowlist entry, got %+v", quietEntry)
 	}
 	expect(t, h, "POST", "/allowlist", map[string]any{"host": "home.dyndns.example", "label": "Zuhause", "level": "no_block"}, 201, "AllowlistEntry")
+	// Editing an existing allowlist entry in place (PATCH /allowlist/{id}).
+	expect(t, h, "PATCH", "/allowlist/cfg-1", map[string]any{"label": "Nope"}, 409, "Problem")
+	expect(t, h, "PATCH", "/allowlist/al_doesnotexist", map[string]any{"label": "Nope"}, 404, "Problem")
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"cidr": "0.0.0.0/0"}, 400, "Problem")
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"level": "bypass_waf"}, 400, "Problem")
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"quiet": true}, 400, "Problem")
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"ttl": "1y"}, 400, "Problem")
+	edited := decode[allowlisttest.AllowlistEntry](t, expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{
+		"ip": "198.51.100.205", "label": "Mein Büro", "level": "bypass_waf", "confirm_bypass": true, "quiet": true,
+	}, 200, "AllowlistEntry"))
+	if edited.ID != mine.ID || edited.CreatedAt != mine.CreatedAt || edited.Expires != mine.Expires ||
+		edited.IP != "198.51.100.205" || edited.Label != "Mein Büro" || edited.Level.String() != "bypass_waf" || !edited.Quiet {
+		t.Fatalf("unexpected edited entry: %+v (orig %+v)", edited, mine)
+	}
+	// Editing an entry that is already bypass_waf works without confirm_bypass.
+	edited2 := decode[allowlisttest.AllowlistEntry](t, expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{
+		"label": "Mein Büro 2", "quiet": false, "ttl": "never",
+	}, 200, "AllowlistEntry"))
+	if edited2.Label != "Mein Büro 2" || edited2.Quiet || edited2.Expires.String() != "never" || edited2.IP != "198.51.100.205" {
+		t.Fatalf("unexpected edited2 entry: %+v", edited2)
+	}
+	// Switching from quiet bypass_waf back to no_block without quiet clears quiet automatically;
+	// explicitly passing quiet: true with no_block is refused.
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"quiet": true}, 200, "AllowlistEntry")
+	expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"level": "no_block", "quiet": true}, 400, "Problem")
+	downgraded := decode[allowlisttest.AllowlistEntry](t, expect(t, h, "PATCH", "/allowlist/"+mine.ID, map[string]any{"level": "no_block"}, 200, "AllowlistEntry"))
+	if downgraded.Level.String() != "no_block" || downgraded.Quiet {
+		t.Fatalf("expected downgrade to clear quiet, got %+v", downgraded)
+	}
 	expect(t, h, "DELETE", "/allowlist/"+mine.ID, nil, 204, "")
 	expect(t, h, "DELETE", "/allowlist/"+mine.ID, nil, 404, "Problem")
 	expect(t, h, "DELETE", "/allowlist/cfg-1", nil, 409, "Problem")

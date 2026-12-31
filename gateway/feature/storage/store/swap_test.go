@@ -125,3 +125,86 @@ func TestAllowlistQuietRoundTripAndSharedSync(t *testing.T) {
 		t.Fatalf("dst ListAllow = %+v (%v), want 1 quiet bypass_waf entry", rows, err)
 	}
 }
+
+func TestUpdateAllowPreservesMetadataAndSyncs(t *testing.T) {
+	src := open(t)
+	dst := open(t)
+	ctx := context.Background()
+	created := time.UnixMilli(1_700_000_000_000).UTC()
+	if err := src.AddAllow(ctx, &AllowEntry{
+		ID: "al_edit", IP: "198.51.100.10", Label: "Office", Level: allow.NoBlock,
+		Expires: allow.Never, CreatedAt: created, Source: author.CLI,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.AddAllow(ctx, &AllowEntry{
+		ID: "al_cfg", IP: "198.51.100.11", Label: "From config", Level: allow.NoBlock,
+		Expires: allow.Never, CreatedAt: created, Source: author.Config,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing entry and config entry are refused with ErrNotFound.
+	if err := src.UpdateAllow(ctx, &AllowEntry{ID: "al_missing", IP: "198.51.100.99", Label: "x", Level: allow.NoBlock, Expires: allow.Never}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing UpdateAllow = %v, want ErrNotFound", err)
+	}
+	if err := src.UpdateAllow(ctx, &AllowEntry{ID: "al_cfg", IP: "198.51.100.99", Label: "x", Level: allow.NoBlock, Expires: allow.Never}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("config UpdateAllow = %v, want ErrNotFound", err)
+	}
+
+	// Initial sync to dst.
+	dump, err := src.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := dst.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.SwapShared(ctx, "allowlist", old, dump); err != nil {
+		t.Fatal(err)
+	}
+
+	// Update in place on src: switch IP -> CIDR, upgrade level, enable quiet, set expiry.
+	vBefore := src.AllowVersion(ctx)
+	exp := allow.SevenDays.From(created)
+	if err := src.UpdateAllow(ctx, &AllowEntry{
+		ID: "al_edit", CIDR: "198.51.100.0/24", Label: "Monitoring Net",
+		Level: allow.BypassWAF, Quiet: true, Expires: exp,
+		CreatedAt: created.Add(time.Hour), Source: author.Dashboard, // must not overwrite stored created_ms/source
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if src.AllowVersion(ctx) <= vBefore {
+		t.Fatalf("AllowVersion did not bump on UpdateAllow: %d -> %d", vBefore, src.AllowVersion(ctx))
+	}
+	got, err := src.GetAllow(ctx, "al_edit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != "al_edit" || got.IP != "" || got.CIDR != "198.51.100.0/24" || got.Host != "" ||
+		got.Label != "Monitoring Net" || got.Level != allow.BypassWAF || !got.Quiet ||
+		got.Expires != exp || !got.CreatedAt.Equal(created) || got.Source != author.CLI {
+		t.Fatalf("unexpected updated entry: %+v", got)
+	}
+
+	// Sync updated table to dst.
+	oldDst, err := dst.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSrc, err := src.DumpShared(ctx, "allowlist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.SwapShared(ctx, "allowlist", oldDst, newSrc); err != nil {
+		t.Fatal(err)
+	}
+	gotDst, err := dst.GetAllow(ctx, "al_edit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *gotDst != *got {
+		t.Fatalf("dst entry %+v != src entry %+v", gotDst, got)
+	}
+}

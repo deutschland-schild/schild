@@ -1116,6 +1116,31 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AllowlistEntry" }
   /allowlist/{id}:
+    patch:
+      tags: [allowlist]
+      operationId: updateAllowlistEntry
+      summary: >-
+        Update an existing stored allowlist entry in place (preserving id, created_at and source). Config entries
+        return 409 conflict. Omitted fields stay unchanged, except switching level from bypass_waf to no_block without
+        sending quiet clears quiet to false.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/CSRF" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllowlistPatch" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Updated entry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AllowlistEntry" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [allowlist]
       operationId: deleteAllowlistEntry
@@ -2819,6 +2844,22 @@ components:
         - { required: [ip] }
         - { required: [cidr] }
         - { required: [host] }
+    AllowlistPatch:
+      type: object
+      additionalProperties: false
+      description: >-
+        Partial update of a stored allowlist entry. Omitted fields stay unchanged. If any of ip, cidr or host is
+        present, exactly one non-empty target must be given and replaces the previous target. If ttl is omitted,
+        expires stays unchanged.
+      properties:
+        ip: { type: string }
+        cidr: { type: string }
+        host: { type: string }
+        label: { type: string, minLength: 1, maxLength: 64 }
+        level: { type: string, enum: [no_block, bypass_waf] }
+        quiet: { type: boolean, description: "Only allowed with resulting level bypass_waf. Omitting quiet when switching to no_block clears it to false." }
+        ttl: { type: string, enum: [24h, 7d, 30d, never], description: "If omitted, the existing expires timestamp stays unchanged." }
+        confirm_bypass: { type: boolean, description: "Required when changing level from no_block to bypass_waf (the WAF is skipped completely for this sender)." }
     MyIP:
       type: object
       additionalProperties: false
