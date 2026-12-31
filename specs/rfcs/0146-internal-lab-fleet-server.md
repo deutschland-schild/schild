@@ -71,7 +71,7 @@ This RFC specifies **Schild Lab Server v1 (internal mode)**: extending `schild-l
   - [x] Go unit tests (`go test -short ./contract/...`, `./lab/...`, `./gateway/feature/agent_api/...`)
   - [x] Dashboard checks (`cd dashboard && pnpm check`, `pnpm --filter @schild/lab-dashboard build:prototype`)
   - [x] Specs & static site build (`python3 scripts/check-specs.py`, `bash site/scripts/netlify-deploy-preview.sh`)
-  - [ ] System topology test (`PROFILE=t2-internal` with 2 headless gateways + 1 internal `schild-lab` — follow-up before shipping v1)
+  - [x] System topology test (`PROFILE=t2-internal` with 2 headless gateways + 1 internal `schild-lab` — `tests/testlab/internal/fleet_e2e/t2_internal_test.go`)
 - **Living Feature Specs updated:** [`FEAT-13`](../features/agent-api.md), [`FEAT-17`](../features/federated-network-prototype.md)
 - **Concept docs updated:** [`docs/concept/21-architektur-v1.md`](../../docs/concept/21-architektur-v1.md) (section 1.1: direct federation vs. fleet mode)
 - **ADRs created:** [`ADR-0013`](../adr/0013-two-zone-lab-and-fleet-server.md)

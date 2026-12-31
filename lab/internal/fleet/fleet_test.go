@@ -56,6 +56,13 @@ func (g *mockGateway) server() *httptest.Server {
 		case r.Method == http.MethodGet && r.URL.Path == "/agent/v0/blocks":
 			_ = json.NewEncoder(w).Encode(agentapi.BlockList{Items: []agentapi.ActiveBlock{}, Total: len(g.received)})
 		case r.Method == http.MethodGet && r.URL.Path == "/agent/v0/incidents":
+			from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+			to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+			if err1 != nil || err2 != nil || !from.Before(to) {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"code": "invalid", "detail": "from/to required RFC 3339"})
+				return
+			}
 			_ = json.NewEncoder(w).Encode(agentapi.IncidentPage{Items: g.incidents})
 		case r.Method == http.MethodPost && r.URL.Path == "/agent/v0/blocks":
 			if g.refuseBlocks {
