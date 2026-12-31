@@ -1,0 +1,87 @@
+# schild-lab (Schild Lab) as a systemd service. Shipped in the release tarball
+# schild-lab_<version>_linux_<arch>.tar.gz next to the binary.
+#
+# Install:
+#   sudo install -m 0755 schild-lab /usr/local/bin/schild-lab
+#   sudo install -m 0644 schild-lab.service /etc/systemd/system/schild-lab.service
+#   sudo useradd --system --home-dir /var/lib/schild-lab --create-home --shell /usr/sbin/nologin schild-lab
+#   sudo install -d -m 0750 -o root -g schild-lab /etc/schild-lab
+#   sudo install -d -m 0700 -o schild-lab -g schild-lab /etc/schild-lab/keys
+#   sudo install -m 0640 -o root -g schild-lab lab.yaml /etc/schild-lab/lab.yaml
+# Generate a real signing key (release builds refuse test keys):
+#   sudo -u schild-lab /usr/local/bin/schild-lab keygen \
+#     -out /etc/schild-lab/keys/lab.key \
+#     -lab lab-internal -operator op-internal -keyid lab-internal/main
+# Check and start:
+#   sudo -u schild-lab /usr/local/bin/schild-lab preflight -config /etc/schild-lab/lab.yaml
+#   sudo systemctl daemon-reload && sudo systemctl enable --now schild-lab
+#
+# schild-lab runs as the unprivileged user "schild-lab" with no Linux
+# capabilities and writes only below /var/lib/schild-lab (private fleet.db,
+# IP-free store.db, and queue/). It reads /etc/schild-lab (lab.yaml, keys/,
+# optional tls/). Everything else is read-only or hidden.
+#
+# The starter lab.yaml binds all listeners to 127.0.0.1. Reach the dashboard
+# through an SSH tunnel: ssh -N -L 8789:127.0.0.1:8789 you@your-server.
+#
+# Your own changes belong in a drop-in (sudo systemctl edit schild-lab), so an
+# update of this file does not overwrite them.
+[Unit]
+Description=Schild Lab (internal fleet control plane and lab core)
+Documentation=https://deutschland-schild.de/doku/lab/00-quickstart
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/schild-lab/lab.yaml
+
+[Service]
+Type=simple
+User=schild-lab
+Group=schild-lab
+ExecStart=/usr/local/bin/schild-lab run -config /etc/schild-lab/lab.yaml
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+LimitNOFILE=65536
+UMask=0027
+
+# --- files: only /var/lib/schild-lab is writable ----------------------------------
+StateDirectory=schild-lab
+StateDirectoryMode=0750
+ConfigurationDirectory=schild-lab
+ConfigurationDirectoryMode=0750
+WorkingDirectory=/var/lib/schild-lab
+Environment=SCHILD_LAB_CONFIG=/etc/schild-lab/lab.yaml
+Environment=SCHILD_LAB_DATA_DIR=/var/lib/schild-lab
+Environment=SCHILD_LOG_FORMAT=json
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+# --- rights: none (all listeners use unprivileged ports >= 1024) ------------------
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+# --- kernel and system ------------------------------------------------------------
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

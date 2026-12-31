@@ -1,11 +1,31 @@
-# Build context is the repository root; the lab image needs contract/, relay/ (hub, metrics,
-# upstream) and lab/ only. lab/internal/webui/dist is kept (dashboard build).
+# Build context is the repository root; the lab image needs contract/, relay/
+# (hub, metrics, upstream), lab/, dashboard/ (lab-dashboard built in the ui
+# stage), go.work.sum, and the release tarball files.
 *
+!go.work.sum
+!LICENSE
 !contract/
 !relay/
 !lab/
+!dashboard/
+!docs/ops/systemd/schild-lab.service
+# The dashboard is built in the ui stage; a local build copy never enters the
+# image. .gitkeep stays so the embed directory exists.
+lab/internal/webui/dist/*
+!lab/internal/webui/dist/.gitkeep
+dashboard/apps/client-dashboard/src
+dashboard/apps/*/dist
+dashboard/apps/*/dist-mock
+dashboard/apps/*/e2e
+dashboard/apps/*/test-results
+dashboard/apps/*/playwright-report
 **/node_modules
 **/*_test.go
+**/*.test
+**/coverage.*
 contract/vectors/
 **/*.key
+**/*.pem
+**/.env
+**/.env.*
 lab/dev/data/

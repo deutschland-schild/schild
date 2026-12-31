@@ -5,7 +5,7 @@ import { COLLECTIONS, LEGACY_BRAND, type DocCollection } from '~/utils/hub'
 // Renders the Markdown file from docs/ directly (gateway, concept, brand, stories collections).
 definePageMeta({ layout: 'doku' })
 
-const KINDS: Record<string, DocCollection> = { gateway: 'gateway', konzept: 'concept', marke: 'brand', personas: 'stories' }
+const KINDS: Record<string, DocCollection> = { gateway: 'gateway', lab: 'lab', konzept: 'concept', marke: 'brand', personas: 'stories' }
 const route = useRoute()
 const collection = KINDS[String(route.params.kind)]
 const slug = String(route.params.slug).replace(/\/+$/, '').toLowerCase()

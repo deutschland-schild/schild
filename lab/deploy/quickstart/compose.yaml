@@ -1,0 +1,56 @@
+# Schild Lab (internal Fleet Server v1) quickstart: one container managing your
+# Schild Gateways privately, with no external peers or relays required on day 1.
+#
+#   1. Put this file and lab.yaml (next to it) into one folder outside any git repo.
+#   2. Generate a real Ed25519 signing key (release builds refuse test keys):
+#        mkdir -p keys
+#        docker run --rm --user 0 -v "$PWD/keys:/out" \
+#          ghcr.io/deutschland-schild/schild-lab:0.1.0-alpha.1 \
+#          keygen -out /out/lab.key -lab lab-internal -operator op-internal \
+#          -keyid lab-internal/main -config-path /etc/schild-lab/keys/lab.key
+#        sudo chown 65532:65532 keys/lab.key && chmod 0600 keys/lab.key
+#   3. docker compose up -d
+#   4. Read the one-time setup code from the start log:
+#        docker compose logs schild-lab | grep setup_code
+#   5. Open http://127.0.0.1:8789 on the server itself, or from your machine
+#      through an SSH tunnel:
+#        ssh -N -L 8789:127.0.0.1:8789 you@your-server
+#      Set the admin password, then register your gateways under Flotte -> Gateways
+#      using a per-gateway fleet:blocks token (`schild token add --scope fleet:blocks`).
+#
+# Remove it again with: docker compose down (add -v to delete its data too).
+# Docs: https://deutschland-schild.de/doku/lab/00-quickstart
+name: schild-lab
+services:
+  schild-lab:
+    # A fixed version, never "latest": you decide when to update.
+    image: ${SCHILD_LAB_IMAGE:-ghcr.io/deutschland-schild/schild-lab:0.1.0-alpha.1}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    # Locked down: read-only root file system, no capabilities, no new
+    # privileges. schild-lab runs as an unprivileged user (65532) and writes
+    # only to the data volume below (private fleet.db and IP-free store.db).
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      # The Lab dashboard, on this host's loopback only. Do not remove 127.0.0.1.
+      # External ingest (7443), feed (7444), and metrics (9102) stay unexposed
+      # in internal Fleet Server v1 mode.
+      - "127.0.0.1:8789:8789"
+    extra_hosts:
+      # Lets schild-lab reach a gateway Agent API listening on the Docker host
+      # (or forwarded onto the host via an SSH tunnel).
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./lab.yaml:/etc/schild-lab/lab.yaml:ro
+      - ./keys:/etc/schild-lab/keys:ro
+      - schild-lab-data:/var/lib/schild-lab
+    # Container logs stay bounded: at most 5 files of 10 MB.
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+volumes:
+  schild-lab-data: {}

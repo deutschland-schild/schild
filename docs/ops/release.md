@@ -103,3 +103,36 @@ mise run //gateway:package:tarball 0.1.0-alpha.1  # tarball of this machine's ar
 mise run //gateway:package:deb 0.1.0-alpha.1  # Debian package of that tarball in bin/
 mise run //gateway:package:test 0.1.0-alpha.1  # package, repository (TEST ONLY key) and installer in four distributions
 ```
+
+## Releasing Schild Lab (`lab-v*`)
+
+`schild-lab` uses an independent release tag track `lab-v<version>` (for example `lab-v0.1.0-alpha.1`) so standalone internal Fleet Server v1 releases do not couple to Schild Gateway `v*` tags. Pushing a tag `lab-v<version>` on `main` starts [.github/workflows/release-lab.yml](../../.github/workflows/release-lab.yml), which publishes:
+
+- `ghcr.io/deutschland-schild/schild-lab:<version>` (linux/amd64, linux/arm64; `latest` only without a pre-release suffix), signed with cosign (keyless), with SBOM and build provenance
+- a GitHub release (marked pre-release for `-alpha.N`, `-beta.N`, `-rc.N`, and never marked as the repository's "Latest" release) with `schild-lab_<version>_linux_amd64.tar.gz`, `schild-lab_<version>_linux_arm64.tar.gz`, `checksums.txt`, `checksums.txt.sigstore.json`, and `provenance.intoto.jsonl`
+
+Both artifacts come from `lab/Dockerfile` (`TAGS=release`, embedded `lab-dashboard` built inside the image) and must pass `lab/deploy/release/smoke.sh` (real `schild-lab keygen`, D24 preflight, read-only container hardening, health check, loopback dashboard) before anything is pushed.
+
+### Once, before and after the first `lab-v*` tag
+
+1. Re-apply `.github/rulesets/tags.json` (`scripts/github-settings.sh deutschland-schild/schild --apply`) so `refs/tags/lab-v*` has the same deletion and force-push protection as `refs/tags/v*`.
+2. After the first `lab-v*` release pushes the package: open `https://github.com/orgs/deutschland-schild/packages/container/schild-lab/settings`, set visibility to **public**, and confirm the repository `schild` has write access under "Manage Actions access".
+
+### Every `lab-v*` release
+
+1. Update the image tag in `lab/deploy/quickstart/compose.yaml` (and `lab/deploy/quickstart/lab.yaml` comment) to `<version>` and optionally add a `## lab-v<version>` section in `CHANGELOG.md` in a pull request on `main`.
+2. Wait for `main` to be green, then tag and push with the maintainer's go:
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag -s lab-v0.1.0-alpha.1 -m "Schild Lab 0.1.0-alpha.1"
+   git push origin lab-v0.1.0-alpha.1
+   ```
+
+3. Verify locally without pushing:
+
+   ```sh
+   mise run //lab:image:build --release --tag 0.1.0-alpha.1
+   EXPECT_VERSION=0.1.0-alpha.1 lab/deploy/release/smoke.sh schild-lab:0.1.0-alpha.1
+   lab/deploy/release/tarball.sh 0.1.0-alpha.1 "$(go env GOARCH)" bin
+   ```

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-#MISE description="Docker image schild-lab"
-#MISE depends=['//dashboard:build']
-# The image takes the dashboard from internal/webui/dist.
+#MISE description="Docker image schild-lab, a dev build that is never published unless --release is set"
 #USAGE flag "--tag <tag>" default="dev" help="Tag of the image"
+#USAGE flag "--release" help="Release build: test keys and the test profile are refused"
 set -euo pipefail
 
-docker build -f Dockerfile -t "schild-lab:$usage_tag" ..
+version=$usage_tag
+if [ "$version" = dev ]; then version=0.0.0-dev; fi
+tags= # empty is a dev build: without the argument the Dockerfile makes a release build
+if ${usage_release:-false}; then tags=release; fi
+docker build -f Dockerfile --build-arg VERSION="$version" --build-arg TAGS="$tags" -t "schild-lab:$usage_tag" ..

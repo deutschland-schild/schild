@@ -73,6 +73,16 @@ export default defineContentConfig({
       },
       schema: chapterSchema,
     }),
+    lab: defineCollection({
+      type: 'page',
+      source: {
+        cwd: src(COLLECTIONS.lab.dir),
+        include: '*.md',
+        exclude: ['README.md'],
+        prefix: COLLECTIONS.lab.base,
+      },
+      schema: chapterSchema,
+    }),
     concept: defineCollection({
       type: 'page',
       source: {

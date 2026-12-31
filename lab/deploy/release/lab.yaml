@@ -1,0 +1,65 @@
+# Schild Lab (internal Fleet Server v1) starter configuration for Linux systemd.
+# Shipped in the release tarball schild-lab_<version>_linux_<arch>.tar.gz.
+#
+# Before the first start, generate a real Ed25519 signing key outside any git repo
+# (release builds refuse test keys and any keyid starting with "test"):
+#
+#   sudo install -d -m 0750 -o root -g schild-lab /etc/schild-lab
+#   sudo install -d -m 0700 -o schild-lab -g schild-lab /etc/schild-lab/keys
+#   sudo -u schild-lab /usr/local/bin/schild-lab keygen \
+#     -out /etc/schild-lab/keys/lab.key \
+#     -lab lab-internal -operator op-internal -keyid lab-internal/main
+#
+# Replace "op-internal" and "lab-internal" with your own lowercase IDs
+# (a-z, 0-9, hyphens). No peer labs or external relays are required for
+# internal Fleet Server v1 mode.
+#
+# Docs: https://deutschland-schild.de/doku/lab/00-quickstart
+
+config_version: 0
+profile: production
+
+identity:
+  operator: op-internal
+  lab: lab-internal
+
+channel: schild-internal
+
+listen:
+  # All listeners stay on loopback by default. Reach the dashboard through an
+  # SSH tunnel: ssh -N -L 8789:127.0.0.1:8789 you@your-server
+  ingest: "127.0.0.1:7443"
+  feed: "127.0.0.1:7444"
+  dashboard: "127.0.0.1:8789"
+  metrics: "127.0.0.1:9102"
+
+# Required signing key (covers ack, rules, and checkpoint).
+# Generated with `schild-lab keygen`; never use test keys.
+keys:
+  - keyid: lab-internal/main
+    private_key_file: /etc/schild-lab/keys/lab.key
+    purposes: [ack, rules, checkpoint]
+
+# No external signal clients or peer labs are needed in internal Fleet v1 mode.
+# At least one issuer entry is required by the contracts v0 config schema.
+issuers:
+  - id: op-internal
+clients: []
+peers: []
+
+# Optional TLS for ingest/feed once you enable external peers or relays (v2):
+# tls:
+#   cert_file: /etc/schild-lab/tls/cert.pem
+#   key_file: /etc/schild-lab/tls/key.pem
+
+publish:
+  bundle_validity_hours: 168
+  checkpoint_interval_s: 60
+  checkpoint_ttl_s: 180
+
+storage:
+  path: /var/lib/schild-lab
+
+dashboard:
+  enabled: true
+  session_ttl_minutes: 480

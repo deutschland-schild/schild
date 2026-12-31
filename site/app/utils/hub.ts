@@ -4,11 +4,12 @@
 // The page with every setting (CaddyfileReference.vue). It takes the full width of the window.
 export const REFERENCE_PATH = '/doku/gateway/05-caddyfile'
 
-export type DocCollection = 'gateway' | 'concept' | 'brand' | 'stories'
+export type DocCollection = 'gateway' | 'lab' | 'concept' | 'brand' | 'stories'
 
 // Source folder and public route base per collection. Routes mirror the files, sections only group them.
 export const COLLECTIONS: Record<DocCollection, { dir: string, base: string }> = {
   gateway: { dir: 'docs/gateway', base: '/doku/gateway' },
+  lab: { dir: 'docs/lab', base: '/doku/lab' },
   concept: { dir: 'docs/concept', base: '/doku/konzept' },
   brand: { dir: 'docs/brand', base: '/doku/marke' },
   stories: { dir: 'docs/stories', base: '/doku/personas' },
@@ -83,8 +84,8 @@ export const HUB_SECTIONS: HubSectionDef[] = [
     id: 'labs',
     label: 'Lab-Server',
     status: 'planned',
-    intro: 'Unabhängige Labs bündeln Signale vieler Gateways, schlagen Regeln vor und geben sie erst frei, wenn mehrere Betreiber zustimmen. Im Testlabor erprobt, noch nicht im Betrieb.',
-    docs: ['concept/21-architektur-v1', 'concept/18-manipulation-und-poisoning', 'concept/22-quellen-cve-ip-crowdsec'],
+    intro: 'Unabhängige Labs bündeln Signale vieler Gateways, schlagen Regeln vor und geben sie erst frei, wenn mehrere Betreiber zustimmen. Im internen Fleet-Modus lässt sich ein eigenes Schild Lab vorab testen.',
+    docs: ['lab/00-quickstart', 'concept/21-architektur-v1', 'concept/18-manipulation-und-poisoning', 'concept/22-quellen-cve-ip-crowdsec'],
     links: [
       { to: '/netz#so-arbeitet-schild', label: 'Schild erklärt in 5 Minuten', description: 'Zwei Beispiele von der Erkennung bis zur Reaktion: ein Zero-Day in einem WordPress-Plugin und eine bekannte Lücke in einem Laravel-Package, beide mit virtuellem Patch.' },
     ],
@@ -156,7 +157,7 @@ function route(collection: DocCollection, slug: string, hash = ''): string | nul
   return `${COLLECTIONS[collection].base}/${s}${hash}`
 }
 
-const DIRS: Record<string, DocCollection> = { gateway: 'gateway', concept: 'concept', brand: 'brand', stories: 'stories' }
+const DIRS: Record<string, DocCollection> = { gateway: 'gateway', lab: 'lab', concept: 'concept', brand: 'brand', stories: 'stories' }
 
 // Docs link each other as relative .md files (works on GitHub). Map them to hub routes.
 // Returns null when the target is not published on the site – the link then renders as plain text.
