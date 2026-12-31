@@ -290,16 +290,64 @@ func (m *Manager) RunStreams(ctx context.Context) {
 	}
 }
 
+// syncDebouncer rate-limits SSE-triggered gateway syncs to at most one per
+// minGap while guaranteeing a trailing sync when blocked events arrive during
+// the cooldown window (so no rapid follow-up block is ever dropped).
+type syncDebouncer struct {
+	mu    sync.Mutex
+	last  time.Time
+	timer *time.Timer
+}
+
+func (d *syncDebouncer) trigger(ctx context.Context, minGap time.Duration, now func() time.Time, fn func()) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	since := now().Sub(d.last)
+	if since >= minGap {
+		d.last = now()
+		if d.timer != nil {
+			d.timer.Stop()
+			d.timer = nil
+		}
+		go fn()
+		return
+	}
+	if d.timer == nil {
+		delay := minGap - since
+		d.timer = time.AfterFunc(delay, func() {
+			d.mu.Lock()
+			d.timer = nil
+			if ctx.Err() != nil {
+				d.mu.Unlock()
+				return
+			}
+			d.last = now()
+			d.mu.Unlock()
+			fn()
+		})
+	}
+}
+
+func (d *syncDebouncer) stop() {
+	d.mu.Lock()
+	if d.timer != nil {
+		d.timer.Stop()
+		d.timer = nil
+	}
+	d.mu.Unlock()
+}
+
 func (m *Manager) streamGatewayLoop(ctx context.Context, gw Gateway) {
 	var lastID string
 	backoff := 2 * time.Second
-	var lastTrigger time.Time
+	debouncer := &syncDebouncer{}
+	defer debouncer.stop()
 
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		nextID, mode, connected := m.consumeEventStream(ctx, gw, lastID, &lastTrigger)
+		nextID, mode, connected := m.consumeEventStream(ctx, gw, lastID, debouncer)
 		if nextID != "" {
 			lastID = nextID
 		}
@@ -338,7 +386,7 @@ func (m *Manager) streamGatewayLoop(ctx context.Context, gw Gateway) {
 	}
 }
 
-func (m *Manager) consumeEventStream(ctx context.Context, gw Gateway, lastID string, lastTrigger *time.Time) (string, string, bool) {
+func (m *Manager) consumeEventStream(ctx context.Context, gw Gateway, lastID string, debouncer *syncDebouncer) (string, string, bool) {
 	// Stream without min_score=1 so zero-score block events (schild.block.set.v1,
 	// behaviour blocks) also arrive immediately for fast group propagation.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gw.Endpoint+"/agent/v0/events/stream", nil)
@@ -393,14 +441,13 @@ func (m *Manager) consumeEventStream(ctx context.Context, gw Gateway, lastID str
 				}
 				ev := toFleetEvent(gw, w, "sse", m.Now().UTC())
 				m.Events.Add(ev)
-				// Fast block_propagation trigger on blocked events (debounced per gateway).
-				if ev.Outcome == "blocked" && m.Now().Sub(*lastTrigger) >= 2*time.Second {
-					*lastTrigger = m.Now()
-					go func() {
+				// Fast block_propagation trigger on blocked events (coalesced per gateway).
+				if ev.Outcome == "blocked" {
+					debouncer.trigger(ctx, 2*time.Second, m.Now, func() {
 						sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 						defer cancel()
 						_ = m.SyncGateway(sctx, gw.ID)
-					}()
+					})
 				}
 			}
 		}
@@ -436,9 +483,10 @@ func (m *Manager) consumeEventStream(ctx context.Context, gw Gateway, lastID str
 func (m *Manager) pollGatewayEvents(ctx context.Context, gw Gateway) {
 	now := m.Now().UTC()
 	from := now.Add(-1 * time.Hour)
+	to := now.Add(time.Minute)
 	q := url.Values{}
 	q.Set("from", from.Format(time.RFC3339))
-	q.Set("to", now.Format(time.RFC3339))
+	q.Set("to", to.Format(time.RFC3339))
 	q.Set("limit", "50")
 
 	var page struct {

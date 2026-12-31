@@ -593,8 +593,14 @@ func (m *Manager) SyncGateway(ctx context.Context, id string) error {
 		return nil
 	}
 
+	incQ := url.Values{}
+	incQ.Set("from", now.Add(-24*time.Hour).Format(time.RFC3339))
+	incQ.Set("to", now.Add(time.Minute).Format(time.RFC3339))
+	incQ.Set("status", "blocked")
+	incQ.Set("limit", "50")
 	var incPage agentapi.IncidentPage
-	if _, err := m.agentRequest(ctx, gw, http.MethodGet, "/agent/v0/incidents?limit=50", nil, &incPage); err != nil {
+	if _, err := m.agentRequest(ctx, gw, http.MethodGet, "/agent/v0/incidents?"+incQ.Encode(), nil, &incPage); err != nil {
+		m.Log.Warn("fleet sync incidents", "gateway", gw.Name, "err", err)
 		return nil
 	}
 	for _, inc := range incPage.Items {
@@ -608,7 +614,9 @@ func (m *Manager) handleSourceIncident(ctx context.Context, origin Gateway, grp 
 		return
 	}
 	// H3: loop prevention — skip incidents already created by fleet propagation.
-	if strings.HasPrefix(inc.Block.AgentReason, fleetReasonPrefix) || strings.HasPrefix(inc.Reason, fleetReasonPrefix) {
+	// Gateway stores agent block incident reasons as "agent <label>: <reason>",
+	// so check both AgentReason (prefix) and Reason (contains).
+	if strings.HasPrefix(inc.Block.AgentReason, fleetReasonPrefix) || strings.Contains(inc.Reason, fleetReasonPrefix) {
 		return
 	}
 	incID := inc.Incident.String()

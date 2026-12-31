@@ -70,7 +70,9 @@ write_gw_cfg() {
 		trusted_proxies static 127.0.0.1/32 ::1/128
 	}
 	schild {
-		profile test
+		# Local sandbox gateways run in production (autoblock) mode on 127.0.0.1
+		# so fleet:blocks and automatic group propagation actually enforce blocks.
+		profile production
 		node_name $name
 		data_dir $RUN_DIR/$name/data
 		dashboard 127.0.0.1:$dash_port
@@ -144,13 +146,6 @@ wait_http "http://127.0.0.1:19102/healthz" "schild-lab"
 wait_http "http://127.0.0.1:19103/readyz"  "gw-alpha"
 wait_http "http://127.0.0.1:19104/readyz"  "gw-beta"
 
-# Issue real fleet:blocks tokens on both gateways (idempotent: create fresh tokens for this run).
-extract_token() {
-  grep -Eo 'sat1_[A-Za-z0-9_-]+' | head -n 1
-}
-TOKEN_ALPHA=$("$BIN_DIR/schild" token add --config "$RUN_DIR/gw-alpha/Caddyfile" --scope fleet:blocks --expires 7d --label "local-lab" | extract_token)
-TOKEN_BETA=$("$BIN_DIR/schild"  token add --config "$RUN_DIR/gw-beta/Caddyfile"  --scope fleet:blocks --expires 7d --label "local-lab" | extract_token)
-
 # Log into schild-lab dashboard and wire group + both gateways if not already registered.
 COOKIE="$RUN_DIR/lab.cookie"
 LOGIN_JSON=$(curl -fsS -c "$COOKIE" -H "Content-Type: application/json" \
@@ -158,9 +153,16 @@ LOGIN_JSON=$(curl -fsS -c "$COOKIE" -H "Content-Type: application/json" \
   http://127.0.0.1:18789/api/v0/auth/login)
 CSRF=$(printf '%s' "$LOGIN_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("csrf_token") or d.get("csrf",""))')
 
+extract_token() {
+  grep -Eo 'sat1_[A-Za-z0-9_-]+' | head -n 1
+}
+
 EXISTING_GWS=$(curl -fsS -b "$COOKIE" http://127.0.0.1:18789/api/v0/fleet/gateways)
 if ! printf '%s' "$EXISTING_GWS" | grep -q '"gw-alpha"'; then
-  echo "==> Registering Fleet group 'prod-eu' and gateways gw-alpha + gw-beta..."
+  echo "==> Issuing fleet:blocks tokens and registering group 'prod-eu' + gateways gw-alpha, gw-beta..."
+  TOKEN_ALPHA=$("$BIN_DIR/schild" token add --config "$RUN_DIR/gw-alpha/Caddyfile" --scope fleet:blocks --expires 7d --label "local-lab" | extract_token)
+  TOKEN_BETA=$("$BIN_DIR/schild"  token add --config "$RUN_DIR/gw-beta/Caddyfile"  --scope fleet:blocks --expires 7d --label "local-lab" | extract_token)
+
   GROUP_JSON=$(curl -fsS -b "$COOKIE" -H "Content-Type: application/json" -H "X-CSRF-Token: $CSRF" \
     -d '{"name":"prod-eu","description":"Local 2-gateway test fleet","block_propagation":"auto","rule_rollout":"auto_detect"}' \
     http://127.0.0.1:18789/api/v0/fleet/groups)
