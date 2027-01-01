@@ -6,9 +6,9 @@ require (
 	github.com/caddy-dns/hetzner/v2 v2.0.1
 	github.com/caddyserver/caddy/v2 v2.11.9
 	github.com/caddyserver/certmagic v0.25.6
-	github.com/corazawaf/coraza-caddy/v2 v2.7.0
-	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
-	github.com/corazawaf/coraza/v3 v3.8.1
+	github.com/corazawaf/coraza-caddy/v2 v2.7.1
+	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.32.0
+	github.com/corazawaf/coraza/v3 v3.8.2
 	github.com/deutschland-schild/schild/contract v0.0.0-20270101134312-1723a13bdc33
 	github.com/dustin/go-humanize v1.1.0
 	github.com/google/nftables v0.3.0
@@ -16,14 +16,14 @@ require (
 	github.com/maxmind/mmdbwriter v1.2.0
 	github.com/miekg/dns v1.1.74
 	github.com/nats-io/nats.go v1.56.0
-	github.com/oschwald/maxminddb-golang/v2 v2.9.1
+	github.com/oschwald/maxminddb-golang/v2 v2.10.1
 	github.com/pires/go-proxyproto v0.16.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.10
-	golang.org/x/crypto v0.61.0
+	github.com/spf13/pflag v1.1.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
@@ -59,8 +59,8 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chzyer/readline v1.5.1 // indirect
 	github.com/cloudflare/circl v1.6.5 // indirect
-	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1 // indirect
-	github.com/corazawaf/libinjection-go v0.3.6 // indirect
+	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2 // indirect
+	github.com/corazawaf/libinjection-go v0.3.7 // indirect
 	github.com/coreos/go-oidc/v3 v3.21.0 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
 	github.com/dgraph-io/badger v1.6.2 // indirect
