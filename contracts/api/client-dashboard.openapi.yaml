@@ -2398,6 +2398,7 @@ components:
       required: [event]
       properties:
         event: { $ref: "../events.schema.json" }
+        summary: { type: string, description: 'Short machine-readable stop reason for non-WAF answers (e.g. "access:maintenance", "hard limit body_too_large"), when present.' }
         related: { type: array, items: { $ref: "#/components/schemas/EventSummary" }, description: Other events of the same session or IP in a short window. }
 
     Incident:

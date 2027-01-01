@@ -101,6 +101,14 @@ func (r *FinishedRequest) DrewIncident() bool {
 	return !r.Incident.IsZero() && !r.IncidentJoined && !r.Answered
 }
 
+// SuppressedByQuietAllowlist reports whether an operator quiet bypass_waf
+// allowlist entry omits this request from normal event, hourly summary, and
+// traffic recording (RFC-0187). Hard-limit refusals and requests that drew an
+// incident are never suppressed.
+func (r *FinishedRequest) SuppressedByQuietAllowlist() bool {
+	return r.Facts.Allowlist.Quiet && r.LimitCode == "" && r.Incident.IsZero()
+}
+
 // UpstreamFailure is what went wrong between the gateway and the website. An error that the
 // website sends itself is none.
 type UpstreamFailure uint8

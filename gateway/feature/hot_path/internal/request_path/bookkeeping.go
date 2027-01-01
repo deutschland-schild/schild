@@ -78,8 +78,10 @@ func (g *Gate) tellListeners(mods *Modules, request hot_path.FinishedRequest) {
 // unremarkable ones: the hit itself is its own event, and a flood from a blocked address must
 // not flood the event store.
 func (s *requestState) isLogged(request *hot_path.FinishedRequest) (logged, sampled bool) {
-	// A client that left leaves no event at all (ADR-0003).
-	if s.mods.nobodyWritesEvents() || request.LimitCode == hard_limits.ErrClientGone.Code {
+	// A client that left leaves no event at all (ADR-0003). A quiet bypass_waf
+	// allowlist entry suppresses normal request events (RFC-0187), keeping
+	// hard-limit refusals and incidents.
+	if s.mods.nobodyWritesEvents() || request.LimitCode == hard_limits.ErrClientGone.Code || request.SuppressedByQuietAllowlist() {
 		return false, false
 	}
 	// A limit that draws no incident is one of an overload. A would_block of the crawler

@@ -19,9 +19,10 @@ func (m *MonitoringService) FinishedStage() hot_path.FinishedStage {
 }
 
 // Finished waits for no disk and keeps nothing of request. Requests matched by
-// an operator bypass_waf entry with quiet set are skipped completely (RFC-0187).
+// an operator bypass_waf entry with quiet set are skipped unless they hit a
+// hard limit or drew an incident (RFC-0187).
 func (m *Monitor) Finished(request hot_path.FinishedRequest) {
-	if request.Facts.Allowlist.Quiet {
+	if request.SuppressedByQuietAllowlist() {
 		return
 	}
 	m.record(countedRequestOf(&request))

@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -59,6 +61,23 @@ func TestFinishedRequestBecomesEventAndIncident(t *testing.T) {
 	}
 }
 
+// Answered non-WAF stages (such as access lock / maintenance pages) record their primary decision
+// source in the event summary so the dashboard explains why the request was stopped.
+func TestAnsweredRequestRecordsSourceInSummary(t *testing.T) {
+	log := NewLog(nil, "test-node", nil, slog.New(slog.DiscardHandler))
+	req := blockedRequest()
+	req.Answered, req.Status, req.Incident, req.WAFFindings, req.WAFRuleKeys = true, 503, decisions.Incident{}, nil, nil
+	req.Sources = []decisions.Source{decisions.NewSource("access", "maintenance")}
+	log.Finished(req)
+	if len(log.ch) != 1 || len(log.incidents.queue) != 0 {
+		t.Fatalf("%d events and %d incidents, want 1 and 0", len(log.ch), len(log.incidents.queue))
+	}
+	row := <-log.ch
+	if row.Summary != "access:maintenance" {
+		t.Fatalf("summary = %q, want access:maintenance", row.Summary)
+	}
+}
+
 // The hot path decides whether there is an event, and who has the incident.
 func TestFinishedRequestWithoutEventOrIncident(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -71,6 +90,26 @@ func TestFinishedRequestWithoutEventOrIncident(t *testing.T) {
 		"a panic": {func(r *hot_path.FinishedRequest) {
 			*r = hot_path.FinishedRequest{Panicked: true, Request: r.Request, Status: 503}
 		}, 0, 0},
+		"quiet passed": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Passed, 200, decisions.Incident{}, "", false
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 0, 0},
+		"quiet lock page": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Blocked, 503, decisions.Incident{}, "", true
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 0, 0},
+		"non-quiet bypass_waf": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Passed, 200, decisions.Incident{}, "", false
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: false}
+		}, 1, 0},
+		"quiet hard limit with incident": {func(r *hot_path.FinishedRequest) {
+			r.LimitCode = "body_too_large"
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 1, 1},
+		"quiet hard limit overload": {func(r *hot_path.FinishedRequest) {
+			r.LimitCode, r.Incident = "requests_busy", decisions.Incident{}
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 1, 0},
 	} {
 		log, request := NewLog(nil, "test-node", nil, slog.New(slog.DiscardHandler)), blockedRequest()
 		tc.change(&request)

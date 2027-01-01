@@ -44,7 +44,7 @@ import { useShortcuts } from '@/composables/useShortcuts'
 import { explainRule, isEvaluationRule } from '@/lib/explain'
 import { isCidr, isIP } from '@/lib/ip'
 import { websiteName } from '@/lib/websites'
-import { EVENT_TYPE_OPTIONS, eventHeadline, isRequestEvent, OUTCOME_ORDER, OUTCOMES } from '@/lib/labels'
+import { EVENT_TYPE_OPTIONS, eventHeadline, eventStopReason, isRequestEvent, OUTCOME_ORDER, OUTCOMES } from '@/lib/labels'
 
 /**
  * The filterable event list with live view and detail sheet (?event=<id>). On /events it is the page
@@ -256,7 +256,14 @@ const allColumns: ColumnDef<EventSummary, unknown>[] = [
     meta: { label: 'Grund', hideOnMobile: true, class: 'max-w-64' },
     cell: ({ row }) => {
       const r = (row.original.rules ?? []).filter(x => !isEvaluationRule(x))
-      if (!r.length) return h('span', { class: 'text-muted-foreground' }, '–')
+      if (!r.length) {
+        const stop = row.original.outcome === 'blocked'
+          ? eventStopReason(row.original.summary, row.original.status, row.original.incident)
+          : null
+        return stop
+          ? h('span', { class: 'block max-w-48 truncate text-muted-foreground', title: stop.explain }, stop.label)
+          : h('span', { class: 'text-muted-foreground' }, '–')
+      }
       return h('span', { class: 'block max-w-48 truncate', title: r.join(', ') }, [
         explainRule(r[0]!).title,
         r.length > 1 ? h('span', { class: 'text-muted-foreground' }, ` +${r.length - 1}`) : null,

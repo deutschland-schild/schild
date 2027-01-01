@@ -44,8 +44,8 @@ func newHourlySummaries(database *store.Store, m *metrics.Metrics, log *slog.Log
 
 // countFinished counts a request once, at its end.
 func (s *hourlySummaries) countFinished(request *hot_path.FinishedRequest) {
-	if request.Panicked {
-		return // it has no outcome
+	if request.Panicked || request.SuppressedByQuietAllowlist() {
+		return // it has no outcome, or a quiet bypass_waf entry omits it (RFC-0187)
 	}
 	outcome := request.Outcome
 	if request.LimitCode == hard_limits.ErrClientGone.Code {

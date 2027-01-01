@@ -31,12 +31,18 @@ var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 func (s *EventsService) FinishedStage() hot_path.FinishedStage { return s.EventsState }
 
 func (s *EventsState) Finished(request hot_path.FinishedRequest) {
+	if request.SuppressedByQuietAllowlist() {
+		return
+	}
 	s.summaries.countFinished(&request)
 	s.Log.Finished(request)
 }
 
 // Finished only fills the queues. The hot path has decided whether there is an event.
 func (l *Log) Finished(request hot_path.FinishedRequest) {
+	if request.SuppressedByQuietAllowlist() {
+		return
+	}
 	if request.DrewIncident() {
 		l.queueIncidentOf(&request)
 	}
@@ -112,6 +118,8 @@ func (l *Log) emitRequest(request *hot_path.FinishedRequest) {
 	summary := ""
 	if request.LimitCode != "" {
 		summary = "hard limit " + request.LimitCode
+	} else if request.Answered && len(request.Sources) > 0 {
+		summary = request.Sources[0].String()
 	}
 	var body any = data
 	if len(request.CheckedPaths) > 0 {

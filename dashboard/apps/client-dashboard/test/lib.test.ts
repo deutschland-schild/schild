@@ -4,6 +4,7 @@ import { chipsFor, parseFilters, toApiQuery } from '../src/composables/useEventF
 import { explainLocation, explainRule, explainScore, explainTarget, humanizeToken, isEvaluationRule, ruleLinks, targetAnswer } from '../src/lib/explain'
 import { normalizeIncident, validIncident } from '../src/lib/incident'
 import { containsIpLiteral, isCidr, isHostName, isIP, isIPv4, isIPv6 } from '../src/lib/ip'
+import { eventStopReason } from '../src/lib/labels'
 import { SseParser } from '../src/lib/sse'
 import { attentionItems, baselineView } from '../src/lib/summary'
 import overviewNormal from '../../../../contracts/api/fixtures/client/getOverview.json'
@@ -148,5 +149,19 @@ describe('SSE parser', () => {
     const out = p.feed('\n\r\nretry: 3000\ndata: x\n\n')
     expect(out).toEqual([{ id: '1', event: 'event', data: '{"a":\n1}' }, { id: '1', event: 'message', data: 'x' }])
     expect(p.retry).toBe(3000)
+  })
+})
+
+describe('eventStopReason', () => {
+  it('explains non-WAF stop stages and falls back cleanly without claiming an incident number', () => {
+    expect(eventStopReason('access:maintenance', 503, null)).toMatchObject({ kind: 'access', label: 'Zugriffsschutz / Wartungsmodus' })
+    expect(eventStopReason('access:denied', 403, null)).toMatchObject({ kind: 'access', label: 'Zugriffsschutz' })
+    expect(eventStopReason('crawler:bot', 403, null)?.label).toBe('Crawler-Regel')
+    expect(eventStopReason('ratelimit:login', 429, null)?.label).toBe('Anfragelimit')
+    expect(eventStopReason('hard limit body_too_large', 413, null)?.label).toBe('Schutzgrenze')
+    expect(eventStopReason('human_check:always', 403, null)?.label).toBe('Browser-Prüfung')
+    expect(eventStopReason('website_block:1', 403, null)?.label).toBe('Website-Sperre')
+    expect(eventStopReason('', 503, null)?.label).toBe('Zugriffsschutz / Überlast')
+    expect(eventStopReason('', 403, 'K7QM-4XWD')).toBeNull()
   })
 })

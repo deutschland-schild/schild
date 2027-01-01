@@ -43,6 +43,83 @@ export const OUTCOMES: Record<Outcome, { label: string, tone: StatusTone, explai
   would_block: { label: 'Erkannt', tone: 'warning', explain: WOULD_BLOCK_EXPLAIN },
 }
 
+/**
+ * Calm German reason for a non-WAF blocked/stopped request event, derived from the event summary
+ * (e.g. "access:maintenance", "crawler:bot", "hard limit body_too_large") or status fallback for
+ * older stored events without a summary.
+ */
+export function eventStopReason(
+  summary?: string | null,
+  status?: number | null,
+  incident?: string | null,
+): { kind: 'access' | 'other', label: string, explain: string } | null {
+  const s = (summary ?? '').trim()
+  if (s === 'access:maintenance') {
+    return {
+      kind: 'access',
+      label: 'Zugriffsschutz / Wartungsmodus',
+      explain: 'Der Zugriffsschutz oder Wartungsmodus dieser Website hat die Anfrage mit HTTP 503 beantwortet. Das ist keine Sperre durch den Filter.',
+    }
+  }
+  if (s.startsWith('access:')) {
+    return {
+      kind: 'access',
+      label: 'Zugriffsschutz',
+      explain: 'Der Zugriffsschutz dieser Website hat die Anfrage abgefangen. Das ist keine Sperre durch den Filter.',
+    }
+  }
+  if (s.startsWith('human_check:')) {
+    return { kind: 'other', label: 'Browser-Prüfung', explain: 'Schild hat eine kurze Browser-Prüfung ausgespielt.' }
+  }
+  if (s.startsWith('crawler:')) {
+    return { kind: 'other', label: 'Crawler-Regel', explain: 'Die Crawler-Regeln dieser Website lassen dieses Programm nicht zu.' }
+  }
+  if (s.startsWith('ratelimit:')) {
+    return { kind: 'other', label: 'Anfragelimit', explain: 'Die Adresse hat das Anfragelimit überschritten (HTTP 429).' }
+  }
+  if (s.startsWith('website_block:')) {
+    return { kind: 'other', label: 'Website-Sperre', explain: 'Die Adresse steht auf der Sperrliste dieser Website.' }
+  }
+  if (s.startsWith('hard limit ')) {
+    return { kind: 'other', label: 'Schutzgrenze', explain: 'Die Anfrage hat eine Schutzgrenze des Servers überschritten (z. B. Größe oder Überlastschutz).' }
+  }
+  if (s.startsWith('behaviour:')) {
+    return {
+      kind: 'other',
+      label: 'Verhaltensprüfung',
+      explain: incident
+        ? 'Diese Adresse ist wegen ihres Verhaltens gesperrt. Die Person sah eine Sperrseite mit Vorfallnummer.'
+        : 'Die Verhaltensprüfung hat diese Anfrage gestoppt.',
+    }
+  }
+  if (s === 'dashboard' || s.startsWith('agent:') || s.startsWith('fleet:')) {
+    return {
+      kind: 'other',
+      label: 'Manuelle Sperre',
+      explain: incident
+        ? 'Diese Adresse ist gesperrt. Die Person sah eine Sperrseite mit Vorfallnummer.'
+        : 'Diese Adresse ist gesperrt.',
+    }
+  }
+  if (!incident) {
+    if (status === 503) {
+      return {
+        kind: 'other',
+        label: 'Zugriffsschutz / Überlast',
+        explain: 'Schild hat mit HTTP 503 geantwortet (z. B. Zugriffsschutz, Wartungsseite oder Überlastschutz), ohne Vorfallnummer.',
+      }
+    }
+    if (status === 429) {
+      return {
+        kind: 'other',
+        label: 'Anfragelimit',
+        explain: 'Schild hat mit HTTP 429 (zu viele Anfragen) geantwortet, ohne Vorfallnummer.',
+      }
+    }
+  }
+  return null
+}
+
 export const OUTCOME_ORDER: Outcome[] = ['blocked', 'would_block', 'logged', 'passed']
 
 export const HEALTH: Record<Health, { label: string, tone: StatusTone }> = {
