@@ -9,7 +9,7 @@ require (
 	github.com/corazawaf/coraza-caddy/v2 v2.7.0
 	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
 	github.com/corazawaf/coraza/v3 v3.8.1
-	github.com/deutschland-schild/schild/contract v0.0.0-20261231144853-52999d2eb830
+	github.com/deutschland-schild/schild/contract v0.0.0-20270101134312-1723a13bdc33
 	github.com/dustin/go-humanize v1.1.0
 	github.com/google/nftables v0.3.0
 	github.com/libdns/libdns v1.1.1
