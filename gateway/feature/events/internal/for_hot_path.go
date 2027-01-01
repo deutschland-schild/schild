@@ -31,12 +31,18 @@ var methodRe = regexp.MustCompile(`^[A-Z]{1,16}$`)
 func (s *EventsService) FinishedStage() hot_path.FinishedStage { return s.EventsState }
 
 func (s *EventsState) Finished(request hot_path.FinishedRequest) {
+	if request.SuppressedByQuietAllowlist() {
+		return
+	}
 	s.summaries.countFinished(&request)
 	s.Log.Finished(request)
 }
 
 // Finished only fills the queues. The hot path has decided whether there is an event.
 func (l *Log) Finished(request hot_path.FinishedRequest) {
+	if request.SuppressedByQuietAllowlist() {
+		return
+	}
 	if request.DrewIncident() {
 		l.queueIncidentOf(&request)
 	}

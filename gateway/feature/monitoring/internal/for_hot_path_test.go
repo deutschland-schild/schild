@@ -136,17 +136,29 @@ func TestMonitorFinishedSkipsQuietAllowlist(t *testing.T) {
 		}
 	}
 
-	// Quiet bypass_waf must not enter traffic counters or the request ring.
+	// Quiet bypass_waf (passed or answered by a lock/maintenance page) must not enter
+	// traffic counters or the request ring.
 	m.Finished(makeReq("/healthz", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}))
+	locked := makeReq("/locked", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true})
+	locked.Outcome, locked.Forwarded, locked.Answered, locked.Status = decide.Blocked, false, true, http.StatusServiceUnavailable
+	m.Finished(locked)
 	// Non-quiet bypass_waf is recorded as before.
 	m.Finished(makeReq("/visible", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: false}))
+	// Hard-limit refusals on quiet entries stay recorded.
+	limited := makeReq("/limited", allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true})
+	limited.Outcome, limited.Forwarded, limited.Status, limited.LimitCode = decide.Blocked, false, http.StatusServiceUnavailable, "requests_busy"
+	m.Finished(limited)
 	m.flushWrites()
 
 	page, err := ring.Query(t.Context(), reqring.QueryParams{From: now.Add(-time.Minute), To: now.Add(time.Minute), Limit: 10, Filter: reqring.AnyFilter()}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Items) != 1 || page.Items[0].Path != "/visible" {
-		t.Fatalf("request ring items = %+v, want only /visible", page.Items)
+	if len(page.Items) != 2 {
+		t.Fatalf("request ring items = %+v, want /visible and /limited", page.Items)
+	}
+	got := map[string]bool{page.Items[0].Path: true, page.Items[1].Path: true}
+	if !got["/visible"] || !got["/limited"] {
+		t.Fatalf("request ring paths = %+v, want /visible and /limited", page.Items)
 	}
 }

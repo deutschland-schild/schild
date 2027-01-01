@@ -4,6 +4,12 @@ Notable changes per release. Architectural decisions live in [specs/adr/](specs/
 
 The section of a version becomes the text of its GitHub release, so its heading stays `## <version>`. The date of a release is the one GitHub shows.
 
+## Unreleased
+
+### Fixes
+
+- **Allowlist `quiet` now also skips Ereignisse & hourly summaries (`RFC-0187`):** Requests matching an operator `bypass_waf` entry with `quiet` enabled no longer write request events or increment hourly event summaries (whether passed or answered by a website access lock or maintenance page). Hard-limit refusals, incidents, audit entries, and full logging for non-quiet own addresses remain kept.
+
 ## 0.1.0-alpha.19
 
 Allowlist improvements for monitoring and daily operations, the `fleet:blocks` Agent API scope and internal Lab & Fleet Server v1 (`RFC-0146` / `ADR-0013`), plus dependency security fixes and automated OSV scanning.

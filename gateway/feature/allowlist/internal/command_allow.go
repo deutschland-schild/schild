@@ -44,7 +44,7 @@ func runAllowCommand(args []string) error {
 	ttl := fs.String("ttl", "7d", "24h, 7d, 30d or never")
 	label := fs.String("label", "", "label shown in the dashboard")
 	level := fs.String("level", allow.NoBlock.String(), "no_block or bypass_waf")
-	quiet := fs.Bool("quiet", false, "skip request monitoring and traffic lists (requires --level bypass_waf)")
+	quiet := fs.Bool("quiet", false, "omit matching requests from events, summaries, request lists, and traffic charts (requires --level bypass_waf)")
 	mine := fs.Bool("mine", false, "allow the address of the current SSH session (SSH_CONNECTION or SSH_CLIENT)")
 	if len(args) == 0 {
 		return errors.New("allow: IP, CIDR, host, --mine, list or rm ID")

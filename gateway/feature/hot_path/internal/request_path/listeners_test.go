@@ -6,8 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/access"
+	"github.com/deutschland-schild/schild/contract/allow"
+	"github.com/deutschland-schild/schild/contract/bodylimit"
 	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/gateway/feature/events/stored_events"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
+	"github.com/deutschland-schild/schild/gateway/feature/storage/store"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/decide"
 )
 
@@ -67,4 +72,87 @@ func TestPanicIsNotCountedAsRequest(t *testing.T) {
 	if len(only.heard) != 1 || !only.heard[0].Panicked || only.heard[0].Status != 503 || only.heard[0].Facts.Website != "shop.example" {
 		t.Errorf("heard %+v", only.heard)
 	}
+}
+
+// Quiet bypass_waf entries omit normal passed requests and website lock / maintenance answers
+// from event logging (RFC-0187), while non-quiet bypass_waf entries and hard-limit refusals
+// stay logged.
+func TestQuietAllowlistEventLogging(t *testing.T) {
+	t.Run("quiet passed", func(t *testing.T) {
+		e := newEnv(t, decide.ModeAutoblock)
+		l := new(listener)
+		m := e.g.Modules()
+		m.Finished = append(m.Finished, l)
+		e.g.UseModules(m)
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "q", IP: "127.0.0.1", Label: "monitor", Level: allow.BypassWAF, Quiet: true, Expires: allow.Never}})
+
+		if r := e.do(t, "GET", "/healthz", "", "", nil); r.StatusCode != http.StatusOK {
+			t.Fatalf("status %d, want 200", r.StatusCode)
+		}
+		if len(l.heard) != 1 || l.heard[0].Logged || l.heard[0].Sampled || !l.heard[0].SuppressedByQuietAllowlist() {
+			t.Fatalf("heard %+v, want unlogged suppressed request", l.heard)
+		}
+		if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 0 {
+			t.Fatalf("got %d stored events, want 0", len(rows))
+		}
+	})
+
+	t.Run("quiet lock page", func(t *testing.T) {
+		e, _ := lockEnv(t, access.Protection{Scope: access.ScopeSite, Password: true})
+		l := new(listener)
+		m := e.g.Modules()
+		m.Finished = append(m.Finished, l)
+		e.g.UseModules(m)
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "q", IP: "127.0.0.1", Label: "monitor", Level: allow.BypassWAF, Quiet: true, Expires: allow.Never}})
+
+		if r := e.do(t, "GET", "/", "", "", nil); r.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status %d, want 503 lock page", r.StatusCode)
+		}
+		if len(l.heard) != 1 || !l.heard[0].Answered || l.heard[0].Logged || l.heard[0].Sampled || !l.heard[0].SuppressedByQuietAllowlist() {
+			t.Fatalf("heard %+v, want answered unlogged suppressed request", l.heard)
+		}
+		if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 0 {
+			t.Fatalf("got %d stored events, want 0", len(rows))
+		}
+	})
+
+	t.Run("non-quiet bypass_waf", func(t *testing.T) {
+		e := newEnv(t, decide.ModeAutoblock)
+		l := new(listener)
+		m := e.g.Modules()
+		m.Finished = append(m.Finished, l)
+		e.g.UseModules(m)
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "a", IP: "127.0.0.1", Label: "office", Level: allow.BypassWAF, Quiet: false, Expires: allow.Never}})
+
+		if r := e.do(t, "GET", "/visible", "", "", nil); r.StatusCode != http.StatusOK {
+			t.Fatalf("status %d, want 200", r.StatusCode)
+		}
+		if len(l.heard) != 1 || !l.heard[0].Logged || l.heard[0].Sampled {
+			t.Fatalf("heard %+v, want logged unsampled request", l.heard)
+		}
+		if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 1 {
+			t.Fatalf("got %d stored events, want 1", len(rows))
+		}
+	})
+
+	t.Run("quiet hard limit", func(t *testing.T) {
+		e := newEnv(t, decide.ModeAutoblock)
+		l := new(listener)
+		m := e.g.Modules()
+		m.Finished = append(m.Finished, l)
+		e.g.UseModules(m)
+		e.allow.ReplaceEntries([]store.AllowEntry{{ID: "q", IP: "127.0.0.1", Label: "monitor", Level: allow.BypassWAF, Quiet: true, Expires: allow.Never}})
+		e.g.SetMemoryPressure(bodylimit.PressureRequests)
+		defer e.g.SetMemoryPressure(bodylimit.PressureNone)
+
+		if r := e.do(t, "GET", "/healthz", "", "", nil); r.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status %d, want 503 hard-limit refusal", r.StatusCode)
+		}
+		if len(l.heard) != 1 || l.heard[0].LimitCode == "" || l.heard[0].SuppressedByQuietAllowlist() || !l.heard[0].Logged {
+			t.Fatalf("heard %+v, want logged hard-limit refusal", l.heard)
+		}
+		if rows := e.events(t, stored_events.EventFilter{}); len(rows) != 1 {
+			t.Fatalf("got %d stored events, want 1", len(rows))
+		}
+	})
 }

@@ -158,7 +158,7 @@ const columns: ColumnDef<AllowlistEntry, unknown>[] = [
     meta: { label: 'Umfang', hideOnMobile: true },
     cell: ({ row }) => h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [
       h(StatusPill, { tone: row.original.level === 'bypass_waf' ? 'warning' : 'neutral', size: 'sm', title: ALLOW_LEVELS[row.original.level].explain }, () => ALLOW_LEVELS[row.original.level].label),
-      row.original.quiet ? h(StatusPill, { tone: 'neutral', size: 'sm', title: 'Anfragen dieser Adresse erscheinen weder in der Anfragen-Liste noch in den Traffic-Zahlen.' }, () => 'Nicht in Anfragen') : null,
+      row.original.quiet ? h(StatusPill, { tone: 'neutral', size: 'sm', title: 'Anfragen dieser Adresse erscheinen weder in Ereignissen und Anfragen noch in den Traffic-Zahlen. Harte Limits und Vorfälle bleiben erfasst.' }, () => 'Nicht in Listen') : null,
     ]),
   },
   {

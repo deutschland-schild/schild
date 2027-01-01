@@ -8,7 +8,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/bodylimit"
+	"github.com/deutschland-schild/schild/contract/decisions"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/hard_limits"
 	"github.com/deutschland-schild/schild/gateway/feature/metrics"
@@ -104,5 +107,30 @@ func TestSummaryOfClientGoneAndPanic(t *testing.T) {
 	s.write(t.Context())
 	if totals, err := s.totals(t.Context(), now.Add(-time.Hour)); err != nil || len(totals) != 1 || totals[bodylimit.OutcomeClientGone] != 1 {
 		t.Errorf("%v, %v, want 1 request of a client that left", totals, err)
+	}
+}
+
+// Quiet bypass_waf requests do not count in hourly summaries (whether passed or answered by
+// a website lock/maintenance page), while non-quiet bypass_waf, hard limits and incidents do.
+func TestSummarySkipsQuietAllowlistExceptHardLimitAndIncident(t *testing.T) {
+	s, now := testSummaries(t), time.Now().UTC()
+	quietOwn := allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+	visibleOwn := allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: false}
+
+	// Suppressed: quiet + passed, quiet + lock page.
+	s.countFinished(&hot_path.FinishedRequest{Outcome: "passed", Status: 200, Facts: hot_path.RequestFacts{Start: now, Allowlist: quietOwn}})
+	s.countFinished(&hot_path.FinishedRequest{Outcome: "blocked", Status: 503, Answered: true, Facts: hot_path.RequestFacts{Start: now, Allowlist: quietOwn}})
+	// Kept: non-quiet bypass_waf, quiet + hard limit, quiet + incident.
+	s.countFinished(&hot_path.FinishedRequest{Outcome: "passed", Status: 200, Facts: hot_path.RequestFacts{Start: now, Allowlist: visibleOwn}})
+	s.countFinished(&hot_path.FinishedRequest{Outcome: "blocked", Status: 503, LimitCode: "requests_busy", Facts: hot_path.RequestFacts{Start: now, Allowlist: quietOwn}})
+	s.countFinished(&hot_path.FinishedRequest{Outcome: "blocked", Status: 403, Incident: decisions.IncidentOfRecord("K7QM-4XWD"), Facts: hot_path.RequestFacts{Start: now, Allowlist: quietOwn}})
+
+	s.write(t.Context())
+	totals, err := s.totals(t.Context(), now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totals["passed"] != 1 || totals["blocked"] != 2 || len(totals) != 2 {
+		t.Fatalf("totals = %v, want passed=1 blocked=2", totals)
 	}
 }

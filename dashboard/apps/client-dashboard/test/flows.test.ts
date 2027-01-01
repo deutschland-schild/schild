@@ -246,7 +246,7 @@ describe('Eigene IPs', () => {
       source: orig.source,
     })
     expect(updated.cidr).toBeUndefined()
-    await waitFor(() => bodyText().includes('Nicht in Anfragen'))
+    await waitFor(() => bodyText().includes('Nicht in Listen'))
 
     // Re-open the already bypass_waf entry: confirm checkbox is pre-checked, toggling quiet off & setting TTL never works directly.
     await click(document.querySelector<HTMLButtonElement>('button[aria-label="198.51.100.42 bearbeiten"]')!)

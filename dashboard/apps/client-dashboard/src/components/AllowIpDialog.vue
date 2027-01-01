@@ -257,8 +257,8 @@ async function submit() {
               <Label class="flex items-start gap-2 leading-snug font-normal">
                 <Checkbox v-model="quiet" class="mt-0.5" data-testid="allow-quiet" />
                 <span class="grid gap-0.5">
-                  <span class="font-medium">Nicht in Anfragen &amp; Traffic erfassen</span>
-                  <span class="text-sm text-muted-foreground">Anfragen dieser Adresse erscheinen weder in der Anfragen-Liste (Dashboard und Integration-API) noch in den Traffic-Zahlen. Sinnvoll für Monitoring-Pings.</span>
+                  <span class="font-medium">Nicht in Ereignissen, Anfragen &amp; Traffic erfassen</span>
+                  <span class="text-sm text-muted-foreground">Anfragen dieser Adresse erscheinen weder in den Ereignissen und der Anfragen-Liste (Dashboard und Integration-API) noch in den Traffic-Zahlen. Harte Limits und Vorfälle bleiben erfasst. Sinnvoll für Monitoring-Pings.</span>
                 </span>
               </Label>
             </div>

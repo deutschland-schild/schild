@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/deutschland-schild/schild/contract/allow"
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/events"
 	"github.com/deutschland-schild/schild/contract/netclass"
+	"github.com/deutschland-schild/schild/gateway/feature/allowlist"
 	"github.com/deutschland-schild/schild/gateway/feature/geo"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path"
 	"github.com/deutschland-schild/schild/gateway/internal/lib/clientip"
@@ -71,6 +73,26 @@ func TestFinishedRequestWithoutEventOrIncident(t *testing.T) {
 		"a panic": {func(r *hot_path.FinishedRequest) {
 			*r = hot_path.FinishedRequest{Panicked: true, Request: r.Request, Status: 503}
 		}, 0, 0},
+		"quiet passed": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Passed, 200, decisions.Incident{}, "", false
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 0, 0},
+		"quiet lock page": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Blocked, 503, decisions.Incident{}, "", true
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 0, 0},
+		"non-quiet bypass_waf": {func(r *hot_path.FinishedRequest) {
+			r.Outcome, r.Status, r.Incident, r.LimitCode, r.Answered = decide.Passed, 200, decisions.Incident{}, "", false
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: false}
+		}, 1, 0},
+		"quiet hard limit with incident": {func(r *hot_path.FinishedRequest) {
+			r.LimitCode = "body_too_large"
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 1, 1},
+		"quiet hard limit overload": {func(r *hot_path.FinishedRequest) {
+			r.LimitCode, r.Incident = "requests_busy", decisions.Incident{}
+			r.Facts.Allowlist = allowlist.OwnAddress{Level: allow.BypassWAF, Quiet: true}
+		}, 1, 0},
 	} {
 		log, request := NewLog(nil, "test-node", nil, slog.New(slog.DiscardHandler)), blockedRequest()
 		tc.change(&request)
