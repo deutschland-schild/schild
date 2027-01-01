@@ -9,6 +9,7 @@ The section of a version becomes the text of its GitHub release, so its heading 
 ### Fixes
 
 - **Allowlist `quiet` now also skips Ereignisse & hourly summaries (`RFC-0187`):** Requests matching an operator `bypass_waf` entry with `quiet` enabled no longer write request events or increment hourly event summaries (whether passed or answered by a website access lock or maintenance page). Hard-limit refusals, incidents, audit entries, and full logging for non-quiet own addresses remain kept.
+- **Event list & detail UX for non-WAF stops:** Answered non-WAF stages (access lock / maintenance `503`, crawler policy, rate limit, browser check, website block) now record their decision source in the event `summary` (and expose it on `EventDetail`). The Dashboard shows the actual reason in the **Grund** column instead of `–`, stops claiming a „Sperrseite mit Vorfallnummer“ when no incident exists, clarifies the **Eigene IP** note on access-lock/limit blocks, shows the website hostname in multi-site session timelines, and clarifies the password + own-IPs rule in the Zugriffsschutz dialog.
 
 ## 0.1.0-alpha.19
 

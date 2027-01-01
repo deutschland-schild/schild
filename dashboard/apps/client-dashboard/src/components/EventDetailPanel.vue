@@ -14,7 +14,7 @@ import { HUB_LABEL, hubBaseId, hubRuleText } from '@/lib/crowdsec'
 import { explainLocation, explainRule, explainScore, explainTarget, isEvaluationRule, ruleLinks, SCORE_HOW, SCORE_THRESHOLD, targetAnswer } from '@/lib/explain'
 import { websitePath } from '@/lib/nav'
 import { contextLink } from '@/lib/requests'
-import { ATTRIBUTION, eventTypeLabel, letThroughText, NET_CLASS, OUTCOMES, SEVERITY, WOULD_BLOCK_REASON } from '@/lib/labels'
+import { ATTRIBUTION, eventStopReason, eventTypeLabel, letThroughText, NET_CLASS, OUTCOMES, SEVERITY, WOULD_BLOCK_REASON } from '@/lib/labels'
 import { exceptionTargetOf, REPOSITORIES, rulesPath } from '@/lib/rules'
 import AuditTrail from '@/components/audit/AuditTrail.vue'
 import IpActions from './blocks/IpActions.vue'
@@ -89,12 +89,20 @@ const wouldReason = computed<WouldBlockReason | null>(() => {
   return d.value.mode === 'observe' ? 'gateway_observe' : d.value.client?.allowlisted ? 'allowlist' : null
 })
 
+const stopReason = computed(() =>
+  d.value?.outcome === 'blocked' && !rules.value.length
+    ? eventStopReason(detail.value?.summary, d.value.status, incidentNo.value)
+    : null,
+)
+
 const sentence = computed(() => {
   if (!d.value || !isRequest.value) return ''
   const target = `eine Anfrage an ${d.value.path}`
   const why = mainRule.value ? `, weil: ${matchText(mainRule.value).title}` : ''
   switch (d.value.outcome) {
-    case 'blocked': return `Schild hat ${target} gesperrt${why}.`
+    case 'blocked':
+      if (stopReason.value?.kind === 'access') return `Der Zugriffsschutz hat ${target} abgefangen.`
+      return `Schild hat ${target} gesperrt${why}.`
     case 'would_block': {
       const t = letThroughText(wouldReason.value)
       return `Schild hat ${target} erkannt${why}. ${t.endsWith('.') ? t : `${t}.`}`
@@ -102,6 +110,16 @@ const sentence = computed(() => {
     case 'logged': return `Schild hat ${target} durchgelassen und notiert${why}.`
     default: return `Schild hat ${target} geprüft und nichts Auffälliges gefunden.`
   }
+})
+
+const outcomeExplain = computed(() => {
+  if (!d.value?.outcome) return ''
+  if (d.value.outcome === 'would_block') return letThroughText(wouldReason.value)
+  if (d.value.outcome === 'blocked') {
+    if (stopReason.value) return stopReason.value.explain
+    if (!incidentNo.value) return 'Schild hat die Anfrage abgewiesen.'
+  }
+  return OUTCOMES[d.value.outcome].explain
 })
 
 /** How the score led to the outcome, after the general rule (SCORE_HOW). */
@@ -136,11 +154,14 @@ const timeline = computed<EventSummary[]>(() => {
     time: ev.value.time,
     type: ev.value.type,
     outcome: d.value?.outcome,
+    host: d.value?.host,
     path: d.value?.path,
     method: d.value?.method,
   }
   return [...(detail.value.related ?? []), self].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
 })
+
+const timelineMultiHost = computed(() => new Set(timeline.value.map(t => t.host).filter(Boolean)).size > 1)
 
 /** The reason a block from this event gets (IpActions): the event and what it found. */
 const blockReason = computed(() => {
@@ -177,7 +198,7 @@ function openUnblock() {
           {{ sentence }}
         </p>
         <p v-if="d.outcome && !(d.outcome === 'would_block' && sentence)" class="text-muted-foreground" data-testid="outcome-explain">
-          {{ d.outcome === 'would_block' ? letThroughText(wouldReason) : OUTCOMES[d.outcome].explain }}
+          {{ outcomeExplain }}
         </p>
         <p v-if="incidentNo" class="flex flex-wrap items-center gap-2">
           <span class="text-muted-foreground"><Term k="incident" />:</span>
@@ -260,7 +281,9 @@ function openUnblock() {
             <dt class="text-muted-foreground">
               Eigene IP
             </dt>
-            <dd>Ja, steht unter „Eigene IPs“. Schild sperrt sie nicht.</dd>
+            <dd>
+              {{ d.outcome === 'blocked' ? 'Ja, steht unter „Eigene IPs“. Der Filter sperrt sie nicht — Zugriffsschutz und harte Limits gelten trotzdem.' : 'Ja, steht unter „Eigene IPs“. Schild sperrt sie nicht.' }}
+            </dd>
           </template>
         </dl>
         <div class="mt-2 flex flex-wrap gap-1.5">
@@ -378,7 +401,7 @@ function openUnblock() {
           </li>
         </ul>
         <p v-else-if="!rules.length" class="text-muted-foreground">
-          Keine Regel hat angeschlagen.
+          {{ stopReason ? `${stopReason.label}: ${stopReason.explain}` : 'Keine Regel hat angeschlagen.' }}
         </p>
         <div v-if="rules.length && d.score !== undefined" class="mt-2 space-y-1 rounded-xl bg-muted p-3" data-testid="event-decision">
           <h4 class="font-medium">
@@ -427,6 +450,7 @@ function openUnblock() {
             >
               <time :datetime="t.time" class="font-mono text-xs text-muted-foreground tabular-nums">{{ formatDateTime(t.time).split(', ')[1] ?? formatDateTime(t.time) }}</time>
               <OutcomePill v-if="t.outcome" :outcome="t.outcome" :reason="t.would_block_reason" />
+              <span v-if="timelineMultiHost && t.host" class="max-w-44 truncate text-xs text-muted-foreground" :title="t.host">{{ t.host }}</span>
               <span class="min-w-0 truncate">{{ t.method }} {{ t.path ?? eventTypeLabel(t.type) }}</span>
               <span v-if="t.id === id" class="text-xs text-muted-foreground">(dieses Ereignis)</span>
             </button>

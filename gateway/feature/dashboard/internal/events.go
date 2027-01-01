@@ -56,6 +56,7 @@ type eventPage struct {
 // eventDetail is the answer of getEvent.
 type eventDetail struct {
 	Event   json.RawMessage `json:"event"`
+	Summary string          `json:"summary,omitempty"`
 	Related []eventSummary  `json:"related,omitempty"`
 }
 
@@ -145,7 +146,7 @@ func (s *DashboardService) getEvent(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	d := eventDetail{Event: json.RawMessage(e.Body)}
+	d := eventDetail{Event: json.RawMessage(e.Body), Summary: e.Summary}
 	if rel, err := stored_events.Related(r.Context(), s.store, e, 10*time.Minute, 20); err == nil {
 		for _, x := range rel {
 			d.Related = append(d.Related, eventSummaryOf(x))

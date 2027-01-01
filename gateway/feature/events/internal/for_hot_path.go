@@ -118,6 +118,8 @@ func (l *Log) emitRequest(request *hot_path.FinishedRequest) {
 	summary := ""
 	if request.LimitCode != "" {
 		summary = "hard limit " + request.LimitCode
+	} else if request.Answered && len(request.Sources) > 0 {
+		summary = request.Sources[0].String()
 	}
 	var body any = data
 	if len(request.CheckedPaths) > 0 {

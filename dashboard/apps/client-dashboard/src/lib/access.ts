@@ -15,7 +15,7 @@ export const ACCESS_COPY = {
   siteExplain: 'Die ganze Website ist nur noch über den Zugang erreichbar, den du unten festlegst. Alle anderen sehen eine Wartungsseite, bei der App kommt von ihnen nichts an. Gut, wenn eine Lücke bekannt ist und es noch kein Update gibt.',
   paths: 'Nur bestimmte Bereiche',
   pathsExplain: 'Zum Beispiel /wp-admin/* oder /intern/*. Der Rest der Website bleibt offen.',
-  waysExplain: 'Alles, was du anhakst, muss zutreffen. Mit Passwort und IPs sehen nur diese IPs das Anmeldeformular.',
+  waysExplain: 'Alles, was du anhakst, muss zutreffen. Mit Passwort brauchen auch eigene IPs eine Anmeldung (Ausnahmen wie /up trägst du unten ein).',
   password: 'Passwort',
   passwordExplain: 'Ein gemeinsames Passwort für alle, die hinein sollen.',
   passwordKeep: 'Ein Passwort ist gesetzt. Lass das Feld leer, um es zu behalten.',

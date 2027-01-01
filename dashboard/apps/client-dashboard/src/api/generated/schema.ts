@@ -1563,6 +1563,8 @@ export interface components {
         };
         EventDetail: {
             event: components["schemas"]["events.schema"];
+            /** @description Short machine-readable stop reason for non-WAF answers (e.g. "access:maintenance", "hard limit body_too_large"), when present. */
+            summary?: string;
             /** @description Other events of the same session or IP in a short window. */
             related?: components["schemas"]["EventSummary"][];
         };

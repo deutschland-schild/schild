@@ -61,6 +61,23 @@ func TestFinishedRequestBecomesEventAndIncident(t *testing.T) {
 	}
 }
 
+// Answered non-WAF stages (such as access lock / maintenance pages) record their primary decision
+// source in the event summary so the dashboard explains why the request was stopped.
+func TestAnsweredRequestRecordsSourceInSummary(t *testing.T) {
+	log := NewLog(nil, "test-node", nil, slog.New(slog.DiscardHandler))
+	req := blockedRequest()
+	req.Answered, req.Status, req.Incident, req.WAFFindings, req.WAFRuleKeys = true, 503, decisions.Incident{}, nil, nil
+	req.Sources = []decisions.Source{decisions.NewSource("access", "maintenance")}
+	log.Finished(req)
+	if len(log.ch) != 1 || len(log.incidents.queue) != 0 {
+		t.Fatalf("%d events and %d incidents, want 1 and 0", len(log.ch), len(log.incidents.queue))
+	}
+	row := <-log.ch
+	if row.Summary != "access:maintenance" {
+		t.Fatalf("summary = %q, want access:maintenance", row.Summary)
+	}
+}
+
 // The hot path decides whether there is an event, and who has the incident.
 func TestFinishedRequestWithoutEventOrIncident(t *testing.T) {
 	for name, tc := range map[string]struct {
