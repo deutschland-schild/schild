@@ -185,6 +185,11 @@ export function websiteName(w: Pick<WebsiteSummary, 'id' | 'label'> | undefined 
   return w.label
 }
 
+/** The name in the Caddyfile (the id) when the dashboard shows another text: `schild lock` and keys go by it. */
+export function nameInCaddyfile(w: Pick<WebsiteSummary, 'id' | 'label'>): string {
+  return w.id === w.label || w.id === '_any' || w.id === 'default' ? '' : w.id
+}
+
 export function runsOnText(runsOn: ServerHealth[]): string {
   if (runsOn.length === 1 && runsOn[0]!.this) return WEBSITE_COPY.runsOnThis
   if (runsOn.length === 1) return `läuft auf ${runsOn[0]!.node}`

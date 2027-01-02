@@ -58,9 +58,11 @@ type SiteHandler interface {
 	// WebsiteOfSite is the website its requests count for, "" when it has no name: then it is
 	// websites.DefaultID with OwnSites.
 	WebsiteOfSite() string
+	// LabelOfSite is the display name written for the website, "" without one.
+	LabelOfSite() string
 	// CountFor has the requests count for website from now on. For a handler without a name.
 	CountFor(website string)
-	// SiteBlock returns the per-site settings in `schild { ... }` (other than name) as JSON
+	// SiteBlock returns the per-site settings in `schild { ... }` (other than name and label) as JSON
 	// for WebsitesOfConfig.SchildBlocks, or nil when none are set.
 	SiteBlock() json.RawMessage
 }

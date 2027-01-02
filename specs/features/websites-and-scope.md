@@ -37,7 +37,7 @@ Organizes observability, access protection, crawler policies, browser verificati
 
 ## 3. Interfaces & Configuration
 
-- **Caddyfile:** `schild`, `schild { name <website> }`, `schild { waf { <repo> off|detect|block } }`, `schild off`.
+- **Caddyfile:** `schild`, `schild { name <website> }`, `schild { label <text> }`, `schild { waf { <repo> off|detect|block } }`, `schild off`.
 - **Config (Caddyfile):** the site blocks, and `schild { monitoring { websites { max_tracked N } } }` (default `32`, max `4096`).
 - **APIs:** Dashboard `GET /api/v0/websites`, `GET/PUT/DELETE /api/v0/routes`; Agent `GET /agent/v0/websites`; Integration `GET /integration/v0/website`.
 - **Contracts:** [`contracts/website-scope.md`](../../contracts/website-scope.md), [`contracts/cluster.md`](../../contracts/cluster.md) (§4a, §5 `routes`), `contract/websites/`, `contract/routes/`.

@@ -31,6 +31,7 @@ func init() {
 //	schild
 //	schild {
 //	    name intranet
+//	    label "Intranet der Zentrale"
 //	    waf {
 //	        crs detect
 //	    }
@@ -41,6 +42,9 @@ func init() {
 //
 // `name` is the name of the website, whatever the hosts of the site block are.
 // Without it the website has the name of the first host.
+//
+// `label` is what the dashboard shows in place of the name. It can change at any time:
+// locks, settings and numbers belong to the name.
 //
 // `waf` sets the mode of a rule repository (crs, crowdsec, local) for this website: off,
 // detect or block. A repository that is left out has the mode of the gateway.
@@ -63,12 +67,22 @@ func (h *Handler) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 			if err := websites.CheckName(h.Website); err != nil {
 				return d.WrapErr(err)
 			}
+		case "label":
+			if h.Label != "" {
+				return d.Err("label is there twice")
+			}
+			if !d.AllArgs(&h.Label) {
+				return d.ArgErr()
+			}
+			if err := websites.CheckLabel(h.Label); err != nil {
+				return d.WrapErr(err)
+			}
 		case "waf":
 			if err := unmarshalWAF(d, &h.WAF); err != nil {
 				return err
 			}
 		default:
-			return d.Errf("unrecognized schild option %q: a site block has `name <website>` and `waf { ... }`. All other settings stand in the global option schild", d.Val())
+			return d.Errf("unrecognized schild option %q: a site block has `name <website>`, `label <text>` and `waf { ... }`. All other settings stand in the global option schild", d.Val())
 		}
 	}
 	return nil
@@ -85,6 +99,9 @@ func parseCaddyfile(h httpcaddyfile.Helper) (caddyhttp.MiddlewareHandler, error)
 	}
 	if m.Website != "" && h.IsNamedRoute() {
 		return nil, h.Err("`schild { name ... }` names the website of a site block: several of them can use this named route. Write it in the site block")
+	}
+	if m.Label != "" && h.IsNamedRoute() {
+		return nil, h.Err("`schild { label ... }` is for the website of a site block: several of them can use this named route. Write it in the site block")
 	}
 	if !m.WAF.IsZero() && h.IsNamedRoute() {
 		return nil, h.Err("`schild { waf ... }` is for the website of a site block: several of them can use this named route. Write it in the site block")

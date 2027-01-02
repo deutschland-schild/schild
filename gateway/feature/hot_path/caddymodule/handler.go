@@ -16,6 +16,7 @@ import (
 
 	"github.com/deutschland-schild/schild/contract/decisions"
 	"github.com/deutschland-schild/schild/contract/rules"
+	"github.com/deutschland-schild/schild/contract/websites"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/recheck"
 	"github.com/deutschland-schild/schild/gateway/feature/hot_path/internal/request_path"
 	"github.com/deutschland-schild/schild/gateway/internal/core/gateway_of_config"
@@ -57,6 +58,10 @@ type Handler struct {
 	// everything without one is the website "default".
 	Website string `json:"website,omitempty"`
 
+	// Label is the display name of the website (websites.CheckLabel), from `label` of the
+	// directive. Only the dashboard shows it; nothing is decided by it.
+	Label string `json:"label,omitempty"`
+
 	// WAF are the modes of the rule repositories on this website, from `waf` of the
 	// directive. The module schild.waf reads them for the whole website
 	// (WebsitesOfConfig.SchildBlocks): a handler that names none is no exception.
@@ -75,6 +80,9 @@ func (h *Handler) WebsiteOfSite() string {
 	}
 	return h.Website
 }
+
+// LabelOfSite is the label written in the directive, "" without one.
+func (h *Handler) LabelOfSite() string { return h.Label }
 
 // CountFor names the website of a handler in handle_errors (caddy_config.WebsitesOfOwnSites).
 func (h *Handler) CountFor(website string) { h.countsFor.Store(&website) }
@@ -101,6 +109,11 @@ func (*Handler) CaddyModule() caddy.ModuleInfo {
 func (h *Handler) Provision(ctx caddy.Context) (err error) {
 	if h.gateway, err = gateway_of_config.ForSite(ctx); err != nil {
 		return err
+	}
+	if h.Label != "" {
+		if err := websites.CheckLabel(h.Label); err != nil {
+			return fmt.Errorf("schild: %w", err)
+		}
 	}
 	if h.Website != "" && h.gateway.OwnSites {
 		if err := h.gateway.NameWebsite(h.Website); err != nil {

@@ -37,6 +37,8 @@ const (
 	MaxTracked = 32
 	// MaxHostLen of a normalised host.
 	MaxHostLen = 253
+	// MaxLabelLen is the limit of a label of `schild { label ... }`, in characters.
+	MaxLabelLen = 100
 )
 
 // Reserved ids.
@@ -73,11 +75,14 @@ type Block struct {
 	// Proxies: the block reaches a backend (reverse_proxy, php_fastcgi).
 	Proxies bool
 	// Off: the block says `schild off`, so it reaches its backend without
-	// schild on purpose. Never with Schild or Name.
+	// schild on purpose. Never with Schild, Name or Label.
 	Off bool
 	// Name is the name of the website in `schild { name ... }`, "" without
 	// one: then the website has the name of its first host. See CheckName.
 	Name string
+	// Label is the display name in `schild { label ... }`, "" without one. It
+	// changes what the dashboards show and never the id. See CheckLabel.
+	Label string
 }
 
 // Input of Derive.
@@ -370,8 +375,34 @@ func CheckName(name string) error {
 	return nil
 }
 
+// CheckLabel checks a display name of `schild { label ... }`: 1 to MaxLabelLen
+// characters, no space at either end, and no character that hides or reorders
+// text, since the label is shown in place of the id.
+func CheckLabel(label string) error {
+	if label == "" || !utf8.ValidString(label) || utf8.RuneCountInString(label) > MaxLabelLen {
+		return schemaErr("website label: use 1 to %d characters", MaxLabelLen)
+	}
+	for _, r := range label {
+		if hiddenRune(r) {
+			return schemaErr("website label %q: control or invisible character", label)
+		}
+	}
+	if strings.TrimSpace(label) != label {
+		return schemaErr("website label %q: space at the start or the end", label)
+	}
+	return nil
+}
+
+// hiddenRune: control characters, zero-width characters, line and paragraph
+// separators and the marks that change the direction of text.
+func hiddenRune(r rune) bool {
+	return r < 0x20 || r >= 0x7f && r <= 0x9f || r == 0xad || r == 0x61c || r >= 0x200b && r <= 0x200f ||
+		r >= 0x2028 && r <= 0x202e || r >= 0x2060 && r <= 0x206f || r == 0xfeff
+}
+
 type group struct {
 	id, label string
+	labelled  bool // label is one of `schild { label ... }`
 	hosts     []Host
 	ofUnnamed []string // keys of the hosts of its blocks without a name
 	protected int
@@ -388,7 +419,9 @@ type group struct {
 // blocks without a name that share a normalised host (scheme, port and path
 // ignored) are one website; a block with a name belongs to that name only,
 // whatever its hosts are. Websites are in the order of their earliest block;
-// the first MaxTracked websites that schild sees are tracked.
+// the first MaxTracked websites that schild sees are tracked. The label of a
+// website is the first one its blocks write with `schild { label ... }`, in file
+// order, else its name; it has no part in the id.
 //
 // Proxy: one website; with upstream.site_hosts its id is derived from the
 // first of them, else DefaultID.
@@ -453,8 +486,13 @@ func Derive(in Input) (*Set, error) {
 				return nil, err
 			}
 		}
+		if b.Label != "" {
+			if err := CheckLabel(b.Label); err != nil {
+				return nil, err
+			}
+		}
 		switch {
-		case b.Off && (b.Schild || b.Name != ""):
+		case b.Off && (b.Schild || b.Name != "" || b.Label != ""):
 			return nil, configErr("block %d has schild and schild off", i+1)
 		case b.Schild:
 		case b.Proxies && b.Off:
@@ -504,6 +542,9 @@ func Derive(in Input) (*Set, error) {
 			g = &group{id: id, label: label}
 			groups[id] = g
 			order = append(order, g)
+		}
+		if b.Label != "" && !g.labelled {
+			g.label, g.labelled = b.Label, true
 		}
 		for _, h := range parsed[i] {
 			g.hosts = appendHost(g.hosts, h)
@@ -778,6 +819,7 @@ func RunDeriveVector(raw []byte) (DeriveResult, error) {
 		blk := Block{Schild: b["schild"].(bool), Proxies: b["proxies"].(bool)}
 		blk.Off, _ = b["off"].(bool)
 		blk.Name, _ = b["name"].(string)
+		blk.Label, _ = b["label"].(string)
 		for _, a := range arr(b["addresses"]) {
 			blk.Addresses = append(blk.Addresses, a.(string))
 		}

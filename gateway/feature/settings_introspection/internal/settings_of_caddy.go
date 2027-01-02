@@ -153,6 +153,7 @@ func (c *caddyLister) handler(handler caddyBlock, website, within string) {
 		handler.putBack("errors", errors)
 	case "schild":
 		show(".website", handler.takeText("website"))
+		show(".label", handler.takeText("label"))
 		waf := handler.takeBlock("waf")
 		for _, repository := range []string{"crs", "crowdsec", "local"} {
 			show(".waf."+repository, waf.takeText(repository))

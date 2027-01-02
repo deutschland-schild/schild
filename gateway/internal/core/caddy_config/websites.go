@@ -61,6 +61,9 @@ func SiteBlocksOf(path string, body []byte, chk CaddyfileCheck) ([]websites.Bloc
 		if b.Name, err = nameOfBlock(found); err != nil {
 			return nil, fmt.Errorf("caddyfile %s: site block %s: %w", path, strings.Join(keys, ", "), err)
 		}
+		if b.Label, err = labelOfBlock(found); err != nil {
+			return nil, fmt.Errorf("caddyfile %s: site block %s: %w", path, strings.Join(keys, ", "), err)
+		}
 		out = append(out, b)
 	}
 	return out, nil
@@ -177,6 +180,7 @@ func schildBlocksOf(cfgJSON []byte) (map[string][]json.RawMessage, error) {
 		settings := maps.Clone(handler)
 		delete(settings, "handler")
 		delete(settings, "website")
+		delete(settings, "label")
 		if len(settings) == 0 {
 			return
 		}
@@ -518,6 +522,21 @@ func nameOfBlock(routes []site_routes.SiteRoute) (string, error) {
 		return "", errors.New("one `schild` has a name and another has none: a site block is one website, write the name in each of them")
 	}
 	return "", fmt.Errorf("it has the names %s: a site block is one website", strings.Join(names, " and "))
+}
+
+// labelOfBlock is the label of the schild handlers of a site block, "" without one. It can
+// stand in one of several handlers alone: unlike the name, it decides nothing.
+func labelOfBlock(routes []site_routes.SiteRoute) (string, error) {
+	label := ""
+	for _, r := range routes {
+		for _, l := range r.Labels {
+			if label != "" && l != label {
+				return "", fmt.Errorf("it has the labels %q and %q: a site block is one website", label, l)
+			}
+			label = l
+		}
+	}
+	return label, nil
 }
 
 // routesOfBlock is the fallback: the routes of the whole config that serve

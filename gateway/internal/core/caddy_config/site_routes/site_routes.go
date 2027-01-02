@@ -47,6 +47,8 @@ type SiteRoute struct {
 	// once, "" for a schild handler without one. A handler in a named route belongs to no
 	// site block and is not among them. An error route has none.
 	Names []string `json:"-"`
+	// Labels are those of `schild { label ... }` at the same places, without the empty ones.
+	Labels []string `json:"-"`
 	// Reason explains a refusal that is not obvious from Backends.
 	Reason string `json:"reason,omitempty"`
 }
@@ -90,7 +92,7 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 		w := &walker{named: srv.NamedRoutes, inPart: inPart[i]}
 		g := w.routes([]route{r.withoutMatcher()}, false)
 		s := SiteRoute{Server: name, Hosts: r.hosts(), Schild: w.schild && g && len(w.backends) == 0 && !w.files, Backends: w.backends, Files: w.files,
-			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names}
+			Off: w.off, OffForAPart: w.offForAPart, RunsSchild: w.schild, Names: w.names, Labels: w.labels}
 		s.Guarded = w.schild && len(w.backends) == 0
 		if w.slashStar && !g {
 			s.Reason = "`schild /*` does not count as unconditional: Caddy's path matcher /* does not match the request target * (OPTIONS *), so such a request skips schild; write `schild` without a matcher"
@@ -116,6 +118,7 @@ func sitesOfServer(name string, srv *jsonServer) []SiteRoute {
 		for j := range sites {
 			if sameBlock(sites[j], r) {
 				found[j].Names = withNames(found[j].Names, w.names)
+				found[j].Labels = withNames(found[j].Labels, w.labels)
 			}
 		}
 		offForAPart := w.offForAPart || w.off && !off
@@ -229,6 +232,7 @@ type handler struct {
 	Routes    []route `json:"routes"`
 	Name      string  `json:"name"`
 	Website   string  `json:"website"`
+	Label     string  `json:"label"`
 	Upstreams []struct {
 		Dial string `json:"dial"`
 	} `json:"upstreams"`
@@ -263,8 +267,9 @@ type walker struct {
 	// slashStar: schild only under the path matcher /*, which is not
 	// unconditional (the request target * of OPTIONS * does not match).
 	slashStar bool
-	// names are SiteRoute.Names. inNamedRoute is set while the walk is in one.
+	// names and labels are those of SiteRoute. inNamedRoute is set while the walk is in one.
 	names        []string
+	labels       []string
 	inNamedRoute bool
 	// off and offForAPart are those of SiteRoute, as far as this route says.
 	off, offForAPart bool
@@ -331,6 +336,9 @@ func (w *walker) walkHandler(h handler, p, conditional bool, match []map[string]
 		w.schild = true
 		if !w.inNamedRoute {
 			w.names = withNames(w.names, []string{h.Website})
+			if h.Label != "" {
+				w.labels = withNames(w.labels, []string{h.Label})
+			}
 		}
 		if conditional && onlySlashStar(match) {
 			w.slashStar = true

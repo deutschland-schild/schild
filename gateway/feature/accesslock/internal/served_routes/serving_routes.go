@@ -372,7 +372,8 @@ func routeOverlaps(raw json.RawMessage, patterns []string) bool {
 // groups numbered in names: the adapter numbers the groups through the
 // whole Caddyfile, so a new site block renames the groups of others. Only
 // the group of a route is renamed, never a field "group" of a handler (the
-// variable of `vars group ...`).
+// variable of `vars group ...`). The label of a schild handler is left out: it is
+// only shown, so it may change while the website is locked.
 func canonicalRoute(raw json.RawMessage, names map[string]string) (string, error) {
 	// Numbers stay as written: a float64 gives two large integers one form.
 	var v any
@@ -385,6 +386,9 @@ func canonicalRoute(raw json.RawMessage, names map[string]string) (string, error
 	walk = func(v any, route bool) {
 		switch t := v.(type) {
 		case map[string]any:
+			if t["handler"] == "schild" {
+				delete(t, "label")
+			}
 			if g, ok := t["group"].(string); ok && route {
 				if _, seen := names[g]; !seen {
 					names[g] = fmt.Sprintf("g%d", len(names))

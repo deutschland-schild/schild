@@ -75,6 +75,28 @@ func TestCanonicalRoute(t *testing.T) {
 	}
 }
 
+// A locked website may get another label, and nothing else of its schild handler.
+func TestCanonicalRouteLeavesOutTheLabel(t *testing.T) {
+	canon := func(s string) string {
+		t.Helper()
+		out, err := canonicalRoute([]byte(s), map[string]string{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	a := canon(`{"handle":[{"handler":"subroute","routes":[{"handle":[{"handler":"schild","website":"shop","label":"shop.example"}]}]}]}`)
+	if b := canon(`{"handle":[{"handler":"subroute","routes":[{"handle":[{"handler":"schild","website":"shop"}]}]}]}`); a != b {
+		t.Fatalf("another label gives another route:\n%s\n%s", a, b)
+	}
+	if b := canon(`{"handle":[{"handler":"subroute","routes":[{"handle":[{"handler":"schild","website":"laden"}]}]}]}`); a == b {
+		t.Fatal("another website gives the same route")
+	}
+	if canon(`{"handle":[{"handler":"x","label":"a"}]}`) == canon(`{"handle":[{"handler":"x","label":"b"}]}`) {
+		t.Fatal("the label of another handler is left out")
+	}
+}
+
 func TestRoutesServing(t *testing.T) {
 	cfg := func(routes, extra string) []byte {
 		return []byte(`{"apps":{"http":{"servers":{"srv0":{"listen":[":443"],"routes":[` + routes + `]` + extra + `},"srv1":{"listen":[":80"],"routes":[{"match":[{"host":["other.example"]}]}]}}}}}`)
