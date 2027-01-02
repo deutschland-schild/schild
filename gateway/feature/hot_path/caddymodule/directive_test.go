@@ -47,7 +47,8 @@ http://a.example.test {
 func TestDirectiveSyntax(t *testing.T) {
 	for _, bad := range []string{"schild on", "schild {\n\t\tmode observe\n\t}",
 		"schild {\n\t\twaf {\n\t\t}\n\t}", "schild {\n\t\twaf {\n\t\t\tcrs\n\t\t}\n\t}", "schild {\n\t\twaf {\n\t\t\tcrs loud\n\t\t}\n\t}",
-		"schild {\n\t\twaf {\n\t\t\tcrs off\n\t\t\tcrs block\n\t\t}\n\t}", "schild {\n\t\twaf {\n\t\t\tother off\n\t\t}\n\t}"} {
+		"schild {\n\t\twaf {\n\t\t\tcrs off\n\t\t\tcrs block\n\t\t}\n\t}", "schild {\n\t\twaf {\n\t\t\tother off\n\t\t}\n\t}",
+		"schild {\n\t\tlabel\n\t}", "schild {\n\t\tlabel \"\"\n\t}", "schild {\n\t\tlabel Shop Zwei\n\t}", "schild {\n\t\tlabel \"Shop \"\n\t}", "schild {\n\t\tlabel a\n\t\tlabel b\n\t}"} {
 		p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", "http://a.example.test {\n\t"+bad+"\n\treverse_proxy 127.0.0.1:9\n}\n")
 		if _, _, err := caddy_config.ReadCaddyfile(p); err == nil {
 			t.Errorf("%q accepted", bad)

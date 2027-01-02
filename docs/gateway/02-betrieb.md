@@ -237,6 +237,7 @@ Läuft Schild als Caddy-Distribution, ist jeder Block mit Backend eine Website. 
 | --- | --- |
 | `schild` | Schild prüft die Anfragen dieser Website |
 | `schild { name intranet }` | dasselbe, und die Website heißt immer `intranet` |
+| `schild { label "Der Laden" }` | dasselbe, und das Dashboard zeigt die Website als „Der Laden“ |
 | `schild off` | die Website läuft mit Absicht ohne Schild |
 
 Mit Snippets oben in der Datei reicht in jedem Block eine Zeile:
@@ -290,6 +291,20 @@ Stellst du in einem Block ohne `name` einen anderen Host nach vorne, ist er für
 Willst du die Hosts eines Blocks ändern, gib ihm dabei seinen bisherigen Namen, zum Beispiel mit `import schild_name shop.example`. Dann bleibt er dieselbe Website, egal welche Hosts er hat.
 
 Ein Name besteht aus Kleinbuchstaben, Ziffern, Bindestrichen und Punkten. `default` ist vergeben. Mehrere Blöcke mit demselben Namen sind eine Website. Blöcke ohne `name`, die sich einen Host teilen, sind es auch.
+
+**Der Anzeigename.** Mit `label` zeigt das Dashboard einen anderen Text als den Namen. Du kannst ihn jederzeit ändern, auch bei aktivem Zugriffsschutz: Alles aus der Liste oben hängt am `name` und bleibt. Das passt, wenn eine Website eine neue Hauptadresse bekommt:
+
+```caddyfile
+neu.example, shop.example {
+	schild {
+		name shop.example
+		label neu.example
+	}
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+Ein `label` hat höchstens 100 Zeichen. Text mit Leerzeichen gehört in Anführungszeichen. In einem Block gibt es nur ein `label`. Hat eine Website mehrere Blöcke, gilt das erste in der Datei.
 
 Mit `name` können zwei Websites denselben Host haben, etwa auf verschiedenen Ports. Ein Block ohne Host wie `:8080` braucht dann auch einen `name`, sonst lehnt Schild das Caddyfile ab. Er ist damit eine eigene Website, und der Zugriffsschutz der beiden anderen gilt dort nicht.
 

@@ -40,7 +40,7 @@ func WebsitesOfOwnSites(app *caddyhttp.App, names []string) (*modules.WebsitesOf
 	w := modules.NewWebsitesOfConfig(websites.Input{Mode: websites.ModeProxy})
 	w.SchildBlocks = blocks
 	for _, name := range names {
-		w.Websites = append(w.Websites, websites.Website{ID: name, Label: name, Hosts: found.hostsOf(name),
+		w.Websites = append(w.Websites, websites.Website{ID: name, Label: found.labelOf(name), Hosts: found.hostsOf(name),
 			Protection: websites.Protected, Tracked: len(w.Websites) < websites.MaxTracked})
 	}
 	if len(unclear) > 0 {
@@ -240,6 +240,16 @@ func (s *ownSites) hostsOf(id string) []string {
 		}
 	}
 	return hosts
+}
+
+// labelOf is the first label written for the website id, else the id.
+func (s *ownSites) labelOf(id string) string {
+	for _, p := range s.places {
+		if label := p.handler.LabelOfSite(); label != "" && p.handler.WebsiteOfSite() == id {
+			return label
+		}
+	}
+	return id
 }
 
 // anotherHas: a request for host, which is one of the website id, can come to another website.

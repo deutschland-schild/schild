@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { WebsiteSummary } from '@/api/websites'
 import { Skeleton, StatusDot, StatusPill } from '@schild/ui'
-import { STATUS, reasonText, runsOnText, websiteName } from '@/lib/websites'
+import { nameInCaddyfile, STATUS, reasonText, runsOnText, websiteName } from '@/lib/websites'
 
 /**
  * Title of a website page (D36): name, status in words with its reasons (a server problem as one
@@ -24,6 +24,7 @@ defineProps<{ website?: WebsiteSummary, id: string, title?: string }>()
       <Skeleton v-if="!website" class="h-4 w-64" />
       <p v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span v-if="title">{{ websiteName(website, id) }}</span>
+        <span v-if="nameInCaddyfile(website)" class="break-all" data-testid="website-id">Name im Caddyfile: {{ nameInCaddyfile(website) }}</span>
         <span v-if="website.hosts_total > 1" :title="website.hosts.join(', ')">{{ website.hosts_total }} Adressen</span>
         <span class="inline-flex flex-wrap items-center gap-x-1.5">
           {{ runsOnText(website.runs_on) }}:

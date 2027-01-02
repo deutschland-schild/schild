@@ -1,0 +1,26 @@
+{
+  "contract": "website-derive",
+  "description": "A label has no character that turns the direction of text.",
+  "context": {
+    "now": "2026-10-26T12:00:00Z"
+  },
+  "input_raw": "{\"blocks\":[{\"addresses\":[\"example.org\"],\"label\":\"shop‮gro\",\"name\":\"shop\",\"proxies\":true,\"schild\":true}],\"mode\":\"ingress\"}",
+  "input_decoded": {
+    "blocks": [
+      {
+        "addresses": [
+          "example.org"
+        ],
+        "label": "shop‮gro",
+        "name": "shop",
+        "proxies": true,
+        "schild": true
+      }
+    ],
+    "mode": "ingress"
+  },
+  "expect": {
+    "valid": false,
+    "error": "schema"
+  }
+}

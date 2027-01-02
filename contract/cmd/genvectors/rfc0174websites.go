@@ -3,6 +3,8 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/deutschland-schild/schild/contract"
 	"github.com/deutschland-schild/schild/contract/vectors"
 )
@@ -52,4 +54,29 @@ func genWebsiteDeriveNames(g *gen) {
 	bad("name-underscore", contract.CodeSchema, "RFC-0174: _any and _other are ids schild gives itself; a name has no underscore.", in(named("_any", "example.org")))
 	bad("name-upper-case", contract.CodeSchema, "RFC-0174: a name is in lower case.", in(named("Intranet", "example.org")))
 	bad("name-empty", contract.CodeSchema, "RFC-0174: an empty name is no name.", in(named("", "example.org")))
+
+	// `schild { label ... }`: the display name, apart from the id.
+	labelled := func(b map[string]any, label string) map[string]any {
+		b["label"] = label
+		return b
+	}
+	m = in(labelled(named("shop", "neu.example.org", "shop.example.org"), "neu.example.org"), blk(true, true, "verein.example"))
+	m["resolve"] = []string{"neu.example.org", "shop.example.org"}
+	ok("label", "A label is what the dashboards show; the id stays the name.",
+		m, []map[string]any{site("shop", "neu.example.org", P, true, "neu.example.org", "shop.example.org"), site("verein.example", "verein.example", P, true, "verein.example")},
+		"shop", "shop")
+	ok("label-without-name", "A label does not name the website: without a name the id is still that of the first host.",
+		in(labelled(blk(true, true, "shop.example.org"), "Lädchen am Markt")),
+		[]map[string]any{site("shop.example.org", "Lädchen am Markt", P, true, "shop.example.org")})
+	ok("label-of-several-blocks", "Of several blocks of one website the first label in file order counts.",
+		in(named("shop", "a.example.org"), labelled(named("shop", "b.example.org"), "Shop"), labelled(named("shop", "c.example.org"), "Laden")),
+		[]map[string]any{site("shop", "Shop", P, true, "a.example.org", "b.example.org", "c.example.org")})
+	ok("label-of-two-websites", "Two websites may have the same label: nothing is found by it.",
+		in(labelled(named("a", "a.example.org"), "Shop"), labelled(named("b", "b.example.org"), "Shop")),
+		[]map[string]any{site("a", "Shop", P, true, "a.example.org"), site("b", "Shop", P, true, "b.example.org")})
+	bad("label-and-off", contract.CodeConfig, "schild off takes no label.", in(labelled(off("example.org"), "Shop")))
+	bad("label-empty", contract.CodeSchema, "An empty label is no label.", in(labelled(named("shop", "example.org"), "")))
+	bad("label-too-long", contract.CodeSchema, "A label has at most 100 characters.", in(labelled(named("shop", "example.org"), strings.Repeat("ä", 101))))
+	bad("label-space", contract.CodeSchema, "A label has no space at either end.", in(labelled(named("shop", "example.org"), "Shop ")))
+	bad("label-hidden-character", contract.CodeSchema, "A label has no character that turns the direction of text.", in(labelled(named("shop", "example.org"), "shop\u202egro")))
 }

@@ -32,7 +32,7 @@ const secretsEverywhere = `{
 						"name": "SECRET-route",
 						"handle": [
 							{"handler": "subroute", "unknown": "SECRET-subroute", "routes": [{"handle": [
-								{"handler": "schild", "website": "shop.example", "waf": {"crs": "detect"}},
+								{"handler": "schild", "website": "shop.example", "label": "Shop", "waf": {"crs": "detect"}},
 								{"handler": "authentication", "providers": {"http_basic": {"accounts": [{"username": "SECRET-user", "password": "SECRET-hash"}]}}},
 								{"handler": "headers", "request": {"set": {"Authorization": ["SECRET-header"]}}},
 								{"handler": "vars", "root": "/srv/shop", "token": "SECRET-vars"},
@@ -82,6 +82,7 @@ func TestNoSecretIsShown(t *testing.T) {
 		" grace_period":               "30s",
 		":443 listen":                 ":443",
 		"shop.example schild.website": "shop.example",
+		"shop.example schild.label":   "Shop",
 		"shop.example schild.waf.crs": "detect",
 		"shop.example root":           "/srv/shop",
 		"shop.example encode":         "gzip zstd",

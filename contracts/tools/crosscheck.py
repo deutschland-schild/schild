@@ -2033,6 +2033,16 @@ def ws_label(key, kind):
     return key
 
 
+def ws_check_label(label):
+    for c in label:
+        o = ord(c)
+        if (o < 0x20 or 0x7F <= o <= 0x9F or o in (0xAD, 0x61C, 0xFEFF) or 0x200B <= o <= 0x200F
+                or 0x2028 <= o <= 0x202E or 0x2060 <= o <= 0x206F):
+            raise Reject("schema", "label: control or invisible character")
+    if label.strip() != label:
+        raise Reject("schema", "label: space at the start or the end")
+
+
 def website_derive(v):
     mode = v["mode"]
     index = None
@@ -2058,7 +2068,9 @@ def website_derive(v):
         owner = {}
         for i, b in enumerate(blocks):
             off, name = b.get("off", False), b.get("name", "")
-            if off and (b["schild"] or name != ""):
+            if "label" in b:
+                ws_check_label(b["label"])
+            if off and (b["schild"] or name != "" or "label" in b):
                 raise Reject("config", "block %d has schild and schild off" % (i + 1))
             if b["schild"]:
                 pass
@@ -2092,9 +2104,11 @@ def website_derive(v):
                 first = next((h for h in unnamed[find(i)] if h[1] != "any"), ("", "any"))
                 wid, label = ws_id(*first), ws_label(*first)
             if wid not in groups:
-                groups[wid] = {"id": wid, "label": label, "hosts": [], "protected": 0, "off": 0}
+                groups[wid] = {"id": wid, "label": label, "hosts": [], "labelled": False, "protected": 0, "off": 0}
                 order.append(groups[wid])
             g = groups[wid]
+            if "label" in b and not g["labelled"]:
+                g["label"], g["labelled"] = b["label"], True
             for h in parsed[i]:
                 if h[0] not in [x[0] for x in g["hosts"]]:
                     g["hosts"].append(h)

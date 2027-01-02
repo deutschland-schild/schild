@@ -525,3 +525,50 @@ func TestNameOfAWebsite(t *testing.T) {
 		})
 	}
 }
+
+// A label is shown in place of the name and has no part in the id, and it is no setting of
+// the website.
+func TestLabelOfAWebsite(t *testing.T) {
+	const proxy = "\treverse_proxy 127.0.0.1:9\n"
+	block := func(options string) string { return "\tschild {\n" + options + "\t}\n" }
+	for _, c := range []struct {
+		name, caddyfile, id, label, refused string
+	}{
+		{name: "with a name", caddyfile: "http://neu.example.org {\n" + block("\t\tname shop\n\t\tlabel neu.example.org\n") + proxy + "}\n", id: "shop", label: "neu.example.org"},
+		{name: "without a name", caddyfile: "http://shop.example.org {\n" + block("\t\tlabel \"Der Laden\"\n") + proxy + "}\n", id: "shop.example.org", label: "Der Laden"},
+		{name: "in handle_errors too", caddyfile: "http://a.example.org {\n" + block("\t\tname shop\n\t\tlabel Shop\n") + proxy + "\thandle_errors {\n" + block("\t\tname shop\n") + proxy + "\t}\n}\n", id: "shop", label: "Shop"},
+		{name: "two labels", caddyfile: "http://a.example.org {\n" + block("\t\tname shop\n\t\tlabel Shop\n") + proxy + "\thandle_errors {\n" + block("\t\tname shop\n\t\tlabel Laden\n") + proxy + "\t}\n}\n", refused: "labels"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := embedded_caddy.WriteFile(t, t.TempDir(), "Caddyfile", c.caddyfile)
+			raw, _, err := ReadCaddyfile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blocks, err := SiteBlocks(p, CaddyfileCheck{})
+			if c.refused != "" {
+				if err == nil || !strings.Contains(err.Error(), c.refused) {
+					t.Fatalf("error %v, want %q", err, c.refused)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			set, err := websites.Derive(websites.Input{Mode: websites.ModeIngress, Blocks: blocks})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := set.Websites[0]; len(set.Websites) != 1 || w.ID != c.id || w.Label != c.label {
+				t.Fatalf("%+v", set.Websites)
+			}
+			bound, err := BindWebsites(raw, set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settings, err := schildBlocksOf(bound); err != nil || len(settings) != 0 {
+				t.Fatalf("settings %s, %v", settings, err)
+			}
+		})
+	}
+}

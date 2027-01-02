@@ -3,7 +3,7 @@ import type { AlertFeed, AnnotationList, IncidentPage, WebsiteKpis, WebsiteList 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { containsIpLiteral } from '../src/lib/ip'
 import { subpageOf, websitePath } from '../src/lib/nav'
-import { annotationLink, blockWhy, changeText, fillQuietBuckets, filterChip, filtersFromQuery, ownCrsLines, reasonText, ruleCategoryOf, searchFilter } from '../src/lib/websites'
+import { nameInCaddyfile, annotationLink, blockWhy, changeText, fillQuietBuckets, filterChip, filtersFromQuery, ownCrsLines, reasonText, ruleCategoryOf, searchFilter } from '../src/lib/websites'
 import { bodyText, byTestId, cleanup, click, mockServer, mountApp, waitFor } from './helpers'
 
 const BASE = 'http://dashboard.schild.test/api/v0'
@@ -279,5 +279,13 @@ describe('request ring window (D66)', () => {
     finally {
       ringWindowS.value = before
     }
+  })
+})
+
+describe('name in the Caddyfile', () => {
+  it('is there only when the dashboard shows another text', () => {
+    expect(nameInCaddyfile({ id: 'shop.example', label: 'neu.example' })).toBe('shop.example')
+    expect(nameInCaddyfile({ id: 'shop.example', label: 'shop.example' })).toBe('')
+    expect(nameInCaddyfile({ id: 'default', label: 'Shop' })).toBe('')
   })
 })
